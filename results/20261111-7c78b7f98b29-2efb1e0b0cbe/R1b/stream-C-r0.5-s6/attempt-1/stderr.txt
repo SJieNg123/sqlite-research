@@ -1,0 +1,23 @@
+bench_lock: holding /run/user/2003/sqlite-research-bench.lock, cpus=8-15, pid=4158432
+benchmark record: results/20261111-7c78b7f98b29-2efb1e0b0cbe/R1b/stream-C-r0.5-s6/attempt-1/run-20261112-042116-4158432.log
+layer_residency point=start source=mincore root=3/3 interior=1/89 path_interior=2/2 leaf=455/26239 path_leaf=334/334
+resident SQLite pages before madvise: 459/26331
+before madvise resident-page distribution: count=459 first=1 last=26331 first_1%=16 first_5%=16 first_10%=16
+before madvise resident range[0]=1-16
+before madvise resident range[1]=25889-26331
+layer_residency point=m_base source=mincore root=3/3 interior=0/89 path_interior=1/2 leaf=13/26239 path_leaf=0/334
+layer_residency point=after-init source=mincore root=3/3 interior=89/89 path_interior=2/2 leaf=26239/26239 path_leaf=334/334
+cgroup_charge_check=pass file_bytes=107806720 need=97066598
+layer_residency point=idle-1 source=mincore root=3/3 interior=1/89 path_interior=2/2 leaf=439/26239 path_leaf=321/334
+layer_residency point=idle-2 source=mincore root=3/3 interior=1/89 path_interior=2/2 leaf=455/26239 path_leaf=334/334
+layer_residency point=idle-3 source=mincore root=3/3 interior=1/89 path_interior=2/2 leaf=455/26239 path_leaf=334/334
+layer_residency point=idle-4 source=mincore root=3/3 interior=1/89 path_interior=2/2 leaf=455/26239 path_leaf=334/334
+layer_residency point=idle-5 source=mincore root=3/3 interior=1/89 path_interior=2/2 leaf=455/26239 path_leaf=334/334
+layer_residency point=after-reset source=mincore root=3/3 interior=1/89 path_interior=2/2 leaf=455/26239 path_leaf=334/334
+resident SQLite pages after madvise:  459/26331
+after madvise resident-page distribution: count=459 first=1 last=26331 first_1%=16 first_5%=16 first_10%=16
+after madvise resident range[0]=1-16
+after madvise resident range[1]=25889-26331
+ops=200 avg_latency_us=2.38 total_majflt=0 total_minflt=0 first_query_latency_us=28.30
+resident SQLite pages after run:      459/26331
+layer_residency point=after-run source=mincore root=3/3 interior=1/89 path_interior=2/2 leaf=455/26239 path_leaf=334/334

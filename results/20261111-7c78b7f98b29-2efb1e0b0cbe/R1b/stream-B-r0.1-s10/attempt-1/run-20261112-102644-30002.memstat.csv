@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p30002-i54536024.scope,1224704,299,4096,131072,1093632,2269184,0,0,0,0,3657728,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p30002-i54536024.scope,1224704,299,4096,131072,1093632,2269184,0,0,0,0,3198976,127827968,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p30002-i54536024.scope,107806720,26320,107794432,107786240,12288,2424832,0,0,0,0,111460352,127827968,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p30002-i54536024.scope,8278016,2021,8192,4096,8269824,118239232,32,0,27022,27019,127733760,127827968,0,558,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p30002-i54536024.scope,8364032,2042,4288512,3067904,5259264,118247424,4140,1867,34299,33730,127717376,127827968,0,711,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p30002-i54536024.scope,8163328,1993,2211840,352256,7778304,118247424,6983,2507,40116,39248,127766528,127827968,0,826,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p30002-i54536024.scope,8355840,2040,3670016,1421312,6930432,118247424,10262,3080,46127,45139,127762432,127827968,0,970,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p30002-i54536024.scope,8310784,2029,3670016,2428928,5877760,118247424,13347,3795,51981,50862,127741952,127827968,0,1106,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p30002-i54536024.scope,8310784,2029,3670016,2428928,5877760,118247424,13347,3795,51981,50862,127750144,127827968,0,1106,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p30002-i54536024.scope,8343552,2037,5619712,937984,7344128,118251520,15945,4385,54692,53458,127774720,127827968,0,1160,0,0

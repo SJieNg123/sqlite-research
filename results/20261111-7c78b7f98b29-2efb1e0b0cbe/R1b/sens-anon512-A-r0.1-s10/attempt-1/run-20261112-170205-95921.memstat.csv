@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p95921-i54601906.scope,1228800,300,0,131072,1097728,2269184,0,0,0,0,3919872,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p95921-i54601906.scope,1228800,300,0,131072,1097728,2269184,0,0,0,0,3166208,127795200,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p95921-i54601906.scope,107802624,26319,107790336,107782144,12288,2424832,0,0,0,0,111689728,127795200,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p95921-i54601906.scope,8278016,2021,8192,0,8269824,118239232,32,0,27021,27018,127778816,127795200,0,558,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p95921-i54601906.scope,8327168,2033,3272704,3735552,4587520,118247424,2968,1542,33001,32566,127684608,127795200,0,699,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p95921-i54601906.scope,8347648,2038,3727360,987136,7356416,118247424,5215,2137,38020,37432,127725568,127795200,0,825,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p95921-i54601906.scope,8331264,2034,4718592,1167360,7081984,118247424,7191,2644,42705,42068,127737856,127795200,0,947,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p95921-i54601906.scope,8310784,2029,4526080,2658304,5648384,118247424,9231,2956,47491,46737,127741952,127795200,0,1063,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p95921-i54601906.scope,8310784,2029,4526080,2658304,5648384,118247424,9231,2956,47491,46737,127741952,127795200,0,1063,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p95921-i54601906.scope,8269824,2019,5033984,2027520,6230016,118251520,10948,3264,49317,48469,127700992,127795200,0,1098,0,0

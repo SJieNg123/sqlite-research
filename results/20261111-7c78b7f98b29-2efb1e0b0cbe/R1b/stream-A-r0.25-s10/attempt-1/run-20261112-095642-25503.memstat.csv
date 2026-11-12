@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p25503-i54531525.scope,1228800,300,0,131072,1097728,2273280,0,0,0,0,3657728,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p25503-i54531525.scope,1228800,300,0,131072,1097728,2273280,0,0,0,0,2973696,127602688,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p25503-i54531525.scope,107802624,26319,107790336,107782144,12288,2428928,0,0,0,0,111497216,127602688,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p25503-i54531525.scope,23875584,5829,12591104,12288,23855104,102453248,32,0,27149,27146,127590400,127602688,0,559,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p25503-i54531525.scope,23937024,5844,14553088,2445312,21364736,102461440,655,623,34349,34346,127537152,127602688,0,784,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p25503-i54531525.scope,23945216,5846,15568896,3694592,20185088,102461440,945,913,41229,41226,127475712,127602688,0,1000,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p25503-i54531525.scope,23773184,5804,16211968,4231168,19537920,102461440,1063,1031,47950,47946,127500288,127602688,0,1208,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p25503-i54531525.scope,23793664,5809,16519168,4476928,19275776,102461440,1132,1100,54606,54602,127582208,127602688,0,1416,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p25503-i54531525.scope,23793664,5809,16519168,4476928,19275776,102461440,1132,1100,54606,54602,127582208,127602688,0,1416,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p25503-i54531525.scope,23793664,5809,16519168,4476928,19275776,102461440,1132,1100,54606,54602,127553536,127602688,0,1418,0,0

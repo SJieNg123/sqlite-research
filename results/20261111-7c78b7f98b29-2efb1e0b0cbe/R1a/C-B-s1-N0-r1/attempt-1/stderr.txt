@@ -1,0 +1,19 @@
+bench_lock: holding /run/user/2003/sqlite-research-bench.lock, cpus=8-15, pid=4016301
+benchmark record: results/20261111-7c78b7f98b29-2efb1e0b0cbe/R1a/C-B-s1-N0-r1/attempt-1/run-20261111-192633-4016301.log
+layer_residency point=start source=mincore root=3/3 interior=14/89 path_interior=10/10 leaf=4113/26239 path_leaf=3316/3316
+resident SQLite pages before madvise: 4130/26331
+before madvise resident-page distribution: count=4130 first=1 last=4479 first_1%=256 first_5%=1249 first_10%=2497
+before madvise resident range[0]=1-33
+before madvise resident range[1]=36-155
+before madvise resident range[2]=157-160
+before madvise resident range[3]=162-164
+before madvise resident range[4]=166-176
+before madvise resident range[5]=178-200
+before madvise resident range[6]=202-202
+before madvise resident range[7]=204-295
+before madvise resident ranges truncated: total=230
+resident SQLite pages after madvise:  0/26331
+after madvise resident-page distribution: count=0 first=0 last=0 first_1%=0 first_5%=0 first_10%=0
+ops=100000 avg_latency_us=2.03 total_majflt=181 total_minflt=278 first_query_latency_us=550.45
+resident SQLite pages after run:      4418/26331
+layer_residency point=after-run source=mincore root=3/3 interior=15/89 path_interior=10/10 leaf=4400/26239 path_leaf=3316/3316

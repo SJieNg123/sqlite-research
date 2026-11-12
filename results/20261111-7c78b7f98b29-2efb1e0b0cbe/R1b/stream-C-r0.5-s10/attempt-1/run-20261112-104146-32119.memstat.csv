@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p32119-i54538141.scope,1335296,326,0,131072,1204224,2273280,0,0,0,0,3915776,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p32119-i54538141.scope,1335296,326,0,131072,1204224,2273280,0,0,0,0,2973696,127602688,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p32119-i54538141.scope,107802624,26319,107790336,107782144,12288,2420736,0,0,0,0,111497216,127602688,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p32119-i54538141.scope,51376128,12543,1818624,16384,51355648,75079680,32,0,27027,27024,127541248,127602688,0,422,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p32119-i54538141.scope,51245056,12511,1818624,16384,51224576,75087872,32,0,40211,40208,127533056,127602688,0,628,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p32119-i54538141.scope,50982912,12447,1818624,16384,50962432,75087872,32,0,53331,53328,127397888,127602688,0,835,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p32119-i54538141.scope,50851840,12415,1818624,16384,50831360,75087872,32,0,66643,66640,127389696,127602688,0,1041,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p32119-i54538141.scope,50851840,12415,1818624,16384,50831360,75087872,32,0,79827,79824,127508480,127602688,0,1247,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p32119-i54538141.scope,50851840,12415,1818624,16384,50831360,75087872,32,0,79827,79824,127508480,127602688,0,1247,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p32119-i54538141.scope,50851840,12415,1818624,16384,50831360,75087872,32,0,79827,79824,127524864,127602688,0,1247,0,0

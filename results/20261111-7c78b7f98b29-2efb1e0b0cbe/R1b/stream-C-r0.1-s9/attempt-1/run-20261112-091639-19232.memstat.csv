@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p19232-i54525263.scope,1335296,326,0,131072,1204224,2269184,0,0,0,0,3919872,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p19232-i54525263.scope,1335296,326,0,131072,1204224,2269184,0,0,0,0,3174400,127803392,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p19232-i54525263.scope,107802624,26319,107790336,107782144,12288,2420736,0,0,0,0,111697920,127803392,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p19232-i54525263.scope,8503296,2076,1818624,4096,8495104,118239232,32,0,26963,26963,127680512,127803392,0,553,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p19232-i54525263.scope,8384512,2047,1818624,4096,8376320,118247424,32,0,29619,29619,127725568,127803392,0,635,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p19232-i54525263.scope,8376320,2045,1818624,4096,8368128,118247424,32,0,32245,32245,127741952,127803392,0,716,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p19232-i54525263.scope,8384512,2047,1818624,4096,8376320,118247424,32,0,34901,34901,127774720,127803392,0,799,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p19232-i54525263.scope,8384512,2047,1818624,4096,8376320,118247424,32,0,37525,37525,127799296,127803392,0,880,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p19232-i54525263.scope,8384512,2047,1818624,4096,8376320,118247424,32,0,37525,37525,127799296,127803392,0,880,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p19232-i54525263.scope,8384512,2047,1818624,4096,8376320,118247424,32,0,37525,37525,127680512,127803392,0,881,0,0

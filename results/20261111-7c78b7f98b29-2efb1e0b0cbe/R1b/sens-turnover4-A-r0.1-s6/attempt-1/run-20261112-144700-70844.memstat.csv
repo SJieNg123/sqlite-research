@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p70844-i54576865.scope,1228800,300,0,131072,1097728,2269184,0,0,0,0,3915776,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p70844-i54576865.scope,1228800,300,0,131072,1097728,2269184,0,0,0,0,2895872,127524864,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p70844-i54576865.scope,107802624,26319,107790336,107782144,12288,2416640,0,0,0,0,111419392,127524864,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p70844-i54576865.scope,8146944,1989,8192,0,8142848,118231040,64,0,34989,34986,127410176,127524864,0,800,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p70844-i54576865.scope,7831552,1912,3821568,2891776,4898816,118239232,3635,1849,49763,49162,127467520,127524864,0,1192,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p70844-i54576865.scope,7831552,1912,4182016,2895872,4870144,118239232,6050,2072,62844,62105,127426560,127524864,0,1558,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p70844-i54576865.scope,7815168,1908,2510848,364544,7446528,118239232,8030,2395,75495,74617,127508480,127524864,0,1915,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p70844-i54576865.scope,7725056,1886,4313088,3170304,4505600,118239232,10553,2758,88641,87693,127516672,127524864,0,2300,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p70844-i54576865.scope,7725056,1886,4313088,3170304,4505600,118239232,10553,2758,88641,87693,127516672,127524864,0,2300,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p70844-i54576865.scope,7696384,1879,4468736,1961984,5611520,118243328,12843,3220,91063,89995,127488000,127524864,0,2347,0,0

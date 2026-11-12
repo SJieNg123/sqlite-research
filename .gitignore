@@ -243,3 +243,9 @@ results/**/regen_work/
 results/**/*.db
 results/**/chunks_*/
 strategies/access/runs/legacy_same_trace_first_seen_tiebreak/hot2e_*.csv
+
+# --- R1 per-op traces (regenerable; scripts/run_r1.sh gzips one per run). The
+#     run logs, memstat CSVs, index/config/env/DONE stay tracked. The files stay
+#     on disk: results/ is append-only. ---
+results/*/R1a/**/*.csv.gz
+results/*/R1b/**/*.csv.gz

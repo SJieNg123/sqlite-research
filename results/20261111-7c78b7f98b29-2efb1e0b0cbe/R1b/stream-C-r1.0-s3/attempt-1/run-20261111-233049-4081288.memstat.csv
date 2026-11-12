@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4081288-i54393537.scope,1335296,326,0,131072,1204224,2269184,0,0,0,0,3952640,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4081288-i54393537.scope,1335296,326,0,131072,1204224,2269184,0,0,0,0,3444736,127819776,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4081288-i54393537.scope,107802624,26319,107790336,107782144,12288,2416640,0,0,0,0,111706112,127819776,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4081288-i54393537.scope,106283008,25948,1818624,4096,106274816,20336640,32,0,26771,26771,127713280,127819776,0,418,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4081288-i54393537.scope,105889792,25852,1818624,4096,105881600,20344832,32,0,53206,53206,127574016,127819776,0,831,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4081288-i54393537.scope,105758720,25820,1818624,4096,105750528,20344832,32,0,79577,79577,127688704,127819776,0,1243,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4081288-i54393537.scope,105639936,25791,1818624,4096,105631744,20344832,32,0,105945,105945,127819776,127819776,0,1655,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4081288-i54393537.scope,105234432,25692,1818624,4096,105226240,20344832,32,0,132380,132380,127660032,127819776,0,2068,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4081288-i54393537.scope,105234432,25692,1818624,4096,105226240,20344832,32,0,132380,132380,127672320,127819776,0,2068,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4081288-i54393537.scope,105234432,25692,1818624,4096,105226240,20344832,32,0,132380,132380,127692800,127819776,0,2068,0,0

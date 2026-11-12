@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p48909-i54554931.scope,1228800,300,0,131072,1097728,2269184,0,0,0,0,3919872,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p48909-i54554931.scope,8192,2,4096,0,4096,2347008,0,0,0,0,3158016,127787008,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p48909-i54554931.scope,107802624,26319,107790336,107782144,12288,2416640,0,0,0,0,111681536,127787008,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p48909-i54554931.scope,8396800,2050,8192,4096,8388608,118231040,32,0,26991,26989,127721472,127787008,0,556,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p48909-i54554931.scope,8429568,2058,1961984,2818048,5607424,118239232,3063,1567,32877,32639,127787008,127787008,0,694,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p48909-i54554931.scope,8331264,2034,4624384,4575232,3751936,118239232,5320,2162,37979,37545,127709184,127787008,0,828,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p48909-i54554931.scope,8392704,2049,4980736,7081984,1306624,118239232,7169,2832,42664,42036,127668224,127787008,0,946,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p48909-i54554931.scope,8253440,2015,4419584,241664,8007680,118239232,9099,3340,47425,46625,127684608,127787008,0,1060,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p48909-i54554931.scope,8253440,2015,4419584,241664,8007680,118239232,9099,3340,47425,46625,127684608,127787008,0,1060,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p48909-i54554931.scope,8232960,2010,5079040,557056,7569408,118243328,11344,3844,49829,48881,127664128,127787008,0,1106,0,0

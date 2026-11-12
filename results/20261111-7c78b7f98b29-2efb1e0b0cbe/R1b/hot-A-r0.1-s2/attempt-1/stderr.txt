@@ -1,0 +1,29 @@
+bench_lock: holding /run/user/2003/sqlite-research-bench.lock, cpus=8-15, pid=4066835
+benchmark record: results/20261111-7c78b7f98b29-2efb1e0b0cbe/R1b/hot-A-r0.1-s2/attempt-1/run-20261111-223544-4066835.log
+layer_residency point=start source=mincore root=3/3 interior=12/89 path_interior=10/10 leaf=2945/26239 path_leaf=2230/3316
+resident SQLite pages before madvise: 2960/26331
+before madvise resident-page distribution: count=2960 first=1 last=4494 first_1%=138 first_5%=898 first_10%=1664
+before madvise resident range[0]=1-16
+before madvise resident range[1]=51-108
+before madvise resident range[2]=130-161
+before madvise resident range[3]=190-221
+before madvise resident range[4]=299-381
+before madvise resident range[5]=390-421
+before madvise resident range[6]=434-465
+before madvise resident range[7]=473-616
+before madvise resident ranges truncated: total=56
+layer_residency point=m_base source=mincore root=3/3 interior=0/89 path_interior=1/10 leaf=13/26239 path_leaf=8/3316 hot_file=0/13165
+layer_residency point=after-init source=mincore root=3/3 interior=89/89 path_interior=10/10 leaf=26239/26239 path_leaf=3316/3316 hot_file=0/13165
+cgroup_charge_check=pass file_bytes=107810816 need=97066598
+layer_residency point=idle-1 source=mincore root=3/3 interior=0/89 path_interior=1/10 leaf=14/26239 path_leaf=8/3316 hot_file=2147/13165
+layer_residency point=idle-2 source=mincore root=3/3 interior=0/89 path_interior=1/10 leaf=13/26239 path_leaf=8/3316 hot_file=2258/13165
+layer_residency point=idle-3 source=mincore root=3/3 interior=0/89 path_interior=1/10 leaf=13/26239 path_leaf=8/3316 hot_file=2254/13165
+layer_residency point=idle-4 source=mincore root=3/3 interior=0/89 path_interior=1/10 leaf=13/26239 path_leaf=8/3316 hot_file=2181/13165
+layer_residency point=idle-5 source=mincore root=3/3 interior=0/89 path_interior=1/10 leaf=13/26239 path_leaf=8/3316 hot_file=2259/13165
+layer_residency point=after-reset source=mincore root=3/3 interior=0/89 path_interior=1/10 leaf=13/26239 path_leaf=8/3316 hot_file=2259/13165
+resident SQLite pages after madvise:  16/26331
+after madvise resident-page distribution: count=16 first=1 last=16 first_1%=16 first_5%=16 first_10%=16
+after madvise resident range[0]=1-16
+ops=200 avg_latency_us=105.68 total_majflt=115 total_minflt=20 first_query_latency_us=550.34
+resident SQLite pages after run:      2175/26331
+layer_residency point=after-run source=mincore root=3/3 interior=11/89 path_interior=9/10 leaf=2161/26239 path_leaf=1637/3316 hot_file=80/13165

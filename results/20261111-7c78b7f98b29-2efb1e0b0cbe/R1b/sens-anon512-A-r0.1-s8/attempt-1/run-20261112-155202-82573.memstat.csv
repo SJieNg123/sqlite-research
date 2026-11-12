@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p82573-i54588558.scope,1220608,298,0,131072,1089536,2269184,0,0,0,0,3919872,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p82573-i54588558.scope,1220608,298,0,131072,1089536,2269184,0,0,0,0,3158016,127787008,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p82573-i54588558.scope,107802624,26319,107790336,107782144,12288,2416640,0,0,0,0,111681536,127787008,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p82573-i54588558.scope,8011776,1956,4096,0,8007680,118231040,32,0,27086,27083,127700992,127787008,0,558,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p82573-i54588558.scope,7962624,1944,2846720,995328,6946816,118239232,3490,1373,33488,33177,127750144,127787008,0,696,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p82573-i54588558.scope,8151040,1990,2232320,344064,7802880,118239232,5746,1818,38530,38013,127713280,127787008,0,808,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p82573-i54588558.scope,8351744,2039,4632576,4128768,4218880,118239232,8264,2417,43864,43140,127750144,127787008,0,942,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p82573-i54588558.scope,8359936,2041,4583424,4739072,3616768,118239232,10351,2732,48650,47849,127782912,127787008,0,1061,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p82573-i54588558.scope,8359936,2041,4583424,4739072,3616768,118239232,10351,2732,48650,47849,127782912,127787008,0,1061,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p82573-i54588558.scope,8220672,2007,4952064,4939776,3194880,118243328,12342,3161,50747,49879,127643648,127787008,0,1102,0,0

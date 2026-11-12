@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p26421-i54532443.scope,1228800,300,0,131072,1097728,2269184,0,0,0,0,4186112,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p26421-i54532443.scope,1228800,300,0,131072,1097728,2269184,0,0,0,0,3395584,128024576,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p26421-i54532443.scope,107802624,26319,107790336,107782144,12288,2416640,0,0,0,0,111919104,128024576,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p26421-i54532443.scope,8142848,1988,8192,0,8134656,118231040,32,0,27054,27051,127938560,128024576,0,558,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p26421-i54532443.scope,8437760,2060,2764800,3334144,5099520,118239232,2974,1556,32884,32546,127991808,128024576,0,692,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p26421-i54532443.scope,8376320,2045,5332992,1568768,6791168,118239232,5474,2251,38228,37685,127967232,128024576,0,827,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p26421-i54532443.scope,8556544,2089,4435968,933888,7618560,118239232,7308,2820,42723,42132,127934464,128024576,0,933,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p26421-i54532443.scope,8581120,2095,4001792,860160,7712768,118239232,9262,3232,47361,46704,127987712,128024576,0,1047,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p26421-i54532443.scope,8581120,2095,4001792,860160,7712768,118239232,9262,3232,47361,46704,127995904,128024576,0,1047,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p26421-i54532443.scope,8503296,2076,5173248,5746688,2662400,118243328,11013,3581,49222,48481,127909888,128024576,0,1083,0,0

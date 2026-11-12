@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4059570-i54371819.scope,1335296,326,0,131072,1204224,2273280,0,0,0,0,3915776,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4059570-i54371819.scope,1335296,326,0,131072,1204224,2273280,0,0,0,0,3141632,127512576,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4059570-i54371819.scope,107802624,26319,107790336,107782144,12288,2428928,0,0,0,0,111403008,127512576,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4059570-i54371819.scope,51363840,12540,1818624,0,51355648,75087872,32,0,27027,27027,127254528,127512576,0,423,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4059570-i54371819.scope,51245056,12511,1818624,4096,51224576,75096064,32,0,40211,40211,127262720,127512576,0,629,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4059570-i54371819.scope,51101696,12476,1818624,4096,51093504,75096064,32,0,53430,53430,127504384,127512576,0,835,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4059570-i54371819.scope,50982912,12447,1818624,4096,50962432,75096064,32,0,66614,66614,127512576,127512576,0,1041,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4059570-i54371819.scope,50720768,12383,1818624,4096,50700288,75096064,32,0,79862,79862,127373312,127512576,0,1248,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4059570-i54371819.scope,50720768,12383,1818624,4096,50700288,75096064,32,0,79862,79862,127373312,127512576,0,1248,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4059570-i54371819.scope,50720768,12383,1818624,4096,50700288,75096064,32,0,79862,79862,127389696,127512576,0,1248,0,0

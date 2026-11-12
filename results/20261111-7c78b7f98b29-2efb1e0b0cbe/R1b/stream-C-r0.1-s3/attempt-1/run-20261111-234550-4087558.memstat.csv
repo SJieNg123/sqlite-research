@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4087558-i54399807.scope,1335296,326,0,131072,1204224,2273280,0,0,0,0,3915776,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4087558-i54399807.scope,1335296,326,0,131072,1204224,2273280,0,0,0,0,3391488,127766528,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4087558-i54399807.scope,107802624,26319,107790336,107782144,12288,2424832,0,0,0,0,111652864,127766528,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4087558-i54399807.scope,8241152,2012,1818624,4096,8232960,118243328,32,0,27027,27027,127713280,127766528,0,552,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4087558-i54399807.scope,8372224,2044,1818624,4096,8364032,118251520,32,0,29622,29622,127680512,127766528,0,633,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4087558-i54399807.scope,8372224,2044,1818624,4096,8364032,118251520,32,0,32249,32249,127705088,127766528,0,715,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4087558-i54399807.scope,8372224,2044,1818624,4096,8364032,118251520,32,0,34908,34908,127729664,127766528,0,798,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4087558-i54399807.scope,8372224,2044,1818624,4096,8364032,118251520,32,0,37535,37535,127758336,127766528,0,880,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4087558-i54399807.scope,8372224,2044,1818624,4096,8364032,118251520,32,0,37535,37535,127639552,127766528,0,881,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4087558-i54399807.scope,8372224,2044,1818624,4096,8364032,118251520,32,0,37535,37535,127655936,127766528,0,881,0,0

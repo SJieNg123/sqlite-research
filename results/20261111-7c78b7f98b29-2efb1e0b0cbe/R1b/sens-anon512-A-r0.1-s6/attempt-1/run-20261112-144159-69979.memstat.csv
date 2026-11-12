@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p69979-i54576000.scope,1228800,300,0,131072,1097728,2269184,0,0,0,0,3919872,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p69979-i54576000.scope,1228800,300,0,131072,1097728,2269184,0,0,0,0,3162112,127791104,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p69979-i54576000.scope,107802624,26319,107790336,107782144,12288,2416640,0,0,0,0,111685632,127791104,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p69979-i54576000.scope,8278016,2021,8192,4096,8269824,118231040,32,0,27021,27018,127787008,127791104,0,555,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p69979-i54576000.scope,8429568,2058,2707456,2306048,6119424,118239232,3431,1710,33560,33004,127774720,127791104,0,688,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p69979-i54576000.scope,8425472,2057,4706304,6295552,2121728,118239232,6161,2323,39146,38360,127664128,127791104,0,831,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p69979-i54576000.scope,8327168,2033,4190208,610304,7712768,118239232,8177,2903,43975,43056,127791104,127791104,0,947,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p69979-i54576000.scope,8314880,2030,1417216,241664,8069120,118239232,10476,3319,49007,47983,127737856,127791104,0,1052,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p69979-i54576000.scope,8314880,2030,1417216,241664,8069120,118239232,10476,3319,49007,47983,127737856,127791104,0,1052,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p69979-i54576000.scope,8355840,2040,5066752,3100672,5226496,118243328,12965,4032,51655,50466,127778816,127791104,0,1119,0,0

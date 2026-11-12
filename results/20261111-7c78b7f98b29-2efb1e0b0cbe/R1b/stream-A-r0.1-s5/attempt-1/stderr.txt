@@ -1,0 +1,37 @@
+bench_lock: holding /run/user/2003/sqlite-research-bench.lock, cpus=8-15, pid=4133343
+benchmark record: results/20261111-7c78b7f98b29-2efb1e0b0cbe/R1b/stream-A-r0.1-s5/attempt-1/run-20261112-020606-4133343.log
+layer_residency point=start source=mincore root=3/3 interior=15/89 path_interior=10/10 leaf=4307/26239 path_leaf=3272/3316
+resident SQLite pages before madvise: 4325/26331
+before madvise resident-page distribution: count=4325 first=1 last=26331 first_1%=264 first_5%=1297 first_10%=2599
+before madvise resident range[0]=1-282
+before madvise resident range[1]=285-316
+before madvise resident range[2]=321-928
+before madvise resident range[3]=930-1075
+before madvise resident range[4]=1089-1696
+before madvise resident range[5]=1705-1855
+before madvise resident range[6]=1857-2048
+before madvise resident range[7]=2052-2208
+before madvise resident ranges truncated: total=17
+layer_residency point=m_base source=mincore root=3/3 interior=0/89 path_interior=1/10 leaf=13/26239 path_leaf=8/3316
+layer_residency point=after-init source=mincore root=3/3 interior=89/89 path_interior=10/10 leaf=26239/26239 path_leaf=3316/3316
+cgroup_charge_check=pass file_bytes=107802624 need=97066598
+layer_residency point=idle-1 source=mincore root=3/3 interior=0/89 path_interior=1/10 leaf=13/26239 path_leaf=8/3316
+layer_residency point=idle-2 source=mincore root=3/3 interior=12/89 path_interior=10/10 leaf=1540/26239 path_leaf=1146/3316
+layer_residency point=idle-3 source=mincore root=3/3 interior=10/89 path_interior=10/10 leaf=1097/26239 path_leaf=871/3316
+layer_residency point=idle-4 source=mincore root=3/3 interior=12/89 path_interior=10/10 leaf=1544/26239 path_leaf=1191/3316
+layer_residency point=idle-5 source=mincore root=3/3 interior=12/89 path_interior=10/10 leaf=1271/26239 path_leaf=972/3316
+layer_residency point=after-reset source=mincore root=3/3 interior=12/89 path_interior=10/10 leaf=1271/26239 path_leaf=972/3316
+resident SQLite pages after madvise:  1286/26331
+after madvise resident-page distribution: count=1286 first=1 last=4479 first_1%=120 first_5%=440 first_10%=717
+after madvise resident range[0]=1-16
+after madvise resident range[1]=53-56
+after madvise resident range[2]=65-97
+after madvise resident range[3]=135-135
+after madvise resident range[4]=163-163
+after madvise resident range[5]=172-172
+after madvise resident range[6]=186-217
+after madvise resident range[7]=226-257
+after madvise resident ranges truncated: total=104
+ops=200 avg_latency_us=71.07 total_majflt=78 total_minflt=24 first_query_latency_us=32.45
+resident SQLite pages after run:      2058/26331
+layer_residency point=after-run source=mincore root=3/3 interior=12/89 path_interior=10/10 leaf=2043/26239 path_leaf=1570/3316

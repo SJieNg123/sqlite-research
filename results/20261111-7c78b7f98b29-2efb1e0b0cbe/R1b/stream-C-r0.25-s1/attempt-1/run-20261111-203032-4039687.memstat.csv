@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4039687-i54351947.scope,1335296,326,0,131072,1204224,2273280,0,0,0,0,3911680,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4039687-i54351947.scope,8192,2,4096,0,4096,2359296,0,0,0,0,3395584,127766528,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4039687-i54351947.scope,107802624,26319,107790336,107782144,12288,2428928,0,0,0,0,111656960,127766528,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4039687-i54351947.scope,24244224,5919,1818624,12288,24223744,102457344,32,0,27059,27056,127762432,127766528,0,551,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4039687-i54351947.scope,24113152,5887,1818624,12288,24092672,102465536,32,0,33683,33680,127696896,127766528,0,758,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4039687-i54351947.scope,24113152,5887,1818624,16384,24092672,102465536,32,0,40275,40272,127758336,127766528,0,964,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4039687-i54351947.scope,23982080,5855,1818624,16384,23961600,102465536,32,0,46867,46864,127688704,127766528,0,1170,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4039687-i54351947.scope,23982080,5855,1818624,16384,23961600,102465536,32,0,53459,53456,127750144,127766528,0,1376,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4039687-i54351947.scope,23982080,5855,1818624,16384,23961600,102465536,32,0,53459,53456,127750144,127766528,0,1376,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p4039687-i54351947.scope,23982080,5855,1818624,16384,23961600,102465536,32,0,53459,53456,127766528,127766528,0,1376,0,0

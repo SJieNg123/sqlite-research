@@ -1,0 +1,4 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/session-75100.scope,188309504,45974,113364992,3543040,135725056,1902186496,0,0,0,0,2416771072,-2,0,0,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/session-75100.scope,180088832,43967,127549440,1425408,129757184,1902186496,0,0,0,0,2407825408,-2,0,0,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/session-75100.scope,184377344,45014,129236992,3366912,129789952,1902186496,0,0,0,0,2412896256,-2,0,0,0,0

@@ -1,0 +1,11 @@
+point,cgroup,file_bytes,file_pages,file_mapped,active_file,inactive_file,anon,workingset_refault_file,workingset_activate_file,pgscan,pgsteal,memory_current,memory_max,events_high,events_max,oom,oom_kill
+start,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p63648-i54569670.scope,1228800,300,0,131072,1097728,2269184,0,0,0,0,3915776,-2,0,0,0,0
+m_base,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p63648-i54569670.scope,8192,2,4096,0,4096,2347008,0,0,0,0,3141632,127770624,0,0,0,0
+after-init,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p63648-i54569670.scope,107802624,26319,107790336,107782144,12288,2416640,0,0,0,0,111665152,127770624,0,0,0,0
+idle-1,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p63648-i54569670.scope,8400896,2051,4096,0,8396800,118231040,32,0,26990,26988,127705088,127770624,0,556,0,0
+idle-2,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p63648-i54569670.scope,8241152,2012,2961408,1290240,6873088,118239232,3274,1697,33161,32894,127746048,127770624,0,704,0,0
+idle-3,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p63648-i54569670.scope,8368128,2043,5140480,2379776,5984256,118239232,5346,2236,37929,37560,127725568,127770624,0,827,0,0
+idle-4,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p63648-i54569670.scope,8380416,2046,2498560,847872,7528448,118239232,7102,2421,42614,41969,127766528,127770624,0,920,0,0
+idle-5,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p63648-i54569670.scope,8265728,2018,2854912,1835008,6426624,118239232,9155,2970,47395,46674,127676416,127770624,0,1039,0,0
+after-reset,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p63648-i54569670.scope,8265728,2018,2854912,1835008,6426624,118239232,9155,2970,47395,46674,127676416,127770624,0,1039,0,0
+after-run,/sys/fs/cgroup/user.slice/user-2003.slice/user@2003.service/app.slice/run-p63648-i54569670.scope,8159232,1992,4931584,3284992,4861952,118243328,11376,3404,49714,48925,127569920,127770624,0,1092,0,0
