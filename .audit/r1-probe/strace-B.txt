@@ -1,0 +1,57 @@
+bench_lock: holding /run/user/2003/sqlite-research-bench.lock, cpus=8-15, pid=3123917
+mmap(NULL, 8192, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7cf2fe90c000
+access("/etc/ld.so.preload", R_OK)      = -1 ENOENT (No such file or directory)
+openat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/etc/ld.so.cache", O_RDONLY|O_CLOEXEC) = 3</etc/ld.so.cache>
+mmap(NULL, 39727, PROT_READ, MAP_PRIVATE, 3</etc/ld.so.cache>, 0) = 0x7cf2fe902000
+openat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/lib/x86_64-linux-gnu/libc.so.6", O_RDONLY|O_CLOEXEC) = 3</usr/lib/x86_64-linux-gnu/libc.so.6>
+read(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\177ELF\2\1\1\3\0\0\0\0\0\0\0\0\3\0>\0\1\0\0\0000\247\2\0\0\0\0\0"..., 832) = 832
+pread64(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0"..., 896, 64) = 896
+pread64(3</usr/lib/x86_64-linux-gnu/libc.so.6>, "\6\0\0\0\4\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0@\0\0\0\0\0\0\0"..., 896, 64) = 896
+mmap(NULL, 2371152, PROT_READ, MAP_PRIVATE|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0) = 0x7cf2fe600000
+mmap(0x7cf2fe628000, 1675264, PROT_READ|PROT_EXEC, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x28000) = 0x7cf2fe628000
+mmap(0x7cf2fe7c1000, 454656, PROT_READ, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x1c1000) = 0x7cf2fe7c1000
+mmap(0x7cf2fe830000, 24576, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_DENYWRITE, 3</usr/lib/x86_64-linux-gnu/libc.so.6>, 0x22f000) = 0x7cf2fe830000
+mmap(0x7cf2fe836000, 52816, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_FIXED|MAP_ANONYMOUS, -1, 0) = 0x7cf2fe836000
+mmap(NULL, 12288, PROT_READ|PROT_WRITE, MAP_PRIVATE|MAP_ANONYMOUS, -1, 0) = 0x7cf2fe8ff000
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home", {st_mode=S_IFDIR|0755, st_size=312, ...}, AT_SYMLINK_NOFOLLOW) = 0
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie", {st_mode=S_IFDIR|0750, st_size=4096, ...}, AT_SYMLINK_NOFOLLOW) = 0
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03", {st_mode=S_IFDIR|0700, st_size=4096, ...}, AT_SYMLINK_NOFOLLOW) = 0
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing", {st_mode=S_IFDIR|0775, st_size=4096, ...}, AT_SYMLINK_NOFOLLOW) = 0
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline", {st_mode=S_IFDIR|0775, st_size=56, ...}, AT_SYMLINK_NOFOLLOW) = 0
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation", {st_mode=S_IFDIR|0775, st_size=51, ...}, AT_SYMLINK_NOFOLLOW) = 0
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter", {st_mode=S_IFDIR|0775, st_size=107, ...}, AT_SYMLINK_NOFOLLOW) = 0
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs", {st_mode=S_IFDIR|0775, st_size=4096, ...}, AT_SYMLINK_NOFOLLOW) = 0
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db", {st_mode=S_IFREG|0644, st_size=107851776, ...}, AT_SYMLINK_NOFOLLOW) = 0
+openat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db", O_RDONLY|O_NOFOLLOW|O_CLOEXEC) = 3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db", {st_mode=S_IFREG|0644, st_size=107851776, ...}, 0) = 0
+pread64(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, "SQLite format 3\0\20\0\1\1\0@  \0\0\0\5\0\0f\333"..., 100, 0) = 100
+fcntl(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, F_SETLK, {l_type=F_RDLCK, l_whence=SEEK_SET, l_start=1073741824, l_len=1}) = 0
+fcntl(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, F_SETLK, {l_type=F_RDLCK, l_whence=SEEK_SET, l_start=1073741826, l_len=510}) = 0
+fcntl(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, F_SETLK, {l_type=F_UNLCK, l_whence=SEEK_SET, l_start=1073741824, l_len=1}) = 0
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db-journal", 0x7ffda336fa50, 0) = -1 ENOENT (No such file or directory)
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db-wal", 0x7ffda336fa50, 0) = -1 ENOENT (No such file or directory)
+pread64(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, "SQLite format 3\0\20\0\1\1\0@  \0\0\0\5\0\0f\333"..., 4096, 0) = 4096
+fcntl(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, F_SETLK, {l_type=F_UNLCK, l_whence=SEEK_SET, l_start=0, l_len=0}) = 0
+=== MARK: two point reads (two read transactions) ===
+fcntl(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, F_SETLK, {l_type=F_RDLCK, l_whence=SEEK_SET, l_start=1073741824, l_len=1}) = 0
+fcntl(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, F_SETLK, {l_type=F_RDLCK, l_whence=SEEK_SET, l_start=1073741826, l_len=510}) = 0
+fcntl(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, F_SETLK, {l_type=F_UNLCK, l_whence=SEEK_SET, l_start=1073741824, l_len=1}) = 0
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db-journal", 0x7ffda3370900, 0) = -1 ENOENT (No such file or directory)
+pread64(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, "\0\0\0\5\0\0f\333\0\0\0\0\0\0\0\0", 16, 24) = 16
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db-wal", 0x7ffda3370900, 0) = -1 ENOENT (No such file or directory)
+pread64(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, "\5\0\0\0001\16\252\0\0\0e\227\17\372\17\363\17\354\17\345\17\336\17\327\17\320\17\311\17\302\17\273"..., 4096, 4096) = 4096
+pread64(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, "\5\0\0\1\300\5\204\0\0\0\2M\17\373\17\366\17\361\17\354\17\346\17\340\17\332\17\324\17\316\17\310"..., 4096, 2756608) = 4096
+pread64(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, "\r\0\0\0\37\0a\0\17\177\16\376\16}\r\374\r{\f\372\fy\v\370\vw\n\366\nu\t\364"..., 4096, 315392) = 4096
+fcntl(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, F_SETLK, {l_type=F_UNLCK, l_whence=SEEK_SET, l_start=0, l_len=0}) = 0
+fcntl(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, F_SETLK, {l_type=F_RDLCK, l_whence=SEEK_SET, l_start=1073741824, l_len=1}) = 0
+fcntl(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, F_SETLK, {l_type=F_RDLCK, l_whence=SEEK_SET, l_start=1073741826, l_len=510}) = 0
+fcntl(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, F_SETLK, {l_type=F_UNLCK, l_whence=SEEK_SET, l_start=1073741824, l_len=1}) = 0
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db-journal", 0x7ffda3370900, 0) = -1 ENOENT (No such file or directory)
+pread64(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, "\0\0\0\5\0\0f\333\0\0\0\0\0\0\0\0", 16, 24) = 16
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db-wal", 0x7ffda3370900, 0) = -1 ENOENT (No such file or directory)
+pread64(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, "\5\0\0\1\215\5%\0\0\0\16\230\17\371\17\362\17\353\17\344\17\335\17\326\17\317\17\310\17\301\17\272"..., 4096, 14057472) = 4096
+pread64(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, "\r\0\0\0\36\0\304\0\17~\16\374\16z\r\370\rv\f\364\fr\v\360\vn\n\354\nj\t\350"..., 4096, 14110720) = 4096
+fcntl(3</home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db>, F_SETLK, {l_type=F_UNLCK, l_whence=SEEK_SET, l_start=0, l_len=0}) = 0
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db", {st_mode=S_IFREG|0644, st_size=107851776, ...}, 0) = 0
+newfstatat(AT_FDCWD</home/sjie/restored-u03/sqlite-research-project-sharing>, "/home/sjie/restored-u03/sqlite-research-project-sharing/pipeline/preparation/layout_rewriter/runs/test.db", {st_mode=S_IFREG|0644, st_size=107851776, ...}, 0) = 0
++++ exited with 0 +++

@@ -201,3 +201,99 @@ Everything above this heading is the unedited output of `scripts/analyze_r1.py` 
 - **Why every C-group run at N ≥ 100 is void.** This is the same mmap effect, as `.claude/skills/verify/features/r1-harness.md` records. The prereg's C group (same warm-up and reset as B) cannot be made cold with the current reset. A cold C-group comparison would need a new prereg with a different reset, which is a PI decision.
 - **What survives in the hot arm.** The E levels show a path-interior mean of exactly 0.100: 1 of 10 path pages, which is the items root (page 2). Every second-level page on the path was evicted. Every run in every arm reported `root=3/3`, including the two index roots that the workloads never read. The cause has not been examined.
 - **Page 1 at N=0.** All 30 primary-check mismatches are page 1 at N=0, with the cause given in the table. Root, second-level page and leaf agreed with the frozen predictions in all 150 B-group cells (510 runs).
+
+## Descriptive follow-ups (not pre-registered)
+
+Added by hand on 2026-11-22 (UTC+8; 2026-11-21 UTC). Nothing here changes a registered verdict above, and no file under `prereg/` or `results/` was changed. No registered or timed run was made. (1) and (2) read `results/20261111-7c78b7f98b29-2efb1e0b0cbe` and the live host. **(3) did execute SQLite against the real `test.db`**: a no-timing probe run once per setting through `scripts/bench_lock.sh`, with its traces in `.audit/r1-probe/` (not in `results/`).
+
+### R1b wording corrections
+
+- **Hot-arm threshold.** State it as: the hot arm turns cold when the neighbor's hot set H = 51.4 MiB plus our working set (~13 MiB, A's path pages) exceeds the file budget. This is the prereg's design rationale (`prereg/R1b.md`, hot competitor size H), not a tested mechanism. H was held fixed. At 1.0x the budget is 102.9 MiB and H plus ours fits (S). At 0.5x, 0.25x and 0.1x (51.4, 25.7, 10.3 MiB) it does not (E). At 0.5x the budget equals H itself, so the data cannot tell "H plus ours exceeds the budget" from "H alone fills it". The crossover lies at a budget between 51.4 and 102.9 MiB. This replaces the wording "budget below half the DB size" used in an earlier verbal summary of these results.
+- **Hot neighbor ran only on workload A.** The registered hot arm covered A alone (`prereg/R1b.md`, hot arm "跑 A 的所有等級"). No hot-arm result exists for B or C.
+- **Configuration-C invalidation labeling: pending.** How to label the 182 void R1a configuration-C runs (all void by the cold gate, see the void table; the analyst note above discusses a likely cause) is a PI decision. The current `void` label in the tables above is the analysis script's and stands until then.
+
+### (1) Pages resident just before the probe, hot arm 0.5x and 0.1x
+
+Source: each run's harness log line `after madvise resident range[i]=a-b`. In `--reset cgroup-pressure` mode the harness applies no madvise. That line is the mincore snapshot taken after the last idle and right before the probe (`pipeline/engine/benchmark_harness/benchmark_harness.c:2423`). The script checks that its page count equals the run's `layer_residency point=after-reset` root+interior+leaf. "Within 64 KB of page 1" means the page starts at file offset < 65536, which is pgno ≤ 16.
+
+Command: `python3 -I scripts/r1_resident_pages.py results/20261111-7c78b7f98b29-2efb1e0b0cbe 0.5 0.1` (rc=0):
+
+| run | resident pgnos | count | after-reset root/interior/leaf | all within 64 KB of page 1 |
+|---|---|---|---|---|
+| hot-A-r0.5-s1 | 1–16 | 16 | 3/0/13 | yes |
+| hot-A-r0.5-s2 | 1–16 | 16 | 3/0/13 | yes |
+| hot-A-r0.5-s3 | 1–16 | 16 | 3/0/13 | yes |
+| hot-A-r0.5-s4 | 1–16, 1141–1142 | 18 | 3/0/15 | no |
+| hot-A-r0.5-s5 | 1–16, 3715–3724 | 26 | 3/0/23 | no |
+| hot-A-r0.5-s6 | 1–16, 54–79 | 42 | 3/0/39 | no |
+| hot-A-r0.5-s7 | 1–16, 4002–4021 | 36 | 3/0/33 | no |
+| hot-A-r0.5-s8 | 1–16, 3174–3190, 4279–4281 | 36 | 3/1/32 | no |
+| hot-A-r0.5-s9 | 1–16, 385 | 17 | 3/0/14 | no |
+| hot-A-r0.5-s10 | 1–16, 376, 715–724 | 27 | 3/0/24 | no |
+| hot-A-r0.1-s1 | 1–16 | 16 | 3/0/13 | yes |
+| hot-A-r0.1-s2 | 1–16 | 16 | 3/0/13 | yes |
+| hot-A-r0.1-s3 | 1–16 | 16 | 3/0/13 | yes |
+| hot-A-r0.1-s4 | 1–16 | 16 | 3/0/13 | yes |
+| hot-A-r0.1-s5 | 1–16 | 16 | 3/0/13 | yes |
+| hot-A-r0.1-s6 | 1–16, 4346–4357 | 28 | 3/0/25 | no |
+| hot-A-r0.1-s7 | 1–16, 4001–4021 | 37 | 3/0/34 | no |
+| hot-A-r0.1-s8 | 1–16, 3175–3190 | 32 | 3/1/28 | no |
+| hot-A-r0.1-s9 | 1–16 | 16 | 3/0/13 | yes |
+| hot-A-r0.1-s10 | 1–16 | 16 | 3/0/13 | yes |
+
+(The script prints every pgno; ranges are compressed here by hand. Every listed range is contiguous in the script output.)
+
+- All 20 runs keep pgno 1–16, the first 64 KB of the file: page 1 (leaf_table, the header page), 2 (items root, interior_table), 3 and 4 (index roots, interior_index), 5–12 (leaf_table) and 13–16 (leaf_index), per `classify_before.csv`.
+- 9 of 20 runs keep exactly pgno 1–16. The other 11 also keep 1 to 26 pages outside the first 64 KB, all leaf pages except pgno 3183 (interior_index, not on any items path) in seed 8 at both levels. This corrects an earlier verbal summary that, from seed 1 alone, said every E-level run kept the same 16 pages.
+- The only path interior page kept in any run is pgno 2, inside pgno 1–16. That is the 0.100 path-interior mean in the R1b table.
+- Why pgno 1–16 survive was not examined.
+
+### (2) Kernel and MGLRU on the machine that produced `results/`
+
+| | recorded at run start (`results/20261111-7c78b7f98b29-2efb1e0b0cbe/env.txt`) | live on the same host, 2026-11-21T18:34:03Z |
+|---|---|---|
+| `uname -r` | `6.17.0-41-generic` | `6.17.0-41-generic` |
+| `/sys/kernel/mm/lru_gen/enabled` | `0x0007` | `0x0007` |
+| `/sys/kernel/mm/lru_gen/min_ttl_ms` | `0` | `0` |
+
+`uptime -s` is `2026-09-22 18:46:16`, before the run started (2026-11-11T11:26:16Z), so the host has not rebooted since the run and the live values belong to the same boot.
+
+### (3) Journal mode, locking mode, and the per-transaction 16-byte read
+
+The harness sets neither `journal_mode` nor `locking_mode`. Its only PRAGMAs are `mmap_size` and `cache_size` (`benchmark_harness.c:1205-1210`). It builds SQLite 3.46.1 (`sqlite3.c:462`) with no `-DSQLITE_DEFAULT_*` flags. The DB header bytes 18 and 19 are `1 1` (rollback journal, not WAL), and no `-journal`, `-wal` or `-shm` file exists next to `test.db`.
+
+Probe: `scripts/r1_sqlite_read_probe.c`, built against the harness's own `sqlite3.c`, opens the DB with the harness's flags (`SQLITE_OPEN_READONLY | SQLITE_OPEN_NOMUTEX`), sets the two PRAGMAs, prints the modes, then runs two point reads (two read transactions) under `scripts/bench_lock.sh strace -f -y`. It was run once for each harness setting:
+
+| | configuration B (`mmap_size=0`, `cache_size=-2000`) | configuration C (`mmap_size=107851776`, `cache_size=0`) |
+|---|---|---|
+| `PRAGMA journal_mode` | `delete` | `delete` |
+| `PRAGMA locking_mode` | `normal` | `normal` |
+| 16-byte read target | `test.db` (main DB file), offset 24, page 1 | `test.db` (main DB file), offset 24, page 1 |
+| how it is read | `pread64(test.db, 16, 24)` syscall in **both** transactions | `pread64(test.db, 16, 24)` in the **first** transaction only, then a `memcpy` from SQLite's mapping |
+| other files touched per transaction | `newfstatat` on `test.db-journal` and `test.db-wal` (ENOENT); no read | same |
+
+Trace excerpt after the first statement (configuration B, both transactions):
+
+```
+fcntl(3</…/test.db>, F_SETLK, {l_type=F_RDLCK, …, l_start=1073741824, l_len=1}) = 0
+pread64(3</…/test.db>, "\0\0\0\5\0\0f\333\0\0\0\0\0\0\0\0", 16, 24) = 16
+…
+pread64(3</…/test.db>, "\0\0\0\5\0\0f\333\0\0\0\0\0\0\0\0", 16, 24) = 16
+```
+
+Trace excerpt, configuration C (first transaction, then the second transaction, which issues no `pread64`):
+
+```
+pread64(3</…/test.db>, "\0\0\0\5\0\0f\333\0\0\0\0\0\0\0\0", 16, 24) = 16
+pread64(3</…/test.db>, "SQLite format 3\0\20\0\1\1\0@  \0\0\0\5\0\0f\333"..., 4096, 0) = 4096
+mmap(NULL, 107851776, PROT_READ, MAP_SHARED, 3</…/test.db>, 0) = 0x712ef1200000
+fcntl(3</…/test.db>, F_SETLK, {l_type=F_UNLCK, l_whence=SEEK_SET, l_start=0, l_len=0}) = 0
+fcntl(3</…/test.db>, F_SETLK, {l_type=F_RDLCK, …, l_start=1073741824, l_len=1}) = 0
+fcntl(3</…/test.db>, F_SETLK, {l_type=F_RDLCK, …, l_start=1073741826, l_len=510}) = 0
+fcntl(3</…/test.db>, F_SETLK, {l_type=F_UNLCK, …, l_start=1073741824, l_len=1}) = 0
+fcntl(3</…/test.db>, F_SETLK, {l_type=F_UNLCK, l_whence=SEEK_SET, l_start=0, l_len=0}) = 0
+```
+
+Counts after the marker: `pread64(…, 16, 24)` C 1, B 2; `newfstatat` on `-journal`/`-wal` C 4, B 4. The probe has no VFS shim and sets no `busy_timeout`. Otherwise it matches the harness's open path. After the first transaction maps the file (`mmap(NULL, 107851776, PROT_READ, MAP_SHARED, 3</…/test.db>, 0)`), `unixRead` serves any offset below `mmapSize` by `memcpy` from the mapping (`sqlite3.c` `unixRead`, the `#if SQLITE_MAX_MMAP_SIZE>0` branch). The change-counter read is `sqlite3OsRead(pPager->fd, &dbFileVers, sizeof(dbFileVers), 24)` (`sqlite3.c:62490`). In configuration C the per-transaction read therefore still touches page 1 of `test.db`, as a memory access through the mapping rather than a syscall.
+
+Every configuration-B probe in R1a shows `partial_reads=1` (270 of 270 runs, all N). This fits one change-counter read per probe transaction, but it is an inference. The shim counts any read that is not a whole page and does not record its offset. Configuration-C logs carry no such field.

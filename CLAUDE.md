@@ -20,3 +20,9 @@ Goal: answer the 5 points in the T210 review (cos/briefings/2026-11-05-sqlite-pa
 
 - Ask before any AWS deploy, any command that costs money, and any git push.
 - Do not run heavy builds or parallel agents while a benchmark is running.
+
+## Decisions (do not revisit without the PI)
+
+- Report both baseline settings: harness (mmap + cache_size=0) and SQLite default.
+- Cold start is the main storyline. The platform is AWS Lambda (on-demand, no provisioned concurrency or SnapStart).
+- Lambda is the held-out platform for the #4 cost model. Do not run or read any Lambda latency measurement before predictions/ for Lambda is committed.
