@@ -89,6 +89,7 @@ python3 paper/tables/gen_tables.py "$B"     # Tables matched and ablation, tabul
 python3 paper/figures/gen_portability_scatter.py    # OpenWhisk comparison table, not the batch
 python3 figures/16_ram_pressure_sweep.py && cp figures/out/16_ram_pressure_sweep.png paper/figures/
 python3 figures/20_lambda_residency.py && cp figures/out/20_lambda_residency.png paper/figures/
+python3 -I scripts/r1_paper_macros.py results/20261111-7c78b7f98b29-2efb1e0b0cbe   # R1 macros, registered R1a runs
 
 echo "== 6. every number in paper/main.tex against $B"
 python3 tools/paper_refresh.py check "$TAG"

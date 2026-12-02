@@ -520,7 +520,8 @@ UNCHANGED = [
     # -- whole lines from other sources
     (r"^\\todo\{", ALL, "advisor's TODO note: records the state it was written in; removed when resolved"),
     (r"^\\textbf\{Occurrence on AWS Lambda", ALL, "Lambda batch coldprobe-b2"),
-    (r"^\\caption\{The warm-process, cold-page-cache state on AWS Lambda", ALL, "Lambda batch coldprobe-b2"),
+    (r"^\\caption\{Cold starts and page residency on AWS Lambda", ALL, "Lambda batch coldprobe-b2"),
+    (r".", r"\\texttt\{(?:cache|mmap)\\_size=0\}", "SQLite configuration literal, not a result"),
     (r"^The Lambda probe of Section", ALL, "Lambda batch coldprobe-b2"),
     (r"^Lambda offers no direct way to read residency", ALL, "Lambda batch coldprobe-b2"),
     (r"^The reference database illustrates this structural asymmetry", ALL, "database geometry and hotset sizes"),
