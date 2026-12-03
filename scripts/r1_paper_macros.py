@@ -83,6 +83,7 @@ def main():
     assert len(cache) == 1 and path_leaf["A"] == path_leaf["B"], (cache, path_leaf)
     macros["ROneLeafMissInst"] = str(miss_inst)
     macros["ROneLeafEvictedInst"] = str(evicted_inst)
+    macros["ROneLeafNeverReadInst"] = str(miss_inst - evicted_inst)
     macros["ROneInstances"] = str(total_inst)
     macros["ROneInstancesPerWorkload"] = "10"
     macros["ROneProbeRuns"] = str(total_runs)

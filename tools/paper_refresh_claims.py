@@ -196,13 +196,13 @@ def regress_to_neutral(v):
 
 
 def best_layout(v, w, db):
-    """Seed-1 warm-process latency of the strategy fastest under the default layout."""
+    """Seed-1 in-process latency of the strategy fastest under the default layout."""
     best = min(S12, key=lambda s: v.s1(w, s))
     return v.s1(w, best, db=db)
 
 
 def lratio(v, w, s):
-    """Mean over instances of clustered/default warm-process latency."""
+    """Mean over instances of clustered/default in-process latency."""
     return statistics.mean(v.s1(w, s, db="ta", seed=sd) / v.s1(w, s, seed=sd) for sd in v.seeds)
 
 
@@ -326,7 +326,7 @@ CLAIMS = [
     ("s5-dump-dispatch", T(r"The full dump takes about 7~ms on the two 100K workloads, where it contains 17.7~MB, and 0.8~ms on Tail-Mixed",
         ("7", "same(r0(v.s1('A','2f_slru',col='deliver_us_median')/1000), r0(v.s1('B','2f_slru',col='deliver_us_median')/1000))"),
         ("0.8", "ms(v.s1('C','2f_slru',col='deliver_us_median'),1)"))),
-    ("s5-reversal", T(r"\strat{Dump} increases warm-process end-to-end latency by 770\% on Scattered-Zipf-100K and 724\% on Uniform-100K (Table~\ref{tab:competitive}), whereas \strat{Skel} reduces it by 27\% and 26\% (Section~\ref{sec:eval-robustness}). Tail-Mixed is the boundary case: its 1.8~MB working set lets \strat{Dump} reduce latency by 9\%, while \strat{Skel} reduces it by 37\%",
+    ("s5-reversal", T(r"\strat{Dump} increases in-process end-to-end latency by 770\% on Scattered-Zipf-100K and 724\% on Uniform-100K (Table~\ref{tab:competitive}), whereas \strat{Skel} reduces it by 27\% and 26\% (Section~\ref{sec:eval-robustness}). Tail-Mixed is the boundary case: its 1.8~MB working set lets \strat{Dump} reduce latency by 9\%, while \strat{Skel} reduces it by 37\%",
         ("770", "inc(v.u('A','2f_slru'))"),
         ("724", "inc(v.u('B','2f_slru'))"),
         ("27", "red(v.u('A','2d'))"),
@@ -358,7 +358,7 @@ CLAIMS = [
         ("56", "same(red(v.u('C','2e_K10','async_win')), red(v.u('C','2f_slru','async_win')))"),
         ("24", "red(v.u('C_hit','2f_slru','async_win'))"),
         ("27", "red(v.u('C_hit','2e_K10','async_win'))"))),
-    ("s5-boundary", T(r"adding the 233~\textmu s open cost changes \strat{Skel} from 16\% below baseline in the warm-process model to 32\% above it in the external-warmer model. On Tail-Mixed, whose cold query is longer, \strat{Skel} remains below baseline under both boundaries, whereas \strat{Dump} no longer improves on the baseline once the open cost is added (+2\%).",
+    ("s5-boundary", T(r"adding the 233~\textmu s open cost changes \strat{Skel} from 16\% below baseline in the in-process model to 32\% above it in the external-warmer model. On Tail-Mixed, whose cold query is longer, \strat{Skel} remains below baseline under both boundaries, whereas \strat{Dump} no longer improves on the baseline once the open cost is added (+2\%).",
         ("233", "us(v.s1('A','2d',col='e2e_median')-v.s1('A','2d',col='e2e_warm_median'))"),
         ("16", "red(v.e1('A','2d'))"),
         ("32", "inc(v.e1('A','2d',col='e2e_median'))"),
@@ -428,7 +428,7 @@ CLAIMS = [
         ("29", "red(v.u('C_hit','2e_K10'))"), ("28", "red(v.u('C_hit','2d'))"),
         ("30", "red(v.u('C_hit','2f_top14'))"))),
     # ---------------------------------------------------------------- section 7
-    ("s7-sampling", T(r"\strat{Skel} reduces warm-process end-to-end latency by 27\% on Scattered-Zipf-100K (95\% CI $[23,31]$), 26\% on Uniform-100K ($[16,33]$), and 37\% on Tail-Mixed ($[34,40]$). The effect appears in 10, 9, and 10 instances, respectively, and \strat{Skel} reduces Tail-Hit by 28\%. \strat{Skel+10} reduces the three workloads by 38\%, 25\%, and 57\% (Table~\ref{tab:competitive}). The single instance in Table~\ref{tab:e2e-ac} and Figure~\ref{fig:reversal} is an instantiation outlier on Scattered-Zipf-100K: its 492~\textmu s baseline is far below the cross-instance median of 881~\textmu s, so its single-instance \strat{Skel+10} change of $-8$\% understates the cross-instance $-38$\%, and its Uniform-100K \strat{Skel-5} change of $-35$\% overstates the cross-instance $-1$\%.",
+    ("s7-sampling", T(r"\strat{Skel} reduces in-process end-to-end latency by 27\% on Scattered-Zipf-100K (95\% CI $[23,31]$), 26\% on Uniform-100K ($[16,33]$), and 37\% on Tail-Mixed ($[34,40]$). The effect appears in 10, 9, and 10 instances, respectively, and \strat{Skel} reduces Tail-Hit by 28\%. \strat{Skel+10} reduces the three workloads by 38\%, 25\%, and 57\% (Table~\ref{tab:competitive}). The single instance in Table~\ref{tab:e2e-ac} and Figure~\ref{fig:reversal} is an instantiation outlier on Scattered-Zipf-100K: its 492~\textmu s baseline is far below the cross-instance median of 881~\textmu s, so its single-instance \strat{Skel+10} change of $-8$\% understates the cross-instance $-38$\%, and its Uniform-100K \strat{Skel-5} change of $-35$\% overstates the cross-instance $-1$\%.",
         ("27", "red(v.u('A','2d'))"), ("23", "red(v.uhi('A','2d'))"), ("31", "red(v.ulo('A','2d'))"),
         ("26", "red(v.u('B','2d'))"), ("16", "red(v.uhi('B','2d'))"), ("33", "red(v.ulo('B','2d'))"),
         ("37", "red(v.u('C','2d'))"), ("34", "red(v.uhi('C','2d'))"), ("40", "red(v.ulo('C','2d'))"),
@@ -444,7 +444,7 @@ CLAIMS = [
         ("7", "str(r0(v.uhi('B','layers_5'))) + cross0(v,'A','layers_5') + cross0(v,'B','layers_5')"),
         ("eight", "sw(sum(x > 0 for x in per_seed(v,'B','layers_5')))"),
         ("+5", "s0(v.u('B','layers_5',field='median_pct'))"))),
-    ("s7-chunked", T(r"\strat{Skel} reduces warm-process latency by 26\% on Scattered-Zipf-100K (CI $[22,30]$), 25\% on Uniform-100K ($[14,32]$), and 37\% on Tail-Mixed ($[34,40]$), and \strat{Skel-5} changes it by $-5$\% and $-1$\% on the two 100K workloads. Under both boundaries, every \strat{Skel} and \strat{Skel-5} cell lies within one point of per-page delivery, and every \strat{Skel+10} and \strat{Dump-14} cell within four,",
+    ("s7-chunked", T(r"\strat{Skel} reduces in-process latency by 26\% on Scattered-Zipf-100K (CI $[22,30]$), 25\% on Uniform-100K ($[14,32]$), and 37\% on Tail-Mixed ($[34,40]$), and \strat{Skel-5} changes it by $-5$\% and $-1$\% on the two 100K workloads. Under both boundaries, every \strat{Skel} and \strat{Skel-5} cell lies within one point of per-page delivery, and every \strat{Skel+10} and \strat{Dump-14} cell within four,",
         *[(lit, expr) for w, (m, lo, hi) in zip("ABC", (("26", "22", "30"), ("25", "14", "32"), ("37", "34", "40")))
           for lit, expr in ((m, f"red(v.u('{w}','2d','async_win'))"), (lo, f"red(v.uhi('{w}','2d','async_win'))"),
                             (hi, f"red(v.ulo('{w}','2d','async_win'))"))],
@@ -522,6 +522,8 @@ UNCHANGED = [
     (r"^\\textbf\{Occurrence on AWS Lambda", ALL, "Lambda batch coldprobe-b2"),
     (r"^\\caption\{Cold starts and page residency on AWS Lambda", ALL, "Lambda batch coldprobe-b2"),
     (r".", r"\\texttt\{(?:cache|mmap)\\_size=0\}", "SQLite configuration literal, not a result"),
+    (r".", r"idle gap of 10 minutes or more", "Lambda batch coldprobe-b2: cold-start idle threshold, as in Section 2.1"),
+    (r".", r"page 1\b", "page number, not a result"),
     (r"^The Lambda probe of Section", ALL, "Lambda batch coldprobe-b2"),
     (r"^Lambda offers no direct way to read residency", ALL, "Lambda batch coldprobe-b2"),
     (r"^The reference database illustrates this structural asymmetry", ALL, "database geometry and hotset sizes"),
@@ -673,14 +675,14 @@ V7_REWORD = {
 }
 assert V7_REWORD["s7-10x"] != REWORDED["s7-10x"]
 V7_NEW = [
-    ("s6-matched4", T(r"\strat{Skel+10} holds 28 pages on the two 100K workloads, 14 on Tail-Mixed, and 15 on Tail-Hit in every instance, so we compare it with \strat{Dump-28}, \strat{Dump-14}, and \strat{Dump-15} under a margin of $\pm5$\% of the baseline, fixed before the comparison. Per instance, the warm-process difference \strat{Skel+10} minus \strat{Dump-N} averages $§1$ to $§2$ points of the baseline, and every 95\% CI lies within $[§3,§4]$ under both delivery mechanisms. The two rules converge because visit counts rank the interior pages near the top: the matched sets share 20 of 28 pages on the 100K workloads, 12 of 14 on Tail-Mixed, and 13 of 15 on Tail-Hit.§5",
+    ("s6-matched4", T(r"\strat{Skel+10} holds 28 pages on the two 100K workloads, 14 on Tail-Mixed, and 15 on Tail-Hit in every instance, so we compare it with \strat{Dump-28}, \strat{Dump-14}, and \strat{Dump-15} under a margin of $\pm5$\% of the baseline, fixed before the comparison. Per instance, the in-process difference \strat{Skel+10} minus \strat{Dump-N} averages $§1$ to $§2$ points of the baseline, and every 95\% CI lies within $[§3,§4]$ under both delivery mechanisms. The two rules converge because visit counts rank the interior pages near the top: the matched sets share 20 of 28 pages on the 100K workloads, 12 of 14 on Tail-Mixed, and 13 of 15 on Tail-Hit.§5",
         ("§1", "sg1(min(mb4(v,'mean_d')))"), ("§2", "sg1(max(mb4(v,'mean_d')))"),
         ("§3", "math.floor(min(mb4(v,'ci_lo')))"), ("§4", "'%+d' % math.ceil(max(mb4(v,'ci_hi')))"),
         ("§5", "within_margin(v)"))),
     ("s7-finding-10x", "whereas the full dump loses delivery under memory pressure and, under per-page delivery, "
                        "regresses on Tail-Mixed at $10\\times$«regress_pp(v)».")]
 OLD_LITERAL.update({
-    "s6-matched4": "\\strat{Skel+10} holds 28 pages on the two 100K workloads and 14 on Tail-Mixed in every instance, so we compare it with \\strat{Dump-28} and \\strat{Dump-14} under a margin of $\\pm5$\\% of the baseline, fixed before the comparison. Per instance, the warm-process difference \\strat{Skel+10} minus \\strat{Dump-N} averages $-1.4$ to $+0.8$ points of the baseline, and every 95\\% CI lies within $[-3,+2]$ under both delivery mechanisms. The two rules converge because visit counts rank the interior pages near the top: the matched sets share 20 of 28 pages on the 100K workloads and 12 of 14 on Tail-Mixed. Tail-Hit, whose matched set would hold 15 pages, was not tested.",
+    "s6-matched4": "\\strat{Skel+10} holds 28 pages on the two 100K workloads and 14 on Tail-Mixed in every instance, so we compare it with \\strat{Dump-28} and \\strat{Dump-14} under a margin of $\\pm5$\\% of the baseline, fixed before the comparison. Per instance, the in-process difference \\strat{Skel+10} minus \\strat{Dump-N} averages $-1.4$ to $+0.8$ points of the baseline, and every 95\\% CI lies within $[-3,+2]$ under both delivery mechanisms. The two rules converge because visit counts rank the interior pages near the top: the matched sets share 20 of 28 pages on the 100K workloads and 12 of 14 on Tail-Mixed. Tail-Hit, whose matched set would hold 15 pages, was not tested.",
     "s7-finding-10x": "whereas the full dump loses delivery under memory pressure and regresses on Tail-Mixed at $10\\times$.",
 })
 CLAIMS = [(c, V7_REWORD.get(c, t)) for c, t in CLAIMS if c != "s6-matched"] + V7_NEW
@@ -705,7 +707,7 @@ def tie(v, w, s, arm):
 
 
 def best_recommended(v, w, db):
-    """Seed-1 warm-process latency of the faster of the recommended sets (Skel, Skel+10)."""
+    """Seed-1 in-process latency of the faster of the recommended sets (Skel, Skel+10)."""
     return min(v.s1(w, s, db=db) for s in ("2d", "2e_K10"))
 
 
@@ -751,7 +753,7 @@ FIXED["s6-mechanism"] = _s6m.replace(_tail_old, T(
 FIXED_NEW = [
     ("s6-tm-large", "Tail-Mixed stays at or below baseline because even its full working set is only 1.8~MB"
                     "«at_or_below(v,'C',('2f_top500','2f_slru'))»."),
-    ("s7-layout-best", T(r"the best warm-process end-to-end latency of the recommended sets under the default versus the clustered layout is §1 versus §2~\textmu s on Scattered-Zipf-100K, §3 versus §4~\textmu s on Uniform-100K, and §5 versus §6~\textmu s on Tail-Mixed.§7",
+    ("s7-layout-best", T(r"the best in-process end-to-end latency of the recommended sets under the default versus the clustered layout is §1 versus §2~\textmu s on Scattered-Zipf-100K, §3 versus §4~\textmu s on Uniform-100K, and §5 versus §6~\textmu s on Tail-Mixed.§7",
         ("§1", "us(best_recommended(v,'A','orig'))"), ("§2", "us(best_recommended(v,'A','ta'))"),
         ("§3", "us(best_recommended(v,'B','orig'))"), ("§4", "us(best_recommended(v,'B','ta'))"),
         ("§5", "us(best_recommended(v,'C','orig'))"), ("§6", "us(best_recommended(v,'C','ta'))"),
@@ -762,7 +764,7 @@ FIXED_NEW = [
 ]
 OLD_LITERAL.update({
     "s6-tm-large": "Tail-Mixed remains below baseline because even its full working set is only 1.8~MB.",
-    "s7-layout-best": "the best warm-process end-to-end latency under the default versus the clustered layout is 414 versus 507~\\textmu s on Scattered-Zipf-100K, 475 versus 670~\\textmu s on Uniform-100K, and 253 versus 302~\\textmu s on Tail-Mixed.",
+    "s7-layout-best": "the best in-process end-to-end latency under the default versus the clustered layout is 414 versus 507~\\textmu s on Scattered-Zipf-100K, 475 versus 670~\\textmu s on Uniform-100K, and 253 versus 302~\\textmu s on Tail-Mixed.",
     "s7-layout-floor": "The synchronous first-query floor is unchanged by layout, 183 versus 181~\\textmu s,",
 })
 CLAIMS = [(c, FIXED.get(c, t)) for c, t in CLAIMS] + FIXED_NEW
@@ -820,7 +822,7 @@ WF_NEW = [
     ("tab-wholefile", T(r"\strat{File} & Every page of the database file, window-chunked hints & none & 26{,}331 & 15~ms window-chunked \\"
                         "\n" r"\strat{Populate} & Every page of the database file, synchronous \texttt{mmap(MAP\_POPULATE)} & none & 26{,}331 & 102 to 103~ms \\",
                         *_WF_MS)),
-    ("s5-wholefile", T(r"\strat{File} and \strat{Populate} reach the first-query latency of \strat{Dump}, 88\% to 90\% below baseline across instances, because every page the query touches is resident. Loading all 26{,}331 pages costs 15~ms window-chunked and 102 to 103~ms under \texttt{MAP\_POPULATE}, so warm-process end-to-end latency rises 16 to $18\times$ and 111 to $124\times$, respectively, in all ten instances of every workload.",
+    ("s5-wholefile", T(r"\strat{File} and \strat{Populate} reach the first-query latency of \strat{Dump}, 88\% to 90\% below baseline across instances, because every page the query touches is resident. Loading all 26{,}331 pages costs 15~ms window-chunked and 102 to 103~ms under \texttt{MAP\_POPULATE}, so in-process end-to-end latency rises 16 to $18\times$ and 111 to $124\times$, respectively, in all ten instances of every workload.",
                        ("88", "str(wf_fq(v,0)) + wf_floor(v)"), ("90", "wf_fq(v,1)"), *_WF_MS, *_WF_X)),
     ("guid-wholefile", T(r"Loading the whole file is no substitute: it matches the dump's first-query latency but raises end-to-end latency 16 to $18\times$ window-chunked and 111 to $124\times$ with \texttt{MAP\_POPULATE}.",
                          *_WF_X)),
@@ -1204,7 +1206,7 @@ def _retarget(cid, t):
 
 
 TABLES_NEW = [
-    ("s5-boundary-ten", T(r"Adding the database-open cost shifts every set by 22 to 25 points of the baseline, so across instances \strat{Skel} on Scattered-Zipf-100K moves from 28\% below baseline in the warm-process model to 3\% below, within noise, in the external-warmer model. On Tail-Mixed, whose cold query is longer, \strat{Skel} remains 14\% below baseline, whereas \strat{Dump} moves from 6\% below to 17\% above. Thus, in the cost model the open cost does not change the order among strategies,§0 but it can make no prefetch the better choice. The open cost is an uncontrolled term: its median ranges from 125 to 234~\textmu s across instances and sets",
+    ("s5-boundary-ten", T(r"Adding the database-open cost shifts every set by 22 to 25 points of the baseline, so across instances \strat{Skel} on Scattered-Zipf-100K moves from 28\% below baseline in the in-process model to 3\% below, within noise, in the external-warmer model. On Tail-Mixed, whose cold query is longer, \strat{Skel} remains 14\% below baseline, whereas \strat{Dump} moves from 6\% below to 17\% above. Thus, in the cost model the open cost does not change the order among strategies,§0 but it can make no prefetch the better choice. The open cost is an uncontrolled term: its median ranges from 125 to 234~\textmu s across instances and sets",
         ("22", "shift(v,0)"), ("25", "shift(v,1)"), ("28", "red(v.u('A','2d'))"),
         ("3", "red(v.u('A','2d',metric='e2e_us')) + noise(v,'A','2d','e2e_us')"),
         ("14", "red(v.u('C','2d',metric='e2e_us'))"), ("6", "red(v.u('C','2f_slru'))"),
