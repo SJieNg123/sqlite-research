@@ -26,3 +26,6 @@ Goal: answer the 5 points in the T210 review (cos/briefings/2026-11-05-sqlite-pa
 - Report both baseline settings: harness (mmap + cache_size=0) and SQLite default.
 - Cold start is the main storyline. The platform is AWS Lambda (on-demand, no provisioned concurrency or SnapStart).
 - Lambda is the held-out platform for the #4 cost model. Do not run or read any Lambda latency measurement before predictions/ for Lambda is committed.
+- Numbers that the paper compares with each other come from one build and one batch, with the settings run in rotation. The paper uses only the latest batch.
+- Decision A's SQLite-default baseline belongs to the final batch. It runs in rotation with the #3 dispatch modes, the init-overlap lead-time sweep and the strategies, never on its own beforehand. The \todo in main.tex §4.2 stays until the final batch has run.
+- Decision B (review #2): the paper goes onto AWS Lambda.

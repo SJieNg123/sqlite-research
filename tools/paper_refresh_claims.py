@@ -519,6 +519,7 @@ UNCHANGED = [
     # lines read and found to hold no unified-batch number.
     # -- whole lines from other sources
     (r"^\\todo\{", ALL, "advisor's TODO note: records the state it was written in; removed when resolved"),
+    (r".", r"\\todo\{[^}]*\}", "inline TODO note: review item number, not a result"),
     (r"^\\textbf\{Occurrence on AWS Lambda", ALL, "Lambda batch coldprobe-b2"),
     (r"^\\caption\{Cold starts and page residency on AWS Lambda", ALL, "Lambda batch coldprobe-b2"),
     (r".", r"\\texttt\{(?:cache|mmap)\\_size=0\}", "SQLite configuration literal, not a result"),
