@@ -2,7 +2,7 @@
 
 # R2a：AWS Lambda 上，資料留在 deployment package（squashfs）時各 prefetch 策略的 end-to-end 成本
 
-> **草稿，未登記。** 依護欄第 1 條，本檔 commit 之後才能跑。commit 前還有三個前提：(1) `predictions/` 裡 #4 cost model 對 Lambda 的預測已 commit（CLAUDE.md：Lambda 是 #4 的 held-out 平台）；(2) fsdiag 的結果已回來並寫進〈fsdiag 決定的事〉；(3) 標了「待 PI 定」的項目都已決定。
+> **草稿，未登記。** 依護欄第 1 條，本檔 commit 之後才能跑。commit 前還有三個前提：(1) `predictions/` 裡 #4 cost model 對 Lambda 的預測已 commit（CLAUDE.md：Lambda 是 #4 的 held-out 平台）；(2) fsdiag 的結果已回來並寫進〈fsdiag 決定的事〉；(3) 標了「待 PI 定」的項目都已決定；(4) #3 的 dispatch mode 已移植進 R2 handler（見〈組別〉）。
 > 起草：2026-12-05。repo rev `89d7c16`；DB `pipeline/preparation/layout_rewriter/runs/test.db`（sha256 `2504a6b1…`，107,851,776 B）。
 
 ## 要回答的問題（只有這一個）
@@ -30,7 +30,7 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 - 記憶體：128 MB 與 256 MB，各一個函式。
 - pragma：`harness`（`cache_size=0`、`mmap_size`=檔案大小）與 `sqlite_default`（`mmap_size=0`，不設 `cache_size`，同 R1a 的 B 組）。依 PI 決定 A，兩者都報，而且在同一個 batch 裡輪流跑。
 - dispatch：`perpage_madvise`，逐頁 `MADV_WILLNEED`。迴圈用 C 寫（`deployment/lambda/r2/deliver.c`），與工作站的 `prefetch_runner.c` 相同。OpenWhisk 用的是 Python 迴圈，本機實測每頁約 0.8 µs，C 約 0.1 到 0.2 µs，`Dump` 的 4,416 頁會因此多出約 3 ms，所以這裡不沿用。
-- **與 #3 的關係（待 PI 定）**：CLAUDE.md 規定論文互相比較的數字出自同一個 build、同一個 batch，而且 SQLite 預設 baseline 要和 #3 的 dispatch mode、init-overlap lead-time sweep 與各策略輪流跑，不能事先單獨跑。目前的 handler 與 driver 只有 `perpage_madvise`，沒有 lead-time 參數。所以 R2 不能用這個 build 單獨跑：要等 #3 把它的 mode 加進同一個 handler 與排程，R2 的資料取自那個 final batch。#3 的分析由 #3 自己的 prereg 登記，不在本檔判定範圍。
+- **與 #3 的關係**：依 CLAUDE.md 的決定，「同一個 build、同一個 batch」以平台為單位。Lambda 的計時 batch 依 held-out 順序排在 #3 與 #4 之後，屆時 #3 的 dispatch mode 移植進 R2 handler，與各策略、兩種 baseline 設定在同一個 batch 輪流跑，其中包括在 init 期間由另一個 thread 送 hint 的 mode。R2 的資料取自那個 batch，目前的 build（只有 `perpage_madvise`）不會用來計時。#3 的分析由 #3 自己的 prereg 登記，不在本檔判定範圍。
 
 ## 指標
 
@@ -47,11 +47,18 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 
 ## 預測（先於資料寫下，不用任何 Lambda latency）
 
-依據兩件不需要計時的事實：
+依據三件不需要計時的事實：
 1. `prereg/design/squashfs_blocks.out`：block 為 1 MB 時，A、B 的 `Skel` 18 頁落在 11 個 block，`Skel+10` 與 `Dump-N` 落在 12 到 17 個，`Dump` 約 4,400 頁落在 18 個；C 的 `Skel` 落在 2 個，其餘都是 3 個。
 2. Linux v5.10 upstream 原始碼：squashfs 只有 `.readpage`，沒有 readahead（`fs/squashfs/file.c:498`），所以 `MADV_WILLNEED` 走 `read_pages` 逐頁呼叫 `readpage`（`mm/readahead.c:144`），`squashfs_readpage_block` 會把整個 block 填進 page cache，並用 `submit_bio_wait` 同步等 I/O 後在呼叫者 context 解壓（`fs/squashfs/block.c:119`）。Lambda 的 kernel 是 Amazon 的 5.10 分支，這一點要用 fsdiag 的 `uname` 與 Amazon 原始碼確認。
+3. `prereg/design/r2_block_model.out`：走 items 表的 B-tree 求出每個 first query 的路徑（三層：root、第二層 interior、leaf），再扣掉 init 開 handle 時已讀進來的 page 1 所在 block，算出 request path 上要解壓的冷 block 數。
 
-推論：baseline 的 first query 走 root（已熱）、第二層 interior、leaf，最多解壓 2 個 block。`Skel` 在 delivery 裡同步解壓約 10 個 block（扣掉已熱的 block 0），之後 first query 最多再解壓 1 個。所以 **我預測在 A 與 B 上，四個策略在 128 MB 與 256 MB 都會讓 e2e_warm 高於 baseline（R 的 CI 下界 > +0.10）**。C 的頁集中在 2 到 3 個 block，我不做方向預測。
+推論（1 MB block，模型的 min 到 max）：A、B 的 baseline 在 request path 上解壓 1 到 2 個冷 block。`Skel` 在 delivery 裡解壓 10 個，first query 再解壓 0 到 1 個，合計 10 到 11 個；`Skel+10` 與 `Dump-N` 合計 12 到 16 個；`Dump` 17 個。block 為 128 KB 時差距同樣懸殊（baseline 1 到 2 個，`Skel` 12 到 13 個）。所以 **我預測在 A 與 B 上，四個策略在 128 MB 與 256 MB 都會讓 e2e_warm 高於 baseline（R 的 CI 下界 > +0.10）**。C 的 baseline 與每個策略在模型裡都是 2 個左右的冷 block，我不做方向預測。
+
+**機制假設 H-sync（依 upstream 原始碼，不是量測）**：在 squashfs 上，`MADV_WILLNEED` 在呼叫者的 context 裡同步解壓 plan 的每個冷 block，所以解壓成本落在 `deliver_us` 裡。檢驗方式是 hint 呼叫本身的計時，在 Lambda batch 裡、只用 package storage 的點。設 c_q 為 baseline 點的 `first_query_us / query_read_bytes`，c_d 為策略點的 `deliver_us / deliver_read_bytes`（只取 `deliver_read_bytes` > 0 的點），各取同一記憶體大小內的中位數。
+- c_d / c_q ≥ 0.5：同步，H-sync 成立。
+- c_d / c_q ≤ 0.1：解壓不在呼叫裡，H-sync 不成立。
+- 其他：未定。
+若 fsdiag 顯示 `read_bytes` 不可用，改用 `r2_block_model.out` 的 block 數取代兩個分母。H-sync 不成立時，主要預測的理由要重新檢討，但判定照登記的規則做，不因此改規則。
 
 這個預測若成立，代表論文的主結論不能直接搬到 squashfs 上的 Lambda。
 
