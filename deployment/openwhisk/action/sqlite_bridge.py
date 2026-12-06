@@ -89,7 +89,8 @@ class WarmDb:
         rc = _lib.sqlite3_open_v2(db_path.encode(), ctypes.byref(self._db), flags, None)
         if rc != SQLITE_OK:
             raise SqliteError("sqlite3_open_v2 rc=%d" % rc)
-        self._exec("PRAGMA cache_size=%d;" % int(cache_size))
+        if cache_size is not None:  # None keeps the library's compiled-in default
+            self._exec("PRAGMA cache_size=%d;" % int(cache_size))
         self._exec("PRAGMA mmap_size=%d;" % int(mmap_size))
         # prepare_v2 compiles the SELECT (parse + codegen); it does NOT step, so
         # no B-tree data page is faulted here -- the first fault is the measured

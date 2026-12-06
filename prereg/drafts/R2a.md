@@ -1,0 +1,100 @@
+> **DRAFT. 不算登記。** 這份草稿放在 `prereg/drafts/`，可以修改。登記時另存為 `prereg/R2a.md` 並 commit，之後不再修改。`build.sh r2` 只認 `prereg/R2*.md`。
+
+# R2a：AWS Lambda 上，資料留在 deployment package（squashfs）時各 prefetch 策略的 end-to-end 成本
+
+> **草稿，未登記。** 依護欄第 1 條，本檔 commit 之後才能跑。commit 前還有三個前提：(1) `predictions/` 裡 #4 cost model 對 Lambda 的預測已 commit（CLAUDE.md：Lambda 是 #4 的 held-out 平台）；(2) fsdiag 的結果已回來並寫進〈fsdiag 決定的事〉；(3) 標了「待 PI 定」的項目都已決定。
+> 起草：2026-12-05。repo rev `89d7c16`；DB `pipeline/preparation/layout_rewriter/runs/test.db`（sha256 `2504a6b1…`，107,851,776 B）。
+
+## 要回答的問題（只有這一個）
+
+AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deployment package（Lambda 用唯讀 squashfs 提供），環境是全新的。這個環境的第一個 request 裡，Table 2 的各策略（`Skel`、`Skel+10`、`Dump-N`、`Dump`）相對於 no-prefetch baseline，讓 end-to-end latency（delivery 加 first query）改變多少？
+
+/tmp 的版本是另一個問題，另外登記在 R2b。
+
+## 為什麼要問（審稿意見）
+
+論文的動機是 Lambda 上的 miss 很貴，但所有 end-to-end 結果都在 NVMe 工作站上量。審稿人質疑結論能不能搬到 Lambda。squashfs 讓這個問題更尖銳：一次 cold read 會解壓整個 block，所以 page 層級的選擇可能失去意義。
+
+## state 的定義
+
+一個量測點就是一個 execution environment。driver 把點的參數寫進函式的 `R2_POINT` 環境變數，Lambda 因此開新環境，driver 再以該點的 `point_id` invoke 一次。handler 只量該環境的第一個 invocation（`fresh_environment`）。
+
+這個 state 和工作站的 cold state **不完全相同**，差別要在論文寫明：
+- init 開 handle 並 `sqlite3_prepare_v2`，會讀 page 1 與 schema 頁。在 squashfs 上這會把它們所在的整個 block 解壓進 page cache。若 block 是 1 MB，block 0 涵蓋 page 0 到 255，包含 root（page 2）與另外兩個 index root。所以 root 在第一個 request 之前已經熱了，工作站上則是冷的。
+- 這是任何在 init 開 handle 的函式都會遇到的真實 state，也是 Lambda 文件建議的寫法。handler 記錄 init 期間的 `read_bytes`，作為 init 碰到多少資料的直接證據。
+
+## 組別
+
+- 策略：`baseline`、`Skel`（`2d`）、`Skel+10`（`2e_K10`）、`Dump-N`（A、B 為 `2f_top28`，C 為 `2f_top14`）、`Dump`（`2f_slru`），頁集合用 unified_v7 凍結的 hotset，由 `deployment/lambda/r2/make_bundle.py` 打包並記下每個來源檔的 sha256。
+- workload：A（Scattered-Zipf-100K）、B（Uniform-100K）、C（Tail-Mixed），seed 1 到 10。first query 是各 trace 的第一個 op，oracle digest 在 bundle 裡。
+- 記憶體：128 MB 與 256 MB，各一個函式。
+- pragma：`harness`（`cache_size=0`、`mmap_size`=檔案大小）與 `sqlite_default`（`mmap_size=0`，不設 `cache_size`，同 R1a 的 B 組）。依 PI 決定 A，兩者都報，而且在同一個 batch 裡輪流跑。
+- dispatch：`perpage_madvise`，逐頁 `MADV_WILLNEED`。迴圈用 C 寫（`deployment/lambda/r2/deliver.c`），與工作站的 `prefetch_runner.c` 相同。OpenWhisk 用的是 Python 迴圈，本機實測每頁約 0.8 µs，C 約 0.1 到 0.2 µs，`Dump` 的 4,416 頁會因此多出約 3 ms，所以這裡不沿用。
+- **與 #3 的關係（待 PI 定）**：CLAUDE.md 規定論文互相比較的數字出自同一個 build、同一個 batch，而且 SQLite 預設 baseline 要和 #3 的 dispatch mode、init-overlap lead-time sweep 與各策略輪流跑，不能事先單獨跑。目前的 handler 與 driver 只有 `perpage_madvise`，沒有 lead-time 參數。所以 R2 不能用這個 build 單獨跑：要等 #3 把它的 mode 加進同一個 handler 與排程，R2 的資料取自那個 final batch。#3 的分析由 #3 自己的 prereg 登記，不在本檔判定範圍。
+
+## 指標
+
+**主要指標**：每一對的相對變化 R = (e2e_warm(策略) − e2e_warm(baseline)) / e2e_warm(baseline)，其中 e2e_warm = `deliver_us` + `first_query_us`（`sqlite3_step` 本身）。計時邊界與 `deployment/openwhisk/PROTOCOL.md` 相同，init 不在其中。
+
+聚合照 PROTOCOL.md §6b 與 CLAUDE.md：先算每一對的 R，同一 seed 內平均 rep，再對 10 個 seed 等權平均。
+
+**與 PROTOCOL.md §7 的偏差（事先宣告）**：§7 要求策略與 baseline 在同一個 warm-process session 裡配對，跨 session 的比較只當 sensitivity analysis。R2 的每個點都是一個新環境，所以每一對都跨 session，這是 state 定義的一部分，不是事故。兩臂在同一個函式上、排程上相鄰，順序 AB/BA 平衡。環境之間的差異（例如落在不同主機）進入每一對的變異，由 seed 層級的 bootstrap 吸收。95% CI 用 percentile bootstrap，以 seed 為單位（n=10）重抽 10,000 次。
+
+**次要指標（只描述，不判定）**：
+- invocation 層級：每一對的 client round trip（`client_rtt_us`）差與 REPORT `Duration` 差，以及主要指標的效果占 baseline 中位 round trip 的比例。這回答「API Gateway 的 overhead 以 ms 計，200 µs 有沒有意義」。
+- REPORT 的 `Init Duration` 分布，給 #3 的提前量 L 當參考。
+- 機制檢查：`deliver_read_bytes` 與 `query_read_bytes`。它們是 device I/O 的位元組數，不是時間。配合 fsdiag 量到的 block 大小，可以換算 delivery 與 query 各解壓了幾個 block，對照下面的預測。
+
+## 預測（先於資料寫下，不用任何 Lambda latency）
+
+依據兩件不需要計時的事實：
+1. `prereg/design/squashfs_blocks.out`：block 為 1 MB 時，A、B 的 `Skel` 18 頁落在 11 個 block，`Skel+10` 與 `Dump-N` 落在 12 到 17 個，`Dump` 約 4,400 頁落在 18 個；C 的 `Skel` 落在 2 個，其餘都是 3 個。
+2. Linux v5.10 upstream 原始碼：squashfs 只有 `.readpage`，沒有 readahead（`fs/squashfs/file.c:498`），所以 `MADV_WILLNEED` 走 `read_pages` 逐頁呼叫 `readpage`（`mm/readahead.c:144`），`squashfs_readpage_block` 會把整個 block 填進 page cache，並用 `submit_bio_wait` 同步等 I/O 後在呼叫者 context 解壓（`fs/squashfs/block.c:119`）。Lambda 的 kernel 是 Amazon 的 5.10 分支，這一點要用 fsdiag 的 `uname` 與 Amazon 原始碼確認。
+
+推論：baseline 的 first query 走 root（已熱）、第二層 interior、leaf，最多解壓 2 個 block。`Skel` 在 delivery 裡同步解壓約 10 個 block（扣掉已熱的 block 0），之後 first query 最多再解壓 1 個。所以 **我預測在 A 與 B 上，四個策略在 128 MB 與 256 MB 都會讓 e2e_warm 高於 baseline（R 的 CI 下界 > +0.10）**。C 的頁集中在 2 到 3 個 block，我不做方向預測。
+
+這個預測若成立，代表論文的主結論不能直接搬到 squashfs 上的 Lambda。
+
+## fsdiag 決定的事（fsdiag 結果回來後填入，然後才 commit）
+
+- squashfs 的 block 大小（`statvfs` 的 `f_bsize`，並以 span 探測交叉驗證）。若不是 1 MB，上面的 block 數改用 `squashfs_blocks.out` 的對應欄重算預測，這一步在 commit 前完成。
+- `read_bytes` 是否可用（`controls.usable`）。不可用時，機制檢查整項刪除，主要指標不受影響。
+- kernel 版本與 WILLNEED 是否填滿整個 block（willneed 探測）。
+
+## 樣本、執行與有效性
+
+- 排程：`driver.py schedule --seed <登記值> --reps <R>`。每個 (函式, workload, 策略, pragma, rep) 裡，10 個 seed 剛好一半先跑 baseline，一半先跑策略。pair 以 seeded shuffle 排序，兩臂相鄰。整份排程在第一個 invocation 之前存檔。
+- **待 PI 定**：rep 數 R（1 或 3）。R=1 時 R2a 與 R2b 合計 1,920 個 invocation。我建議 R=3，因為每個點都在不同的環境，甚至不同的主機上。
+- 有效性（不過就作廢該點與它的整對，並回報作廢率）：driver 每一列的 `valid`。它要求 handler 的 `measured_valid`（`point_id` 與 bundle sha256 相符、`fresh_environment`、oracle 通過、delivery 數等於計畫頁數），REPORT 有 `Init Duration`（cold start 的平台端證據），而且 invoke 沒有重試（driver 的 client 設為不重試，`retry_attempts` 必須是 0）。
+- 身分：`make_bundle.py` 拒絕 sha256 不是 `2504a6b1…` 的 DB，也拒絕和 HEAD 不同的輸入檔。driver 開跑前比對每個函式部署的 `CodeSha256` 與 `r2.zip`，並把它寫進每一列。
+- 序列化：所有量測都在 AWS 上。本機只跑 driver，driver 一次只跑一個點，所以 `scripts/bench_lock.sh` 不適用。driver 執行期間本機不跑其他 benchmark。
+- 有效樣本數是 10（seed），不是 pair 數。
+
+## 判定規則
+
+每個 (workload, 策略, 記憶體, pragma) 分開判定，margin 用論文 portability 圖已經使用的 neutral band，|R| < 0.10。
+
+| 結果 | 條件 |
+|---|---|
+| **降低** | CI 上界 < −0.10 |
+| **增加** | CI 下界 > +0.10 |
+| **等價** | CI 完全落在 (−0.10, +0.10) |
+| **未定** | 其他情況。照實回報，不追加 run，由 PI 決定 |
+
+## 兩種結果各自對論文的影響
+
+- **A、B 上多數策略「增加」（符合預測）**：論文在 Lambda 上的建議要改寫。selection 的單位在 squashfs 上是 block，不是 page。資料留在 package 時，request path 上的 prefetch 有害，guidance 要指向 R2b（/tmp）或 init 期間的 prefetch（#3）。依護欄第 5 條，改寫範圍由 PI 決定。
+- **A、B 上 `Skel` 或 `Skel+10`「降低」**：與預測相反，代表 block 0 以外的解壓成本被 first query 的 dependent miss 蓋過，或 Lambda 的 kernel 與 upstream 不同。先用機制檢查找原因，再寫進論文。
+- **等價或未定**：照實寫出 CI，由 PI 決定。
+
+## 完成條件（依護欄第 2 條：不寫結果方向）
+
+- 登記的所有點都跑完，或作廢並記錄原因。
+- 原始資料存在 `results/<date>-<git-sha>-<config-hash>/`。
+- 依上表判定每一格，連同作廢率與機制檢查一起回報。
+
+## 範圍外
+
+- 一個環境裡的第二個以後的 request（warm environment 的部分冷資料）。
+- Provisioned concurrency 與 SnapStart（PI 決定：on-demand）。
+- arm64。
