@@ -13,6 +13,8 @@ MUT = {
  "DONTNEED skipped": ('            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)\n    finally', '            pass\n    finally'),
  "init runs the first query": ('            self.pragma_readback = {', '            self.db.query(self.first_query["key"])\n            self.pragma_readback = {'),
  "cold gate dropped": ('and (rec["tmp_cold_verified"] or not cold_dropped))', ')'),
+ "delivery validity ignored": ('and rec.get("oracle_passed") and rec.get("delivery_valid")', 'and rec.get("oracle_passed")'),
+ "bind timed with the step": ('        hit, payload, q_us = ENV.db.query(fq["key"])\n', '        t_q = time.monotonic_ns()\n        hit, payload, q_us = ENV.db.query(fq["key"])\n        q_us = (time.monotonic_ns() - t_q) / 1000.0\n'),
 }
 orig = open(H).read()
 bad = 0

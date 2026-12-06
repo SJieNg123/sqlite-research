@@ -48,6 +48,7 @@ dirty=$(git -C "$ROOT" status --porcelain -- deployment/lambda/r2 "$OW" | head -
   echo "kind        $KIND"
   echo "built_utc   $(date -u +%FT%TZ)"
   echo "git_head    $(git -C "$ROOT" rev-parse HEAD)${dirty:+ (uncommitted changes in deployment/lambda/r2 or the OpenWhisk action)}"
+  grep -E '^[A-Z_]+=' "$HERE/lambda.conf" | sed 's/^/lambda      /'
   ( cd "$STAGE" && sha256sum -- * )
 } > "$HERE/build/MANIFEST.$KIND.txt"
 mv "$HERE/build/MANIFEST.$KIND.txt" "$STAGE/MANIFEST.txt"
@@ -55,9 +56,10 @@ chmod 644 "$STAGE"/*
 ( cd "$STAGE" && zip -q -X "$OUT" -- * )
 [ "$KIND" = fsdiag ] || [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["db"]["sha256"])' "$STAGE/bundle.json")" = \
   "$(sha256sum "$STAGE/test.db" | cut -d' ' -f1)" ] || refuse "bundle db sha256 differs from the packaged test.db"
-cp "$HERE/deploy.sh" "$HERE/build/"
+cp "$HERE/deploy.sh" "$HERE/lambda.conf" "$HERE/build/"
 [ "$KIND" = fsdiag ] || cp "$HERE/driver.py" "$HERE/build/"
 
 echo "wrote $OUT ($(( $(stat -c %s "$OUT") / 1048576 )) MB)"
+echo "EXPECT_CODE_SHA256=$(openssl dgst -sha256 -binary "$OUT" | base64)"
 sed 's/^/  /' "$STAGE/MANIFEST.txt"
 [ -z "$dirty" ] || echo "  NOTE: built from uncommitted files. Commit first if the output will be cited."

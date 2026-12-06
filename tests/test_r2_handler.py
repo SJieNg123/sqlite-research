@@ -7,7 +7,8 @@ freshness, oracle and plan failures are refused. On a disk-backed /tmp copy
 dropped with DONTNEED, the baseline query and the Skel delivery both reach the
 device, which a skipped DONTNEED, a faked delivery, or a query run during init
 would each hide. On tmpfs, where DONTNEED cannot drop pages, the point is not
-valid.
+valid. A delivery the kernel only partly accepts is not valid, and a slow
+bind does not reach first_query_us, which times sqlite3_step alone.
 
 Each point runs in its own interpreter, as each runs in its own environment on
 Lambda. Timing values are not asserted on.
@@ -53,39 +54,52 @@ def fs_type(path):
 
 class R2Handler(unittest.TestCase):
     @classmethod
+    def make_task(cls, name, deliver_c=None, bridge_suffix=""):
+        """A Lambda task root: the handler, the OpenWhisk modules, the C delivery loop."""
+        task = Path(cls.tmp, name)
+        task.mkdir()
+        shutil.copy(R2 / "handler.py", task)
+        for f in ("oracle.py", "residency.py"):
+            shutil.copy(OW / f, task)
+        (task / "sqlite_bridge.py").write_text((OW / "sqlite_bridge.py").read_text() + bridge_suffix)
+        src = task / "deliver.c"
+        src.write_text(deliver_c if deliver_c is not None else (R2 / "deliver.c").read_text())
+        subprocess.run(["gcc", "-O2", "-shared", "-fPIC", "-o", str(task / "libr2deliver.so"), str(src)],
+                       check=True)
+        os.symlink(DB, task / "test.db")
+        (task / "MANIFEST.txt").write_text("local test\n")
+        (task / "bundle.json").write_bytes(cls.raw_bundle)
+        return task
+
+    @classmethod
     def setUpClass(cls):
         cls.tmp = tempfile.mkdtemp(prefix="r2test")
-        cls.task = Path(cls.tmp, "task")
-        cls.task.mkdir()
-        shutil.copy(R2 / "handler.py", cls.task)
-        for f in ("sqlite_bridge.py", "oracle.py", "residency.py"):
-            shutil.copy(OW / f, cls.task)
-        subprocess.run(["gcc", "-O2", "-shared", "-fPIC", "-o", str(cls.task / "libr2deliver.so"),
-                        str(R2 / "deliver.c")], check=True)
-        os.symlink(DB, cls.task / "test.db")
-        (cls.task / "MANIFEST.txt").write_text("local test\n")
-        subprocess.run([sys.executable, "-I", str(R2 / "make_bundle.py"), str(cls.task / "bundle.json")],
+        out = Path(cls.tmp, "bundle.json")
+        subprocess.run([sys.executable, "-I", str(R2 / "make_bundle.py"), str(out)],
                        check=True, capture_output=True)
-        cls.raw_bundle = (cls.task / "bundle.json").read_bytes()
+        cls.raw_bundle = out.read_bytes()
         cls.bundle = json.loads(cls.raw_bundle)
+        cls.task = cls.make_task("task")
 
     @classmethod
     def tearDownClass(cls):
         shutil.rmtree(cls.tmp)
         shutil.rmtree(DISK_TMP, ignore_errors=True)
 
-    def run_point(self, point, request=None, invocations=1, raw_point=None, bundle=None, tmp_dir=None):
+    def run_point(self, point, request=None, invocations=1, raw_point=None, bundle=None, tmp_dir=None,
+                  task=None):
+        task = task or self.task
         raw = self.raw_bundle if bundle is None else json.dumps(bundle).encode()
-        (self.task / "bundle.json").write_bytes(raw)
+        (task / "bundle.json").write_bytes(raw)
         sha = hashlib.sha256(raw).hexdigest()
-        env = dict(os.environ, LAMBDA_TASK_ROOT=str(self.task), R2_TMP_DIR=str(tmp_dir or self.tmp),
+        env = dict(os.environ, LAMBDA_TASK_ROOT=str(task), R2_TMP_DIR=str(tmp_dir or self.tmp),
                    R2_POINT=raw_point if raw_point is not None else json.dumps(point))
         req = request if request is not None else {"point_id": point["point_id"], "bundle_sha256": sha}
         try:
             r = subprocess.run([sys.executable, "-I", "-c", RUN, json.dumps(req), str(invocations)],
-                               cwd=self.task, env=env, capture_output=True, text=True, check=True)
+                               cwd=task, env=env, capture_output=True, text=True, check=True)
         finally:
-            (self.task / "bundle.json").write_bytes(self.raw_bundle)
+            (task / "bundle.json").write_bytes(self.raw_bundle)
         line = next(l for l in r.stdout.splitlines() if l.startswith("RESULT "))
         return json.loads(line[len("RESULT "):])
 
@@ -122,6 +136,23 @@ class R2Handler(unittest.TestCase):
         rec, = self.run_point(self.point(), bundle=b)
         self.assertFalse(rec["oracle_passed"])
         self.assertFalse(rec["measured_valid"])
+
+    def test_partly_accepted_delivery_is_not_valid(self):
+        short = (R2 / "deliver.c").read_text().replace("return ok;", "return ok > 0 ? ok - 1 : ok;")
+        task = self.make_task("short_delivery", deliver_c=short)
+        rec, = self.run_point(self.point(), task=task)
+        self.assertEqual(rec["delivered_page_count"], rec["selected_page_count"] - 1)
+        self.assertFalse(rec["delivery_valid"])
+        self.assertFalse(rec["measured_valid"])
+
+    def test_first_query_us_times_the_step_alone(self):
+        slow_bind = ("\n_real_bind = _lib.sqlite3_bind_int64\n"
+                     "def _slow_bind(*a):\n    time.sleep(0.2)\n    return _real_bind(*a)\n"
+                     "_lib.sqlite3_bind_int64 = _slow_bind\n")
+        task = self.make_task("slow_bind", bridge_suffix=slow_bind)
+        rec, = self.run_point(self.point(label="baseline"), task=task)
+        self.assertTrue(rec["measured_valid"], rec)
+        self.assertLess(rec["first_query_us"], 100_000)
 
     def test_plan_outside_the_database_is_refused_at_init(self):
         b = json.loads(self.raw_bundle)

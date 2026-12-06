@@ -35,7 +35,8 @@ SEEDS = range(1, 11)
 LABELS = ("Skel", "Skel+10", "Dump-N", "Dump")
 PRAGMAS = ("harness", "sqlite_default")
 MEMS = (128, 256)
-FUNCTION_TIMEOUT_S = 60  # deploy.sh functions
+FUNCTION_TIMEOUT_S = int(next(l.split("=", 1)[1] for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lambda.conf"))
+                              if l.startswith("TIMEOUT_S=")))
 REPORT = re.compile(r"REPORT RequestId: \S+\s+(.*)")
 
 
