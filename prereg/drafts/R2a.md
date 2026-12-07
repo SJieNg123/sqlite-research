@@ -64,6 +64,8 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 
 「增加」對應判定表的「增加」（CI 下界 > +0.10），「margin 內」對應「等價」（CI 完全落在 ±0.10 內）。C 的 `Skel` 落在 margin 內，是因為它在 delivery 裡解壓的 block，正是 baseline 的查詢本來也要解壓的那兩個。標為 `reference` 的 1 MB 列只作對照，不登記。
 
+**R_pred 沒有算進 hint 系統呼叫本身的成本。** 模型只數冷 block，不算每頁一次 `MADV_WILLNEED` 的呼叫與 page cache 查找。`Dump` 有約 4,400 頁，這部分成本隨頁數增加，所以 `Dump` 實際增加的幅度可能比 R_pred 大，但方向不變。這也是只登記方向、不登記 R_pred 數值的另一個理由。
+
 **機制假設 H-sync（依 upstream 原始碼，不是量測）**：在 squashfs 上，`MADV_WILLNEED` 在呼叫者的 context 裡同步解壓 plan 的每個冷 block，所以解壓成本落在 `deliver_us` 裡。檢驗方式是 hint 呼叫本身的計時，在 Lambda batch 裡、只用 package storage 的點。設 c_q 為 baseline 點的 `first_query_us / query_read_bytes`，c_d 為策略點的 `deliver_us / deliver_read_bytes`（只取 `deliver_read_bytes` > 0 的點），各取同一記憶體大小內的中位數。
 - c_d / c_q ≥ 0.5：同步，H-sync 成立。
 - c_d / c_q ≤ 0.1：解壓不在呼叫裡，H-sync 不成立。
@@ -82,6 +84,10 @@ fsdiag 在 2026-12-07 以 commit `ccf5b16` 的 package 執行，兩個函式部�
 - **WILLNEED 填到提示頁以外，不跨 block。** 只對區段第 0 頁下 hint，+4 KB 那頁隨即在記憶體裡，+132 KB 與 +1020 KB 是 miss。willneed 探測沒有測 +124 KB，所以「填滿整個 block」是由 span 探測（同一條 readpage 路徑）推得，不是 willneed 探測直接量到。
 - **DONTNEED 在 squashfs 上有效。** 讀完一個 1 MB 區段再 DONTNEED，探測是 miss，control 組是 hit。
 - **mincore 仍是 EPERM。** C delivery library 在 Lambda 上載入，4 頁 hint 全被接受。
+
+## 與 #4 的分工
+
+R2a 只判定方向：每一格是增加、降低，還是落在 margin 內，依據是上面引用的 block model 與下面的判定表。#4 的 cost model 另外預測 ΔT 的大小，以及各策略落在哪個 region。#4 的 Lambda 預測 commit 進 `predictions/` 之後，R2a 在結果回報中引用它，與實測並列，但 R2a 的判定規則與上面登記的方向不因此改變。
 
 ## 樣本、執行與有效性
 
