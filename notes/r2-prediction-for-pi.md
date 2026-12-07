@@ -4,7 +4,7 @@
 
 ## 結論
 
-在 A（Scattered-Zipf-100K）與 B（Uniform-100K）上，我預測 `Skel`、`Skel+10`、`Dump-N`、`Dump` 在 Lambda 128 MB 與 256 MB 都會讓 e2e_warm 高於 no-prefetch baseline。原因是 squashfs 以 128 KB 的 block 為單位解壓，baseline 的第一個查詢只需要解壓 1 到 2 個冷 block，每個策略在 request path 上卻要解壓 12 到 139 個。C（Tail-Mixed）只預測 `Dump` 會增加，其餘三個和 baseline 相差不到 2 個 block，不做方向預測。
+在 A（Scattered-Zipf-100K）與 B（Uniform-100K）上，我預測 `Skel`、`Skel+10`、`Dump-N`、`Dump` 在 Lambda 128 MB 與 256 MB 都會讓 e2e_warm 高於 no-prefetch baseline。原因是 squashfs 以 128 KB 的 block 為單位解壓，baseline 的第一個查詢只需要解壓 1 到 2 個冷 block，每個策略在 request path 上卻要解壓 12 到 139 個。C（Tail-Mixed）上，`Skel+10`、`Dump-N`、`Dump` 預測會增加，`Skel` 預測落在 ±10% 的 margin 內，因為它預先解壓的正好是 baseline 查詢本來也要解壓的那兩個 block。這些分類全部直接出自 `prereg/design/r2_block_model.py` 的輸出（`r2_block_model.out` 標為 `registered` 的列），規則寫在腳本裡。
 
 ## 推理
 

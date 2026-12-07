@@ -17,6 +17,14 @@ Per point: delivery = plan blocks not yet cached; query = first-query path block
 neither cached nor delivered; baseline delivers nothing. Readahead that crosses a
 block boundary is not modelled.
 
+Prediction (second table): every cold block on the request path is taken to cost
+the same and everything else on it to cost nothing, so per seed
+R_pred = total(strategy) / total(baseline) - 1. A cell is "increase" when all 10
+seeds have R_pred > +MARGIN, "decrease" when all have R_pred < -MARGIN, "within
+margin" when all have |R_pred| < MARGIN, and "undetermined" otherwise. MARGIN is
+the 0.10 neutral band R2a registers. Only the class is a prediction; R_pred
+itself is a block ratio, not a latency.
+
 Usage: python3 -I prereg/design/r2_block_model.py [bundle.json]
   (default: builds the bundle with deployment/lambda/r2/make_bundle.py)
 """
@@ -32,6 +40,8 @@ DB = ROOT / "pipeline/preparation/layout_rewriter/runs/test.db"
 PAGE = 4096
 ITEMS_ROOT = 2
 BLOCK_SHIFTS = {"1MB": 20, "128KB": 17}
+MEASURED = "128KB"  # results/20261207-ccf5b168b104-*/fsdiag_m*.json: statvfs and span probe
+MARGIN = 0.10
 
 
 def varint(b, i):
@@ -80,6 +90,7 @@ def main():
                            check=True, capture_output=True)
             bundle = json.load(open(t.name))
     print("block\tworkload\tlabel\tdelivery_blocks(min/med/max)\tquery_blocks(min/med/max)\ttotal(min/med/max)\tpath_depth")
+    totals = {}
     with open(DB, "rb") as f:
         for name, shift in BLOCK_SHIFTS.items():
             for w in ("A", "B", "C"):
@@ -95,6 +106,17 @@ def main():
                         d.append(len(deliver)), q.append(len(query)), t.append(len(deliver) + len(query))
                     fmt = lambda v: f"{min(v)}/{statistics.median(v)}/{max(v)}"
                     print(f"{name}\t{w}\t{label}\t{fmt(d)}\t{fmt(q)}\t{fmt(t)}\t{sorted(depth)}")
+                    totals[name, w, label] = t
+    print()
+    print("prediction\tblock\tworkload\tlabel\tR_pred(min/med/max)\tclass")
+    for name in BLOCK_SHIFTS:
+        for w in ("A", "B", "C"):
+            for label in bundle["labels"][1:]:
+                r = [s / b - 1 for s, b in zip(totals[name, w, label], totals[name, w, "baseline"])]
+                cls = ("increase" if min(r) > MARGIN else "decrease" if max(r) < -MARGIN
+                       else "within margin" if max(abs(x) for x in r) < MARGIN else "undetermined")
+                tag = "registered" if name == MEASURED else "reference"
+                print(f"{tag}\t{name}\t{w}\t{label}\t{min(r):.2f}/{statistics.median(r):.2f}/{max(r):.2f}\t{cls}")
 
 
 if __name__ == "__main__":

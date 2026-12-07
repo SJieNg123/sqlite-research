@@ -17,7 +17,7 @@ init 複製完之後，複本的頁還在 page cache 裡。這個 state 不是 c
   每個點另外逐點確認：DONTNEED 之後、開 handle 之前，handler 探測一個沒有任何 plan 或查詢會讀的 index leaf 頁（bundle 的 `cold_sentinel_offset`）。探測沒有碰到 device（`tmp_cold_verified` 為假）的點不算 `measured_valid`。
 - **R2b-copy-warm**：fsdiag 證明清不掉，或 `read_bytes` 不可用。這時排程用 `driver.py schedule --tmp-cold none`，函式用 `tmp_cold=none`，量的是「複製完、page cache 留下多少就是多少」的 state，論文必須用這個名字描述它。fsdiag 的 `tmp.after_copy_probe_read_bytes` 告訴我們複製後還剩多少是冷的。若 256 MB 時 16 個探測全為 0，256 MB 那一格沒有 cold data 可量，只報描述，不判定。
 
-**fsdiag 的結果（`results/lambda/r2/`）：R2b-cold 成立，兩種記憶體大小都用 `--tmp-cold dontneed`。** /tmp 是 `/dev/vdd` 上的 ext4（`data=writeback`），`tmp_file.controls.usable` 為真；fsync 加整檔 DONTNEED 之後 16 個探測全部是 miss；`tmp_file.dontneed` 的 DONTNEED 組全部 miss、control 組全部 hit。複製完、DONTNEED 之前，128 MB 時 16 個探測有 10 個已經是冷的，256 MB 時 16 個全熱，所以 copy-warm 在兩種大小是不同的 state，這也是不量它的理由。ext4 上 WILLNEED 只填被提示的那一頁。
+**fsdiag 的結果（`results/20261207-ccf5b168b104-56693e0f7336/`）：R2b-cold 成立，兩種記憶體大小都用 `--tmp-cold dontneed`。** /tmp 是 `/dev/vdd` 上的 ext4（`data=writeback`），`tmp_file.controls.usable` 為真；fsync 加整檔 DONTNEED 之後 16 個探測全部是 miss；`tmp_file.dontneed` 的 DONTNEED 組全部 miss、control 組全部 hit。複製完、DONTNEED 之前，128 MB 時 16 個探測有 10 個已經是冷的，256 MB 時 16 個全熱，所以 copy-warm 在兩種大小是不同的 state，這也是不量它的理由。ext4 上 WILLNEED 只填被提示的那一頁。
 
 DONTNEED 是 R2b-cold 的主要清冷方式，因為 /tmp 沒有「開新環境」以外的辦法讓複本變冷，而新環境一定會重新複製。
 

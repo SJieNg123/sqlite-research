@@ -52,7 +52,17 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 2. Linux v5.10 upstream 原始碼：squashfs 只有 `.readpage`，沒有 readahead（`fs/squashfs/file.c:498`），所以 `MADV_WILLNEED` 走 `read_pages` 逐頁呼叫 `readpage`（`mm/readahead.c:144`），`squashfs_readpage_block` 會把整個 block 填進 page cache，並用 `submit_bio_wait` 同步等 I/O 後在呼叫者 context 解壓（`fs/squashfs/block.c:119`）。Lambda 的 kernel 是 Amazon 的 5.10 分支，這一點要用 fsdiag 的 `uname` 與 Amazon 原始碼確認。
 3. `prereg/design/r2_block_model.out`：走 items 表的 B-tree 求出每個 first query 的路徑（三層：root、第二層 interior、leaf），再扣掉 init 開 handle 時已讀進來的 page 1 所在 block，算出 request path 上要解壓的冷 block 數。
 
-推論（128 KB block，即 fsdiag 量到的大小，模型的 min 到 max）：A、B 的 baseline 在 request path 上解壓 1 到 2 個冷 block。`Skel` 在 delivery 裡解壓 12 個，first query 再解壓 0 到 1 個，合計 12 到 13 個；`Skel+10` 合計 20 到 23 個；`Dump-N` 22 到 26 個；`Dump` 138 到 139 個。所以 **我預測在 A 與 B 上，四個策略在 128 MB 與 256 MB 都會讓 e2e_warm 高於 baseline（R 的 CI 下界 > +0.10）**。C 的 baseline 是 2 個，`Skel` 2 個，`Skel+10` 與 `Dump-N` 3 到 4 個，`Dump` 14 到 15 個。C 上 `Dump` 也是 baseline 的數倍，但 `Skel`、`Skel+10`、`Dump-N` 與 baseline 相差不到 2 個 block，所以 C 只預測 `Dump` 會增加，其餘三個不做方向預測。
+推論（128 KB block，即 fsdiag 量到的大小，模型的 min 到 max）：A、B 的 baseline 在 request path 上解壓 1 到 2 個冷 block。`Skel` 在 delivery 裡解壓 12 個，first query 再解壓 0 到 1 個，合計 12 到 13 個；`Skel+10` 合計 20 到 23 個；`Dump-N` 22 到 26 個；`Dump` 138 到 139 個。C 的 baseline 是 2 個，`Skel` 2 個，`Skel+10` 與 `Dump-N` 3 到 4 個，`Dump` 14 到 15 個。
+
+**預測就是 `prereg/design/r2_block_model.py` 的輸出，不另作文字判斷。** 腳本假設 request path 上每個冷 block 成本相同、其他成本可略，對每個 seed 算 R_pred = 策略的冷 block 數 / baseline 的冷 block 數 − 1，再用下面判定表的同一個 margin 0.10 分類：10 個 seed 全部 > +0.10 為「增加」，全部 < −0.10 為「降低」，全部落在 ±0.10 內為「margin 內」，其他為「未定」。只登記類別，R_pred 是 block 比值，不是 latency。登記的是 `prereg/design/r2_block_model.out` 中標為 `registered`（128 KB，fsdiag 實測）的 12 列，128 MB 與 256 MB 用同一個預測：
+
+| workload | `Skel` | `Skel+10` | `Dump-N` | `Dump` |
+|---|---|---|---|---|
+| A | 增加 | 增加 | 增加 | 增加 |
+| B | 增加 | 增加 | 增加 | 增加 |
+| C | margin 內 | 增加 | 增加 | 增加 |
+
+「增加」對應判定表的「增加」（CI 下界 > +0.10），「margin 內」對應「等價」（CI 完全落在 ±0.10 內）。C 的 `Skel` 落在 margin 內，是因為它在 delivery 裡解壓的 block，正是 baseline 的查詢本來也要解壓的那兩個。標為 `reference` 的 1 MB 列只作對照，不登記。
 
 **機制假設 H-sync（依 upstream 原始碼，不是量測）**：在 squashfs 上，`MADV_WILLNEED` 在呼叫者的 context 裡同步解壓 plan 的每個冷 block，所以解壓成本落在 `deliver_us` 裡。檢驗方式是 hint 呼叫本身的計時，在 Lambda batch 裡、只用 package storage 的點。設 c_q 為 baseline 點的 `first_query_us / query_read_bytes`，c_d 為策略點的 `deliver_us / deliver_read_bytes`（只取 `deliver_read_bytes` > 0 的點），各取同一記憶體大小內的中位數。
 - c_d / c_q ≥ 0.5：同步，H-sync 成立。
@@ -62,9 +72,9 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 
 這個預測若成立，代表論文的主結論不能直接搬到 squashfs 上的 Lambda。
 
-## fsdiag 決定的事（已填入，來源 `results/lambda/r2/fsdiag_m128.json`、`fsdiag_m256.json`）
+## fsdiag 決定的事（已填入，來源 `results/20261207-ccf5b168b104-56693e0f7336/fsdiag_m128.json`、`fsdiag_m256.json`）
 
-fsdiag 在 2026-12-07 以 commit `ccf5b16` 的 package 執行，兩個函式部署的 CodeSha256 都等於打包值（`results/lambda/r2/codesha_r2.txt`）。它不記錄任何時間。
+fsdiag 在 2026-12-07 以 commit `ccf5b16` 的 package 執行，兩個函式部署的 CodeSha256 都等於打包值（`results/20261207-ccf5b168b104-56693e0f7336/codesha_r2.txt`）。它不記錄任何時間。
 
 - **block 大小是 128 KB。** `statvfs('/var/task').f_bsize` = 131072。span 探測：冷讀一個區段開頭之後，+4、+60、+124 KB 都由記憶體供應，+132 KB 以上全部 miss，兩種記憶體大小都一樣。上面的預測因此改用 `r2_block_model.out` 的 128 KB 列。
 - **`read_bytes` 可用。** `/var/task` 與 /tmp 的 `controls.usable` 都為真。在 squashfs 上一次冷讀扣 82 到 98 KB，等於一個 128 KB block 壓縮後的大小；在 ext4 上扣 4 KB。
@@ -95,7 +105,7 @@ fsdiag 在 2026-12-07 以 commit `ccf5b16` 的 package 執行，兩個函式部�
 
 ## 兩種結果各自對論文的影響
 
-- **A、B 上多數策略「增加」（符合預測）**：論文在 Lambda 上的建議要改寫。selection 的單位在 squashfs 上是 block，不是 page。資料留在 package 時，request path 上的 prefetch 有害，guidance 要指向 R2b（/tmp）或 init 期間的 prefetch（#3）。依護欄第 5 條，改寫範圍由 PI 決定。
+- **多數格符合上表的預測**：論文在 Lambda 上的建議要改寫。selection 的單位在 squashfs 上是 block，不是 page。資料留在 package 時，request path 上的 prefetch 有害，guidance 要指向 R2b（/tmp）或 init 期間的 prefetch（#3）。依護欄第 5 條，改寫範圍由 PI 決定。
 - **A、B 上 `Skel` 或 `Skel+10`「降低」**：與預測相反，代表 block 0 以外的解壓成本被 first query 的 dependent miss 蓋過，或 Lambda 的 kernel 與 upstream 不同。先用機制檢查找原因，再寫進論文。
 - **等價或未定**：照實寫出 CI，由 PI 決定。
 
