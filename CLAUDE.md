@@ -29,3 +29,4 @@ Goal: answer the 5 points in the T210 review (cos/briefings/2026-11-05-sqlite-pa
 - Numbers that the paper compares with each other come from one build and one batch, with the settings run in rotation. The paper uses only the latest batch.
 - Decision A's SQLite-default baseline belongs to the final batch. It runs in rotation with the #3 dispatch modes, the init-overlap lead-time sweep and the strategies, never on its own beforehand. The \todo in main.tex §4.2 stays until the final batch has run.
 - Decision B (review #2): the paper goes onto AWS Lambda.
+- "One build, one batch" holds per platform. The Lambda timed batch runs after #3 and #4, in held-out order. Before it runs, the #3 dispatch modes are ported into the R2 handler and rotate in that batch with the strategies and both baseline settings. They include a mode that sends the hints from another thread during init, because R2a's reasoning suggests request-path prefetch does not pay on squashfs.
