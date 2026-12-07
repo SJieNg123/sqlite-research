@@ -20,7 +20,7 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 一個量測點就是一個 execution environment。driver 把點的參數寫進函式的 `R2_POINT` 環境變數，Lambda 因此開新環境，driver 再以該點的 `point_id` invoke 一次。handler 只量該環境的第一個 invocation（`fresh_environment`）。
 
 這個 state 和工作站的 cold state **不完全相同**，差別要在論文寫明：
-- init 開 handle 並 `sqlite3_prepare_v2`，會讀 page 1 與 schema 頁。在 squashfs 上這會把它們所在的整個 block 解壓進 page cache。若 block 是 1 MB，block 0 涵蓋 page 0 到 255，包含 root（page 2）與另外兩個 index root。所以 root 在第一個 request 之前已經熱了，工作站上則是冷的。
+- init 開 handle 並 `sqlite3_prepare_v2`，會讀 page 1 與 schema 頁。在 squashfs 上這會把它們所在的整個 block 解壓進 page cache。fsdiag 量到 block 是 128 KB，所以 block 0 涵蓋 page 1 到 32，包含 root（page 2）與另外兩個 index root（page 3、4）。所以 root 在第一個 request 之前已經熱了，工作站上則是冷的。
 - 這是任何在 init 開 handle 的函式都會遇到的真實 state，也是 Lambda 文件建議的寫法。handler 記錄 init 期間的 `read_bytes`，作為 init 碰到多少資料的直接證據。
 
 ## 組別
@@ -48,11 +48,11 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 ## 預測（先於資料寫下，不用任何 Lambda latency）
 
 依據三件不需要計時的事實：
-1. `prereg/design/squashfs_blocks.out`：block 為 1 MB 時，A、B 的 `Skel` 18 頁落在 11 個 block，`Skel+10` 與 `Dump-N` 落在 12 到 17 個，`Dump` 約 4,400 頁落在 18 個；C 的 `Skel` 落在 2 個，其餘都是 3 個。
+1. `prereg/design/squashfs_blocks.out`：block 為 128 KB（fsdiag 實測）時，A、B 的 `Skel` 18 頁落在 13 個 block，`Skel+10` 落在 20 到 23 個，`Dump-N` 落在 22 到 27 個，`Dump` 約 4,400 頁落在 139 到 140 個；C 的 `Skel` 落在 2 個，`Skel+10` 與 `Dump-N` 落在 4 個，`Dump` 落在 15 到 16 個。
 2. Linux v5.10 upstream 原始碼：squashfs 只有 `.readpage`，沒有 readahead（`fs/squashfs/file.c:498`），所以 `MADV_WILLNEED` 走 `read_pages` 逐頁呼叫 `readpage`（`mm/readahead.c:144`），`squashfs_readpage_block` 會把整個 block 填進 page cache，並用 `submit_bio_wait` 同步等 I/O 後在呼叫者 context 解壓（`fs/squashfs/block.c:119`）。Lambda 的 kernel 是 Amazon 的 5.10 分支，這一點要用 fsdiag 的 `uname` 與 Amazon 原始碼確認。
 3. `prereg/design/r2_block_model.out`：走 items 表的 B-tree 求出每個 first query 的路徑（三層：root、第二層 interior、leaf），再扣掉 init 開 handle 時已讀進來的 page 1 所在 block，算出 request path 上要解壓的冷 block 數。
 
-推論（1 MB block，模型的 min 到 max）：A、B 的 baseline 在 request path 上解壓 1 到 2 個冷 block。`Skel` 在 delivery 裡解壓 10 個，first query 再解壓 0 到 1 個，合計 10 到 11 個；`Skel+10` 與 `Dump-N` 合計 12 到 16 個；`Dump` 17 個。block 為 128 KB 時差距同樣懸殊（baseline 1 到 2 個，`Skel` 12 到 13 個）。所以 **我預測在 A 與 B 上，四個策略在 128 MB 與 256 MB 都會讓 e2e_warm 高於 baseline（R 的 CI 下界 > +0.10）**。C 的 baseline 與每個策略在模型裡都是 2 個左右的冷 block，我不做方向預測。
+推論（128 KB block，即 fsdiag 量到的大小，模型的 min 到 max）：A、B 的 baseline 在 request path 上解壓 1 到 2 個冷 block。`Skel` 在 delivery 裡解壓 12 個，first query 再解壓 0 到 1 個，合計 12 到 13 個；`Skel+10` 合計 20 到 23 個；`Dump-N` 22 到 26 個；`Dump` 138 到 139 個。所以 **我預測在 A 與 B 上，四個策略在 128 MB 與 256 MB 都會讓 e2e_warm 高於 baseline（R 的 CI 下界 > +0.10）**。C 的 baseline 是 2 個，`Skel` 2 個，`Skel+10` 與 `Dump-N` 3 到 4 個，`Dump` 14 到 15 個。C 上 `Dump` 也是 baseline 的數倍，但 `Skel`、`Skel+10`、`Dump-N` 與 baseline 相差不到 2 個 block，所以 C 只預測 `Dump` 會增加，其餘三個不做方向預測。
 
 **機制假設 H-sync（依 upstream 原始碼，不是量測）**：在 squashfs 上，`MADV_WILLNEED` 在呼叫者的 context 裡同步解壓 plan 的每個冷 block，所以解壓成本落在 `deliver_us` 裡。檢驗方式是 hint 呼叫本身的計時，在 Lambda batch 裡、只用 package storage 的點。設 c_q 為 baseline 點的 `first_query_us / query_read_bytes`，c_d 為策略點的 `deliver_us / deliver_read_bytes`（只取 `deliver_read_bytes` > 0 的點），各取同一記憶體大小內的中位數。
 - c_d / c_q ≥ 0.5：同步，H-sync 成立。
@@ -62,11 +62,16 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 
 這個預測若成立，代表論文的主結論不能直接搬到 squashfs 上的 Lambda。
 
-## fsdiag 決定的事（fsdiag 結果回來後填入，然後才 commit）
+## fsdiag 決定的事（已填入，來源 `results/lambda/r2/fsdiag_m128.json`、`fsdiag_m256.json`）
 
-- squashfs 的 block 大小（`statvfs` 的 `f_bsize`，並以 span 探測交叉驗證）。若不是 1 MB，上面的 block 數改用 `squashfs_blocks.out` 的對應欄重算預測，這一步在 commit 前完成。
-- `read_bytes` 是否可用（`controls.usable`）。不可用時，機制檢查整項刪除，主要指標不受影響。
-- kernel 版本與 WILLNEED 是否填滿整個 block（willneed 探測）。
+fsdiag 在 2026-12-07 以 commit `ccf5b16` 的 package 執行，兩個函式部署的 CodeSha256 都等於打包值（`results/lambda/r2/codesha_r2.txt`）。它不記錄任何時間。
+
+- **block 大小是 128 KB。** `statvfs('/var/task').f_bsize` = 131072。span 探測：冷讀一個區段開頭之後，+4、+60、+124 KB 都由記憶體供應，+132 KB 以上全部 miss，兩種記憶體大小都一樣。上面的預測因此改用 `r2_block_model.out` 的 128 KB 列。
+- **`read_bytes` 可用。** `/var/task` 與 /tmp 的 `controls.usable` 都為真。在 squashfs 上一次冷讀扣 82 到 98 KB，等於一個 128 KB block 壓縮後的大小；在 ext4 上扣 4 KB。
+- **kernel 是 `5.10.255-273-275.1133.amzn2.x86_64.microvm`。** Amazon 的 `amazon-5.10.y/master`（5.10.274）的 squashfs 仍只有 `.readpage`（`fs/squashfs/file.c:498`），readpage 段落與 upstream v5.10 逐行相同，`squashfs_readpage_block` 仍以 `grab_cache_page_nowait` 填滿整個 block（`fs/squashfs/file_direct.c:61`），`block.c:119` 仍是 `submit_bio_wait`。`fs/squashfs/` 自 5.10 以來的 commit 沒有 readahead 的 backport。H-sync 的原始碼依據因此在 Lambda 的 kernel 上同樣成立。
+- **WILLNEED 填到提示頁以外，不跨 block。** 只對區段第 0 頁下 hint，+4 KB 那頁隨即在記憶體裡，+132 KB 與 +1020 KB 是 miss。willneed 探測沒有測 +124 KB，所以「填滿整個 block」是由 span 探測（同一條 readpage 路徑）推得，不是 willneed 探測直接量到。
+- **DONTNEED 在 squashfs 上有效。** 讀完一個 1 MB 區段再 DONTNEED，探測是 miss，control 組是 hit。
+- **mincore 仍是 EPERM。** C delivery library 在 Lambda 上載入，4 頁 hint 全被接受。
 
 ## 樣本、執行與有效性
 
