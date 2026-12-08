@@ -27,6 +27,7 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 
 - 策略：`baseline`、`Skel`（`2d`）、`Skel+10`（`2e_K10`）、`Dump-N`（A、B 為 `2f_top28`，C 為 `2f_top14`）、`Dump`（`2f_slru`），頁集合用 unified_v7 凍結的 hotset，由 `deployment/lambda/r2/make_bundle.py` 打包並記下每個來源檔的 sha256。
 - workload：A（Scattered-Zipf-100K）、B（Uniform-100K）、C（Tail-Mixed），seed 1 到 10。first query 是各 trace 的第一個 op，oracle digest 在 bundle 裡。
+- **M 軸**（2026-12-09 加入，依 #3 的 prereg `prereg/drafts/R3.md`，branch `r3-overlap`）：M ∈ {1, 10, 100}，定義為同一個 invocation 裡依序執行 trace 的前 M 個 query。主要指標的 e2e_warm 在 M > 1 時改為 `deliver_us` 加前 M 個 query 的總時間。M = 1 就是原本的 first query。
 - 記憶體：128 MB 與 256 MB，各一個函式。
 - pragma：`harness`（`cache_size=0`、`mmap_size`=檔案大小）與 `sqlite_default`（`mmap_size=0`，不設 `cache_size`，同 R1a 的 B 組）。依 PI 決定 A，兩者都報，而且在同一個 batch 裡輪流跑。
 - dispatch：`perpage_madvise`，逐頁 `MADV_WILLNEED`。迴圈用 C 寫（`deployment/lambda/r2/deliver.c`），與工作站的 `prefetch_runner.c` 相同。OpenWhisk 用的是 Python 迴圈，本機實測每頁約 0.8 µs，C 約 0.1 到 0.2 µs，`Dump` 的 4,416 頁會因此多出約 3 ms，所以這裡不沿用。
@@ -53,6 +54,8 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 3. `prereg/design/r2_block_model.out`：走 items 表的 B-tree 求出每個 first query 的路徑（三層：root、第二層 interior、leaf），再扣掉 init 開 handle 時已讀進來的 page 1 所在 block，算出 request path 上要解壓的冷 block 數。
 
 推論（128 KB block，即 fsdiag 量到的大小，模型的 min 到 max）：A、B 的 baseline 在 request path 上解壓 1 到 2 個冷 block。`Skel` 在 delivery 裡解壓 12 個，first query 再解壓 0 到 1 個，合計 12 到 13 個；`Skel+10` 合計 20 到 23 個；`Dump-N` 22 到 26 個；`Dump` 138 到 139 個。C 的 baseline 是 2 個，`Skel` 2 個，`Skel+10` 與 `Dump-N` 3 到 4 個，`Dump` 14 到 15 個。
+
+> **只適用於 M = 1。** 下面的方向預測與判定表只登記 M = 1 的格子。M = 10 與 M = 100 的預測，在 `r2_block_model` 併入 #4 的 `model/costmodel.py`（介面見 `prereg/drafts/R3.md`〈與 #4 的介面〉）之後，由 `cold_reads("squashfs_128k", …)` 產生，在 Lambda batch 之前另行 commit。在那之前，M > 1 的格子沒有登記的預測。
 
 **預測就是 `prereg/design/r2_block_model.py` 的輸出，不另作文字判斷。** 腳本假設 request path 上每個冷 block 成本相同、其他成本可略，對每個 seed 算 R_pred = 策略的冷 block 數 / baseline 的冷 block 數 − 1，再用下面判定表的同一個 margin 0.10 分類：10 個 seed 全部 > +0.10 為「增加」，全部 < −0.10 為「降低」，全部落在 ±0.10 內為「margin 內」，其他為「未定」。只登記類別，R_pred 是 block 比值，不是 latency。登記的是 `prereg/design/r2_block_model.out` 中標為 `registered`（128 KB，fsdiag 實測）的 12 列，128 MB 與 256 MB 用同一個預測：
 
