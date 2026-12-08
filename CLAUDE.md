@@ -20,6 +20,7 @@ Goal: answer the 5 points in the T210 review (cos/briefings/2026-11-05-sqlite-pa
 
 - Ask before any AWS deploy, any command that costs money, and any git push.
 - Do not run heavy builds or parallel agents while a benchmark is running.
+- Each session works in its own worktree (`git worktree add ../<name> <branch>`). Never switch the branch of the shared checkout; another session may be reading it.
 
 ## Decisions (do not revisit without the PI)
 
