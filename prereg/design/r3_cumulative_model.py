@@ -27,9 +27,19 @@ window is mostly cached reads less; this overpredicts plans that leave one late 
   hybrid:  Skel per-page in the foreground, Dump minus Skel in the background. Lower =
            Skel serial cost with Dump resident at t0, upper = Skel serial curve.
 
+Settings (Decision A): "harness" (mmap_size = file size, cache_size=0) uses the read-around
+page model above. "sqlite_default" (mmap_size=0, cache_size=-2000) reads through pread;
+prereg/design/r3_pread_probe.out measured that a pread miss reads that page only and that
+the first op leaves pages 1..12 resident (model "head12", Jaccard >= 0.88 against mincore
+at every grid M). The pager keeps every page the first 100 ops read. No sqlite_default
+timing exists (Decision A runs that baseline only in the final batch), so it reuses the
+harness costs with c_miss scaled by each of C_MISS_SCALE; a class is registered only when
+every scale agrees.
+
 Classes use the R2a rule: per M on the grid, R = cum(arm)/cum(ref) - 1 per seed; "increase"
 if all 10 seeds > +MARGIN, "decrease" if all < -MARGIN, "within margin" if all |R| < MARGIN,
-else "undetermined". A class is registered only when both bracket ends give the same class;
+else "undetermined". A class is registered only when both bracket ends (and, for
+sqlite_default, every c_miss scale) give the same class;
 otherwise the cell is "undetermined (model)".
 
 Usage: python3 -I prereg/design/r3_cumulative_model.py > prereg/design/r3_cumulative_model.out
@@ -52,6 +62,8 @@ SEEDS = range(1, 11)
 PLANS = {"Skel": "2d", "Skel+10": "2e_K10", "Dump": "2f_slru"}
 DUMP_N = {"A": "2f_top28", "B": "2f_top28", "C": "2f_top14"}
 SERIAL = {"perpage": "async", "chunked": "async_win"}
+C_MISS_SCALE = (0.5, 1.0, 2.0)
+SETTINGS = {"harness": ("readaround", (1.0,)), "sqlite_default": ("head12", C_MISS_SCALE)}
 
 
 def varint(b, i):
@@ -105,7 +117,12 @@ def misses(paths, resident, model):
             if p in resident:
                 continue
             n += 1
-            resident.update(range(max(1, p - RA // 2), p + RA // 2) if model == "readaround" else (p,))
+            if model == "readaround":
+                resident.update(range(max(1, p - RA // 2), p + RA // 2))
+            elif model == "head12" and p == 1:
+                resident.update(range(1, 13))
+            else:
+                resident.add(p)
         out.append(n)
     return out
 
@@ -174,14 +191,14 @@ def main():
             for model in ("page", "readaround"):
                 full = sum(misses(paths_all, [], model))
                 calib.append((w, s, model, full, base["majflt"]))
-            for model in ("readaround",):
-                mb = misses(paths, [], model)
-                c_miss = (base["fq"] - c_warm - F) / mb[0]
+            c_miss_h = (base["fq"] - c_warm - F) / misses(paths[:1], [], "readaround")[0]
+            for lab, pages in plans.items():
+                fq_pred = F + c_warm + c_miss_h * misses(paths[:1], pages, "readaround")[0]
+                calib_fq.append((w, s, lab, fq_pred, t[(w, stems[lab], "async")]["fq"]))
+            for setting, model, k in ((st, mo, k) for st, (mo, ks) in SETTINGS.items() for k in ks):
+                c_miss = c_miss_h * k
                 C = lambda D, res: curve(D + F, c_warm, c_miss, misses(paths, res, model))
                 cv = {"baseline": C(0.0, [])}
-                for lab, pages in plans.items():
-                    fq_pred = F + c_warm + c_miss * misses(paths[:1], pages, model)[0]
-                    calib_fq.append((w, s, lab, fq_pred, t[(w, stems[lab], "async")]["fq"]))
                 for lab, pages in plans.items():
                     for mode, arm in SERIAL.items():
                         cv[f"{lab} serial-{mode}"] = C(t[(w, stems[lab], arm)]["D"], pages)
@@ -190,7 +207,7 @@ def main():
                 skel_D = t[(w, "2d", "async")]["D"]
                 cv["Dump hybrid@lo"] = C(skel_D, plans["Dump"] + plans["Skel"])
                 cv["Dump hybrid@hi"] = cv["Skel serial-perpage"]
-                curves[w, s, model] = cv
+                curves[w, s, setting, k] = cv
 
     print("# calibration: major faults over the whole 100,000-op trace, model vs unified_v7 baseline median")
     print("workload\tmodel\tpredicted(min/med/max)\tmeasured(min/med/max)")
@@ -210,21 +227,23 @@ def main():
             err = statistics.median(abs(r[3] / r[4] - 1) for r in rows)
             print(f"{w}\t{lab}\t{f([r[3] for r in rows])}\t{f([r[4] for r in rows])}\t{err:.2f}")
 
-    arms = [a for a in curves["A", 1, "readaround"] if not a.endswith("@hi") and a != "baseline"]
+    arms = [a for a in curves["A", 1, "harness", 1.0] if not a.endswith("@hi") and a != "baseline"]
     refs = {"baseline": "baseline", "Skel serial-perpage": "Skel serial-perpage"}
     print()
-    print("# cumulative latency (us), median over seeds, read-around model")
-    print("workload\tmodel\tarm\t" + "\t".join(f"M={m}" for m in GRID))
-    for w in WORKLOADS:
-        for model in ("readaround",):
-            for a in ["baseline"] + [x for x in curves[w, 1, model] if x != "baseline"]:
-                vals = [statistics.median(curves[w, s, model][a][m - 1] for s in SEEDS) for m in GRID]
-                print(f"{w}\t{model}\t{a}\t" + "\t".join(f"{v:.0f}" for v in vals))
+    print("# cumulative latency (us), median over seeds, c_miss scale 1")
+    print("setting\tworkload\tarm\t" + "\t".join(f"M={m}" for m in GRID))
+    for setting in SETTINGS:
+        for w in WORKLOADS:
+            cv1 = curves[w, 1, setting, 1.0]
+            for a in ["baseline"] + [x for x in cv1 if x != "baseline"]:
+                vals = [statistics.median(curves[w, s, setting, 1.0][a][m - 1] for s in SEEDS) for m in GRID]
+                print(f"{setting}\t{w}\t{a}\t" + "\t".join(f"{v:.0f}" for v in vals))
 
     print()
     print("# registered classes (R vs reference, all 10 seeds, margin 0.10)")
-    print("workload\treference\tarm\t" + "\t".join(f"M={m}" for m in GRID) + "\tcrossover M (min/med/max, '>100' = none)")
-    for w in WORKLOADS:
+    print("setting\tworkload\treference\tarm\t" + "\t".join(f"M={m}" for m in GRID)
+          + "\tcrossover M (min/med/max over seeds and scales, '>100' = none; bracketed arms give both ends)")
+    for setting, scales, w in ((st, ks, w) for st, (_, ks) in SETTINGS.items() for w in WORKLOADS):
         for ref in refs:
             for a in arms:
                 name = a.removesuffix("@lo")
@@ -233,17 +252,18 @@ def main():
                 ends = [a, a.replace("@lo", "@hi")] if a.endswith("@lo") else [a]
                 cells, xs = [], []
                 for m in GRID:
-                    cls = {classify([curves[w, s, model][e][m - 1] / curves[w, s, model][ref][m - 1] - 1
+                    cls = {classify([curves[w, s, setting, k][e][m - 1] / curves[w, s, setting, k][ref][m - 1] - 1
                                      for s in SEEDS])
-                           for model in ("readaround",) for e in ends}
+                           for k in scales for e in ends}
                     cells.append(cls.pop() if len(cls) == 1 else "undetermined (model)")
-                for model in ("readaround",):
-                    for s in SEEDS:
-                        xs.append(crossover(curves[w, s, model][ends[0]], curves[w, s, model][ref]))
                 fx = lambda x: ">100" if x is None else str(x)
-                order = sorted(xs, key=lambda x: M_MAX + 1 if x is None else x)
-                xr = f"{fx(order[0])}/{fx(order[len(order) // 2])}/{fx(order[-1])}"
-                print(f"{w}\t{ref}\t{name}\t" + "\t".join(cells) + f"\t{xr}")
+                spans = []
+                for e in ends:
+                    xs = sorted((crossover(curves[w, s, setting, k][e], curves[w, s, setting, k][ref])
+                                 for k in scales for s in SEEDS), key=lambda x: M_MAX + 1 if x is None else x)
+                    spans.append(f"{fx(xs[0])}/{fx(xs[len(xs) // 2])}/{fx(xs[-1])}")
+                xr = spans[0] if len(spans) == 1 else f"bracket lo {spans[0]}, hi {spans[1]}"
+                print(f"{setting}\t{w}\t{ref}\t{name}\t" + "\t".join(cells) + f"\t{xr}")
 
 
 if __name__ == "__main__":
