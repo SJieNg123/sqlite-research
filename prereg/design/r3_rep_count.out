@@ -1,0 +1,18 @@
+# CI half-width of mean R over 10 seeds, by reps per seed (design estimate from unified_v7, M = 1)
+workload	arm	mean_R	check: bootstrap hw at r=10	model hw at r=10	floor	hw r=3	hw r=5	hw r=10	hw r=15	hw r=20	hw r=30	hw r=40	min r for hw<=0.1	min r for hw<=0.05	min r for hw<=0.03
+A	Skel per-page	-0.276	0.044	0.047	0.046	0.052	0.049	0.047	0.047	0.046	0.046	0.046	3	5	>40 (floor above target)
+A	Skel+10 per-page	-0.393	0.127	0.134	0.134	0.137	0.135	0.134	0.134	0.134	0.134	0.134	>40 (floor above target)	>40 (floor above target)	>40 (floor above target)
+A	Dump per-page	+7.511	1.077	1.215	1.210	1.247	1.224	1.215	1.214	1.213	1.213	1.212	>40 (floor above target)	>40 (floor above target)	>40 (floor above target)
+A	Dump chunked	+2.001	0.377	0.429	0.426	0.440	0.433	0.429	0.429	0.428	0.428	0.428	>40 (floor above target)	>40 (floor above target)	>40 (floor above target)
+B	Skel per-page	-0.263	0.081	0.092	0.091	0.094	0.093	0.092	0.092	0.091	0.091	0.091	3	>40 (floor above target)	>40 (floor above target)
+B	Skel+10 per-page	-0.244	0.086	0.100	0.099	0.101	0.100	0.100	0.100	0.099	0.099	0.099	10	>40 (floor above target)	>40 (floor above target)
+B	Dump per-page	+7.281	1.020	1.115	1.109	1.125	1.120	1.115	1.114	1.113	1.112	1.111	>40 (floor above target)	>40 (floor above target)	>40 (floor above target)
+B	Dump chunked	+1.865	0.354	0.390	0.388	0.395	0.392	0.390	0.389	0.389	0.389	0.388	>40 (floor above target)	>40 (floor above target)	>40 (floor above target)
+C	Skel per-page	-0.367	0.026	0.028	0.026	0.036	0.030	0.028	0.028	0.027	0.027	0.027	3	3	10
+C	Skel+10 per-page	-0.564	0.116	0.120	0.120	0.121	0.120	0.120	0.120	0.120	0.120	0.120	>40 (floor above target)	>40 (floor above target)	>40 (floor above target)
+C	Dump per-page	-0.059	0.050	0.055	0.054	0.057	0.056	0.055	0.054	0.054	0.054	0.054	3	>40 (floor above target)	>40 (floor above target)
+C	Dump chunked	-0.535	0.029	0.031	0.030	0.032	0.031	0.031	0.031	0.030	0.030	0.030	3	3	>40 (floor above target)
+
+# target hw <= 0.1: reps needed in the worst cell = unreachable in some cell
+# target hw <= 0.05: reps needed in the worst cell = unreachable in some cell
+# target hw <= 0.03: reps needed in the worst cell = unreachable in some cell

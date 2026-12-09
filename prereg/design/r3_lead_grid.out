@@ -1,0 +1,28 @@
+# chunked send time d (us): per-seed median over reps, then min/median/max over 10 seeds
+plan	workload	d_min	d_med	d_max
+Dump	A	2363	2418	2621
+Dump	B	2373	2395	2410
+Dump	C	320	340	365
+Skel	A	84	86	88
+Skel	B	84	86	87
+Skel	C	68	69	70
+
+# grid proposed 2026-12-09 (one grid for every plan): Dump L in {0} + {2, 5, 10} ms; Skel L in {0} + {2, 5, 10} ms
+plan	workload	L below d_min (excluding 0)	L above d_max	covered
+Dump	A	2	5,10	yes
+Dump	B	2	5,10	yes
+Dump	C	none	2,5,10	NO
+Skel	A	none	2,5,10	NO
+Skel	B	none	2,5,10	NO
+Skel	C	none	2,5,10	NO
+# proposed 2026-12-09 (one grid for every plan): 4 (plan, workload) cells not covered
+
+# grid registered (per plan): Dump L in {0} + {0.2, 2, 5} ms; Skel L in {0} + {0.04, 0.2} ms
+plan	workload	L below d_min (excluding 0)	L above d_max	covered
+Dump	A	0.2,2	5	yes
+Dump	B	0.2,2	5	yes
+Dump	C	0.2	2,5	yes
+Skel	A	0.04	0.2	yes
+Skel	B	0.04	0.2	yes
+Skel	C	0.04	0.2	yes
+# registered (per plan): every plan covered
