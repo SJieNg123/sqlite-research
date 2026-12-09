@@ -441,12 +441,24 @@ def write_deliver_script(workdir, db, hotset, method, sleep_ms=0, delivery=None)
     return path
 
 
+def cpu_flag(cpu):
+    """The harness's --cpu flag. sched_setaffinity outside the inherited mask fails, and the
+    harness then only warns and runs unpinned; scripts/bench_lock.sh runs every benchmark
+    under taskset -c 8-15, so a core outside it stops the run here instead. -1 = no pin."""
+    allowed = os.sched_getaffinity(0)
+    if cpu >= 0 and cpu not in allowed:
+        sys.exit(f"run_experiment.py: --cpu {cpu} is outside this process's CPU mask "
+                 f"{sorted(allowed)}; the harness would run unpinned. Pick a core in the mask "
+                 f"(bench_lock.sh: 8-15).")
+    return ["--cpu", str(cpu)]
+
+
 def _harness_hardening(args):
     """Flags every measurement run carries: read-only open, F8 assert, freq ramp, and
     self-pinning to one core (harness sched_setaffinity, so the warmed core == op[0]'s core
     without depending on an external taskset wrapper)."""
     return ["--readonly", "--require-read-first",
-            "--warm-cpu-ms", str(args.warm_cpu_ms), "--cpu", str(args.cpu)]
+            "--warm-cpu-ms", str(args.warm_cpu_ms)] + cpu_flag(args.cpu)
 
 
 def _mem_prefix(args):
@@ -874,7 +886,8 @@ def add_run_parser(sub):
                     help="S5 intermediate delivery point: sleep this many ms after the async "
                          "(fadvise) warmer, before first query, so kernel readahead can land "
                          "(0=tight-timing lower bound; pread arm=upper bound). fadvise arm only.")
-    ap.add_argument("--cpu", type=int, default=2, help="core the harness pins itself to via sched_setaffinity (-1 = no pin)")
+    ap.add_argument("--cpu", type=int, default=2, help="core the harness pins itself to via sched_setaffinity; must be in this "
+                         "process's CPU mask (bench_lock.sh: 8-15), else the run stops (-1 = no pin)")
     ap.add_argument("--warm-cpu-ms", type=int, default=10, help="busy-spin the pinned core this long before op[0]")
     ap.add_argument("--mem-limit", default="none", help="RAM-pressure: run harness in a systemd --user scope with MemoryMax (e.g. 20M); 'none'=unconfined")
     ap.add_argument("--cold-pct-max", type=float, default=1.0, help="exclude cells whose cold check exceeds this %% from summary")
