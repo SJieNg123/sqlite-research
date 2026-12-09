@@ -1,0 +1,196 @@
+#!/usr/bin/env python3
+"""Driver for the #4 calibration microbenchmark (prereg/drafts/R4-calib.md).
+
+  run_calib.py build              compile calib.c into model/microbench/build/calib
+  run_calib.py plan               print the schedule's cell counts and a time estimate; runs nothing
+  scripts/bench_lock.sh python3 model/microbench/run_calib.py run
+                                  measure; refuses to start outside bench_lock, on a dirty tree, with
+                                  a stale binary, or when the results directory already exists
+
+Each (round, CPU configuration) is one calib process; the configurations rotate in a seeded
+order inside every round, and the samples inside a process are shuffled. Results go to
+results/<date>-<git-sha>-<config-hash>/ and are never overwritten.
+"""
+import argparse
+import csv
+import datetime
+import hashlib
+import json
+import os
+import random
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+HERE = Path(__file__).resolve().parent
+SRC, BIN = HERE / "calib.c", HERE / "build" / "calib"
+DB = ROOT / "pipeline/preparation/layout_rewriter/runs/test.db"
+DB_SHA256_PREFIX = "2504a6b1"
+HELPER = "/usr/local/sbin/drop-caches"
+BENCH_CPUS = set(range(8, 16))
+
+DESIGN = {
+    "cpu": 10,
+    "spin_ms": 10,
+    "seed": 20261210,
+    "rounds": 10,
+    "storages": ["mmap", "pread"],
+    "lmiss_per_block": 30,
+    "dispatch_per_block": 5,
+    "dispatch_kn": [[1, 4096], [8, 512], [32, 128]],
+    "configs": {
+        "u":      {"quota": None, "period": None, "wait_ms": 0, "cpu_max": None},
+        "u_wait": {"quota": None, "period": None, "wait_ms": 100, "cpu_max": None},
+        "b100":   {"quota": "7%", "period": "100ms", "wait_ms": 100, "cpu_max": "7000 100000"},
+        "b14":    {"quota": "7%", "period": "10ms", "wait_ms": 100, "cpu_max": "1000 14285"},
+    },
+}
+COLUMNS = ["config", "round", "pid", "idx", "quantity", "storage", "k", "n", "seed", "page", "pre_resident",
+           "t_ns", "checkpoints", "majflt", "minflt", "rc",
+           "wait_nr_periods", "wait_nr_throttled", "wait_throttled_usec",
+           "timed_nr_periods", "timed_nr_throttled", "timed_throttled_usec",
+           "post_window", "delivered", "post_file", "deliver_ms", "cpu_max"]
+EST_S_PER_SAMPLE = (0.25, 0.6)   # guess: reset (sync + drop_caches) dominates; not measured
+
+
+def config_hash():
+    return hashlib.sha256(json.dumps(DESIGN, sort_keys=True).encode()).hexdigest()[:8]
+
+
+def schedule():
+    """[(round, config, [(idx, quantity, storage, k, n, seed), ...]), ...] in run order."""
+    rng = random.Random(DESIGN["seed"])
+    out, idx = [], 0
+    for r in range(1, DESIGN["rounds"] + 1):
+        for cfg in rng.sample(sorted(DESIGN["configs"]), len(DESIGN["configs"])):
+            block = [("lmiss", st, 1, 1) for st in DESIGN["storages"] for _ in range(DESIGN["lmiss_per_block"])]
+            block += [("dispatch", st, k, n) for st in DESIGN["storages"] for k, n in DESIGN["dispatch_kn"]
+                      for _ in range(DESIGN["dispatch_per_block"])]
+            rng.shuffle(block)
+            rows = []
+            for q, st, k, n in block:
+                rows.append((idx, q, st, k, n, rng.getrandbits(63)))
+                idx += 1
+            out.append((r, cfg, rows))
+    return out
+
+
+def cmd_build(_):
+    BIN.parent.mkdir(exist_ok=True)
+    subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-o", str(BIN), str(SRC)], check=True)
+    print(f"built {BIN.relative_to(ROOT)}")
+
+
+def cmd_plan(_):
+    sched = schedule()
+    cells = {}
+    for _, cfg, rows in sched:
+        for _, q, st, k, n, _ in rows:
+            cells[cfg, q, st, k] = cells.get((cfg, q, st, k), 0) + 1
+    print("config\tquantity\tstorage\tk\tsamples")
+    for key in sorted(cells):
+        print("\t".join(map(str, key)) + f"\t{cells[key]}")
+    total = sum(cells.values())
+    lo, hi = (total * s / 60 for s in EST_S_PER_SAMPLE)
+    print(f"# {len(sched)} processes, {total} samples, {len(cells)} cells; config hash {config_hash()}")
+    print(f"# time: guess {lo:.0f} to {hi:.0f} min at {EST_S_PER_SAMPLE[0]}-{EST_S_PER_SAMPLE[1]} s per sample (not measured)")
+
+
+def sh(*cmd):
+    return subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT).stdout.strip()
+
+
+def preflight():
+    if os.sched_getaffinity(0) != BENCH_CPUS:
+        sys.exit(f"run_calib: CPU mask {sorted(os.sched_getaffinity(0))} is not 8-15; run under scripts/bench_lock.sh")
+    if subprocess.run([str(ROOT / "scripts/bench_lock.sh"), "--status"], capture_output=True).returncode != 1:
+        sys.exit("run_calib: the bench lock is not held; run under scripts/bench_lock.sh")
+    if sh("git", "status", "--porcelain", "--untracked-files=no"):
+        sys.exit("run_calib: the working tree has uncommitted changes; commit first so the sha names the code")
+    if not BIN.exists() or BIN.stat().st_mtime < SRC.stat().st_mtime:
+        sys.exit("run_calib: build/calib is missing or older than calib.c; run `run_calib.py build` first")
+    if not (os.path.exists(HELPER) and os.stat(HELPER).st_mode & 0o4000):
+        sys.exit(f"run_calib: {HELPER} is missing or not setuid")
+    if shutil.which("systemd-run") is None:
+        sys.exit("run_calib: systemd-run not found")
+    db_sha = hashlib.sha256(DB.read_bytes()).hexdigest()
+    if not db_sha.startswith(DB_SHA256_PREFIX):
+        sys.exit(f"run_calib: {DB} sha256 {db_sha[:8]} is not {DB_SHA256_PREFIX}")
+    return db_sha
+
+
+def env_text(db_sha):
+    def read(p):
+        try:
+            return Path(p).read_text().strip()
+        except OSError as e:
+            return f"unreadable ({e.strerror})"
+    cpu = DESIGN["cpu"]
+    lines = {
+        "date_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "git_sha": sh("git", "rev-parse", "HEAD"),
+        "config_hash": config_hash(),
+        "design": json.dumps(DESIGN, sort_keys=True),
+        "calib_c_sha256": hashlib.sha256(SRC.read_bytes()).hexdigest(),
+        "calib_bin_sha256": hashlib.sha256(BIN.read_bytes()).hexdigest(),
+        "db": str(DB.relative_to(ROOT)),
+        "db_sha256": db_sha,
+        "kernel": os.uname().release,
+        "governor": read(f"/sys/devices/system/cpu/cpu{cpu}/cpufreq/scaling_governor"),
+        "epp": read(f"/sys/devices/system/cpu/cpu{cpu}/cpufreq/energy_performance_preference"),
+        "cpufreq_driver": read(f"/sys/devices/system/cpu/cpu{cpu}/cpufreq/scaling_driver"),
+        "device": sh("findmnt", "-no", "SOURCE,FSTYPE", "-T", str(DB)),
+        "nvme_model": read("/sys/block/nvme1n1/device/model"),
+        "nr_requests": read("/sys/block/nvme1n1/queue/nr_requests"),
+        "read_ahead_kb": read("/sys/block/nvme1n1/queue/read_ahead_kb"),
+        "systemd": sh("systemd-run", "--version").splitlines()[0],
+        "uptime_load": read("/proc/loadavg"),
+    }
+    return "".join(f"{k}={v}\n" for k, v in lines.items())
+
+
+def cmd_run(_):
+    db_sha = preflight()
+    day = datetime.date.today().isoformat()
+    out = ROOT / "results" / f"{day}-{sh('git', 'rev-parse', '--short=7', 'HEAD')}-{config_hash()}"
+    out.mkdir(parents=True, exist_ok=False)
+    (out / "plans").mkdir()
+    (out / "env.txt").write_text(env_text(db_sha))
+    raw = out / "raw.csv"
+    raw.write_text(",".join(COLUMNS) + "\n")
+    sched = schedule()
+    for i, (r, cfg, rows) in enumerate(sched, 1):
+        c = DESIGN["configs"][cfg]
+        plan = out / "plans" / f"r{r:02d}_{cfg}.csv"
+        with open(plan, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["idx", "quantity", "storage", "k", "n", "seed"])
+            w.writerows(rows)
+        cmd = [str(BIN), "--db", str(DB), "--plan", str(plan), "--out", str(raw), "--helper", HELPER,
+               "--config", cfg, "--round", str(r), "--cpu", str(DESIGN["cpu"]),
+               "--spin-ms", str(DESIGN["spin_ms"]), "--wait-ms", str(c["wait_ms"])]
+        if c["quota"]:
+            cmd = ["systemd-run", "--user", "--scope", "--quiet", "-p", f"CPUQuota={c['quota']}",
+                   "-p", f"CPUQuotaPeriodSec={c['period']}", "--"] + cmd
+        print(f"[{i}/{len(sched)}] round {r} config {cfg}: {len(rows)} samples", flush=True)
+        if subprocess.run(cmd).returncode != 0:
+            sys.exit(f"run_calib: calib failed in round {r}, config {cfg}; partial data kept in {out}")
+    with open(out / "env.txt", "a") as f:
+        f.write(f"end_utc={datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')}\n"
+                f"end_load={Path('/proc/loadavg').read_text().strip()}\n")
+    print(f"done: {out.relative_to(ROOT)}; next: python3 model/microbench/summarize.py {out.relative_to(ROOT)}")
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for name, fn in (("build", cmd_build), ("plan", cmd_plan), ("run", cmd_run)):
+        sub.add_parser(name).set_defaults(fn=fn)
+    args = ap.parse_args()
+    args.fn(args)
+
+
+if __name__ == "__main__":
+    main()
