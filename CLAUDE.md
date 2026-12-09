@@ -21,6 +21,7 @@ Goal: answer the 5 points in the T210 review (cos/briefings/2026-11-05-sqlite-pa
 - Ask before any AWS deploy, any command that costs money, and any git push.
 - Do not run heavy builds or parallel agents while a benchmark is running.
 - Each session works in its own worktree (`git worktree add ../<name> <branch>`). Never switch the branch of the shared checkout; another session may be reading it.
+- The repository is public. After cloning, run `git config core.hooksPath tools/git-hooks`; its commit-msg hook removes Co-Authored-By and Claude-Session trailers. Git looks for the hook in each worktree's own `tools/git-hooks`, so a branch without that directory runs no hook and gives no warning: merge main into it before committing.
 
 ## Decisions (do not revisit without the PI)
 
