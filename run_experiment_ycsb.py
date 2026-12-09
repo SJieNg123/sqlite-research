@@ -56,6 +56,8 @@ import sys
 import tempfile
 from pathlib import Path
 
+from run_experiment import cpu_flag
+
 # ----------------------------------------------------------------------------- config
 ROOT = Path(os.environ.get("EXPERIMENT_ROOT", "/home/u03/sqlite-research-project-sharing"))
 
@@ -410,7 +412,7 @@ def _harness_hardening(args):
     self-pinning to one core (harness sched_setaffinity, so the warmed core == op[0]'s core
     without depending on an external taskset wrapper)."""
     return ["--readonly", "--require-read-first",
-            "--warm-cpu-ms", str(args.warm_cpu_ms), "--cpu", str(args.cpu)]
+            "--warm-cpu-ms", str(args.warm_cpu_ms)] + cpu_flag(args.cpu)
 
 
 def _mem_prefix(args):

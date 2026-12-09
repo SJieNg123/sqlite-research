@@ -447,7 +447,7 @@ def cpu_flag(cpu):
     under taskset -c 8-15, so a core outside it stops the run here instead. -1 = no pin."""
     allowed = os.sched_getaffinity(0)
     if cpu >= 0 and cpu not in allowed:
-        sys.exit(f"run_experiment.py: --cpu {cpu} is outside this process's CPU mask "
+        sys.exit(f"{os.path.basename(sys.argv[0])}: --cpu {cpu} is outside this process's CPU mask "
                  f"{sorted(allowed)}; the harness would run unpinned. Pick a core in the mask "
                  f"(bench_lock.sh: 8-15).")
     return ["--cpu", str(cpu)]
