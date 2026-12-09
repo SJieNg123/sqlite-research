@@ -17,7 +17,7 @@ Skel	B	none	2,5,10	NO
 Skel	C	none	2,5,10	NO
 # proposed 2026-12-09 (one grid for every plan): 4 (plan, workload) cells not covered
 
-# grid registered (per plan): Dump L in {0} + {0.2, 2, 5} ms; Skel L in {0} + {0.04, 0.2} ms
+# grid per plan 2026-12-10 (superseded): Dump L in {0} + {0.2, 2, 5} ms; Skel L in {0} + {0.04, 0.2} ms
 plan	workload	L below d_min (excluding 0)	L above d_max	covered
 Dump	A	0.2,2	5	yes
 Dump	B	0.2,2	5	yes
@@ -25,4 +25,14 @@ Dump	C	0.2	2,5	yes
 Skel	A	0.04	0.2	yes
 Skel	B	0.04	0.2	yes
 Skel	C	0.04	0.2	yes
-# registered (per plan): every plan covered
+# per plan 2026-12-10 (superseded): every plan covered
+
+# grid union 2026-12-10 (current: every plan, so each L compares all plans): Dump L in {0} + {0.04, 0.2, 2, 5} ms; Skel L in {0} + {0.04, 0.2, 2, 5} ms
+plan	workload	L below d_min (excluding 0)	L above d_max	covered
+Dump	A	0.04,0.2,2	5	yes
+Dump	B	0.04,0.2,2	5	yes
+Dump	C	0.04,0.2	2,5	yes
+Skel	A	0.04	0.2,2,5	yes
+Skel	B	0.04	0.2,2,5	yes
+Skel	C	0.04	0.2,2,5	yes
+# union 2026-12-10 (current: every plan, so each L compares all plans): every plan covered

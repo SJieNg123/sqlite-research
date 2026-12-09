@@ -7,7 +7,8 @@ then the min and max over seeds.
 
 A grid covers a plan when it has a lead L with 0 < L < d_min (the helper is still sending
 when the request starts) and a lead L > d_max (sending finished before the request). L = 0
-is always in the design as the overlap arm, so it is not counted as the lower side.
+is in every grid as the overlap arm, so it is not counted as the lower side. The current grid
+is the union of the per-plan grids, run for every plan.
 
 Usage: python3 -I prereg/design/r3_lead_grid.py > prereg/design/r3_lead_grid.out
 """
@@ -19,8 +20,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SEEDS = range(1, 11)
 WORKLOADS = ("A", "B", "C")
 PLANS = {"Dump": "2f_slru", "Skel": "2d"}
+UNION_MS = (0.04, 0.2, 2, 5)
 GRIDS_MS = {"proposed 2026-12-09 (one grid for every plan)": {"Dump": (2, 5, 10), "Skel": (2, 5, 10)},
-            "registered (per plan)": {"Dump": (0.2, 2, 5), "Skel": (0.04, 0.2)}}
+            "per plan 2026-12-10 (superseded)": {"Dump": (0.2, 2, 5), "Skel": (0.04, 0.2)},
+            "union 2026-12-10 (current: every plan, so each L compares all plans)": {"Dump": UNION_MS, "Skel": UNION_MS}}
 
 
 def send_times_us():

@@ -173,7 +173,8 @@ def crossover(arm, ref):
     return m
 
 
-def main():
+def build_curves():
+    """curves[w, seed, setting, c_miss scale][arm] = cum(1..M_MAX) in us, plus the two calibration tables."""
     tree = Tree(open(DB, "rb"))
     v7 = {s: v7_medians(s) for s in SEEDS}
     curves, calib, calib_fq = {}, [], []
@@ -208,7 +209,11 @@ def main():
                 cv["Dump hybrid@lo"] = C(skel_D, plans["Dump"] + plans["Skel"])
                 cv["Dump hybrid@hi"] = cv["Skel serial-perpage"]
                 curves[w, s, setting, k] = cv
+    return curves, calib, calib_fq
 
+
+def main():
+    curves, calib, calib_fq = build_curves()
     print("# calibration: major faults over the whole 100,000-op trace, model vs unified_v7 baseline median")
     print("workload\tmodel\tpredicted(min/med/max)\tmeasured(min/med/max)")
     for w in WORKLOADS:

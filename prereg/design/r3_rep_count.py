@@ -15,9 +15,23 @@ reps. Reps shrink only the within-seed part, so the half-width is split in two:
 The check column runs the actual percentile bootstrap on v7's r = 10 values, to show how
 close the normal approximation is. "floor" is hw at r -> infinity: no rep count goes below it.
 
+Second part, instances: which R3 decision cells the decision rule (|R| < 0.10) would leave
+"undetermined" for a given number of workload instances n and reps r. Each R3 cell with a
+point prediction (the four serial arms, against baseline and against Skel serial-perpage,
+both settings at c_miss scale 1, every grid M) takes its effect and its between-instance
+variance from r3_cumulative_model's per-seed R(M), and its within-seed variance from v7 at
+M = 1 (no v7 data at M > 1 or for sqlite_default; within moves hw by <= 0.006 anyway). The
+CI is mean +- 1.96 sqrt(between + within(r)) / sqrt(n), classified with R3's rule. A first
+table compares the model's between-seed spread at M = 1 with v7's, the check on the proxy.
+The model underestimates it in the Skel cells, so a second variant ("calibrated") multiplies
+the model's between at every M by v7/model at M = 1 for that (workload, reference, arm), when
+that ratio is above 1; it never shrinks the model's spread.
+Overlap, hybrid and lead-time arms have no point prediction and are not counted.
+
 Usage: python3 -I prereg/design/r3_rep_count.py > prereg/design/r3_rep_count.out
 """
 import csv
+import importlib.util
 import math
 import random
 import statistics
@@ -86,7 +100,89 @@ def main():
         v = need[t]
         worst = "unreachable in some cell" if None in v else str(max(v))
         print(f"# target hw <= {t:g}: reps needed in the worst cell = {worst}")
+    print()
+    instances(data)
 
+
+MARGIN = 0.10
+DESIGNS = ((10, 10), (20, 5))
+SERIAL_ARMS = {"Skel serial-perpage": "Skel per-page", "Skel+10 serial-perpage": "Skel+10 per-page",
+               "Dump serial-perpage": "Dump per-page", "Dump serial-chunked": "Dump chunked"}
+REFS = {"baseline": ("baseline", "baseline"), "Skel serial-perpage": ARMS["Skel per-page"]}
+
+
+def cumulative_model():
+    path = Path(__file__).with_name("r3_cumulative_model.py")
+    spec = importlib.util.spec_from_file_location("r3_cumulative_model", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def classify_ci(lo, hi):
+    if hi < -MARGIN:
+        return "decrease"
+    if lo > MARGIN:
+        return "increase"
+    if -MARGIN < lo and hi < MARGIN:
+        return "within margin"
+    return "undetermined"
+
+
+def instances(data):
+    model = cumulative_model()
+    curves = model.build_curves()[0]
+    reps = sorted({r for _, r in DESIGNS} | {10})
+    within, v7_between = {}, {}
+    for w in model.WORKLOADS:
+        for ref, ref_key in REFS.items():
+            b = {s: data[s, w, *ref_key] for s in SEEDS}
+            for arm, v7_arm in SERIAL_ARMS.items():
+                if arm == ref:
+                    continue
+                a = {s: data[s, w, *ARMS[v7_arm]] for s in SEEDS}
+                wv = {r: statistics.fmean(within_var(a[s], b[s], r) for s in SEEDS) for r in reps}
+                within[w, ref, arm] = wv
+                v7_between[w, ref, arm] = max(0.0, statistics.variance([per_seed_r(a[s], b[s]) for s in SEEDS]) - wv[10])
+
+    cells = []
+    for setting in model.SETTINGS:
+        for (w, ref, arm), wv in within.items():
+            for m in model.GRID:
+                rs = [curves[w, s, setting, 1.0][arm][m - 1] / curves[w, s, setting, 1.0][ref][m - 1] - 1 for s in SEEDS]
+                cells.append((setting, w, ref, arm, m, statistics.fmean(rs), statistics.variance(rs), wv))
+    model_m1 = {(c[1], c[2], c[3]): c[6] for c in cells if c[0] == "harness" and c[4] == 1}
+    inflate = {k: max(1.0, v7_between[k] / v) if v > 0 else 1.0 for k, v in model_m1.items()}
+    variants = {"model": lambda c: c[6], "calibrated": lambda c: c[6] * inflate[c[1], c[2], c[3]]}
+
+    print("# proxy check, harness, M = 1: between-seed sd of R, model (per-seed R from r3_cumulative_model) vs v7 (measured)")
+    print("workload\treference\tarm\tmodel mean R\tv7 mean R\tmodel sd\tv7 between sd")
+    for setting, w, ref, arm, m, mean, between, wv in cells:
+        if setting == "harness" and m == 1:
+            v7_mean = statistics.fmean(per_seed_r(data[s, w, *ARMS[SERIAL_ARMS[arm]]], data[s, w, *REFS[ref]]) for s in SEEDS)
+            print(f"{w}\t{ref}\t{arm}\t{mean:+.3f}\t{v7_mean:+.3f}\t{math.sqrt(between):.3f}\t{math.sqrt(v7_between[w, ref, arm]):.3f}")
+
+    hw = lambda c, var, n, r: 1.96 * math.sqrt(variants[var](c) + c[7][r]) / math.sqrt(n)
+    cls = {(v, d): [classify_ci(c[5] - hw(c, v, *d), c[5] + hw(c, v, *d)) for c in cells]
+           for v in variants for d in DESIGNS}
+    print()
+    print("# R3 cells left 'undetermined' by the decision rule, by between-seed variant and design (n instances, r reps)")
+    print("setting\tcells\t" + "\t".join(f"{v}: n={n} r={r}" for v in variants for n, r in DESIGNS))
+    for setting in model.SETTINGS:
+        idx = [i for i, c in enumerate(cells) if c[0] == setting]
+        print(f"{setting}\t{len(idx)}\t" + "\t".join(str(sum(cls[k][i] == "undetermined" for i in idx)) for k in cls))
+    print(f"total\t{len(cells)}\t" + "\t".join(str(cls[k].count("undetermined")) for k in cls))
+    print("# counts are per CPU configuration: the model has no CPU configuration, so a, b100 and b14 get the same counts")
+
+    print()
+    d0, d1 = DESIGNS
+    print(f"# cells undetermined at n={d0[0]} r={d0[1]} under either variant: mean R, then per variant hw at both designs and the class at n={d1[0]} r={d1[1]}")
+    print("setting\tworkload\treference\tarm\tM\tmean R\t" + "\t".join(
+        f"{v}: hw n={d0[0]} r={d0[1]}\t{v}: hw n={d1[0]} r={d1[1]}\t{v}: class n={d1[0]} r={d1[1]}" for v in variants))
+    for i, c in enumerate(cells):
+        if any(cls[v, d0][i] == "undetermined" for v in variants):
+            print(f"{c[0]}\t{c[1]}\t{c[2]}\t{c[3]}\t{c[4]}\t{c[5]:+.3f}\t" + "\t".join(
+                f"{hw(c, v, *d0):.3f}\t{hw(c, v, *d1):.3f}\t{cls[v, d1][i]}" for v in variants))
 
 if __name__ == "__main__":
     main()
