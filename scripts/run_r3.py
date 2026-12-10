@@ -12,6 +12,14 @@ order. Configurations with a quota run in `systemd-run --user --scope`. Output, 
 <outdir>/env.txt, plans/, index.tsv, runs/<run>/attempt-<n>/ (harness record, timeline.csv,
 the first timeline_ops+1 lines of the per-op CSV). A rerun resumes: runs with .done are
 skipped. The default outdir is results/<date>-<git sha>-<config hash>.
+
+Each run's validity (R3, 樣本、執行與有效性) goes into index.tsv as valid and void_reasons, and a
+void run is not retried: rc (harness failed), cold (verify_cold_pct is not 0 after the reset),
+hints (planned pages differ from the record, or a hint failed), cpu_max (a quota scope's
+cpu.max differs from the config), lead (L > 0: the helper's first hint is more than
+lead_tolerance_us from t0 - L; L = 0: the wake-up is that far from t0), oracle (rows or bytes
+of the first timeline_ops queries differ from plans/<w-seed>/oracle.csv, computed from the
+database before any run), timeline (fewer than timeline_ops rows).
 """
 import argparse
 import datetime
@@ -20,6 +28,7 @@ import json
 import os
 import random
 import shutil
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -46,10 +55,18 @@ def expand_arms(cfg):
 
 
 def schedule(cfg, args):
-    pick = lambda key, xs: [x for x in xs if not getattr(args, key) or str(x) in getattr(args, key).split(",")]
+    def pick(key, xs):
+        want = getattr(args, key)
+        if want is None:
+            return list(xs)
+        names = [str(x) for x in xs]
+        unknown = [v for v in want.split(",") if v not in names]
+        if unknown:
+            sys.exit(f"run_r3.py: --{key} {','.join(unknown)} matches nothing; choose from: {', '.join(names)}")
+        return [x for x in xs if str(x) in want.split(",")]
     arms = pick("arms", [a["name"] for a in expand_arms(cfg)])
     arms = [a for a in expand_arms(cfg) if a["name"] in arms]
-    reps = cfg["warmup_reps"] + (int(args.reps) if args.reps else cfg["reps"])
+    reps = cfg["warmup_reps"] + (int(args.reps) if args.reps is not None else cfg["reps"])
     cells = [(w, st, c, a) for w in pick("workloads", cfg["workloads"]) for st in pick("settings", cfg["settings"])
              for c in pick("configs", cfg["cpu_configs"]) for a in arms]
     rng = random.Random(cfg["rotation_seed"])
@@ -69,10 +86,14 @@ def run_id(r):
 
 
 def plan_files(cfg, out, w, seed):
-    """fg/bg page lists for (w, seed): the frozen unified_v7 sets, Dump-Skel, and the union for the cold check."""
+    """fg/bg page lists for (w, seed): the frozen unified_v7 sets, Dump-Skel, the union for the cold
+    check, and oracle.csv. Written into a temporary directory and renamed, so a killed run never
+    leaves a partial set behind."""
     d = out / "plans" / f"{w}-s{seed:02d}"
     if d.exists():
         return d
+    final, d = d, out / "plans" / f".{w}-s{seed:02d}.tmp-{os.getpid()}"
+    shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
     pages = {}
     for name, stem in cfg["plans"].items():
@@ -85,7 +106,54 @@ def plan_files(cfg, out, w, seed):
         l + "\n" for l in pages["Dump"] if l.split(",")[0] not in skel))
     union = sorted({l for v in pages.values() for l in v}, key=lambda l: int(l.split(",")[0]))
     (d / "union.csv").write_text("page_number,file_offset\n" + "".join(l + "\n" for l in union))
-    return d
+    keys = [int(l.split()[1]) for l in (ROOT / cfg["workload"].format(w=w.lower(), seed=seed)).read_text().splitlines()
+            if l.startswith("read ")][:cfg["timeline_ops"]]
+    db = sqlite3.connect(f"file:{ROOT / cfg['db']}?mode=ro", uri=True)
+    rows = [db.execute("SELECT count(*), coalesce(sum(length(CAST(payload AS BLOB))), 0) FROM items WHERE id = ?",
+                       (k,)).fetchone() for k in keys]
+    db.close()
+    (d / "oracle.csv").write_text("op_no,rows_returned,bytes_returned\n" + "".join(
+        f"{i},{r[0]},{r[1]}\n" for i, r in enumerate(rows, 1)))
+    d.rename(final)
+    return final
+
+
+def validity(cfg, r, a, plans, rc):
+    """Reasons to void one run (empty = valid), and the actual lead in us."""
+    import csv
+    import glob
+    import re
+    reasons, lead = [], ""
+    if rc != 0:
+        return ["rc"], lead
+    logs = glob.glob(str(a / "run-*.log"))
+    log = Path(logs[0]).read_text() if logs else ""
+    get = lambda pat: (re.search(pat, log) or [None, None])[1]
+    if get(r"verify_cold_pct=([\d.]+)") != "0.0":
+        reasons.append("cold")
+    arm, c = r["arm"], cfg["cpu_configs"][r["config"]]
+    count = lambda name: sum(1 for l in (plans / f"{name}.csv").read_text().splitlines()[1:] if l.strip())
+    want = (count(arm["fg"]) if arm.get("fg") else 0, count(arm["bg"]) if arm.get("bg") else 0)
+    got = (get(r"fg_pages=(\d+)"), get(r"bg_pages=(\d+)"))
+    if got != tuple(str(x) for x in want) or get(r"fg_errors=(\d+)") != "0" or get(r"bg_errors=(\d+)") != "0":
+        reasons.append("hints")
+    if c["cpu_max"] and get(r"dispatch_cpu_stat M=\d+ .*?cpu_max=(\d+ \d+)") != c["cpu_max"]:
+        reasons.append("cpu_max")
+    if arm.get("bg"):
+        L = int(arm["bg_lead_us"])
+        start, wake = int(get(r"helper_start=(-?\d+)") or 0) / 1000, int(get(r"helper_wake=(-?\d+)") or 0) / 1000
+        lead = f"{-start:.1f}"
+        if abs((-start if L > 0 else -wake) - L) > cfg["lead_tolerance_us"]:
+            reasons.append("lead")
+    tl = list(csv.DictReader(open(a / "timeline.csv"))) if (a / "timeline.csv").exists() else []
+    if len(tl) < cfg["timeline_ops"]:
+        reasons.append("timeline")
+    ops = {row["op_no"]: (row["rows_returned"], row["bytes_returned"])
+           for row in csv.DictReader(open(a / "ops_head.csv"))} if (a / "ops_head.csv").exists() else {}
+    oracle = {row["op_no"]: (row["rows_returned"], row["bytes_returned"]) for row in csv.DictReader(open(plans / "oracle.csv"))}
+    if any(ops.get(k) != v for k, v in oracle.items()):
+        reasons.append("oracle")
+    return reasons, lead
 
 
 def harness_cmd(cfg, r, plans, rundir, ops_csv):
@@ -145,9 +213,12 @@ def cmd_run(args):
             "argv": " ".join(sys.argv), "kernel": os.uname().release,
             "load": Path("/proc/loadavg").read_text().strip()}.items()))
         shutil.copy(CONFIG, out / "r3_dispatch.json")
+    for w, seed in sorted({(r["w"], r["seed"]) for r in runs}):
+        plan_files(cfg, out, w, seed)        # every plan and oracle exists before the first run
     index = out / "index.tsv"
     if not index.exists():
-        index.write_text("run\tattempt\trc\tw\tseed\tsetting\tconfig\tarm\trep\twarmup\tstart_utc\tend_utc\n")
+        index.write_text("run\tattempt\trc\tw\tseed\tsetting\tconfig\tarm\trep\twarmup\tstart_utc\tend_utc"
+                         "\tvalid\tvoid_reasons\tlead_actual_us\n")
     SHM.mkdir(exist_ok=True)
     fails = 0
     for i, r in enumerate(runs, 1):
@@ -173,14 +244,16 @@ def cmd_run(args):
                         break
                     dst.write(line)
             f.unlink()
+        reasons, lead = validity(cfg, r, a, plan_files(cfg, out, r["w"], r["seed"]), rc)
         with open(index, "a") as f:
             f.write("\t".join(map(str, [run_id(r), n, rc, r["w"], r["seed"], r["setting"], r["config"],
-                                        r["arm"]["name"], r["rep"], int(r["warmup"]), start, end])) + "\n")
+                                        r["arm"]["name"], r["rep"], int(r["warmup"]), start, end,
+                                        int(not reasons), ",".join(reasons), lead])) + "\n")
         if rc == 0:
-            (d / ".done").touch()
+            (d / ".done").touch()        # a void run is recorded, not retried (R3: report the void rate)
         else:
             fails += 1
-        print(f"[{i}/{len(runs)}] {run_id(r)} rc={rc}", flush=True)
+        print(f"[{i}/{len(runs)}] {run_id(r)} rc={rc} {'valid' if not reasons else 'void:' + ','.join(reasons)}", flush=True)
     print(f"run_r3.py: {len(runs)} runs, {fails} failed this pass; output {out}")
     return 1 if fails else 0
 

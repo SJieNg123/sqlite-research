@@ -1450,7 +1450,7 @@ static benchmark_summary_t run_benchmark(sqlite_ctx_t *ctx,
         struct timespec ts_after;
         const char *op_name = op_type_name(op->type);
 
-        if (getrusage(RUSAGE_SELF, &ru_before) != 0) {
+        if (getrusage(RUSAGE_THREAD, &ru_before) != 0) {   /* the query's thread only (R3 helper) */
             die_errno("getrusage(before)");
         }
         if (clock_gettime(CLOCK_MONOTONIC, &ts_before) != 0) {
@@ -1510,7 +1510,7 @@ static benchmark_summary_t run_benchmark(sqlite_ctx_t *ctx,
         if (clock_gettime(CLOCK_MONOTONIC, &ts_after) != 0) {
             die_errno("clock_gettime(after)");
         }
-        if (getrusage(RUSAGE_SELF, &ru_after) != 0) {
+        if (getrusage(RUSAGE_THREAD, &ru_after) != 0) {
             die_errno("getrusage(after)");
         }
 
@@ -2458,17 +2458,29 @@ static void sleep_until_ns(uint64_t t) {
 }
 
 typedef struct { long long periods, throttled, throttled_usec; } cpu_stat_t;
+typedef struct { char text[2048]; } cpu_snap_t;
 
-static cpu_stat_t read_cpu_stat(void) {
-    cpu_stat_t c = {-1, -1, -1};
-    char buf[2048];
+/* cpu.stat is opened once and read with one pread at each snapshot, so a snapshot next to
+ * t0 costs a single syscall; the text is parsed after the request. */
+static int cpu_stat_open(void) {
+    char path[1200];
     if (!cgroup_dir()) {
-        return c;
+        return -1;
     }
-    cg_read_text("cpu.stat", buf, sizeof(buf));
-    c.periods = kv_lookup(buf, "nr_periods");
-    c.throttled = kv_lookup(buf, "nr_throttled");
-    c.throttled_usec = kv_lookup(buf, "throttled_usec");
+    snprintf(path, sizeof(path), "%s/cpu.stat", g_cg_dir);
+    return open(path, O_RDONLY);
+}
+
+static void cpu_stat_snap(int fd, cpu_snap_t *snap) {
+    ssize_t n = fd >= 0 ? pread(fd, snap->text, sizeof(snap->text) - 1, 0) : -1;
+    snap->text[n > 0 ? n : 0] = '\0';
+}
+
+static cpu_stat_t cpu_stat_parse(const cpu_snap_t *snap) {
+    cpu_stat_t c;
+    c.periods = kv_lookup(snap->text, "nr_periods");
+    c.throttled = kv_lookup(snap->text, "nr_throttled");
+    c.throttled_usec = kv_lookup(snap->text, "throttled_usec");
     return c;
 }
 
@@ -2489,7 +2501,9 @@ static benchmark_summary_t dispatch_run(const options_t *o, sqlite_ctx_t *ctx, c
     if (o->post_spin_wait_ms > 0) {
         sleep_until_ns(mono_ns() + (uint64_t)o->post_spin_wait_ms * 1000000ull);
     }
-    cpu_stat_t c0 = read_cpu_stat();
+    int stat_fd = cpu_stat_open();
+    cpu_snap_t s_wake, s_t0, s_end;
+    cpu_stat_snap(stat_fd, &s_wake);   /* lead window: wake-up to t0 */
     uint64_t wake = 0, t0;
     if (bg->calls > 0 && o->bg_lead_us > 0) {
         /* spin (helper on another core): L counts from the helper's first hint
@@ -2510,8 +2524,10 @@ static benchmark_summary_t dispatch_run(const options_t *o, sqlite_ctx_t *ctx, c
         } else {
             sleep_until_ns(target);
         }
+        cpu_stat_snap(stat_fd, &s_t0);   /* request window: t0 to t_end[M] */
         t0 = mono_ns();
     } else {
+        cpu_stat_snap(stat_fd, &s_t0);
         t0 = mono_ns();
         if (bg->calls > 0) {
             wake = mono_ns();
@@ -2521,21 +2537,30 @@ static benchmark_summary_t dispatch_run(const options_t *o, sqlite_ctx_t *ctx, c
     int fg_errors = plan_issue(hint_fd, fg);
     uint64_t fg_end = mono_ns();
 
+    /* run_benchmark calls g_after_first_op after the first op of every call; here it runs
+     * once, after t_end[0] is taken, so the pager probe stays outside cum(M). */
+    void (*after_first)(void) = g_after_first_op;
+    g_after_first_op = NULL;
     for (size_t k = 0; k < tl; ++k) {
         benchmark_summary_t s = run_benchmark(ctx, wl, start + k, 1, out);
         t_end[k] = mono_ns();
         if (k == 0) {
             sum.first_query_ns = s.first_query_ns;
-            g_after_first_op = NULL;   /* run_benchmark calls it after the first op of every call */
+            if (after_first != NULL) {
+                after_first();
+            }
         }
         sum.total_ns += s.total_ns;
         sum.total_majflt += s.total_majflt;
         sum.total_minflt += s.total_minflt;
     }
-    cpu_stat_t c1 = read_cpu_stat();
+    cpu_stat_snap(stat_fd, &s_end);
     size_t fg_res = fg->pages ? hotset_resident_count(dbmap, fg->page, fg->pages) : 0;
     size_t bg_res = bg->pages ? hotset_resident_count(dbmap, bg->page, bg->pages) : 0;
     if (count > tl && !o->timeline_only) {
+        if (tl == 0) {
+            g_after_first_op = after_first;
+        }
         benchmark_summary_t s = run_benchmark(ctx, wl, start + tl, count - tl, out);
         if (tl == 0) {
             sum.first_query_ns = s.first_query_ns;
@@ -2561,9 +2586,17 @@ static benchmark_summary_t dispatch_run(const options_t *o, sqlite_ctx_t *ctx, c
               bg->calls ? (long long)wake - rel : 0, bg->calls ? (long long)helper->start_ns - rel : 0,
               bg->calls ? (long long)helper->end_ns - rel : 0, bg->calls ? rel - (long long)wake : 0,
               fg_errors, bg->calls ? helper->errors : 0);
-    emit_line(record, "dispatch_cpu_stat M=%zu nr_periods=%lld nr_throttled=%lld throttled_usec=%lld cpu_max=%s\n",
+    if (stat_fd >= 0) {
+        close(stat_fd);
+    }
+    cpu_stat_t cw = cpu_stat_parse(&s_wake), c0 = cpu_stat_parse(&s_t0), c1 = cpu_stat_parse(&s_end);
+    emit_line(record, "dispatch_cpu_stat M=%zu nr_periods=%lld nr_throttled=%lld throttled_usec=%lld cpu_max=%s "
+                      "(t0 to t_end[M])\n",
               tl, c1.periods - c0.periods, c1.throttled - c0.throttled,
               c1.throttled_usec - c0.throttled_usec, cpu_max);
+    emit_line(record, "dispatch_cpu_stat_lead nr_periods=%lld nr_throttled=%lld throttled_usec=%lld "
+                      "(wake-up to t0; zero without a lead)\n",
+              c0.periods - cw.periods, c0.throttled - cw.throttled, c0.throttled_usec - cw.throttled_usec);
     emit_line(record, "dispatch_residency M=%zu fg=%zu/%zu bg=%zu/%zu\n",
               tl, fg_res, fg->pages, bg_res, bg->pages);
     if (o->timeline_path != NULL) {

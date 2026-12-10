@@ -26,6 +26,7 @@
     "b14":  {"helper_cpu": 10, "quota": "7%", "period": "10ms", "post_spin_wait_ms": 100, "lead_wait": "sleep", "cpu_max": "1000 14285"}
   },
   "lead_us_grid": [0, 40, 200, 2000, 5000],
+  "lead_tolerance_us": 10,
   "arms": [
     {"name": "baseline"},
     {"name": "Skel serial-perpage", "fg": "Skel", "fg_hint": "perpage"},
