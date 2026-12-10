@@ -12,7 +12,11 @@ Validity per sample (an invalid sample is dropped and counted by reason):
             over pages p-17..p+16 for lmiss and 1-33 for the header kinds: lmiss on mmap the
             32-page read-around window p-16..p+15; lmiss on pread page p alone; lmiss_hdr4 pages
             1-4; lmiss_hdr1 pages 1-2 (page 2 primed, page 1 read)
+            and the whole file holds no other resident page (post_file equals the count)
   primed    lmiss_hdr1: page 2 alone was resident among pages 1-33 before the spin
+  minflt    lmiss and the header kinds: no minor fault in the timed section (calib writes its read
+            buffer before the spin, so a fault there means something else ran)
+  freq      scaling_cur_freq was readable at all three points
   delivered dispatch and cfixed: every hinted page became resident within 2 s
   list_cold cfixed: no page of the page list was resident before the warmer ran
   warmed    cfixed: the warmer reported warmed_pages = n
@@ -31,7 +35,9 @@ Values per cell, over valid samples:
   95% CI      cluster bootstrap over rounds (rounds resampled with replacement, samples pooled,
               median), BOOT resamples. A cell meets the precision target when the half-width is
               at most 5% of the median; cells that miss it are reported as they are, with no
-              added samples.
+              added samples. A cell whose valid samples come from fewer than two rounds has no
+              cluster interval: its CI is printed as n/a and it does not meet the target.
+The first line states whether raw.csv holds every sample of the design.
 Warm-read control (lmiss and both header kinds), per cell over valid samples:
   c_warm      median t_warm_ns (the same read repeated at once, page resident), in us, with the
               same cluster-bootstrap CI
@@ -54,13 +60,15 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run_calib import DESIGN  # noqa: E402
+from run_calib import DESIGN, schedule  # noqa: E402
 
 BOOT = 10000
 PRECISION = 0.05
 rng = random.Random(DESIGN["seed"])
 
 
+EXPECTED_COUNT = {"lmiss": lambda r: 32 if r["storage"] == "mmap" else 1,
+                  "lmiss_hdr4": lambda r: 4, "lmiss_hdr1": lambda r: 2}
 EXPECTED_PAGES = {
     "lmiss": lambda r: (f"{int(r['page']) - 16}-{int(r['page']) + 15}" if r["storage"] == "mmap"
                         else f"{r['page']}-{r['page']}"),
@@ -81,8 +89,13 @@ def invalid_reason(r):
         return "fault"
     if r["quantity"] == "lmiss_hdr1" and r["primed"] != "2-2":
         return "primed"
-    if r["quantity"] in EXPECTED_PAGES and r["post_pages"] != EXPECTED_PAGES[r["quantity"]](r):
+    if r["quantity"] in EXPECTED_PAGES and (r["post_pages"] != EXPECTED_PAGES[r["quantity"]](r)
+                                            or int(r["post_file"]) != EXPECTED_COUNT[r["quantity"]](r)):
         return "pages"
+    if r["quantity"] in EXPECTED_PAGES and int(r["minflt"]) != 0:
+        return "minflt"
+    if min(int(r["freq_spin_khz"]), int(r["freq_pre_khz"]), int(r["freq_post_khz"])) <= 0:
+        return "freq"
     if r["quantity"] in ("dispatch", "cfixed") and int(r["delivered"]) != int(r["n"]) * int(r["k"]):
         return "delivered"
     if r["quantity"] == "cfixed" and int(r["list_resident"]) != 0:
@@ -112,14 +125,23 @@ def fit(pts):
 
 def cluster_ci(by_round):
     rounds = list(by_round)
+    if len(rounds) < 2:
+        return None
     meds = sorted(statistics.median([v for rr in rng.choices(rounds, k=len(rounds)) for v in by_round[rr]])
                   for _ in range(BOOT))
     return meds[int(0.025 * BOOT)], meds[int(0.975 * BOOT) - 1]
 
 
+def fmt_ci(ci):
+    return ("n/a", "n/a") if ci is None else (f"{ci[0]:.3f}", f"{ci[1]:.3f}")
+
+
 def main():
     d = Path(sys.argv[1])
     rows = list(csv.DictReader(open(d / "raw.csv")))
+    design = sum(len(rs) for _, _, rs in schedule())
+    print(f"# raw.csv holds {len(rows)} of the design's {design} samples: "
+          f"{'complete' if len(rows) == design else 'INCOMPLETE'}")
     cells, bad = {}, {}
     for r in rows:
         key = (r["quantity"], r["storage"], r["config"], size(r))
@@ -146,8 +168,9 @@ def main():
         for r, v in zip(rs, vals):
             by_round.setdefault(r["round"], []).append(v)
         med = statistics.median(vals)
-        lo, hi = cluster_ci(by_round)
-        hw = (hi - lo) / 2 / med
+        ci = cluster_ci(by_round)
+        lo, hi = fmt_ci(ci)
+        hw = None if ci is None else (ci[1] - ci[0]) / 2 / med
         dec = statistics.quantiles(vals, n=10)
         thr = sum(int(r["timed_nr_throttled"]) > 0 for r in rs) / len(rs)
         win = statistics.median(int(r["post_window"]) for r in rs) if q in EXPECTED_PAGES else ""
@@ -163,8 +186,9 @@ def main():
                     per_j.setdefault(j, []).append(ns / 1000 / j)
             cps = " ".join(f"{j}:{statistics.median(v):.2f}" for j, v in sorted(per_j.items()))
         medians[key] = med
-        print(f"{q}\t{st}\t{cfg}\t{k}\t{len(rs)}\t{inv}\t{med:.3f}\t{lo:.3f}\t{hi:.3f}\t{hw:.3f}\t"
-              f"{'yes' if hw <= PRECISION else 'no'}\t{dec[0]:.3f}\t{dec[-1]:.3f}\t{thr:.2f}\t{win}\t"
+        print(f"{q}\t{st}\t{cfg}\t{k}\t{len(rs)}\t{inv}\t{med:.3f}\t{lo}\t{hi}\t"
+              f"{'n/a' if hw is None else f'{hw:.3f}'}\t"
+              f"{'no (fewer than 2 rounds)' if hw is None else ('yes' if hw <= PRECISION else 'no')}\t{dec[0]:.3f}\t{dec[-1]:.3f}\t{thr:.2f}\t{win}\t"
               f"{mhz[0]:.0f}\t{mhz[1]:.0f}\t{mhz[2]:.0f}\t{idle:.1f}\t{cps}")
 
     print()
@@ -180,11 +204,11 @@ def main():
         for r in rs:
             warm.setdefault(r["round"], []).append(int(r["t_warm_ns"]) / 1000)
             saved.setdefault(r["round"], []).append((int(r["t_ns"]) - int(r["t_warm_ns"])) / 1000)
-        wl, wh = cluster_ci(warm)
-        sl, shi = cluster_ci(saved)
+        wl, wh = fmt_ci(cluster_ci(warm))
+        sl, shi = fmt_ci(cluster_ci(saved))
         print(f"{q}\t{st}\t{cfg}\t{len(rs)}\t{medians[key]:.3f}\t"
-              f"{statistics.median(v for vs in warm.values() for v in vs):.3f}\t{wl:.3f}\t{wh:.3f}\t"
-              f"{statistics.median(v for vs in saved.values() for v in vs):.3f}\t{sl:.3f}\t{shi:.3f}")
+              f"{statistics.median(v for vs in warm.values() for v in vs):.3f}\t{wl}\t{wh}\t"
+              f"{statistics.median(v for vs in saved.values() for v in vs):.3f}\t{sl}\t{shi}")
 
     valid = [r for rs in cells.values() for r in rs]
     print()

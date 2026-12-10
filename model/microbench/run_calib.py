@@ -109,8 +109,9 @@ def cmd_plan(_):
     cells = {}
     for _, cfg, rows in sched:
         for _, q, st, k, n, _ in rows:
-            cells[cfg, q, st, k] = cells.get((cfg, q, st, k), 0) + 1
-    print("config\tquantity\tstorage\tk\tsamples")
+            size = n if q == "cfixed" else k      # the summarizer's cell axis: N for cfixed, k otherwise
+            cells[cfg, q, st, size] = cells.get((cfg, q, st, size), 0) + 1
+    print("config\tquantity\tstorage\tk or N\tsamples")
     for key in sorted(cells):
         print("\t".join(map(str, key)) + f"\t{cells[key]}")
     total = sum(cells.values())
@@ -152,6 +153,9 @@ def preflight():
         sys.exit("run_calib: the working tree has uncommitted changes; commit first so the sha names the code")
     if not BIN.exists() or BIN.stat().st_mtime < SRC.stat().st_mtime:
         sys.exit("run_calib: build/calib is missing or older than calib.c; run `run_calib.py build` first")
+    warm_env = sorted(k for k in os.environ if k.startswith("WARM_"))
+    if warm_env:
+        sys.exit(f"run_calib: the environment sets {', '.join(warm_env)}; unset them (calib clears them too)")
     if not WARMER.exists():
         sys.exit(f"run_calib: {WARMER.relative_to(ROOT)} is missing")
     if not (os.path.exists(HELPER) and os.stat(HELPER).st_mode & 0o4000):

@@ -279,6 +279,21 @@ static warmer_t run_warmer(const char *list, int coalesce) {
         dup2(pfd[1], 2);
         close(pfd[0]);
         close(pfd[1]);
+        extern char **environ;
+        for (int again = 1; again;) {           /* drop every inherited WARM_* so only the arm's own apply */
+            again = 0;
+            for (char **e = environ; *e; e++) {
+                if (strncmp(*e, "WARM_", 5)) continue;
+                char name[128];
+                size_t n = strcspn(*e, "=");
+                if (n >= sizeof name) _exit(126);
+                memcpy(name, *e, n);
+                name[n] = 0;
+                unsetenv(name);
+                again = 1;
+                break;
+            }
+        }
         setenv("WARM_METHOD", "fadvise", 1);
         if (coalesce) {
             setenv("WARM_DELIVERY", "coalesce", 1);
@@ -381,6 +396,8 @@ int main(int argc, char **argv) {
         }
         if (!is_mmap) unmap(chk);
         long list_res = is_cfixed ? file_resident(list) : -1;
+        memset(buf, 0, PAGE);   /* the helper's fork left buf copy-on-write; write it now so the timed
+                                   pread takes no minor fault on it */
 
         cpustat_t c0 = read_cpustat();
         long long s0 = now_ns(), u0 = thread_cpu_ns();

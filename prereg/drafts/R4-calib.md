@@ -12,6 +12,8 @@
 
 # A. 校準
 
+> 2026-12-11 interrogate 之後的修正見 `prereg/R4-calib-amend1.md`（copy-on-write fault、`WARM_*` 環境、格數 100、單一 round 的 CI、範圍外的頁、讀不到頻率、不完整的資料）。c_warm 的定義等使用者決定，A 在那之前不執行。
+
 ## 目的
 
 量出 #4 cost model 的校準參數（規格 §2、§4：L_miss，含兩種 header 冷讀；c_dispatch；c_fixed），供 `model/costmodel.py` 使用。這是校準，不是假設檢驗：沒有方向預測，也沒有 margin。事先固定的是量法、樣本數、有效性規則與統計量；結果不論落在哪裡都照登記的方式回報，不追加樣本。
@@ -67,7 +69,7 @@ query 用的核心和 R3 一樣，都是 CPU 10。整個程序經 `scripts/bench
 ## 樣本與輪替
 
 - 10 個 round。每個 round 內，5 種配置依 seed 決定的順序各跑一個 `calib` process（共 50 個）。每個 process 跑 250 個樣本、順序打亂：`lmiss`、`lmiss_hdr4`、`lmiss_hdr1` 每種 storage 各 30 個；`dispatch` 每個 (storage, k) 5 個；`cfixed` 每個 (模式, N) 5 個。
-- 每格的樣本數：`lmiss`、`lmiss_hdr4`、`lmiss_hdr1` 300，`dispatch`、`cfixed` 50。共 70 格、12,500 個樣本。config hash `47a0e41f`（2026-12-11 加入 `lmiss_hdr1` 之前是 60 格、9,500 個樣本、`cfcbbc17`；加入熱讀對照之前是 `c14b5793`）。熱讀對照和冷讀在同一個樣本裡做，不增加樣本數。
+- 每格的樣本數：`lmiss`、`lmiss_hdr4`、`lmiss_hdr1` 300，`dispatch`、`cfixed` 50。共 100 格、12,500 個樣本（修訂 1：原寫 70 格，`plan` 把 `cfixed` 的四個 N 算成同一格）。config hash `47a0e41f`（2026-12-11 加入 `lmiss_hdr1` 之前是 60 格、9,500 個樣本、`cfcbbc17`；加入熱讀對照之前是 `c14b5793`）。熱讀對照和冷讀在同一個樣本裡做，不增加樣本數。
 - 時間（推估，沒有量過）：unified_v7 跑 52,570 列用了 6.2 小時，每列 0.42 秒，每列都做同樣的 drop-caches reset，外加開 SQLite 與查詢。calib 一個樣本做的事比較少，假設 0.2 到 0.4 秒，再加上平均每個樣本約 0.12 秒的等待與節流，12,500 個樣本合計 67 到 108 分鐘，熱讀每個樣本只多幾微秒，不改變推估（`run_calib.py plan` 沿用每樣本 0.25 到 0.6 秒的假設，印出 52 到 125 分鐘）。程式檢查時用的是只清單一檔案的假 helper，每個樣本 0.21 秒，不能代表真正的 drop_caches。
 - 這台機器有其他使用者的工作。開始與結束時記錄 load；drop_caches 會清掉整台機器的 cache，和 harness 每個 run 的做法相同。
 
@@ -78,6 +80,9 @@ query 用的核心和 R3 一樣，都是 CPU 10。整個程序經 `scripts/bench
 - `cpu_max`：b100、b14 的 scope `cpu.max` 等於登記值。
 - `fault`：mmap 的 `lmiss` 剛好一次 major fault。
 - `pages`（規格 §4，逐頁檢查這次事件讀進了哪些頁）：mmap 的 `lmiss` 之後，第 p-17 到 p+16 頁中剛好是 read-around window 第 p-16 到 p+15 頁駐留；pread 的 `lmiss` 之後剛好只有第 p 頁；`lmiss_hdr4` 之後，第 1 到 33 頁中剛好是第 1 到 4 頁；`lmiss_hdr1` 之後剛好是第 1、2 頁。
+- `pages` 另外要求整個檔案的駐留頁數等於這種事件應讀進的頁數（mmap `lmiss` 32、pread `lmiss` 1、`lmiss_hdr4` 4、`lmiss_hdr1` 2）（修訂 1）。
+- `minflt`：`lmiss` 與兩種 header 冷讀的計時區段沒有 minor fault（修訂 1；calib 在空轉前先寫一次讀取 buffer，解除 helper 的 fork 留下的 copy-on-write）。
+- `freq`：三個時點的頻率都讀得到（修訂 1）。
 - `primed`：`lmiss_hdr1` 在空轉之前，第 1 到 33 頁中剛好只有第 2 頁駐留。
 - `delivered`：`dispatch` 與 `cfixed` 的所有頁在 2 s 內都駐留。
 - `list_cold`：`cfixed` 在 warmer 執行前，page list 檔沒有任何駐留頁。
@@ -90,7 +95,7 @@ query 用的核心和 R3 一樣，都是 CPU 10。整個程序經 `scripts/bench
 - **熱讀對照**：每個 L_miss 格另列 c_warm = `t_warm_ns` 的中位數，以及逐樣本配對的省下時間 `t_ns − t_warm_ns`（L_miss − c_warm）的中位數，兩者都附同樣的 CI。模型裡每避免一次冷讀省下的時間用這個配對差。
 - **頻率與節流**：每個 CPU 配置，所有有效樣本在空轉後、計時前、計時後三個時點的 `scaling_cur_freq` 分布（每 500 MHz 一格的件數，與 p10、p50、p90）；「空轉加等待」與「計時」兩段的節流計數（`nr_throttled > 0` 的樣本比例、`nr_throttled` 與 `throttled_usec` 的總和、`throttled_usec` 的中位數）。
 - 95% CI：以 round 為單位的 cluster bootstrap（重抽 round、合併樣本、取中位數），10,000 次。
-- 精確度目標：半寬 ≤ 中位數的 5%。沒達到的格子照實回報，不追加樣本。
+- 精確度目標：半寬 ≤ 中位數的 5%。沒達到的格子照實回報，不追加樣本。有效樣本來自少於 2 個 round 的格子沒有 cluster 區間，CI 記為 n/a，判為不達標（修訂 1）。
 - 描述用、不判定：throttled 的樣本比例、`lmiss` 後的 window 駐留頁數、兩種 header 冷讀後第 1 到 32 頁的駐留頁數、每個 checkpoint j 的單次成本、三個時點的頻率中位數、閒置時間中位數。
 - **in-sample 對照（標明，校準之後才做）**：unified_v7 的 per-page dispatch 對頁數的線性關係（64 µs + 1.5 µs/頁，#4 session 由 v7 的批次平均算出）。只比斜率與 c_dispatch(k = 1)；v7 的截距包含讀 page list，要和 c_fixed（perpage）比，不和 c_dispatch 的 a 比。
 
