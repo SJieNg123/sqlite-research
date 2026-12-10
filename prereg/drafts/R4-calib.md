@@ -157,6 +157,13 @@ scripts/bench_lock.sh python3 -I model/probes/header_ra_probe.py run
 ## 執行紀錄
 
 - `results/2026-12-10-90de230-hdrprobe-02c65ceb/`：第一次執行，在第 2 格（C seed 9 id 606724）停下，因為 `parse()` 只接受 step_rc 100。只寫了 1 格，保留不用。修正只改 `parse()`，量法與 DESIGN 不變（config hash 相同），之後在新的 commit 重跑全部 1,980 格。判定規則 `model/probes/header_ra_judge.py` 在第一次執行前已 commit（90de230），修正沒有動它。
+- `results/2026-12-10-ea3fc66-hdrprobe-02c65ceb/`：全部 1,980 格，36 秒，經 bench_lock。`judge.txt` 由執行前 commit 的判定規則產生，`posthoc.txt` 是看過 `judge.txt` 之後寫的描述（`model/probes/header_ra_posthoc.py`），不是判定。
+  - V0（hint 的頁在查詢前都駐留）1,980/1,980。3 次重複之間不一致的組：0/660。255 格的第一個查詢是 C 的不存在 key（step_rc 101）。
+  - 格子的分布：沒有 hint 第 1 到 4 頁 120 格；hint 第 1 到 4 頁 180 格；第 1 頁沒 hint、第 2 頁有 hint 1,680 格（其中只 hint 第 2 頁 540 格，hint 第 2 到 4 頁 1,140 格）。沒有只 hint 第 3 或第 4 頁的 plan，H3 的 m = 3、4 沒有被測到。
+  - **H1 成立**：1,800/1,800。第 1 頁沒 hint 時 header `pread` 都是冷的；沒 hint 第 2 到 4 頁時，它們在存取時都已駐留。
+  - **H2 成立**：120/120。第 2 頁之後對第 5 到 12 頁的存取都已駐留，查詢後第 1 到 12 頁都駐留。
+  - **H3 部分不成立**：逐次存取的預測 1,860/1,860 相符，hint 第 2 頁之後沒有第 5 到 12 頁的第二段 readahead，只 hint 第 1 頁時 header `pread` 命中。但查詢後的駐留只有 1,404/1,824 相符。420 格不符，都是只 hint 第 2 頁的格子：預測查詢後只有第 1、2 頁，觀察到第 1 到 4 頁。post-hoc：只 hint 第 2 頁的 540 格裡，查詢在 header 之後還有冷讀的 432 格第 3、4 頁都駐留，沒有冷讀的 108 格都不駐留。所以第 3、4 頁不是 header `pread` 讀進來的，「readahead 在第 m 頁之前停住」對 header `pread` 本身沒有反例，但第 3、4 頁會隨後來的冷 fault 一起進來，機制不明。第 3、4 頁是兩個 index 的 root，這些查詢不會讀到，所以不影響冷讀件數。
+  - `cold_reads()` 的規則，第一個查詢的冷讀件數與觀察相符的格數：`page` 1,842、`readaround` 1,944、`head12` 1,917（共 1,980）。`readaround` 不符的 36 格都在 A seed 1（id 155，leaf 是第 9 頁）：hint 第 2 頁讓第 5 到 12 頁的第二段 readahead 消失，第 9 頁變成冷讀，`readaround` 把第 1 頁的 miss 算成讀進第 1 到 16 頁，所以少算一件。post-hoc 依觀察寫出的規則（第 1 頁 miss 讀進第 1 到 4 頁，第 2 到 4 頁有 hint 時只讀第 1 頁；沒 hint 第 2 到 4 頁時碰到第 2 頁再讀進第 5 到 12 頁；其他 miss 讀進 `max(1,p-16)` 起的 32 頁）是 1,980/1,980，但這是在同一批資料上寫出的，用之前要另外驗證。
 
 ## 已做的程式檢查（不是探測）
 
