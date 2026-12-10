@@ -12,7 +12,7 @@
 
 # A. 校準
 
-> 2026-12-11 interrogate 之後的修正見 `prereg/R4-calib-amend1.md`（copy-on-write fault、`WARM_*` 環境、格數 100、單一 round 的 CI、範圍外的頁、讀不到頻率、不完整的資料）。c_warm 改為「第一次碰已在 cache 的頁」見 `prereg/R4-calib-amend2.md`（新增 `warm_page`、`warm_hdr`，每格 150 個樣本，共 15,500 個樣本、120 格，config hash `235199cd`，推估 83 到 134 分鐘）。
+> 2026-12-11 interrogate 之後的修正見 `prereg/R4-calib-amend1.md`（copy-on-write fault、`WARM_*` 環境、格數 100、單一 round 的 CI、範圍外的頁、讀不到頻率、不完整的資料）。c_warm 改為「第一次碰已在 cache 的頁」見 `prereg/R4-calib-amend2.md` 與 `prereg/R4-calib-amend4.md`（新增 `warm_page`、`warm_hdr`，每格 150 個樣本，共 15,500 個樣本、120 格，config hash `235199cd`，推估 83 到 134 分鐘）。
 
 ## 目的
 
