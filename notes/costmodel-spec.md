@@ -19,6 +19,16 @@ A plan is the five-field dispatch plan defined in `prereg/drafts/R3.md`:
 foreground page set, foreground hint form, background page set, background hint
 form, background lead time L.
 
+The model predicts differences, not absolute times: predicting T_baseline itself
+would need a per-query CPU cost that is not calibrated. Comparisons that a
+prereg states in other terms are derived from dT by a formula registered in that
+prereg before any held-out data is read:
+
+- against another reference plan Q: dT(P, M) - dT(Q, M);
+- as a ratio R = T_P / T_Q - 1: R_pred = (dT(Q, M) - dT(P, M)) / T_Q_measured,
+  where T_Q_measured is the measured median of Q in the same cell. The committed
+  prediction is still dT; only the registered formula is applied at judgement.
+
 From dT the model also derives:
 
 - the best region at a given M: no-prefetch, small set (Skel family), or bulk
