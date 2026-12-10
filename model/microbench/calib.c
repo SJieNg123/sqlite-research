@@ -6,8 +6,13 @@
  *
  *   lmiss      one cold read of one page: a load from the mapping (storage mmap) or a 4 KB
  *              pread (storage pread). Timed alone.
- *   lmiss_hdr  SQLite's first read of a query: a 16-byte pread at offset 24 of page 1 (the file
- *              change counter), with or without a mapping of the file (storage mmap, pread).
+ *   lmiss_hdr4 SQLite's first read of a query on a cold file: a 16-byte pread at offset 24 of
+ *              page 1 (the file change counter), with or without a mapping of the file (storage
+ *              mmap, pread). Spec section 3: cold over pages 1 to 4.
+ *   lmiss_hdr1 the same pread with page 2 already resident, as when a plan hinted it: after the
+ *              reset and before the spin, page 2 is hinted with POSIX_FADV_WILLNEED from a
+ *              separate open file, as the warmer does, and waited on. Spec section 3: cold over
+ *              page 1 only.
  *   dispatch   n POSIX_FADV_WILLNEED hints of k pages each on a cold file, ascending offsets,
  *              as the warmer issues them. Timed as one loop, with the cumulative time at
  *              j = 1, 2, 4, ... and n.
@@ -23,6 +28,11 @@
  * gives a fresh readahead state, so mmap read-around is not switched off by earlier misses.
  * Storage pread keeps no mapping during the spin, wait and timed section; its residency
  * checks map the file only around them.
+ *
+ * Each sample also records the resident page ranges right after the timed section in a range
+ * around the event (pages 1-33 for the header kinds, p-17..p+16 for lmiss), and for lmiss_hdr1
+ * those in pages 1-33 just before the spin, so that a validity rule can check exactly which
+ * pages the event brought in (spec section 4).
  *
  * Each sample records scaling_cur_freq of --cpu after the spin, just before and just after the
  * timed section, and the spin, wait and idle time (wall time from the start of the spin to
@@ -160,6 +170,29 @@ static long resident(const char *map, long first, long count) {
     for (long i = 0; i < count; i++) n += v[i] & 1;
     free(v);
     return n;
+}
+
+/* Resident page ranges among pages [first, last] (1-based) through map, as "a-b c-d". */
+static void resident_ranges(const char *map, long first, long last, char *out, size_t cap) {
+    if (first < 1) first = 1;
+    if (last > g_npages) last = g_npages;
+    out[0] = 0;
+    size_t used = 0;
+    long count = last - first + 1;
+    if (count <= 0) return;
+    unsigned char *v = malloc((size_t)count);
+    if (!v) die("malloc");
+    if (mincore((void *)(map + (first - 1) * PAGE), (size_t)count * PAGE, v) != 0) die("mincore");
+    for (long i = 0; i < count; i++) {
+        if (!(v[i] & 1)) continue;
+        long j = i;
+        while (j + 1 < count && (v[j + 1] & 1)) j++;
+        int w = snprintf(out + used, cap - used, "%s%ld-%ld", used ? " " : "", first + i, first + j);
+        if (w < 0 || (size_t)w >= cap - used) die("ranges overflow");
+        used += (size_t)w;
+        i = j;
+    }
+    free(v);
 }
 
 static long file_resident(const char *path) {
@@ -309,7 +342,8 @@ int main(int argc, char **argv) {
         unsigned long long seed;
         if (sscanf(line, "%ld,%15[^,],%15[^,],%ld,%ld,%llu", &idx, quantity, storage, &k, &n, &seed) != 6)
             continue;                                   /* header */
-        int is_lmiss = !strcmp(quantity, "lmiss"), is_hdr = !strcmp(quantity, "lmiss_hdr");
+        int is_lmiss = !strcmp(quantity, "lmiss"), is_hdr1 = !strcmp(quantity, "lmiss_hdr1");
+        int is_hdr = is_hdr1 || !strcmp(quantity, "lmiss_hdr4");
         int is_dispatch = !strcmp(quantity, "dispatch"), is_cfixed = !strcmp(quantity, "cfixed");
         if (!(is_lmiss || is_hdr || is_dispatch || is_cfixed)) { fprintf(stderr, "calib: quantity %s\n", quantity); return 2; }
         int is_mmap = !strcmp(storage, "mmap"), coalesce = !strcmp(storage, "coalesce");
@@ -330,6 +364,16 @@ int main(int argc, char **argv) {
         reset(fd);
         char *chk = is_mmap ? map : map_file(fd);
         long pre = resident(chk, 1, g_npages);
+        char primed[256] = "";
+        if (is_hdr1) {
+            int hfd = open(g_db, O_RDONLY);
+            if (hfd < 0) die("open db for the page-2 hint");
+            int e = posix_fadvise(hfd, PAGE, PAGE, POSIX_FADV_WILLNEED);
+            close(hfd);
+            if (e) { fprintf(stderr, "calib: page-2 hint: %s\n", strerror(e)); exit(1); }
+            for (int ms = 0; ms < DELIVER_TIMEOUT_MS && resident(chk, 2, 1) != 1; ms++) sleep_ms(1);
+            resident_ranges(chk, 1, 2 * RA_HALF + 1, primed, sizeof primed);
+        }
         if (!is_mmap) unmap(chk);
         long list_res = is_cfixed ? file_resident(list) : -1;
 
@@ -384,10 +428,13 @@ int main(int argc, char **argv) {
         chk = is_mmap ? map : map_file(fd);
         long post_window = 0, delivered = 0;
         long long deliver_ms = -1;
+        char post_pages[256] = "";
         if (is_lmiss) {
             post_window = resident(chk, page - RA_HALF, 2 * RA_HALF);
+            resident_ranges(chk, page - RA_HALF - 1, page + RA_HALF, post_pages, sizeof post_pages);
         } else if (is_hdr) {
             post_window = resident(chk, 1, 2 * RA_HALF);
+            resident_ranges(chk, 1, 2 * RA_HALF + 1, post_pages, sizeof post_pages);
         } else {
             long long w0 = now_ns();
             for (;;) {
@@ -412,9 +459,10 @@ int main(int argc, char **argv) {
                 c1.throttled_usec - c0.throttled_usec, c2.nr_periods - c1.nr_periods,
                 c2.nr_throttled - c1.nr_throttled, c2.throttled_usec - c1.throttled_usec, post_window, delivered,
                 post_file, deliver_ms, g_cpumax);
-        fprintf(of, ",%ld,%ld,%ld,%.1f,%.1f,%.1f,%ld,%.2f,%.2f,%.2f,%ld,%ld\n", f_spin, f_pre, f_post,
+        fprintf(of, ",%ld,%ld,%ld,%.1f,%.1f,%.1f,%ld,%.2f,%.2f,%.2f,%ld,%ld", f_spin, f_pre, f_post,
                 (s1 - s0) / 1000.0, (t0 - s1) / 1000.0, ((t0 - s0) - (u1 - u0)) / 1000.0, list_res,
                 w.open_us, w.parse_us, w.deliver_us, w.warmed, w.ranges);
+        fprintf(of, ",%s,%s\n", post_pages, primed);
         fflush(of);
     }
     fclose(pf);

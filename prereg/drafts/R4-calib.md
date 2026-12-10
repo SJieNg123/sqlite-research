@@ -1,9 +1,9 @@
 > **DRAFT. 不算登記。** 這份草稿放在 `prereg/drafts/`，可以修改。核准後另存為 `prereg/R4-calib.md` 並 commit，之後不再修改，然後才執行。
 
-# R4-calib：#4 cost model 的工作站校準（L_miss、L_hdr、c_dispatch、c_fixed）、header readahead 探測與 header 規則的驗證
+# R4-calib：#4 cost model 的工作站校準（L_miss、L_hdr,4、L_hdr,1、c_dispatch、c_fixed）、header readahead 探測與 header 規則的驗證
 
 > 起草：2026-12-10（#3 session，commit d24e840）。修訂：2026-12-10（#4 session）。branch `r4-costmodel`（自 `main` c7a55dc 分出）。DB `pipeline/preparation/layout_rewriter/runs/test.db`（sha256 `2504a6b1…`，26,331 頁，XFS on `/dev/nvme1n1`）。
-> 依據：#4 規格 §2、§3、§4。規格檔 `notes/costmodel-spec.md` 還沒有進 repo：使用者 2026-12-10 給的路徑 `/home/sjie/costmodel-spec.md` 不存在，全機搜尋也找不到。下面的定義依使用者在對話中轉述的規格內容；規格進 repo 後逐條對照（見〈待規格對齊〉）。
+> 依據：#4 規格 `notes/costmodel-spec.md`（main f33edac，2026-12-11 進 repo，merge 進 r4-costmodel 為 5c3a701）§2、§3、§4、§8。逐條對照見〈規格對齊〉。
 > 校準只用 microbenchmark，不用任何 batch 的結果擬合參數。unified_v7 只在校準之後當 in-sample 對照，並標明。
 
 本草稿分三部分。**A** 是校準（計時）。**B** 是 header readahead 的系統性探測（不計時，規格 §3：寫進 `cold_reads()` 之前要先做；已執行）。**C** 是 B 之後寫出的 header 規則的 held-out 驗證（不計時）。三者分開核准、分開執行，都經 `scripts/bench_lock.sh`。
@@ -14,18 +14,19 @@
 
 ## 目的
 
-量出 #4 cost model 的四個參數，供 `model/costmodel.py` 使用。這是校準，不是假設檢驗：沒有方向預測，也沒有 margin。事先固定的是量法、樣本數、有效性規則與統計量；結果不論落在哪裡都照登記的方式回報，不追加樣本。
+量出 #4 cost model 的校準參數（規格 §2、§4：L_miss，含兩種 header 冷讀；c_dispatch；c_fixed），供 `model/costmodel.py` 使用。這是校準，不是假設檢驗：沒有方向預測，也沒有 margin。事先固定的是量法、樣本數、有效性規則與統計量；結果不論落在哪裡都照登記的方式回報，不追加樣本。
 
 ## 量什麼
 
 | 量 | 定義 | 格 |
 |---|---|---|
 | **L_miss** | 一次冷讀事件的延遲。`mmap`：從新建的 mapping 讀一個冷頁的一個 byte（一次 major fault，觸發 32 頁 read-around）。`pread`：對冷頁做一次 4 KB `pread`。只計這一個操作。 | storage × CPU 配置 |
-| **L_hdr** | SQLite 每個 query 的第一次讀：對第 1 頁 offset 24 做 16 byte `pread`（檢查 file change counter）。`mmap` storage 時檔案同時有 mapping，`pread` storage 時沒有；兩者都是同一個 `pread`。 | storage × CPU 配置 |
+| **L_hdr,4** | header 冷讀的第一種（規格 §3）：SQLite 每個 query 的第一次讀，對第 1 頁 offset 24 做 16 byte `pread`（檢查 file change counter），檔案全冷，這次讀進第 1 到 4 頁。`mmap` storage 時檔案同時有 mapping，`pread` storage 時沒有；兩者都是同一個 `pread`。calib 的量名 `lmiss_hdr4`。 | storage × CPU 配置 |
+| **L_hdr,1** | header 冷讀的第二種（規格 §3）：同一個 `pread`，但第 2 頁已經駐留，如同 plan hint 了第 2 頁；這次只讀進第 1 頁。計時前（reset 之後、空轉之前）從另一個 open file 對第 2 頁送 `POSIX_FADV_WILLNEED`（和 warmer 相同），等到它駐留。calib 的量名 `lmiss_hdr1`。第三種（第 1 頁已 hint，header 讀命中）沒有冷讀，不量。 | storage × CPU 配置 |
 | **c_dispatch** | 送 `POSIX_FADV_WILLNEED` hint 本身的成本，不含讀 page list。冷檔案上依位址遞增送 n 次，每次 k 頁，n·k = 4,096 頁；計整個迴圈，除以 n。另記錄第 j = 1、2、4、…、n 次時的累計時間。 | k ∈ {1, 8, 32} × storage × CPU 配置 |
 | **c_fixed** | 送出成本中不隨 N 變化的部分，包括讀 page list。沿用 harness 的同一條程式路徑：執行 `pipeline/engine/prefetch_warmer/src/warmer`，環境變數和 `run_experiment.write_deliver_script` 給的相同（`WARM_METHOD=fadvise`；chunked 另加 `WARM_DELIVERY=coalesce WARM_CHUNK_PAGES=32`）。page list 在 reset 之前寫好，所以 warmer 讀到的是冷檔案，和 harness 相同。記錄 warmer 自己回報的 `parse_us` 與 `deliver_us`（perpage 模式兩者不可分，全在 `deliver_us`）。 | warmer 模式 {perpage, coalesce} × N ∈ {1, 4, 16, 64} × CPU 配置 |
 
-- **L_hdr 為什麼要量**：`model/probes/readaround_probe.c`（`results/2026-12-10-efc8867-readaround/`）顯示，除了 `Dump` 之外，每個 arm 的第一個 query 都以這次冷 `pread` 開始。原本的 pread `lmiss` 刻意避開第 1 到 12 頁，而且只讀進 1 頁，量不到它。
+- **為什麼分兩種 header 冷讀**：規格 §3、§4 要求量第一個 query 實際付的每一種冷讀事件。B 的探測（`results/2026-12-10-ea3fc66-hdrprobe-02c65ceb/`）顯示 header `pread` 有三種情況：第 1 到 4 頁都冷時讀進 1 到 4 頁（H1，baseline 與 `layers_*` 以外不 hint 第 2 頁的格子）；第 2 頁已 hint、第 1 頁沒 hint 時只讀第 1 頁（1,680 格，大部分策略）；第 1 頁已 hint 時命中。原本的 pread `lmiss` 避開第 1 到 12 頁而且只讀進 1 頁，量不到前兩種。
 - **c_dispatch 與 c_fixed 的分界**：讀 page list 歸 c_fixed，不算進 c_dispatch（使用者 2026-12-10）。calib 的 dispatch 迴圈本來就不讀 page list。
 - k = 1 是 per-page 送法，k = 32 是 chunked 的上限 W，k = 8 是中間點。每個 (storage, CPU 配置) 對三個中位數做最小平方，per-call = a + b·k。
 - 4,096 頁接近 `Dump` 的大小（約 4,400 頁），讓佇列深度和實際送 `Dump` 時同一個數量級。
@@ -56,17 +57,17 @@ query 用的核心和 R3 一樣，都是 CPU 10。整個程序經 `scripts/bench
 1. `cfixed`：先把 n 頁的 page list 以 warmer 的格式（`page_number,file_offset`）寫進 `model/microbench/build/lists/`。
 2. 開檔；`mmap` storage 同時建立整個檔案的 mapping（如同 SQLite 的 mmap）。handle 在 reset 之前就開好，與 harness 相同。每個樣本都重新開檔，所以檔案的 readahead 狀態也是新的。
 3. reset：對 mapping 做 `MADV_COLD`、`MADV_PAGEOUT`、`MADV_DONTNEED`，然後執行 `/usr/local/sbin/drop-caches`（sync 加上整台機器的 drop_caches，和 harness 相同）。DB 在 XFS 上。DB 的 inode 因為 fd 開著而不會被回收；XFS 把資料的 extent list 放在記憶體中的 inode 裡，所以 reset 之後的第一次冷讀應該不必重讀 extent metadata（推論，沒有量過）。
-4. 檢查：整個檔案的駐留頁數必須是 0（mincore）；`cfixed` 另外檢查 page list 檔沒有任何駐留頁。
+4. 檢查：整個檔案的駐留頁數必須是 0（mincore）；`cfixed` 另外檢查 page list 檔沒有任何駐留頁。`lmiss_hdr1` 接著從另一個 open file 對第 2 頁送 `POSIX_FADV_WILLNEED`、關檔，每 1 ms 檢查一次直到第 2 頁駐留（最多 2 s），記錄第 1 到 33 頁的駐留區段（`primed`）。
 5. 空轉 10 ms（wall clock，和 harness 的 `spin_warm_cpu` 相同），讀頻率；依配置等 0、100 或 200 ms，讀頻率。
 6. 計時區段：`CLOCK_MONOTONIC`，前後讀 `getrusage` 與 scope 的 `cpu.stat`；計時後讀頻率。`cfixed` 的計時區段是 fork 並執行 warmer、等它結束；記錄的值是 warmer 自己計的 `parse_us + deliver_us`。
-7. 機制檢查（計時之後）：`lmiss` 記錄 32 頁 window 的駐留頁數；`lmiss_hdr` 記錄第 1 到 32 頁的駐留頁數；`dispatch` 與 `cfixed` 每 1 ms 用 mincore 檢查一次，直到所有 hint 的頁都駐留或超過 2 s；全部記錄整個檔案的駐留頁數。
+7. 機制檢查（計時之後）：`lmiss` 記錄 32 頁 window 的駐留頁數，以及第 p-17 到 p+16 頁的駐留區段；兩種 header 冷讀記錄第 1 到 32 頁的駐留頁數，以及第 1 到 33 頁的駐留區段（`post_pages`，有效性規則用它逐頁檢查這次事件讀進了哪些頁）；`dispatch` 與 `cfixed` 每 1 ms 用 mincore 檢查一次，直到所有 hint 的頁都駐留或超過 2 s；全部記錄整個檔案的駐留頁數。
 8. `pread` storage 在第 5、6 步不保留 mapping，檢查時才臨時 map。
 
 ## 樣本與輪替
 
-- 10 個 round。每個 round 內，5 種配置依 seed 決定的順序各跑一個 `calib` process（共 50 個）。每個 process 跑 190 個樣本、順序打亂：`lmiss` 與 `lmiss_hdr` 每種 storage 各 30 個；`dispatch` 每個 (storage, k) 5 個；`cfixed` 每個 (模式, N) 5 個。
-- 每格的樣本數：`lmiss`、`lmiss_hdr` 300，`dispatch`、`cfixed` 50。共 60 格、9,500 個樣本。config hash `cfcbbc17`。
-- 時間（推估，沒有量過）：unified_v7 跑 52,570 列用了 6.2 小時，每列 0.42 秒，每列都做同樣的 drop-caches reset，外加開 SQLite 與查詢。calib 一個樣本做的事比較少，假設 0.2 到 0.4 秒，再加上平均每個樣本約 0.12 秒的等待與節流，合計 50 到 85 分鐘。程式檢查時用的是只清單一檔案的假 helper，每個樣本 0.21 秒，不能代表真正的 drop_caches。
+- 10 個 round。每個 round 內，5 種配置依 seed 決定的順序各跑一個 `calib` process（共 50 個）。每個 process 跑 250 個樣本、順序打亂：`lmiss`、`lmiss_hdr4`、`lmiss_hdr1` 每種 storage 各 30 個；`dispatch` 每個 (storage, k) 5 個；`cfixed` 每個 (模式, N) 5 個。
+- 每格的樣本數：`lmiss`、`lmiss_hdr4`、`lmiss_hdr1` 300，`dispatch`、`cfixed` 50。共 70 格、12,500 個樣本。config hash `c14b5793`（2026-12-11 加入 `lmiss_hdr1` 之前是 60 格、9,500 個樣本、`cfcbbc17`）。
+- 時間（推估，沒有量過）：unified_v7 跑 52,570 列用了 6.2 小時，每列 0.42 秒，每列都做同樣的 drop-caches reset，外加開 SQLite 與查詢。calib 一個樣本做的事比較少，假設 0.2 到 0.4 秒，再加上平均每個樣本約 0.12 秒的等待與節流，12,500 個樣本合計 67 到 108 分鐘（`run_calib.py plan` 沿用每樣本 0.25 到 0.6 秒的假設，印出 52 到 125 分鐘）。程式檢查時用的是只清單一檔案的假 helper，每個樣本 0.21 秒，不能代表真正的 drop_caches。
 - 這台機器有其他使用者的工作。開始與結束時記錄 load；drop_caches 會清掉整台機器的 cache，和 harness 每個 run 的做法相同。
 
 ## 有效性（不過就丟掉該樣本，依原因回報件數）
@@ -75,18 +76,19 @@ query 用的核心和 R3 一樣，都是 CPU 10。整個程序經 `scripts/bench
 - `cold`：計時前整個檔案沒有任何駐留頁。
 - `cpu_max`：b100、b14 的 scope `cpu.max` 等於登記值。
 - `fault`：mmap 的 `lmiss` 剛好一次 major fault。
-- `window`：pread 的 `lmiss` 之後，32 頁 window 裡剛好只有 1 頁駐留。
+- `pages`（規格 §4，逐頁檢查這次事件讀進了哪些頁）：mmap 的 `lmiss` 之後，第 p-17 到 p+16 頁中剛好是 read-around window 第 p-16 到 p+15 頁駐留；pread 的 `lmiss` 之後剛好只有第 p 頁；`lmiss_hdr4` 之後，第 1 到 33 頁中剛好是第 1 到 4 頁；`lmiss_hdr1` 之後剛好是第 1、2 頁。
+- `primed`：`lmiss_hdr1` 在空轉之前，第 1 到 33 頁中剛好只有第 2 頁駐留。
 - `delivered`：`dispatch` 與 `cfixed` 的所有頁在 2 s 內都駐留。
 - `list_cold`：`cfixed` 在 warmer 執行前，page list 檔沒有任何駐留頁。
 - `warmed`：`cfixed` 的 warmer 回報 `warmed_pages` 等於 n。
 
 ## 統計量（`model/microbench/summarize.py`，事先固定）
 
-- **L_miss**、**L_hdr** = 每格有效樣本的中位數（µs）。**c_dispatch** = 每格 t / n 的中位數（µs 每次呼叫），每頁成本再除以 k；另外列出 a + b·k fit。
+- **L_miss**、**L_hdr,4**、**L_hdr,1** = 每格有效樣本的中位數（µs）。**c_dispatch** = 每格 t / n 的中位數（µs 每次呼叫），每頁成本再除以 k；另外列出 a + b·k fit。
 - **c_fixed** = 每個 (warmer 模式, CPU 配置)，以四個 N 的中位數 `parse_us + deliver_us` 做最小平方 send(N) = c_fixed + slope·N 的截距。slope 只是描述，c_dispatch 以 calib 的 dispatch 為準。另列各 N 的 `parse_us` 中位數。
 - 95% CI：以 round 為單位的 cluster bootstrap（重抽 round、合併樣本、取中位數），10,000 次。
 - 精確度目標：半寬 ≤ 中位數的 5%。沒達到的格子照實回報，不追加樣本。
-- 描述用、不判定：throttled 的樣本比例、`lmiss` 後的 window 駐留頁數、`lmiss_hdr` 後第 1 到 32 頁的駐留頁數、每個 checkpoint j 的單次成本、三個時點的頻率中位數、閒置時間中位數。
+- 描述用、不判定：throttled 的樣本比例、`lmiss` 後的 window 駐留頁數、兩種 header 冷讀後第 1 到 32 頁的駐留頁數、每個 checkpoint j 的單次成本、三個時點的頻率中位數、閒置時間中位數。
 - **in-sample 對照（標明，校準之後才做）**：unified_v7 的 per-page dispatch 對頁數的線性關係（64 µs + 1.5 µs/頁，#4 session 由 v7 的批次平均算出）。只比斜率與 c_dispatch(k = 1)；v7 的截距包含讀 page list，要和 c_fixed（perpage）比，不和 c_dispatch 的 a 比。
 
 ## 輸出
@@ -112,9 +114,15 @@ python3 -I model/microbench/summarize.py results/<dir> > results/<dir>/calibrati
 - XFS 上的 20 MB 隨機 scratch 檔，假 helper 只對 scratch 檔與 page list 做 `fsync` 與 `POSIX_FADV_DONTNEED`，不清整台機器的 cache，不碰 DB；u、u_w200、b100（真的 CPUQuota scope）各跑一個 process，每種量、storage、k、N、warmer 模式各 2 個樣本，共 108 個。結果：計時前駐留頁數全部是 0；rc 全部是 0；mmap `lmiss` 一次 major fault、window 32 頁；pread `lmiss` window 1 頁；`lmiss_hdr` 之後第 1 到 32 頁有 4 頁駐留；`dispatch` 與 `cfixed` 全部送達；page list 全部是冷的；warmer 的 `warmed_pages` 都等於 n；b100 的 `cpu.max` 是 `7000 100000`，計時區段內沒有被節流；頻率與閒置時間的欄位都有值。資料沒有保留。
 - `summarize.py` 在這份輸出上跑過，c_fixed 的 fit 有輸出。
 
+2026-12-11，加入兩種 header 冷讀與逐頁的有效性規則之後，經 bench_lock：
+- `calib` 以 `-Wall -Wextra` 編譯，沒有警告。
+- XFS 上的 20 MB 隨機 scratch 檔，同樣的假 helper，配置 u，`lmiss`、`lmiss_hdr4`、`lmiss_hdr1` 每種 storage 各 3 個樣本，加 `dispatch` 與 `cfixed` 各 1 個，共 20 個。每列 41 欄，和 `COLUMNS` 相同。20 個全部有效：mmap `lmiss` 的 `post_pages` 剛好是 p-16 到 p+15（前後各多看的一頁都不駐留）；pread `lmiss` 剛好是 p；`lmiss_hdr4` 是 1-4；`lmiss_hdr1` 的 `primed` 是 2-2，`post_pages` 是 1-2。
+- 把上述樣本的 `post_pages` 或 `primed` 改成錯的值（mmap window 多一頁、pread 多一頁、`lmiss_hdr4` 讀到 1-12、`lmiss_hdr1` 讀到 1-4、`primed` 是 2-4），5 種都被判為無效（`pages` 或 `primed`）。資料沒有保留。
+
 ## 不在範圍內
 
-- F（第一個 query 的固定成本）、c_warm 與 B-tree 讀取以外的 SQLite 成本：待規格對齊。
+- F（第一個 query 的固定成本）、c_warm 與 B-tree 讀取以外的 SQLite 成本：規格 §2 的 dT = K·L_miss − s·D 是 baseline 與 plan 的差，兩者都付的成本互相抵消，不在模型裡，不校準。
+- s：規格 §2 不預測也不擬合，overlap、hybrid、init-lead 只登記 s = 0 與 s = 1 的區間。
 - helper thread 與 query 的競爭：這是 R3 要量的，不是校準。
 - Lambda：Lambda 是 held-out 平台，本草稿不碰。
 
@@ -198,6 +206,7 @@ scripts/bench_lock.sh python3 -I model/probes/header_ra_probe.py run
 ## 判定（`model/probes/header_seq_judge.py`，執行前 commit）
 
 - **有效性檢查**，任一不過就不給判定，照實回報：
+  - D：資料就是登記的設計。`raw.csv` 與 `cells.csv` 的格子剛好是 `header_seq_probe.cells()` 的 1,170 格，每格的查詢 1 到 100 各一次；B 的 `raw.csv` 剛好是 B 設計的 1,980 格。所以 held-out 一定是全部 115,950 組（1,170 × 99，加上 `leaf_*` 120 格的第 1 個查詢）。2026-12-11 interrogate 發現空的或只寫了一部分的結果目錄也會判為「通過」之後加上，當時還沒有任何 C 的資料。
   - E：延伸到連續查詢的規則，在單一查詢上和 5a550b4 的 `kernel_misses` 在 B 的 1,980 格完全相同（確認受測的就是凍結的規則）。
   - V0：第 1 個查詢之前第 1 到 64 頁的駐留剛好是 hint 的頁。
   - R：B 也測過的 plan，第 1 個查詢的存取序列和 B 的 perpage 完全相同（確認新模式沒有改變第 1 個查詢的行為）。
@@ -223,20 +232,24 @@ python3 -I model/probes/header_seq_judge.py results/<C 目錄> results/<步驟 1
 
 在 XFS 上一個 10,025 頁的 scratch SQLite DB（不是 `test.db`），經 bench_lock：ea3fc66 的舊 probe 與新 probe 在單一 id 模式的四種情況（不 hint、perpage hint 第 2 到 4 頁、不存在的 key、coalesce hint）輸出逐字相同；新模式跑 5 個查詢，`parse()` 正確分段，規則對 baseline 的預測 3、1、2、0、0 與觀察相同。判定程式在 B 的資料上 E 為 1,980/1,980；用 scratch 輸出冒充的結果目錄跑完全程，R 正確地不過、判定被保留。scratch 檔已刪除。
 
+interrogate（2026-12-11，opus、fable、sonnet、haiku 四位 reviewer，各自在 c32e19a 的 worktree，不跑 benchmark、不碰 `test.db`）：四位都只找到同一個問題，判定程式不檢查資料是否完整，空的、只有 1 格、只有 5 格、只有第 1 個查詢、`cells.csv` 是空的、B 是空的，都印出「passed」。重跑兩個重現案例確認後加上 D。修正後，上述六種都判為「保留」（D 不過），完整的 1,170 格合成資料（觀察值照規則產生）判為「通過」，held-out 115,950/115,950。reviewer 另外檢查而沒有發現問題的：單一 id 模式和 ea3fc66 的輸出逐字相同（含不存在的 key、overflow blob）；多查詢模式第 1 個查詢的存取和單一 id 模式相同；每個查詢的步驟和 harness 的 `reset_and_bind_id` 加 `run_select_stmt` 相同；held-out 與 in-sample 的分法、plan 的頁集合、1,170 格與 config hash。他們的 worktree 在 tmpfs 上，所以真正的冷讀行為沒有測到。
+
 ---
 
-## 待規格對齊（`notes/costmodel-spec.md` 進 repo 後逐條對照）
+## 規格對齊（`notes/costmodel-spec.md`，main f33edac，2026-12-11 逐條對照）
 
-1. **L_miss 的單位**：一次冷讀事件（使用者 2026-12-10 確認）。另加 L_hdr。規格是否把 header `pread` 當成獨立的參數，還沒有對照。
-2. **c_dispatch 的形式**：每次呼叫 a + b·k，不含讀 page list（使用者 2026-12-10）。規格的符號還沒有對照。
-3. **mmap 的 dispatch**：工作站 harness 用 `posix_fadvise`（`warmer.c`），本草稿照用。規格是否另有 `madvise` 的格，還沒有對照。
-4. **名稱**：規格裡的名稱，與 R3 的 c_miss、D、F、c_warm，以及 `cold_reads()`、`cum_latency()`、`Costs` 的對應，還沒有對照。
-5. **哪些量由 microbenchmark 校準**：L_miss、c_dispatch、c_fixed 是（使用者 2026-12-10，規格 §2、§4）。c_warm 與 F 還沒有對照。
+1. **L_miss 的單位**：規格 §2 是「一次冷讀事件的時間，依 §3 的 storage 定義（一次事件，不是一頁）」。§3 把 header 讀分成三種事件，§4 要求前兩種分開量。所以 L_hdr,4 與 L_hdr,1 是 L_miss 在 header 事件上的兩種，不是另一個參數；本草稿保留這兩個名字只為了和 calib 的量名對應。已對齊。
+2. **c_dispatch 的形式**：規格 §2 是「一次 hint 呼叫在 fill 非同步時佔住呼叫者的時間，在冷檔案上量，依 hint 形式（每次呼叫的頁數）」，N(P) 是呼叫次數，一次涵蓋 k 頁的 chunked hint 算一次。所以 c_dispatch 依 k 分格（k ∈ {1, 8, 32}），D = c_fixed + N·c_dispatch(k)。a + b·k 只是描述用的 fit，不進模型。不含讀 page list（歸 c_fixed）。已對齊。
+3. **mmap 的 dispatch**：規格 §4 依工作站存在的 storage（mmap、pread）與 R3 的 CPU 配置分格，沒有 `madvise` 的 hint 形式；工作站 harness 兩種 storage 都用 `posix_fadvise`。本草稿不加 `madvise` 格。已對齊。
+4. **名稱對應**：規格的 L_miss 對應 R3 的 c_miss；規格的 D(P) 對應 R3 的 D(mode)，但規格的 D 由 c_fixed、N、c_dispatch 組成，來自 microbenchmark，不從 v7 的 e2e 計時算；R3 的 F 與 c_warm 在規格的 dT 裡抵消，不出現；`cold_reads()` 對應規格 §3 的 `cold_reads(storage, plan, paths)`；`cum_latency()` 與 `Costs` 是 r3 腳本內部的名字，規格沒有規定，`model/costmodel.py` 用規格的符號。已對齊。
+5. **哪些量由 microbenchmark 校準**：L_miss（含兩種 header 冷讀）、c_dispatch、c_fixed（規格 §2、§4）。K 來自 `cold_reads()` 的重播，不校準；s 不擬合；F 與 c_warm 不在模型裡。U_sync 在工作站是 0。已對齊。
+
+另外與 A 有關的規格條文：§4 每個樣本記錄頻率與 cgroup 節流計數（已做）；§4 v7 只在校準之後當 in-sample 診斷，標明，不回饋到參數（統計量一節已寫）；§4 v7 的 `majflt` 不當 miss 數（本草稿不用）；§3 新的 header 規則要先通過事先登記的驗證（C）才用在 `cold_reads()`；§8 `costmodel.py` 和 r3、r2 腳本的輸出逐位元相同，除了有記錄的規則修正所解釋的格子。
 
 ## 待核准
 
-1. A 的量法，包括 L_hdr、c_fixed、u_w100 與 u_w200、逐樣本的頻率與閒置時間、新的有效性規則。
-2. A 的樣本數（每格 300 與 50）、5% 的精確度目標，與 50 到 85 分鐘的推估時間。
+1. A 的量法，包括 L_hdr,4 與 L_hdr,1、c_fixed、u_w100 與 u_w200、逐樣本的頻率與閒置時間、逐頁的有效性規則 `pages` 與 `primed`。
+2. A 的樣本數（每格 300 與 50，共 12,500 個樣本、70 格）、5% 的精確度目標，與 67 到 108 分鐘的推估時間。
 3. ~~B 的設計與事先寫下的 H1 到 H3。~~ 2026-12-10 核准並執行，結果 2026-12-11 接受。第 3、4 頁的機制不追，維持描述性紀錄（使用者 2026-12-11）。
 4. R3 配置 b 的空轉問題：R3 的 harness 是否要改成配置 b 不空轉，或把空轉的節流也當成情境的一部分。這一點等 PI 決定，本草稿只量。
 5. C 的設計、受測規則的凍結方式、有效性檢查 E、V0、R 與判定規則，以及執行步驟 1 的舊設定重跑。

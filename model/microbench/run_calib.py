@@ -45,6 +45,7 @@ DESIGN = {
     "rounds": 10,
     "storages": ["mmap", "pread"],
     "lmiss_per_block": 30,
+    "hdr_kinds": ["lmiss_hdr4", "lmiss_hdr1"],
     "hdr_per_block": 30,
     "dispatch_per_block": 5,
     "dispatch_kn": [[1, 4096], [8, 512], [32, 128]],
@@ -65,7 +66,8 @@ COLUMNS = ["config", "round", "pid", "idx", "quantity", "storage", "k", "n", "se
            "timed_nr_periods", "timed_nr_throttled", "timed_throttled_usec",
            "post_window", "delivered", "post_file", "deliver_ms", "cpu_max",
            "freq_spin_khz", "freq_pre_khz", "freq_post_khz", "spin_us", "wait_us", "idle_us",
-           "list_resident", "w_open_us", "w_parse_us", "w_deliver_us", "w_warmed", "w_ranges"]
+           "list_resident", "w_open_us", "w_parse_us", "w_deliver_us", "w_warmed", "w_ranges",
+           "post_pages", "primed"]
 EST_S_PER_SAMPLE = (0.25, 0.6)   # guess: reset (sync + drop_caches) dominates; not measured
 
 
@@ -80,7 +82,8 @@ def schedule():
     for r in range(1, DESIGN["rounds"] + 1):
         for cfg in rng.sample(sorted(DESIGN["configs"]), len(DESIGN["configs"])):
             block = [("lmiss", st, 1, 1) for st in DESIGN["storages"] for _ in range(DESIGN["lmiss_per_block"])]
-            block += [("lmiss_hdr", st, 1, 1) for st in DESIGN["storages"] for _ in range(DESIGN["hdr_per_block"])]
+            block += [(q, st, 1, 1) for q in DESIGN["hdr_kinds"] for st in DESIGN["storages"]
+                      for _ in range(DESIGN["hdr_per_block"])]
             block += [("dispatch", st, k, n) for st in DESIGN["storages"] for k, n in DESIGN["dispatch_kn"]
                       for _ in range(DESIGN["dispatch_per_block"])]
             block += [("cfixed", m, 1, n) for m in DESIGN["cfixed_modes"] for n in DESIGN["cfixed_n"]

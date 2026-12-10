@@ -8,14 +8,21 @@ Validity per sample (an invalid sample is dropped and counted by reason):
   cold      no page of the file was resident before the timed section
   cpu_max   the scope's cpu.max equals the registered value (b100, b14)
   fault     lmiss on mmap took exactly one major fault
-  window    lmiss on pread left exactly one page of its 32-page window resident
+  pages     the event brought in exactly the pages its kind brings in (spec section 4), checked
+            over pages p-17..p+16 for lmiss and 1-33 for the header kinds: lmiss on mmap the
+            32-page read-around window p-16..p+15; lmiss on pread page p alone; lmiss_hdr4 pages
+            1-4; lmiss_hdr1 pages 1-2 (page 2 primed, page 1 read)
+  primed    lmiss_hdr1: page 2 alone was resident among pages 1-33 before the spin
   delivered dispatch and cfixed: every hinted page became resident within 2 s
   list_cold cfixed: no page of the page list was resident before the warmer ran
   warmed    cfixed: the warmer reported warmed_pages = n
 
 Values per cell, over valid samples:
   L_miss      median t_ns of lmiss, in us, per (storage, config)
-  L_hdr       median t_ns of lmiss_hdr (SQLite's 16-byte header pread), in us, per (storage, config)
+  L_hdr,4     median t_ns of lmiss_hdr4 (SQLite's 16-byte header pread, cold over pages 1-4), in us,
+              per (storage, config)
+  L_hdr,1     median t_ns of lmiss_hdr1 (the same pread with page 2 resident: cold over page 1), in
+              us, per (storage, config)
   c_dispatch  median of t_ns / n, in us per call, per (storage, config, k); per page = / k
   fit         per (storage, config), least squares of the three per-call medians on k:
               per-call = a + b * k (a: fixed cost of a call, b: cost per page)
@@ -26,7 +33,7 @@ Values per cell, over valid samples:
               at most 5% of the median; cells that miss it are reported as they are, with no
               added samples.
 Mechanism columns (descriptive): resident pages in the 32-page window after an lmiss (pages
-1-32 after an lmiss_hdr), the share of samples throttled during the timed section, per-call
+1-32 after a header kind), the share of samples throttled during the timed section, per-call
 time at each checkpoint j, the median scaling_cur_freq after the spin, before and after the
 timed section, and the median idle time before the timed section.
 """
@@ -44,6 +51,14 @@ PRECISION = 0.05
 rng = random.Random(DESIGN["seed"])
 
 
+EXPECTED_PAGES = {
+    "lmiss": lambda r: (f"{int(r['page']) - 16}-{int(r['page']) + 15}" if r["storage"] == "mmap"
+                        else f"{r['page']}-{r['page']}"),
+    "lmiss_hdr4": lambda r: "1-4",
+    "lmiss_hdr1": lambda r: "1-2",
+}
+
+
 def invalid_reason(r):
     cfg = DESIGN["configs"][r["config"]]
     if int(r["rc"]) != 0:
@@ -54,8 +69,10 @@ def invalid_reason(r):
         return "cpu_max"
     if r["quantity"] == "lmiss" and r["storage"] == "mmap" and int(r["majflt"]) != 1:
         return "fault"
-    if r["quantity"] == "lmiss" and r["storage"] == "pread" and int(r["post_window"]) != 1:
-        return "window"
+    if r["quantity"] == "lmiss_hdr1" and r["primed"] != "2-2":
+        return "primed"
+    if r["quantity"] in EXPECTED_PAGES and r["post_pages"] != EXPECTED_PAGES[r["quantity"]](r):
+        return "pages"
     if r["quantity"] in ("dispatch", "cfixed") and int(r["delivered"]) != int(r["n"]) * int(r["k"]):
         return "delivered"
     if r["quantity"] == "cfixed" and int(r["list_resident"]) != 0:
@@ -123,7 +140,7 @@ def main():
         hw = (hi - lo) / 2 / med
         dec = statistics.quantiles(vals, n=10)
         thr = sum(int(r["timed_nr_throttled"]) > 0 for r in rs) / len(rs)
-        win = statistics.median(int(r["post_window"]) for r in rs) if q in ("lmiss", "lmiss_hdr") else ""
+        win = statistics.median(int(r["post_window"]) for r in rs) if q in EXPECTED_PAGES else ""
         mhz = [statistics.median(int(r[c]) for r in rs) / 1000
                for c in ("freq_spin_khz", "freq_pre_khz", "freq_post_khz")]
         idle = statistics.median(float(r["idle_us"]) for r in rs) / 1000
