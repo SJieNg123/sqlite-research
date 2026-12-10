@@ -2415,7 +2415,7 @@ static void *helper_main(void *arg) {
         pthread_cond_wait(&h->cv, &h->mu);
     }
     pthread_mutex_unlock(&h->mu);
-    h->start_ns = mono_ns();
+    __atomic_store_n(&h->start_ns, mono_ns(), __ATOMIC_RELEASE);
     h->errors = plan_issue(h->fd, h->plan);
     h->end_ns = mono_ns();
     return NULL;
@@ -2492,9 +2492,17 @@ static benchmark_summary_t dispatch_run(const options_t *o, sqlite_ctx_t *ctx, c
     cpu_stat_t c0 = read_cpu_stat();
     uint64_t wake = 0, t0;
     if (bg->calls > 0 && o->bg_lead_us > 0) {
+        /* L counts from the helper's first hint (R3: L = t0 - helper start), so the
+         * helper's own wake-up latency does not shorten it. */
         wake = mono_ns();
         helper_wake(helper);
-        uint64_t target = wake + (uint64_t)o->bg_lead_us * 1000ull;
+        uint64_t started;
+        while ((started = __atomic_load_n(&helper->start_ns, __ATOMIC_ACQUIRE)) == 0) {
+            if (!o->lead_spin) {
+                sched_yield();   /* on one core the helper needs the CPU to start */
+            }
+        }
+        uint64_t target = started + (uint64_t)o->bg_lead_us * 1000ull;
         if (o->lead_spin) {
             while (mono_ns() < target) {
             }
@@ -2547,7 +2555,7 @@ static benchmark_summary_t dispatch_run(const options_t *o, sqlite_ctx_t *ctx, c
     long long rel = (long long)t0;
     emit_line(record,
               "dispatch_ns fg_end=%lld helper_wake=%lld helper_start=%lld helper_end=%lld "
-              "t0_minus_wake=%lld fg_errors=%d bg_errors=%d\n",
+              "t0_minus_wake=%lld fg_errors=%d bg_errors=%d (relative to t0; lead = -helper_start)\n",
               (long long)fg_end - rel,
               bg->calls ? (long long)wake - rel : 0, bg->calls ? (long long)helper->start_ns - rel : 0,
               bg->calls ? (long long)helper->end_ns - rel : 0, bg->calls ? rel - (long long)wake : 0,
@@ -2844,6 +2852,9 @@ int main(int argc, char **argv) {
     size_t count = workload.count - start;
     if (opts.measure_ops > 0 && opts.measure_ops < count) {
         count = opts.measure_ops;
+    }
+    if (dispatch_active && opts.timeline_only && opts.timeline_ops < count) {
+        count = opts.timeline_ops;
     }
     write_csv_header(out);
     if (dispatch_active) {
