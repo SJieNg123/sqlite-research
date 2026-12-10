@@ -236,6 +236,10 @@ python3 -I model/probes/header_seq_judge.py results/<C 目錄> results/<步驟 1
 
 步驟 1 是整合規則第 4 條的舊設定重跑：新 binary 的單一 id 模式在 `test.db` 上重跑 B 全部 1,980 格，`raw.csv` 要和 `results/2026-12-10-ea3fc66-hdrprobe-02c65ceb/raw.csv` 逐列相同（B 的重複之間 0 不一致）。不相同就停下回報，不跑步驟 2。時間（推估）：步驟 1 約 40 秒；步驟 2 每格多 99 個查詢，約 1 到 5 分鐘。`raw.csv` 約 12 MB（推估）。
 
+## 執行紀錄
+
+- 2026-12-11 步驟 1（`results/2026-12-11-6237b8a-hdrprobe-02c65ceb/`，經 bench_lock）：新 binary 重跑 B 的 1,980 格，和 ea3fc66 的 `raw.csv` 比對有 1 列不同，依登記的規則停下，沒有跑步驟 2，C 沒有資料。不同的是打亂後的第 1 格（C seed 2 `2f_top28` perpage rep 1）：原本第 26033 頁在存取時是冷的，這次已經駐留，查詢後第 24689 到 26331 頁（檔案最後約 1,640 頁）都駐留。同組另外兩次重複和原本相同。推論（沒有驗證）：探測在 `shutil.copyfile` 建立私有副本後立刻跑第 1 格，副本最後寫入的頁可能還沒寫回，`POSIX_FADV_DONTNEED` 不清除還沒寫回的頁，所以 reset 後檔尾仍然駐留；V0 只看第 1 到 64 頁，抓不到。原本的 B 同一格沒有受影響，B 的 660 組重複之間 0 不一致，所以沒有 B 受影響的跡象。等使用者決定修正與重跑的方式。
+
 ## 已做的程式檢查（不是驗證）
 
 在 XFS 上一個 10,025 頁的 scratch SQLite DB（不是 `test.db`），經 bench_lock：ea3fc66 的舊 probe 與新 probe 在單一 id 模式的四種情況（不 hint、perpage hint 第 2 到 4 頁、不存在的 key、coalesce hint）輸出逐字相同；新模式跑 5 個查詢，`parse()` 正確分段，規則對 baseline 的預測 3、1、2、0、0 與觀察相同。判定程式在 B 的資料上 E 為 1,980/1,980；用 scratch 輸出冒充的結果目錄跑完全程，R 正確地不過、判定被保留。scratch 檔已刪除。
