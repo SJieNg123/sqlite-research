@@ -1,0 +1,37 @@
+2026-12-11-9957860-hdrseq-bbc425e8: 1170 cells, 117000 (cell, query) pairs; part B from 2026-12-11-9957860-hdrprobe-02c65ceb
+D  data is the registered design (1170 cells x 100 queries, part B 1980 cells): yes
+Z  whole file cold after the reset: part C 1170/1170 cells; part B 1980/1980 rows
+E  kernel_seq equals kernel_misses on part B: 1980/1980
+V0 hinted pages resident before query 1: 1170/1170
+R  query 1 access sequence as in part B: 1050/1050 cells whose plan B also probed
+held-out pairs where the rule's cold reads equal observed: 115785/115950
+in-sample pairs (query 1 of plans probed in B), listed only: 1050/1050
+VERDICT: not passed
+fallback readaround, error rate (pairs whose predicted cold count differs from observed): part B 36/1980 (1.82%); part C held-out 228/115950 (0.20%), in-sample 18/1050 (1.71%)
+mismatches (held-out), by workload, plan, query range, sign:
+   C 2e_K10 queries 11-100: rule above observed, 12 pairs
+   B 2e_K500 queries 11-100: rule below observed, 9 pairs
+   C 2d queries 11-100: rule above observed, 9 pairs
+   C 2f_top14 queries 11-100: rule above observed, 9 pairs
+   C 2f_top28 queries 11-100: rule above observed, 9 pairs
+   C layers_92 queries 11-100: rule above observed, 9 pairs
+   C_hit 2d queries 11-100: rule above observed, 9 pairs
+   C_hit 2e_K10 queries 11-100: rule above observed, 9 pairs
+   C_hit 2f_top14 queries 11-100: rule above observed, 9 pairs
+   C_hit 2f_top15 queries 11-100: rule above observed, 9 pairs
+   C_hit 2f_top28 queries 11-100: rule above observed, 9 pairs
+   C_hit baseline queries 11-100: rule above observed, 9 pairs
+   C_hit layers_5 queries 11-100: rule above observed, 9 pairs
+   C_hit layers_92 queries 11-100: rule above observed, 9 pairs
+   C_hit leaf_freq_K10 queries 11-100: rule above observed, 9 pairs
+   C_hit leaf_rand_K10 queries 11-100: rule above observed, 9 pairs
+   C leaf_freq_K10 queries 11-100: rule above observed, 7 pairs
+   C layers_5 queries 11-100: rule above observed, 4 pairs
+   C leaf_rand_K10 queries 11-100: rule above observed, 4 pairs
+   C baseline queries 11-100: rule above observed, 3 pairs
+repetitions that differ (any query's access sequence): 3/390 (workload, seed, plan, delivery)
+   ('C', 9, 'layers_5', 'perpage')
+   ('C', 9, 'leaf_freq_K10', 'perpage')
+   ('C', 9, 'leaf_rand_K10', 'perpage')
+cumulative cold reads over queries 1..M (M in (1, 2, 5, 10, 20, 50, 100)), largest |predicted - observed| per cell, kernel: 0: 1021 cells, 1: 133 cells, 2: 16 cells
+cumulative cold reads over queries 1..M (M in (1, 2, 5, 10, 20, 50, 100)), largest |predicted - observed| per cell, readaround: 0: 949 cells, 1: 199 cells, 2: 22 cells
