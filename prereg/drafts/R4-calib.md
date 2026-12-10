@@ -138,7 +138,7 @@ python3 -I model/microbench/summarize.py results/<dir> > results/<dir>/calibrati
 
 - **cell**：workload {A, B, C, C_hit} × seed 1 到 10 × plan × delivery {perpage, coalesce} × 3 次重複。plan 是 baseline（不 hint），加上該 (workload, seed) 在 `results/unified_v7/seed<s>/*/work/hotset_<W>_orig_*.csv` 中、頁集合和第 1 到 12 頁有交集的每個 plan，加上 `layers_5`、`layers_92`。`cold_reads()` 也從這些檔案讀 plan。`layers_<N>` 沒有逐 seed 的檔案，以 classify 的 file-offset 順序取前 N 個 interior，和 `run_experiment.select_pages` 的規則相同（`layers_5` = 第 2、3、4、674、675 頁，與 batch 的檔案相同）。baseline 沒有 delivery，每個 (workload, seed) 跑 3 次。
 - 目前會選進的 plan：A、B、C 是 `2d`、`2e_K10`、`2e_K500`、`2f_slru`、`2f_top14`、`2f_top28`、`layers_5`、`layers_92`；C_hit 是 `2d`、`2e_K10`、`2f_top14`、`2f_top15`、`2f_top28`、`layers_5`、`layers_92`。`leaf_freq_K10`、`leaf_rand_K10` 不碰第 1 到 12 頁，不選。共 1,980 格，順序以 seed 打亂。config hash `02c65ceb`。
-- **查詢**：`workloads/workload_<w>_<s>.txt` 的第一個操作（必須是 `read`），`SELECT payload FROM items WHERE id = ?`。
+- **查詢**：`workloads/workload_<w>_<s>.txt` 的第一個操作（必須是 `read`），`SELECT payload FROM items WHERE id = ?`。workload C 是 high-key 讀取，seed 3、4、8、9、10 的第一個 id 大於 `items` 的最大 id 600,000，查詢一樣從 root 走到最右邊的 leaf，回傳 SQLITE_DONE（101）而不是 SQLITE_ROW（100）。`raw.csv` 的 `step_rc` 欄記下這一點，其他回傳值會讓探測停下。（2026-12-10 第一次執行在這裡停下後補上，見下方「執行紀錄」。）
 - **工具**：`model/probes/readaround_probe.c`，連結 harness 的 SQLite 3.46.1。handle 在 reset 之前開好並 prepare（mmap_size = 檔案大小，cache_size = 0）。hint 由 harness 的 warmer 送出，環境變數和 `run_experiment` 的 per-page 與 window-chunked arm 相同，送完等到全部駐留（最多 2 s）。VFS shim 在 SQLite 每次 `xRead` 與 `xFetch` 之前用 mincore 查那一頁是否駐留。
 - **reset**：在 XFS 上的私有 DB 副本做單一檔案的 reset（mapping 上的 madvise COLD、PAGEOUT、DONTNEED，加上 `POSIX_FADV_DONTNEED`），不清整台機器的 cache。這和 harness 的 drop_caches 不同：drop_caches 也清掉其他 slab，但 readahead 的邏輯只看這個檔案的 page cache 與 fd 的 readahead 狀態，所以預期不影響結果（推論）。
 - **記錄**（每格一列，`raw.csv`）：hint 了第 1 到 12 頁中的哪些、查詢前第 1 到 64 頁的駐留區段、存取序列（每次存取的頁與存取前是否駐留）、冷讀的頁（第一次存取時不駐留的頁）與件數、`majflt`、查詢後的駐留區段。不計時。
@@ -153,6 +153,10 @@ scripts/bench_lock.sh python3 -I model/probes/header_ra_probe.py run
 ```
 
 `run` 的拒絕條件和 A 相同（遮罩、fd 9 的鎖、未 commit、執行檔過期、DB sha256、結果目錄已存在）。輸出在 `results/<date>-<git-sha>-hdrprobe-<config-hash>/`。時間（推估）：每格開 SQLite、reset、送 hint、一次查詢，`Dump` 要等約 4,400 頁送達，約 0.05 到 0.3 秒，1,980 格合計 2 到 10 分鐘。
+
+## 執行紀錄
+
+- `results/2026-12-10-90de230-hdrprobe-02c65ceb/`：第一次執行，在第 2 格（C seed 9 id 606724）停下，因為 `parse()` 只接受 step_rc 100。只寫了 1 格，保留不用。修正只改 `parse()`，量法與 DESIGN 不變（config hash 相同），之後在新的 commit 重跑全部 1,980 格。判定規則 `model/probes/header_ra_judge.py` 在第一次執行前已 commit（90de230），修正沒有動它。
 
 ## 已做的程式檢查（不是探測）
 

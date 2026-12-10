@@ -125,7 +125,12 @@ def cmd_plan(_):
 
 
 def parse(text):
-    """The probe's output: residency before the query, the access sequence, majflt, residency after."""
+    """The probe's output: residency before the query, the access sequence, majflt, residency after.
+    step_rc 101 (SQLITE_DONE) is a lookup of a key above max(id): workload C's high-key reads, whose
+    first op is such a key in seeds 3, 4, 8, 9 and 10. It walks root to leaf like any lookup."""
+    step = re.search(r"^step_rc=(\d+) majflt=(\d+)", text, re.M)
+    if step is None or step[1] not in ("100", "101"):
+        raise ValueError(f"the query did not finish with SQLITE_ROW or SQLITE_DONE: {step and step[0]}")
     accesses = [(m[0], int(m[1]), int(m[2])) for m in
                 re.findall(r"^access (\w+) page=(\d+) off=\d+ len=\d+ resident_before=(-?\d+)$", text, re.M)]
     seen, cold = set(), []
@@ -138,7 +143,8 @@ def parse(text):
         "accesses": " ".join(f"{op[0]}{p}:{r}" for op, p, r in accesses),
         "cold_pages": " ".join(map(str, cold)),
         "cold_events": len(cold),
-        "majflt": int(re.search(r"^step_rc=100 majflt=(\d+)", text, re.M).group(1)),
+        "step_rc": int(step[1]),
+        "majflt": int(step[2]),
         "after": re.search(r"^resident_after_query(.*)$", text, re.M).group(1).strip(),
     }
 
@@ -173,7 +179,7 @@ def cmd_run(_):
         "kernel": os.uname().release, "reset": "per file on the private copy (madvise + POSIX_FADV_DONTNEED)",
     }.items()))
     fields = ["workload", "seed", "id", "plan", "delivery", "rep", "hinted_head", "before_1_64",
-              "accesses", "cold_pages", "cold_events", "majflt", "after"]
+              "accesses", "cold_pages", "cold_events", "step_rc", "majflt", "after"]
     env = dict(os.environ, PROBE_WARMER=str(WARMER))
     with open(out / "raw.csv", "w", newline="") as f:
         wr = csv.DictWriter(f, fieldnames=fields)
