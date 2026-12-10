@@ -947,7 +947,7 @@ def cmd_run(args):
     cols = ["workload", "db", "strategy", "arm", "ra_kb", "rep", "warmup",
             "cold_pct", "delivery_pct", "first_query_us", "preproc_us",
             "open_us", "deliver_us", "e2e_us", "e2e_warm_us",
-            "avg_us", "majflt", "minflt", "load", "memavail_kb", "kernel", "microcode", "harness"]
+            "avg_us", "majflt", "minflt", "load", "memavail_kb", "host", "kernel", "microcode", "disk", "harness"]
     rawf = open(raw_path, "w", newline="")
     rw = csv.DictWriter(rawf, fieldnames=cols)
     rw.writeheader()
