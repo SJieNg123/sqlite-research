@@ -80,18 +80,12 @@ def schedule(cfg, args):
     return runs
 
 
-_HARNESS_SHA = []
-
-
 def fingerprint(cpu):
-    """Kernel, microcode of the pinned core and harness build, recorded with every run."""
-    try:
-        mc = Path(f"/sys/devices/system/cpu/cpu{cpu}/microcode/version").read_text().strip()
-    except OSError:
-        mc = "unknown"
-    if not _HARNESS_SHA:
-        _HARNESS_SHA.append(hashlib.sha256(BH.read_bytes()).hexdigest()[:16])
-    return {"kernel": os.uname().release, "microcode": mc, "harness": _HARNESS_SHA[0]}
+    """Host, kernel, microcode of the pinned core, the database's disk and the harness build,
+    recorded with every run (one implementation: run_experiment.system_fingerprint)."""
+    sys.path.insert(0, str(ROOT))
+    import run_experiment
+    return run_experiment.system_fingerprint(cpu)
 
 
 def run_id(r):
@@ -232,7 +226,7 @@ def cmd_run(args):
     index = out / "index.tsv"
     if not index.exists():
         index.write_text("run\tattempt\trc\tw\tseed\tsetting\tconfig\tarm\trep\twarmup\tstart_utc\tend_utc"
-                         "\tvalid\tvoid_reasons\tlead_actual_us\tkernel\tmicrocode\tharness\n")
+                         "\tvalid\tvoid_reasons\tlead_actual_us\thost\tkernel\tmicrocode\tdisk\tharness\n")
     SHM.mkdir(exist_ok=True)
     fails = 0
     for i, r in enumerate(runs, 1):
@@ -264,7 +258,7 @@ def cmd_run(args):
             f.write("\t".join(map(str, [run_id(r), n, rc, r["w"], r["seed"], r["setting"], r["config"],
                                         r["arm"]["name"], r["rep"], int(r["warmup"]), start, end,
                                         int(not reasons), ",".join(reasons), lead,
-                                        fp["kernel"], fp["microcode"], fp["harness"]])) + "\n")
+                                        fp["host"], fp["kernel"], fp["microcode"], fp["disk"], fp["harness"]])) + "\n")
         if rc == 0:
             (d / ".done").touch()        # a void run is recorded, not retried (R3: report the void rate)
         else:
