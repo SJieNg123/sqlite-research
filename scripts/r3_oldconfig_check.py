@@ -97,7 +97,8 @@ def cmd_run():
                "--async-win-reps", str(REPS["async_win"]), "--baseline-reps", str(REPS["baseline"])]
         print(f"seed {s}: {' '.join(cmd)}", flush=True)
         with open(out / f"seed{s:02d}.log", "w") as log:
-            if subprocess.run(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT).returncode:
+            # pass_fds: run_experiment.py checks that it holds the bench lock through the inherited fd 9
+            if subprocess.run(cmd, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, pass_fds=(9,)).returncode:
                 sys.exit(f"r3_oldconfig_check.py: seed {s} failed; see {out}/seed{s:02d}.log")
     with open(out / "env.txt", "a") as f:
         f.write(f"end_utc={datetime.datetime.now(datetime.timezone.utc):%FT%TZ}\n")
