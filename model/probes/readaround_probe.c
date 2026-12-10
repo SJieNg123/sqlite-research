@@ -3,6 +3,7 @@
  * row readaround-probe).
  *
  *   readaround_probe <db-copy> <id> <label> [<list.csv> perpage|coalesce]
+ *   readaround_probe <db-copy> @<ids.txt> <label> [<list.csv> perpage|coalesce]
  *
  * Mirrors benchmark_harness's default state: the handle is opened and the statement prepared
  * before the reset (mmap_size = file size, cache_size = 0). The reset is per file (madvise
@@ -16,6 +17,11 @@
  * page's residency just before the access (mincore). Output: the resident page ranges among
  * pages 1-64 before the query, one line per access, the query's major-fault delta, and the
  * resident page ranges after the query.
+ *
+ * With @<ids.txt> (one id per line) it runs the queries in that order on the one handle, each as
+ * benchmark_harness's read op does it (reset, clear_bindings, bind, step to SQLITE_DONE reading
+ * the blob of every row), and prints "op <i> id=<id>" before each query's accesses and
+ * "op_done rc= rows= majflt= minflt=" after it. The single-id form is unchanged.
  */
 #define _GNU_SOURCE
 #include <fcntl.h>
@@ -122,9 +128,24 @@ static void run_warmer(const char *db, const char *list, int coalesce) {
 }
 
 int main(int argc, char **argv) {
-    if (argc != 4 && argc != 6) { fprintf(stderr, "usage: %s <db-copy> <id> <label> [<list.csv> perpage|coalesce]\n", argv[0]); return 2; }
+    if (argc != 4 && argc != 6) { fprintf(stderr, "usage: %s <db-copy> <id>|@<ids.txt> <label> [<list.csv> perpage|coalesce]\n", argv[0]); return 2; }
     const char *path = argv[1], *label = argv[3];
     long long id = atoll(argv[2]);
+    long long *ids = NULL;
+    long nids = 0;
+    if (argv[2][0] == '@') {
+        FILE *idf = fopen(argv[2] + 1, "r");
+        long long v;
+        long cap = 0;
+        if (!idf) die("open ids");
+        while (fscanf(idf, "%lld", &v) == 1) {
+            if (nids == cap) { cap = cap ? 2 * cap : 128; ids = realloc(ids, (size_t)cap * sizeof *ids); if (!ids) die("realloc"); }
+            ids[nids++] = v;
+        }
+        fclose(idf);
+        if (nids == 0) { fprintf(stderr, "no ids in %s\n", argv[2] + 1); return 2; }
+        id = ids[0];
+    }
 
     static sqlite3_vfs shim;
     g_base = sqlite3_vfs_find(NULL);
@@ -184,16 +205,39 @@ int main(int argc, char **argv) {
     printf("label=%s id=%lld hints=%ld resident_after_reset=%ld resident_before_query=%ld\n", label, id, nhint, pre, after_hint);
     print_ranges("resident_1_64_before_query", g_npages < 64 ? g_npages : 64);
     struct rusage r0, r1;
-    getrusage(RUSAGE_SELF, &r0);
-    g_log = 1;
-    sqlite3_bind_int64(stmt, 1, id);
-    int rc = sqlite3_step(stmt);
-    g_log = 0;
-    getrusage(RUSAGE_SELF, &r1);
-    printf("step_rc=%d majflt=%ld minflt=%ld\n", rc, r1.ru_majflt - r0.ru_majflt, r1.ru_minflt - r0.ru_minflt);
+    if (ids) {
+        for (long i = 0; i < nids; i++) {
+            printf("op %ld id=%lld\n", i + 1, ids[i]);
+            long rows = 0;
+            getrusage(RUSAGE_SELF, &r0);
+            g_log = 1;
+            sqlite3_reset(stmt);
+            sqlite3_clear_bindings(stmt);
+            sqlite3_bind_int64(stmt, 1, ids[i]);
+            int rc;
+            while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+                (void)sqlite3_column_blob(stmt, 0);
+                (void)sqlite3_column_bytes(stmt, 0);
+                rows++;
+            }
+            g_log = 0;
+            getrusage(RUSAGE_SELF, &r1);
+            printf("op_done rc=%d rows=%ld majflt=%ld minflt=%ld\n", rc, rows, r1.ru_majflt - r0.ru_majflt, r1.ru_minflt - r0.ru_minflt);
+            if (rc != SQLITE_DONE) { fprintf(stderr, "op %ld: %s\n", i + 1, sqlite3_errmsg(db)); return 1; }
+        }
+    } else {
+        getrusage(RUSAGE_SELF, &r0);
+        g_log = 1;
+        sqlite3_bind_int64(stmt, 1, id);
+        int rc = sqlite3_step(stmt);
+        g_log = 0;
+        getrusage(RUSAGE_SELF, &r1);
+        printf("step_rc=%d majflt=%ld minflt=%ld\n", rc, r1.ru_majflt - r0.ru_majflt, r1.ru_minflt - r0.ru_minflt);
+    }
 
     print_ranges("resident_after_query", g_npages);
     free(hints);
+    free(ids);
     sqlite3_finalize(stmt);
     sqlite3_close(db);
     return 0;

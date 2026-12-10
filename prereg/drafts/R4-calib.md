@@ -1,12 +1,12 @@
 > **DRAFT. 不算登記。** 這份草稿放在 `prereg/drafts/`，可以修改。核准後另存為 `prereg/R4-calib.md` 並 commit，之後不再修改，然後才執行。
 
-# R4-calib：#4 cost model 的工作站校準（L_miss、L_hdr、c_dispatch、c_fixed）與 header readahead 探測
+# R4-calib：#4 cost model 的工作站校準（L_miss、L_hdr、c_dispatch、c_fixed）、header readahead 探測與 header 規則的驗證
 
 > 起草：2026-12-10（#3 session，commit d24e840）。修訂：2026-12-10（#4 session）。branch `r4-costmodel`（自 `main` c7a55dc 分出）。DB `pipeline/preparation/layout_rewriter/runs/test.db`（sha256 `2504a6b1…`，26,331 頁，XFS on `/dev/nvme1n1`）。
 > 依據：#4 規格 §2、§3、§4。規格檔 `notes/costmodel-spec.md` 還沒有進 repo：使用者 2026-12-10 給的路徑 `/home/sjie/costmodel-spec.md` 不存在，全機搜尋也找不到。下面的定義依使用者在對話中轉述的規格內容；規格進 repo 後逐條對照（見〈待規格對齊〉）。
 > 校準只用 microbenchmark，不用任何 batch 的結果擬合參數。unified_v7 只在校準之後當 in-sample 對照，並標明。
 
-本草稿分兩部分。**A** 是校準（計時）。**B** 是 header readahead 的系統性探測（不計時，規格 §3：寫進 `cold_reads()` 之前要先做）。兩者分開核准、分開執行，都經 `scripts/bench_lock.sh`。
+本草稿分三部分。**A** 是校準（計時）。**B** 是 header readahead 的系統性探測（不計時，規格 §3：寫進 `cold_reads()` 之前要先做；已執行）。**C** 是 B 之後寫出的 header 規則的 held-out 驗證（不計時）。三者分開核准、分開執行，都經 `scripts/bench_lock.sh`。
 
 ---
 
@@ -171,6 +171,60 @@ scripts/bench_lock.sh python3 -I model/probes/header_ra_probe.py run
 
 ---
 
+# C. header 冷讀規則的 held-out 驗證（不計時）
+
+## 目的
+
+規格 §3：B 之後依觀察寫出的 header 規則（`model/probes/header_ra_posthoc.py` 的 `kernel_misses`，5a550b4），在 B 的資料上是 1,980/1,980，但那是寫規則用的資料。本節用沒用來寫規則的資料驗證它。驗證通過之前，不交給 #3 替換 `cold_reads()` 的規則。
+
+## 受測的規則（凍結）
+
+就是 5a550b4 的 `kernel_misses`，延伸到連續查詢時只把它的駐留集合與第 2 頁的標記從一個查詢帶到下一個：第 1 頁（header `pread`）miss 時讀進第 1 到 4 頁，第 2 到 4 頁有任何一頁已 hint 時只讀第 1 頁；第 2 到 4 頁都沒 hint 時，下一次存取第 2 頁再讀進第 5 到 12 頁；其他 miss 讀進 `max(1,p-16)` 起的 32 頁。每個查詢的路徑取它觀察到的存取中不重複的頁，依存取順序（第 1 頁，再從 root 到 leaf），與 r3 `Tree.path` 走的相同。
+
+規則沒有寫進、但 kernel 有的機制（由 `mm/filemap.c` 推論，沒有驗證，在看資料之前寫下，只是讓不符時有地方對照，不是預測）：mmap read-around 在 window 裡第 `size - async_size` 頁標上 readahead 標記，之後碰到那一頁會再非同步讀下一個 window；`ra->mmap_miss` 累積超過 `MMAP_LOTSAMISS`（100）時，read-around 會被跳過；read-around 在檔案結尾會被截短（規則多算的頁在檔案外，不影響件數）。
+
+## 資料（全部沒用來寫規則）
+
+- **同樣 seed 的第 2 到第 M 個查詢**：workload {A, B, C, C_hit} × seed 1 到 10，每格在同一個 handle 上依序跑 `workloads/workload_<w>_<s>.txt` 的前 M = 100 個操作（都是 `read`，已檢查），M 取 r3 grid 的最大值。第 1 個查詢在 B 裡出現過，只用來做下面的檢查 R，不算進 held-out。
+- **plan**：每個 (workload, seed) 在 v7 凍結的全部 plan，加上 `layers_5`、`layers_92`，加上 baseline。你點名的 Skel+10 是 `2e_K10`，Dump-N 是 `2f_top14`、`2f_top28`（`overall_strategies.md`），B 已經測過它們的第 1 個查詢，在這裡第 2 到 100 個查詢是 held-out。B 完全沒測過的是 `leaf_freq_K10`、`leaf_rand_K10`（C 與 C_hit），它們的第 1 個查詢也算 held-out。v7 summary 裡的 `2f_top100`、`2f_top500`、`learned_markov_*`、`lp_*`、`whole_file` 沒有凍結的 plan 檔，不納入（要納入得重新產生 plan，那是新的 plan，不在本節範圍）。
+- **delivery**：只用 perpage。B 的 310 個 (workload, seed, plan) 裡，perpage 與 coalesce 的存取序列、冷讀頁與查詢後駐留全部相同。
+- 3 次重複，順序以 seed 20261211 打亂。共 1,170 格 × 100 個查詢。config hash `bbc425e8`（`model/probes/header_seq_probe.py plan`）。
+
+## 工具
+
+- `model/probes/readaround_probe.c` 加了 `@<ids.txt>` 模式：同一個 handle 依序跑每個 id，每個查詢照 `benchmark_harness.c` 的 read op 做（`sqlite3_reset`、`clear_bindings`、`bind`、step 到 SQLITE_DONE，每列讀 blob），印出 `op <i> id=` 與 `op_done rc= rows= majflt= minflt=`。單一 id 的模式沒有改。
+- `model/probes/header_seq_probe.py`：`plan` 與 `run`，拒絕條件和 B 相同（遮罩、fd 9 的鎖、未 commit、執行檔過期、DB sha256、結果目錄已存在）。reset、hint、私有副本都和 B 相同。輸出 `raw.csv`（每個 (格, 查詢) 一列：存取序列、冷讀頁與件數、rows、majflt）與 `cells.csv`（每格查詢前第 1 到 64 頁與最後的駐留區段），放在 `results/<date>-<git-sha>-hdrseq-<config-hash>/`。不計時。
+
+## 判定（`model/probes/header_seq_judge.py`，執行前 commit）
+
+- **有效性檢查**，任一不過就不給判定，照實回報：
+  - E：延伸到連續查詢的規則，在單一查詢上和 5a550b4 的 `kernel_misses` 在 B 的 1,980 格完全相同（確認受測的就是凍結的規則）。
+  - V0：第 1 個查詢之前第 1 到 64 頁的駐留剛好是 hint 的頁。
+  - R：B 也測過的 plan，第 1 個查詢的存取序列和 B 的 perpage 完全相同（確認新模式沒有改變第 1 個查詢的行為）。
+- **判定**：held-out 的每一個 (格, 查詢)，規則預測的冷讀件數都等於觀察值，判為「通過」，否則判為「不通過」。
+- 不論哪一種，都列出：不符的 (格, 查詢) 依 (workload, plan, 查詢範圍 2-10 或 11-100, 規則偏多或偏少) 分組；3 次重複不一致的組；每格在 r3 grid 的 M（1、2、5、10、20、50、100）上累積冷讀件數的最大絕對誤差，規則與 r3 的 `readaround` 各一份。
+- 不在這批資料上修改規則再判定一次。
+
+**兩種結果各代表什麼**：通過，表示這條規則可以作為規格 §8 所說「有記錄的規則修正」交給 #3，`costmodel.py` 用它，其他格子照 §8 逐位元重現 r3。不通過，表示規則在第 1 個查詢之後或在沒看過的 plan 上不成立，不交給 #3；不符的分組交給你決定，可能的方向包括：只在第 1 個查詢用新規則、之後照 r3 的 `readaround`；改成逐格重播觀察值；或另寫規則再用新的 held-out 資料驗證。
+
+## 執行
+
+```
+python3 -I model/probes/header_ra_probe.py build                 # 已做（改過的 readaround_probe.c）
+python3 -I model/probes/header_seq_probe.py plan                 # 只列 cell，不執行
+scripts/bench_lock.sh python3 -I model/probes/header_ra_probe.py run    # 1. 用新 binary 重跑 B（36 s 左右）
+scripts/bench_lock.sh python3 -I model/probes/header_seq_probe.py run   # 2. C
+python3 -I model/probes/header_seq_judge.py results/<C 目錄> results/<步驟 1 的 B 目錄>
+```
+
+步驟 1 是整合規則第 4 條的舊設定重跑：新 binary 的單一 id 模式在 `test.db` 上重跑 B 全部 1,980 格，`raw.csv` 要和 `results/2026-12-10-ea3fc66-hdrprobe-02c65ceb/raw.csv` 逐列相同（B 的重複之間 0 不一致）。不相同就停下回報，不跑步驟 2。時間（推估）：步驟 1 約 40 秒；步驟 2 每格多 99 個查詢，約 1 到 5 分鐘。`raw.csv` 約 12 MB（推估）。
+
+## 已做的程式檢查（不是驗證）
+
+在 XFS 上一個 10,025 頁的 scratch SQLite DB（不是 `test.db`），經 bench_lock：ea3fc66 的舊 probe 與新 probe 在單一 id 模式的四種情況（不 hint、perpage hint 第 2 到 4 頁、不存在的 key、coalesce hint）輸出逐字相同；新模式跑 5 個查詢，`parse()` 正確分段，規則對 baseline 的預測 3、1、2、0、0 與觀察相同。判定程式在 B 的資料上 E 為 1,980/1,980；用 scratch 輸出冒充的結果目錄跑完全程，R 正確地不過、判定被保留。scratch 檔已刪除。
+
+---
+
 ## 待規格對齊（`notes/costmodel-spec.md` 進 repo 後逐條對照）
 
 1. **L_miss 的單位**：一次冷讀事件（使用者 2026-12-10 確認）。另加 L_hdr。規格是否把 header `pread` 當成獨立的參數，還沒有對照。
@@ -183,5 +237,6 @@ scripts/bench_lock.sh python3 -I model/probes/header_ra_probe.py run
 
 1. A 的量法，包括 L_hdr、c_fixed、u_w100 與 u_w200、逐樣本的頻率與閒置時間、新的有效性規則。
 2. A 的樣本數（每格 300 與 50）、5% 的精確度目標，與 50 到 85 分鐘的推估時間。
-3. B 的設計與事先寫下的 H1 到 H3。
+3. ~~B 的設計與事先寫下的 H1 到 H3。~~ 2026-12-10 核准並執行，結果 2026-12-11 接受。第 3、4 頁的機制不追，維持描述性紀錄（使用者 2026-12-11）。
 4. R3 配置 b 的空轉問題：R3 的 harness 是否要改成配置 b 不空轉，或把空轉的節流也當成情境的一部分。這一點等 PI 決定，本草稿只量。
+5. C 的設計、受測規則的凍結方式、有效性檢查 E、V0、R 與判定規則，以及執行步驟 1 的舊設定重跑。
