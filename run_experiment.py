@@ -458,12 +458,29 @@ def cpu_flag(cpu):
 
 
 _HARNESS_SHA = {}
+_DISK = []
+
+
+def _db_disk():
+    """Model and firmware of the block device that holds the default database (whole disk)."""
+    if not _DISK:
+        try:
+            st = os.stat(DBS["orig"])
+            dev = Path(f"/sys/dev/block/{os.major(st.st_dev)}:{os.minor(st.st_dev)}").resolve()
+            if not (dev / "device").exists():          # a partition: its disk is the parent
+                dev = dev.parent
+            read = lambda f: (dev / "device" / f).read_text().strip()
+            _DISK.append(f"{dev.name}:{read('model')}:{read('firmware_rev')}".replace(" ", "_"))
+        except (OSError, KeyError):
+            _DISK.append("unknown")
+    return _DISK[0]
 
 
 def system_fingerprint(cpu=-1):
-    """Kernel release, CPU microcode (of the pinned core) and the harness build, recorded with
-    every run so that a kernel, microcode or binary change between batches (for example between
-    #4's calibration and the final batch) shows in the data."""
+    """Host, kernel release, CPU microcode (of the pinned core), the database's disk (model and
+    firmware) and the harness build, recorded with every run so that a change of machine, kernel,
+    microcode, disk or binary between batches (for example between #4's calibration and the final
+    batch) shows in the data. unified_v7 recorded none of host, microcode or disk model."""
     core = cpu if cpu is not None and cpu >= 0 else 0
     try:
         mc = Path(f"/sys/devices/system/cpu/cpu{core}/microcode/version").read_text().strip()
@@ -474,7 +491,8 @@ def system_fingerprint(cpu=-1):
             _HARNESS_SHA[BH] = hashlib.sha256(Path(BH).read_bytes()).hexdigest()[:16]
         except OSError:
             _HARNESS_SHA[BH] = "missing"
-    return {"kernel": os.uname().release, "microcode": mc, "harness": _HARNESS_SHA[BH]}
+    return {"host": os.uname().nodename, "kernel": os.uname().release, "microcode": mc,
+            "disk": _db_disk(), "harness": _HARNESS_SHA[BH]}
 
 
 def write_fingerprint(outdir, label, cpu=-1):
@@ -1102,7 +1120,7 @@ def cmd_run(args):
     cols = ["workload", "db", "strategy", "arm", "ra_kb", "rep", "warmup",
             "cold_pct", "delivery_pct", "first_query_us", "preproc_us",
             "open_us", "deliver_us", "parse_us", "ranges", "e2e_us", "e2e_warm_us",
-            "avg_us", "majflt", "minflt", "load", "memavail_kb", "ts", "kernel", "microcode", "harness"]
+            "avg_us", "majflt", "minflt", "load", "memavail_kb", "ts", "host", "kernel", "microcode", "disk", "harness"]
     rawf = open(raw_path, "w", newline="")
     rw = csv.DictWriter(rawf, fieldnames=cols)
     rw.writeheader()

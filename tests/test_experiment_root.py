@@ -64,6 +64,8 @@ class ExperimentRoot(unittest.TestCase):
         self.assertEqual(bh, str(REPO / "pipeline/engine/benchmark_harness/benchmark_harness"))
         self.assertEqual(fp["kernel"], os.uname().release)
         self.assertRegex(fp["microcode"], r"^0x[0-9a-f]+$|^unknown$")
+        self.assertEqual(fp["host"], os.uname().nodename)
+        self.assertNotEqual(fp["disk"], "unknown")
 
 
 if __name__ == "__main__":
