@@ -22,14 +22,13 @@ import json
 import os
 import random
 import re
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from header_ra_probe import (BIN, BUILD, DB, DB_SHA256_PREFIX, ROOT, SRC, WARMER,  # noqa: E402
-                             layers)
+                             layers, private_copy, refuse_warm_env)
 from run_calib import BENCH_CPUS, holds_bench_lock, sh  # noqa: E402
 
 DESIGN = {
@@ -98,7 +97,7 @@ def cmd_plan(_):
 
 
 def parse(text):
-    """[(op, id, accesses, cold_pages, rows, majflt)], before_1_64, after."""
+    """[(op, id, accesses, cold_pages, rows, majflt)], before_1_64, after, resident_after_reset."""
     ops = []
     for block in re.split(r"^op (?=\d+ id=)", text, flags=re.M)[1:]:
         head = re.match(r"(\d+) id=(-?\d+)", block)
@@ -116,12 +115,14 @@ def parse(text):
                     " ".join(map(str, cold)), int(done[2]), int(done[3])))
     before = re.search(r"^resident_1_64_before_query(.*)$", text, re.M).group(1).strip()
     after = re.search(r"^resident_after_query(.*)$", text, re.M).group(1).strip()
-    return ops, before, after
+    reset = int(re.search(r"resident_after_reset=(\d+)", text)[1])
+    return ops, before, after, reset
 
 
 def cmd_run(_):
     if os.sched_getaffinity(0) != BENCH_CPUS:
         sys.exit("header_seq_probe: CPU mask is not 8-15; run under scripts/bench_lock.sh")
+    refuse_warm_env("header_seq_probe")
     if not holds_bench_lock():
         sys.exit("header_seq_probe: this process does not hold the bench lock; run under scripts/bench_lock.sh")
     if sh("git", "status", "--porcelain", "--untracked-files=no"):
@@ -135,7 +136,7 @@ def cmd_run(_):
     out = ROOT / "results" / f"{day}-{sh('git', 'rev-parse', '--short=7', 'HEAD')}-hdrseq-{config_hash()}"
     out.mkdir(parents=True, exist_ok=False)
     copy = BUILD / "copy.db"
-    shutil.copyfile(DB, copy)
+    private_copy(DB, copy)
     lists = BUILD / "lists"
     lists.mkdir(exist_ok=True)
     (out / "env.txt").write_text("".join(f"{k}={v}\n" for k, v in {
@@ -155,7 +156,7 @@ def cmd_run(_):
         wr.writerow(["workload", "seed", "plan", "delivery", "rep", "op", "id", "accesses", "cold_pages",
                      "cold_events", "rows", "majflt"])
         wc = csv.writer(g)
-        wc.writerow(["workload", "seed", "plan", "delivery", "rep", "before_1_64", "after"])
+        wc.writerow(["workload", "seed", "plan", "delivery", "rep", "before_1_64", "after", "resident_after_reset"])
         for i, (w, s, label, pages, d, rep) in enumerate(cells()):
             idsf.write_text("".join(f"{x}\n" for x in first_ids(w, s, DESIGN["M"])))
             args = [str(BIN), str(copy), f"@{idsf}", label]
@@ -167,12 +168,12 @@ def cmd_run(_):
             r = subprocess.run(args, capture_output=True, text=True, env=env)
             if r.returncode != 0:
                 sys.exit(f"header_seq_probe: cell {i} {w} {s} {label} {d} failed: {r.stderr.strip()}")
-            ops, before, after = parse(r.stdout)
+            ops, before, after, reset = parse(r.stdout)
             if len(ops) != DESIGN["M"]:
                 sys.exit(f"header_seq_probe: cell {i} {w} {s} {label}: {len(ops)} ops, not {DESIGN['M']}")
             for op, qid, acc, cold, rows, majflt in ops:
                 wr.writerow([w, s, label, d or "", rep, op, qid, acc, cold, len(cold.split()), rows, majflt])
-            wc.writerow([w, s, label, d or "", rep, before, after])
+            wc.writerow([w, s, label, d or "", rep, before, after, reset])
     copy.unlink()
     print(f"done: {out.relative_to(ROOT)}")
 

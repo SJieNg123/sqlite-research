@@ -115,6 +115,21 @@ static void run_warmer(const char *db, const char *list, int coalesce) {
     pid_t p = fork();
     if (p < 0) die("fork");
     if (p == 0) {
+        extern char **environ;
+        for (int again = 1; again;) {           /* drop every inherited WARM_* so only the arm's own apply */
+            again = 0;
+            for (char **e = environ; *e; e++) {
+                if (strncmp(*e, "WARM_", 5)) continue;
+                char name[128];
+                size_t n = strcspn(*e, "=");
+                if (n >= sizeof name) _exit(126);
+                memcpy(name, *e, n);
+                name[n] = 0;
+                unsetenv(name);
+                again = 1;
+                break;
+            }
+        }
         setenv("WARM_METHOD", "fadvise", 1);
         if (coalesce) {
             setenv("WARM_DELIVERY", "coalesce", 1);

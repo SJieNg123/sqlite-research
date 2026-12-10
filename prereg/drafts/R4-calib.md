@@ -191,6 +191,8 @@ scripts/bench_lock.sh python3 -I model/probes/header_ra_probe.py run
 
 # C. header 冷讀規則的 held-out 驗證（不計時）
 
+> 2026-12-11 第 1 步停下之後的修正見 `prereg/R4-calib-amend3.md`（副本先 fsync、有效性檢查 Z：reset 後整個檔案沒有駐留頁、清掉繼承的 `WARM_*`、第 1 步的比對方式）。
+
 ## 目的
 
 規格 §3：B 之後依觀察寫出的 header 規則（`model/probes/header_ra_posthoc.py` 的 `kernel_misses`，5a550b4），在 B 的資料上是 1,980/1,980，但那是寫規則用的資料。本節用沒用來寫規則的資料驗證它。驗證通過之前，不交給 #3 替換 `cold_reads()` 的規則。

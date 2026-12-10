@@ -106,6 +106,23 @@ def cells():
     return out
 
 
+def private_copy(src, dst):
+    """Copy the DB and fsync the copy, so that no page of it is dirty when the first cell resets
+    it (POSIX_FADV_DONTNEED leaves dirty pages resident; amendment 3)."""
+    shutil.copyfile(src, dst)
+    fd = os.open(dst, os.O_RDONLY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+
+
+def refuse_warm_env(prog):
+    warm = sorted(k for k in os.environ if k.startswith("WARM_"))
+    if warm:
+        sys.exit(f"{prog}: the environment sets {', '.join(warm)}; unset them (the probe clears them too)")
+
+
 def cmd_build(_):
     BUILD.mkdir(parents=True, exist_ok=True)
     subprocess.run(["cc", "-O2", "-Wall", "-Wextra", f"-I{SQLITE}", "-o", str(BIN), str(SRC),
@@ -139,6 +156,7 @@ def parse(text):
             cold.append(p)
         seen.add(p)
     return {
+        "resident_after_reset": int(re.search(r"resident_after_reset=(\d+)", text)[1]),
         "before_1_64": re.search(r"^resident_1_64_before_query(.*)$", text, re.M).group(1).strip(),
         "accesses": " ".join(f"{op[0]}{p}:{r}" for op, p, r in accesses),
         "cold_pages": " ".join(map(str, cold)),
@@ -152,6 +170,7 @@ def parse(text):
 def cmd_run(_):
     if os.sched_getaffinity(0) != BENCH_CPUS:
         sys.exit("header_ra_probe: CPU mask is not 8-15; run under scripts/bench_lock.sh")
+    refuse_warm_env("header_ra_probe")
     if not holds_bench_lock():
         sys.exit("header_ra_probe: this process does not hold the bench lock; run under scripts/bench_lock.sh")
     if sh("git", "status", "--porcelain", "--untracked-files=no"):
@@ -165,7 +184,7 @@ def cmd_run(_):
     out = ROOT / "results" / f"{day}-{sh('git', 'rev-parse', '--short=7', 'HEAD')}-hdrprobe-{config_hash()}"
     out.mkdir(parents=True, exist_ok=False)
     copy = BUILD / "copy.db"
-    shutil.copyfile(DB, copy)
+    private_copy(DB, copy)
     lists = BUILD / "lists"
     lists.mkdir(exist_ok=True)
     (out / "env.txt").write_text("".join(f"{k}={v}\n" for k, v in {
@@ -179,7 +198,7 @@ def cmd_run(_):
         "kernel": os.uname().release, "reset": "per file on the private copy (madvise + POSIX_FADV_DONTNEED)",
     }.items()))
     fields = ["workload", "seed", "id", "plan", "delivery", "rep", "hinted_head", "before_1_64",
-              "accesses", "cold_pages", "cold_events", "step_rc", "majflt", "after"]
+              "accesses", "cold_pages", "cold_events", "step_rc", "majflt", "after", "resident_after_reset"]
     env = dict(os.environ, PROBE_WARMER=str(WARMER))
     with open(out / "raw.csv", "w", newline="") as f:
         wr = csv.DictWriter(f, fieldnames=fields)

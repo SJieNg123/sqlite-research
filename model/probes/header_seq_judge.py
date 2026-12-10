@@ -14,6 +14,9 @@ Gates (the verdict is withheld when one fails, and the failure is reported):
      header_seq_probe.cells() (1,170), each with queries 1..M once; part B's raw.csv holds exactly
      the cells of header_ra_probe.cells() (1,980); so the held-out pairs are all of them. Added
      before any part C data existed, after interrogate showed an empty or partial directory passed.
+  Z  no page of the private copy was resident after the reset, in every part C cell and every row
+     of the part B directory given (when it records it): amendment 3, after a part B rerun's first
+     cell found the copy's last-written pages still resident
   E  kernel_seq on one query equals kernel_misses on every cell of part B (the rule is the frozen one)
   V0 the pages resident in 1-64 before the first query are exactly the hinted pages in 1-64
   R  query 1 of every (workload, seed, plan) also probed in part B has B's perpage access sequence
@@ -163,12 +166,22 @@ def main():
         d_problems.append(f"{len(bad_ops)} cells without queries 1..{DESIGN['M']} exactly once")
     if got_b != want_b:
         d_problems.append(f"part B raw.csv: {sum(got_b.values())} rows, design {sum(want_b.values())}")
-    gates = {"D": not d_problems, "E": e_bad == 0, "V0": not v0_bad, "R": not r_bad}
+    z_c = [c for c in cells if int(c.get("resident_after_reset") or 0) != 0]
+    z_b = [r for r in b_rows if "resident_after_reset" in r and int(r["resident_after_reset"]) != 0]
+    z_known = bool(cells) and "resident_after_reset" in cells[0]
+    gates = {"D": not d_problems, "Z": z_known and not z_c and not z_b, "E": e_bad == 0, "V0": not v0_bad,
+             "R": not r_bad}
     say(f"{d.name}: {len(by_cell)} cells, {len(rows)} (cell, query) pairs; part B from {bdir.name}")
     say(f"D  data is the registered design ({sum(want_c.values())} cells x {DESIGN['M']} queries, part B "
         f"{sum(want_b.values())} cells): {'yes' if not d_problems else 'no'}")
     for msg in d_problems:
         say(f"   D fail: {msg}")
+    say(f"Z  whole file cold after the reset: part C {len(cells) - len(z_c)}/{len(cells)} cells"
+        + ("" if z_known else " (cells.csv has no resident_after_reset column)")
+        + (f"; part B {len(b_rows) - len(z_b)}/{len(b_rows)} rows" if b_rows and "resident_after_reset" in b_rows[0]
+           else "; part B directory does not record it"))
+    for c in z_c[:10]:
+        say(f"   Z fail {c['workload']} seed {c['seed']} {c['plan']} rep {c['rep']}: {c['resident_after_reset']} pages")
     say(f"E  kernel_seq equals kernel_misses on part B: {len(b_rows) - e_bad}/{len(b_rows)}")
     say(f"V0 hinted pages resident before query 1: {len(cells) - len(v0_bad)}/{len(cells)}")
     for c in v0_bad[:10]:
