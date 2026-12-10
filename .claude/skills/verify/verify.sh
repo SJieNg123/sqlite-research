@@ -16,7 +16,7 @@
 set -u
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd -P)"
 VERIFY_ROOT="${VERIFY_ROOT:-$HOME/verify-runs/sqlite-research}"
-export EXPERIMENT_ROOT="$REPO"      # run_experiment.py defaults ROOT to /home/u03/..., which is wrong here
+export EXPERIMENT_ROOT="$REPO"      # run_experiment.py defaults ROOT to its own checkout; set it anyway so the record names it
 LOCK="$REPO/scripts/bench_lock.sh"
 DROP=/usr/local/sbin/drop-caches
 RUNS="$REPO/pipeline/preparation/layout_rewriter/runs"

@@ -30,7 +30,7 @@ Read `CLAUDE.md` before driving. Four rules bind every verification run:
 - **A change to the measurement path needs more than this skill.** That means a diff touching `benchmark_harness.c`, the reset logic, or the analysis scripts. Such a diff also needs `/pstack:interrogate`, `/pstack:blast-radius`, and a small rerun with the old settings that lands inside the original CI. A verify run proves the pipeline executes and its gates pass. It does not prove the numbers are unchanged.
 
 What the helper sets for you:
-- `EXPERIMENT_ROOT=<this checkout>`. Without it the runner reads inputs from `/home/u03/sqlite-research-project-sharing` (its hardcoded default) and fails with `FileNotFoundError ... classify_before.csv`.
+- `EXPERIMENT_ROOT=<this checkout>`. The runner now defaults to the checkout it is in (before, the default was another machine's `/home/u03/sqlite-research-project-sharing` and failed with `FileNotFoundError ... classify_before.csv`); setting it keeps the checkout named in the record.
 - `--outdir $VERIFY_ROOT/<run-id>/out` (default `VERIFY_ROOT=~/verify-runs/sqlite-research`), so the committed `results/` tree is never written.
 - For the default `run` subcommand, `--no-pin-env`, so `env.sh` only records and never tries to write the CPU governor, `read_ahead_kb` or THP sysfs knobs.
 - For the default `run` subcommand, `--cpu 10` unless you pass a `--cpu` in 8–15. Any `--cpu` outside the mask is refused.
