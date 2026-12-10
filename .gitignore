@@ -249,3 +249,6 @@ strategies/access/runs/legacy_same_trace_first_seen_tiebreak/hot2e_*.csv
 #     on disk: results/ is append-only. ---
 results/*/R1a/**/*.csv.gz
 results/*/R1b/**/*.csv.gz
+
+# compiled harness builds inside result dirs (rebuild from the recorded git rev; sha256 in env.txt)
+results/*/build/*/benchmark_harness
