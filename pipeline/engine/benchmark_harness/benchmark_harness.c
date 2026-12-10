@@ -136,6 +136,8 @@ typedef struct {
     const char *timeline_path;
     size_t timeline_ops;
     int post_spin_wait_ms;   /* sleep between the spin and t0 (CPUQuota configurations) */
+    bool lead_spin;          /* wait for t0 after waking the helper by spinning, not sleeping */
+    bool timeline_only;      /* stop after the --timeline-ops queries */
 } options_t;
 
 typedef struct {
@@ -226,6 +228,9 @@ static void usage(const char *prog) {
             "  --timeline <file>               Write op_no,t_end_ns (relative to t0) for the first --timeline-ops queries.\n"
             "  --timeline-ops <n>              Default 100.\n"
             "  --post-spin-wait-ms <ms>        Sleep this long after --warm-cpu-ms, before t0 (default 0).\n"
+            "  --lead-wait sleep|spin          How the request thread waits L after waking the helper. sleep (default)\n"
+            "                                  overshoots by the wake-up latency; spin needs the helper on another core.\n"
+            "  --timeline-only                 Stop after the --timeline-ops queries instead of running the rest.\n"
             "  --debug                         Print sync, madvise, drop-caches, and SQLite timing diagnostics.\n",
             prog);
 }
@@ -388,6 +393,15 @@ static void parse_args(int argc, char **argv, options_t *opts) {
             opts->timeline_path = argv[++i];
         } else if (strcmp(arg, "--timeline-ops") == 0 && i + 1 < argc) {
             opts->timeline_ops = (size_t)parse_count(argv[++i], "--timeline-ops");
+        } else if (strcmp(arg, "--lead-wait") == 0 && i + 1 < argc) {
+            const char *v = argv[++i];
+            if (strcmp(v, "spin") != 0 && strcmp(v, "sleep") != 0) {
+                fprintf(stderr, "error: --lead-wait must be sleep or spin (got %s)\n", v);
+                exit(1);
+            }
+            opts->lead_spin = strcmp(v, "spin") == 0;
+        } else if (strcmp(arg, "--timeline-only") == 0) {
+            opts->timeline_only = true;
         } else if (strcmp(arg, "--post-spin-wait-ms") == 0 && i + 1 < argc) {
             opts->post_spin_wait_ms = (int)parse_count(argv[++i], "--post-spin-wait-ms");
         } else if (strcmp(arg, "--cache-size") == 0 && i + 1 < argc) {
@@ -2480,7 +2494,13 @@ static benchmark_summary_t dispatch_run(const options_t *o, sqlite_ctx_t *ctx, c
     if (bg->calls > 0 && o->bg_lead_us > 0) {
         wake = mono_ns();
         helper_wake(helper);
-        sleep_until_ns(wake + (uint64_t)o->bg_lead_us * 1000ull);
+        uint64_t target = wake + (uint64_t)o->bg_lead_us * 1000ull;
+        if (o->lead_spin) {
+            while (mono_ns() < target) {
+            }
+        } else {
+            sleep_until_ns(target);
+        }
         t0 = mono_ns();
     } else {
         t0 = mono_ns();
@@ -2506,7 +2526,7 @@ static benchmark_summary_t dispatch_run(const options_t *o, sqlite_ctx_t *ctx, c
     cpu_stat_t c1 = read_cpu_stat();
     size_t fg_res = fg->pages ? hotset_resident_count(dbmap, fg->page, fg->pages) : 0;
     size_t bg_res = bg->pages ? hotset_resident_count(dbmap, bg->page, bg->pages) : 0;
-    if (count > tl) {
+    if (count > tl && !o->timeline_only) {
         benchmark_summary_t s = run_benchmark(ctx, wl, start + tl, count - tl, out);
         if (tl == 0) {
             sum.first_query_ns = s.first_query_ns;
@@ -2624,6 +2644,15 @@ int main(int argc, char **argv) {
         fprintf(stderr, "error: --bg-lead-us needs --bg-plan\n");
         exit(1);
     }
+    if ((opts.lead_spin || opts.timeline_only) && !dispatch_active) {
+        fprintf(stderr, "error: --lead-wait and --timeline-only belong to a dispatch plan\n");
+        exit(1);
+    }
+    if (opts.lead_spin && opts.bg_plan != NULL &&
+        (opts.helper_cpu < 0 ? opts.cpu : opts.helper_cpu) == opts.cpu && opts.cpu >= 0) {
+        fprintf(stderr, "error: --lead-wait spin with the helper on the --cpu core would starve the helper\n");
+        exit(1);
+    }
     if (opts.chunk_pages < 1) {
         fprintf(stderr, "error: --chunk-pages must be >= 1\n");
         exit(1);
@@ -2723,12 +2752,12 @@ int main(int argc, char **argv) {
         emit_line(record,
                   "dispatch fg_plan=%s fg_hint=%s fg_pages=%zu fg_calls=%zu bg_plan=%s bg_hint=%s "
                   "bg_pages=%zu bg_calls=%zu bg_lead_us=%" PRId64 " helper_cpu=%d chunk_pages=%d "
-                  "post_spin_wait_ms=%d timeline_ops=%zu\n",
+                  "post_spin_wait_ms=%d timeline_ops=%zu lead_wait=%s timeline_only=%d\n",
                   opts.fg_plan ? opts.fg_plan : "(none)", hint_mode_name(opts.fg_hint),
                   fg_plan.pages, fg_plan.calls, opts.bg_plan ? opts.bg_plan : "(none)",
                   hint_mode_name(opts.bg_hint), bg_plan.pages, bg_plan.calls, opts.bg_lead_us,
                   bg_plan.calls > 0 ? hcpu : -1, opts.chunk_pages, opts.post_spin_wait_ms,
-                  opts.timeline_ops);
+                  opts.timeline_ops, opts.lead_spin ? "spin" : "sleep", opts.timeline_only ? 1 : 0);
     }
     memstat_open(record_path);
     record_memstat("start", record);

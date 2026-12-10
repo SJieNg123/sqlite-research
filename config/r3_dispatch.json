@@ -11,6 +11,7 @@
   "rotation_seed": 20261211,
   "chunk_pages": 32,
   "timeline_ops": 100,
+  "timeline_only": true,
   "m_grid": [1, 2, 5, 10, 20, 50, 100],
   "warm_cpu_ms": 10,
   "cpu": 10,
@@ -20,9 +21,9 @@
     "sqlite_default": ["--mmap-size", "0", "--cache-size", "-2000"]
   },
   "cpu_configs": {
-    "a":    {"helper_cpu": 11, "quota": null, "period": null, "post_spin_wait_ms": 0, "cpu_max": null},
-    "b100": {"helper_cpu": 10, "quota": "7%", "period": "100ms", "post_spin_wait_ms": 100, "cpu_max": "7000 100000"},
-    "b14":  {"helper_cpu": 10, "quota": "7%", "period": "10ms", "post_spin_wait_ms": 100, "cpu_max": "1000 14285"}
+    "a":    {"helper_cpu": 11, "quota": null, "period": null, "post_spin_wait_ms": 0, "lead_wait": "spin", "cpu_max": null},
+    "b100": {"helper_cpu": 10, "quota": "7%", "period": "100ms", "post_spin_wait_ms": 100, "lead_wait": "sleep", "cpu_max": "7000 100000"},
+    "b14":  {"helper_cpu": 10, "quota": "7%", "period": "10ms", "post_spin_wait_ms": 100, "lead_wait": "sleep", "cpu_max": "1000 14285"}
   },
   "lead_us_grid": [0, 40, 200, 2000, 5000],
   "arms": [

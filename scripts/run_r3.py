@@ -97,7 +97,9 @@ def harness_cmd(cfg, r, plans, rundir, ops_csv):
            "--record-dir", str(rundir), "--output", str(ops_csv),
            "--timeline", str(rundir / "timeline.csv"), "--timeline-ops", str(cfg["timeline_ops"]),
            "--chunk-pages", str(cfg["chunk_pages"]), "--post-spin-wait-ms", str(c["post_spin_wait_ms"]),
-           "--helper-cpu", str(c["helper_cpu"])] + cfg["settings"][r["setting"]]
+           "--helper-cpu", str(c["helper_cpu"]), "--lead-wait", c["lead_wait"]] + cfg["settings"][r["setting"]]
+    if cfg["timeline_only"]:
+        cmd.append("--timeline-only")
     if a.get("fg"):
         cmd += ["--fg-plan", str(plans / f"{a['fg']}.csv"), "--fg-hint", a["fg_hint"]]
     if a.get("bg"):
