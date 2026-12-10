@@ -56,7 +56,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from run_experiment import cpu_flag
+from run_experiment import cpu_flag, require_bench_lock
 
 # ----------------------------------------------------------------------------- config
 # The checkout this file is in; EXPERIMENT_ROOT overrides it. The old default was another
@@ -636,6 +636,7 @@ def regen_hotsets(args):
         print("  Originals are backed up to *.orig.bak; freeze manifest written to")
         print(f"  {FREEZE_PATH}. Re-run with --yes during the announced window.")
         return 0
+    require_bench_lock()
 
     # sanity: tools present
     for tool in (BH, RESIDENCY_CHECKER, GEN_HOTLEAVES):
@@ -851,6 +852,8 @@ def cmd_run(args):
               f"pread {args.pread_reps} reps, async {args.async_reps} reps (+1 warmup each)")
         return
 
+    if not args.dry_run:
+        require_bench_lock()
     outdir = Path(args.outdir)
     workdir = outdir / "work"
     if not args.dry_run:

@@ -69,6 +69,7 @@ def cmd_cadence(args):
         print(f"  -> {out/'cadence_results.csv'}")
         return 0
 
+    R.require_bench_lock()
     work.mkdir(parents=True, exist_ok=True)
     classify = R.load_classify(layout)
     pages = R.select_pages(R.resolve_strategy("2f_slru"), w, layout, classify)
