@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # run_r1.sh — every registered run of prereg/R1a.md, then prereg/R1b.md.
 #
-#   scripts/run_r1.sh                 run (or resume) the whole registration
-#   R1_DRY_RUN=1 scripts/run_r1.sh    print the plan, the output directory and the run count; run nothing
+#   scripts/bench_lock.sh scripts/run_r1.sh   run (or resume) the whole registration
+#   R1_DRY_RUN=1 scripts/run_r1.sh            print the plan, the output directory and the run count; run nothing
 #
-# Every run goes through scripts/bench_lock.sh (one benchmark at a time, CPUs 8-15).
+# The whole pass runs under one bench lock (one benchmark at a time, CPUs 8-15): the script
+# stops unless scripts/bench_lock.sh started it, and its runs are plain children under that
+# lock, so no other benchmark starts between two runs. BENCH_LOCK_WAIT=<s> on the
+# bench_lock.sh call waits for the lock instead of failing at once.
 # Output: results/<date>-<git-sha>-<config-hash>/ with R1a/ and R1b/ run directories,
 # config.txt, env.txt, index.tsv, and DONE when every run has finished.
 # Append-only: nothing in results/ is overwritten or deleted. Re-running resumes:
@@ -12,17 +15,14 @@
 # the next attempt gets attempt-(N+1).
 #
 # R1_SCRATCH       R1b competitor files (default ~/r1-scratch; never inside results/)
-# BENCH_LOCK_WAIT  seconds to wait for the lock before each run (default 3600)
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$REPO"
 BH=pipeline/engine/benchmark_harness/benchmark_harness
 DB=pipeline/preparation/layout_rewriter/runs/test.db
-LOCK=scripts/bench_lock.sh
 DROP=/usr/local/sbin/drop-caches
 SCRATCH="${R1_SCRATCH:-$HOME/r1-scratch}"
 SHM="/dev/shm/r1-$(id -u)"            # per-op CSVs land in tmpfs, then go gzipped into results/
-export BENCH_LOCK_WAIT="${BENCH_LOCK_WAIT:-3600}"
 DRY="${R1_DRY_RUN:-0}"
 SEEDS=$(seq 1 10)
 
@@ -93,9 +93,9 @@ echo "run_r1: ${#PLAN[@]} runs (R1a $n_r1a, R1b $n_r1b)"
 if [ "$DRY" = 1 ]; then printf '%s\n' "${PLAN[@]}" | cut -d'|' -f1 | sed -n '1,3p;539,543p;$p'; exit 0; fi
 
 # ---- one-time setup (append-only) ----------------------------------------------
-"$LOCK" --status >/dev/null || echo "run_r1: bench_lock is held; each run will wait up to ${BENCH_LOCK_WAIT}s"
+python3 scripts/bench_lock_held.py 2>/dev/null || die "run it as scripts/bench_lock.sh scripts/run_r1.sh: this process does not hold the bench lock"
 T=$(mktemp -d)                       # the installed binary must be HEAD's source, built here
-"$LOCK" sh -c "cd pipeline/engine/benchmark_harness && gcc -O2 -I. -o '$T/bh' benchmark_harness.c sqlite3.c -lpthread -ldl -lm" \
+sh -c "cd pipeline/engine/benchmark_harness && gcc -O2 -I. -o '$T/bh' benchmark_harness.c sqlite3.c -lpthread -ldl -lm" \
   && cmp -s "$T/bh" "$BH" || die "installed benchmark_harness differs from a fresh build of HEAD (rebuild it first)"
 rm -f "$T/bh"; rmdir "$T"
 mkdir -p "$OUT" "$SHM"
@@ -112,7 +112,7 @@ mkdir -p "$OUT" "$SHM"
 [ -e "$OUT/index.tsv" ] || printf 'id\tattempt\trc\tstart_utc\tend_utc\n' > "$OUT/index.tsv"
 if [ "$n_r1b" -gt 0 ] && { [ "$(stat -c %s "$SCRATCH/stream.bin" 2>/dev/null)" != 2147483648 ] || [ "$(stat -c %s "$SCRATCH/hot.bin" 2>/dev/null)" != 134217728 ]; }; then
   mkdir -p "$SCRATCH"
-  "$LOCK" sh -c "dd if=/dev/urandom of='$SCRATCH/stream.bin' bs=1M count=2048 conv=fsync status=none && \
+  sh -c "dd if=/dev/urandom of='$SCRATCH/stream.bin' bs=1M count=2048 conv=fsync status=none && \
                  dd if=/dev/urandom of='$SCRATCH/hot.bin' bs=1M count=128 conv=fsync status=none" || die "scratch files"
 fi
 
@@ -128,9 +128,9 @@ for p in "${PLAN[@]}"; do
   wrap=(); [ "$scope" = 1 ] && wrap=(systemd-run --user --scope -q -p MemorySwapMax=0 --)
   # shellcheck disable=SC2206
   cmd=("${wrap[@]}" "$BH" $args --record-dir "$a" --output "$csv")
-  printf '%q ' "$LOCK" "${cmd[@]}" > "$a/cmd.txt"; echo >> "$a/cmd.txt"
+  printf '%q ' "${cmd[@]}" > "$a/cmd.txt"; echo >> "$a/cmd.txt"
   start=$(date -u +%FT%TZ)
-  "$LOCK" "${cmd[@]}" > "$a/stdout.txt" 2> "$a/stderr.txt"; rc=$?
+  "${cmd[@]}" > "$a/stdout.txt" 2> "$a/stderr.txt"; rc=$?
   end=$(date -u +%FT%TZ)
   for f in "$SHM/$(echo "$id" | tr '/' '_')-$n"*.csv; do
     [ -f "$f" ] && gzip -c "$f" > "$a/$(basename "$f").gz" && rm -f "$f"

@@ -45,6 +45,7 @@ Usage:
 import argparse
 import csv
 import hashlib
+import importlib.util
 import os
 import random
 import re
@@ -58,7 +59,9 @@ import time
 from pathlib import Path
 
 # ----------------------------------------------------------------------------- config
-ROOT = Path(os.environ.get("EXPERIMENT_ROOT", "/home/u03/sqlite-research-project-sharing"))
+# The checkout this file is in; EXPERIMENT_ROOT overrides it. The old default was another
+# machine's path (/home/u03/...), so a checkout without the variable could not load its inputs.
+ROOT = Path(os.environ.get("EXPERIMENT_ROOT") or Path(__file__).resolve().parent)
 
 BH          = ROOT / "pipeline/engine/benchmark_harness/benchmark_harness"
 WARMER      = ROOT / "pipeline/engine/prefetch_warmer/src/warmer"
@@ -453,6 +456,23 @@ def cpu_flag(cpu):
     return ["--cpu", str(cpu)]
 
 
+def require_bench_lock():
+    """Measuring commands run only under scripts/bench_lock.sh. The lock counts as held when the
+    inherited fd 9 is the lock file and flock(LOCK_EX|LOCK_NB) on it succeeds
+    (scripts/bench_lock_held.py); `bench_lock.sh --status` cannot tell the holder from anyone
+    else. Each subcommand calls this after its planning-only exits (--list, --dry-run,
+    --regen-hotsets without --yes) and before its first directory, environment pin, cache drop
+    or harness run, so it never runs inside a timed section."""
+    spec = importlib.util.spec_from_file_location(
+        "bench_lock_held", Path(__file__).resolve().parent / "scripts" / "bench_lock_held.py")
+    held = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(held)
+    if not held.holds_bench_lock():
+        prog = os.path.basename(sys.argv[0])
+        sys.exit(f"{prog}: this process does not hold the bench lock ({held.lock_path()} on fd "
+                 f"{held.LOCK_FD}); run it as scripts/bench_lock.sh python3 {prog} ...")
+
+
 def _harness_hardening(args):
     """Flags every measurement run carries: read-only open, F8 assert, freq ramp, and
     self-pinning to one core (harness sched_setaffinity, so the warmed core == op[0]'s core
@@ -700,6 +720,7 @@ def regen_hotsets(args):
         print("  Originals are backed up to *.orig.bak; freeze manifest written to")
         print(f"  {FREEZE_PATH}. Re-run with --yes during the announced window.")
         return 0
+    require_bench_lock()
 
     # sanity: tools present
     for tool in (BH, RESIDENCY_CHECKER, GEN_HOTLEAVES):
@@ -928,6 +949,8 @@ def cmd_run(args):
               f"pread {args.pread_reps} reps, async {args.async_reps} reps (+1 warmup each)")
         return
 
+    if not args.dry_run:
+        require_bench_lock()
     outdir = Path(args.outdir)
     workdir = outdir / "work"
     if not args.dry_run:

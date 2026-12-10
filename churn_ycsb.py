@@ -88,6 +88,7 @@ def cmd_churn(args):
         print(f"  -> {out/'churn_evolution.csv'} + {out/'churn_nsweep.csv'}")
         return 0
 
+    R.require_bench_lock()
     workdir.mkdir(parents=True, exist_ok=True)
     chunks = make_chunks(workdir / "chunks", n_ckpt)
     evo_rows, nsweep_rows = [], []   # evo: (w,layout,ckpt,strategy,fq); nsweep: (w,layout,N,fq)
@@ -272,6 +273,7 @@ def cmd_aging(args):
         print(f"  -> {out/'aging_evolution.csv'}")
         return 0
 
+    R.require_bench_lock()
     workdir.mkdir(parents=True, exist_ok=True)
     evo_rows = []   # (workload, layout, checkpoint, strategy, first_query_us)
     for layout in layouts:

@@ -1,0 +1,68 @@
+"""scripts/bench_lock_held.py says "held" only to a process that bench_lock.sh started.
+
+Every case uses a private BENCH_LOCK_FILE, so the real bench lock is never taken.
+Run: python3 -m unittest tests.test_bench_lock_held
+"""
+import fcntl
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CHECK = [sys.executable, str(ROOT / "scripts/bench_lock_held.py")]
+LOCK = str(ROOT / "scripts/bench_lock.sh")
+
+
+class BenchLockHeld(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.lock = os.path.join(self.dir.name, "bench.lock")
+        self.env = dict(os.environ, BENCH_LOCK_FILE=self.lock)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def rc(self, cmd):
+        return subprocess.run(cmd, env=self.env, capture_output=True).returncode
+
+    def hold_elsewhere(self):
+        fd = os.open(self.lock, os.O_WRONLY | os.O_CREAT, 0o644)
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        self.addCleanup(os.close, fd)
+
+    def test_held_when_started_by_bench_lock(self):
+        self.assertEqual(self.rc([LOCK] + CHECK), 0)
+
+    def test_not_held_without_fd_9(self):
+        Path(self.lock).touch()
+        self.assertEqual(self.rc(CHECK), 1)
+
+    def test_not_held_when_fd_9_is_another_file(self):
+        Path(self.lock).touch()
+        other = os.path.join(self.dir.name, "other")
+        self.assertEqual(self.rc(["bash", "-c", f'exec 9>"{other}"; exec "$@"', "_"] + CHECK), 1)
+
+    def test_not_held_when_another_process_holds_it(self):
+        self.hold_elsewhere()
+        self.assertEqual(self.rc(["bash", "-c", 'exec 9>"$BENCH_LOCK_FILE"; exec "$@"', "_"] + CHECK), 1)
+        self.assertEqual(self.rc(["taskset", "-c", "8-15"] + CHECK), 1)
+
+    def test_status_says_held_in_the_same_case(self):
+        """The hole this module closes: --status cannot tell the holder from anyone else."""
+        self.hold_elsewhere()
+        self.assertEqual(self.rc([LOCK, "--status"]), 1)
+
+    def test_require_exits_with_the_reason(self):
+        Path(self.lock).touch()
+        r = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                            "from bench_lock_held import require_bench_lock; require_bench_lock('probe')",
+                            str(ROOT / "scripts")], env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("probe: this process does not hold the bench lock", r.stderr)
+
+
+if __name__ == "__main__":
+    unittest.main()

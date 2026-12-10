@@ -29,7 +29,7 @@ Each run reports page-cache residency per B-tree layer: root (from `sqlite_schem
 
 Preconditions:
 
-- `$V doctor` ends `0 fail`, and `scripts/bench_lock.sh --status` says `free`.
+- `$V doctor` ends `0 fail`, and `scripts/bench_lock.sh --status` says `free` (a hint only: the run itself takes the lock through `$V run` or `$V harness`, and bench_lock refuses to start it if a benchmark got there first).
 - For cgroup-pressure: `$V prep-scratch` has created `~/verify-runs/sqlite-research/scratch/{stream.bin,hot.bin}`.
 - `C="--db pipeline/preparation/layout_rewriter/runs/test.db --readonly --require-read-first --warm-cpu-ms 10 --drop-caches-script /usr/local/sbin/drop-caches"`.
 
