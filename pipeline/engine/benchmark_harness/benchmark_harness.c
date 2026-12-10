@@ -2492,17 +2492,18 @@ static benchmark_summary_t dispatch_run(const options_t *o, sqlite_ctx_t *ctx, c
     cpu_stat_t c0 = read_cpu_stat();
     uint64_t wake = 0, t0;
     if (bg->calls > 0 && o->bg_lead_us > 0) {
-        /* L counts from the helper's first hint (R3: L = t0 - helper start), so the
-         * helper's own wake-up latency does not shorten it. */
+        /* spin (helper on another core): L counts from the helper's first hint
+         * (R3: L = t0 - helper start), so its wake-up latency does not shorten L.
+         * sleep (one core): L counts from the wake-up and the scheduler decides when
+         * the request thread runs again; the record gives the actual lead. */
         wake = mono_ns();
         helper_wake(helper);
-        uint64_t started;
-        while ((started = __atomic_load_n(&helper->start_ns, __ATOMIC_ACQUIRE)) == 0) {
-            if (!o->lead_spin) {
-                sched_yield();   /* on one core the helper needs the CPU to start */
+        uint64_t from = wake;
+        if (o->lead_spin) {
+            while ((from = __atomic_load_n(&helper->start_ns, __ATOMIC_ACQUIRE)) == 0) {
             }
         }
-        uint64_t target = started + (uint64_t)o->bg_lead_us * 1000ull;
+        uint64_t target = from + (uint64_t)o->bg_lead_us * 1000ull;
         if (o->lead_spin) {
             while (mono_ns() < target) {
             }
