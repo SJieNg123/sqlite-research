@@ -42,8 +42,11 @@ c_warm and the saving (amendment 2), per (storage, config):
   c_warm      median t_ns of warm_page (first touch of a page already in the page cache) and of
               warm_hdr (the header pread with page 1 already in the cache), in us, with CI
   saved       L_miss - c_warm for each cold read kind: median of lmiss minus median of warm_page,
-              median of lmiss_hdr4 / lmiss_hdr1 minus median of warm_hdr, in us; CI by the same
-              cluster bootstrap, the two medians taken over the same resampled rounds
+              median of lmiss_hdr4 / lmiss_hdr1 minus median of warm_hdr, in us, both medians over
+              the rounds where both cells have valid samples (the row states how many); CI by the
+              same cluster bootstrap over those rounds, the two medians taken over the same
+              resampled rounds. The c_warm CI is the main table's. One row per (cold kind,
+              storage, config), saying so when either cell has no valid sample.
 Immediate repeat (described only): per cold read cell, median t_warm_ns (the same read repeated
 at once) and median of the per-sample t_ns - t_warm_ns.
 Per CPU configuration, over all valid samples: the distribution of scaling_cur_freq after the
@@ -182,7 +185,7 @@ def main():
     print("quantity\tstorage\tconfig\tk or N\tvalid\tinvalid (reason:count)\tmedian us\tCI lo\tCI hi\t"
           "hw/median\tmeets 5%\tp10\tp90\tthrottled share\twindow resident median\t"
           "MHz after spin\tMHz before timed\tMHz after timed\tidle ms\tper-call us at checkpoints j")
-    medians = {}
+    medians, cis = {}, {}
     for key in sorted(set(cells) | set(bad)):
         q, st, cfg, k = key
         rs = cells.get(key, [])
@@ -196,6 +199,7 @@ def main():
             by_round.setdefault(r["round"], []).append(v)
         med = statistics.median(vals)
         ci = cluster_ci(by_round)
+        cis[key] = ci
         lo, hi = fmt_ci(ci)
         hw = None if ci is None else (ci[1] - ci[0]) / 2 / med
         dec = statistics.quantiles(vals, n=10)
@@ -221,24 +225,31 @@ def main():
     print()
     print("# saving per avoided cold read: L_miss - c_warm, c_warm = first touch of a page already in the cache")
     print("cold kind\tstorage\tconfig\tL_miss median us\tc_warm kind\tc_warm median us\tc_warm CI lo\tc_warm CI hi\t"
-          "saved median us\tsaved CI lo\tsaved CI hi")
-    for key in sorted(cells):
-        q, st, cfg, k = key
-        if q not in COLD_KINDS:
-            continue
-        wkey = (WARM_OF[q], st, cfg, k)
-        if wkey not in cells:
-            print(f"{q}\t{st}\t{cfg}\t{medians[key]:.3f}\t{WARM_OF[q]}\tno valid samples")
-            continue
-        cold_r, warm_r = {}, {}
-        for r in cells[key]:
-            cold_r.setdefault(r["round"], []).append(value_us(r))
-        for r in cells[wkey]:
-            warm_r.setdefault(r["round"], []).append(value_us(r))
-        wl, wh = fmt_ci(cluster_ci(warm_r))
-        sl, shi = fmt_ci(cluster_ci_diff(cold_r, warm_r))
-        print(f"{q}\t{st}\t{cfg}\t{medians[key]:.3f}\t{WARM_OF[q]}\t{medians[wkey]:.3f}\t{wl}\t{wh}\t"
-              f"{medians[key] - medians[wkey]:.3f}\t{sl}\t{shi}")
+          "saved median us\tsaved CI lo\tsaved CI hi\trounds used (cold, warm)")
+    for q in COLD_KINDS:
+        for st in DESIGN["storages"]:
+            for cfg in sorted(DESIGN["configs"]):
+                key, wkey = (q, st, cfg, 1), (WARM_OF[q], st, cfg, 1)
+                if key not in cells or wkey not in cells:
+                    which = "cold" if key not in cells else "warm"
+                    print(f"{q}\t{st}\t{cfg}\t\t{WARM_OF[q]}\t\t\t\tno valid {which} samples")
+                    continue
+                wl, wh = fmt_ci(cis[wkey])
+                cold_r, warm_r = {}, {}
+                for r in cells[key]:
+                    cold_r.setdefault(r["round"], []).append(value_us(r))
+                for r in cells[wkey]:
+                    warm_r.setdefault(r["round"], []).append(value_us(r))
+                common = sorted(set(cold_r) & set(warm_r))
+                if not common:
+                    print(f"{q}\t{st}\t{cfg}\t{medians[key]:.3f}\t{WARM_OF[q]}\t{medians[wkey]:.3f}\t{wl}\t{wh}\t"
+                          f"no round with both\t\t\t0 ({len(cold_r)}, {len(warm_r)})")
+                    continue
+                saved = (statistics.median([v for rr in common for v in cold_r[rr]])
+                         - statistics.median([v for rr in common for v in warm_r[rr]]))
+                sl, shi = fmt_ci(cluster_ci_diff(cold_r, warm_r))
+                print(f"{q}\t{st}\t{cfg}\t{medians[key]:.3f}\t{WARM_OF[q]}\t{medians[wkey]:.3f}\t{wl}\t{wh}\t"
+                      f"{saved:.3f}\t{sl}\t{shi}\t{len(common)} ({len(cold_r)}, {len(warm_r)})")
 
     print()
     print("# immediate repeat (described only): the same read repeated at once after the cold read")

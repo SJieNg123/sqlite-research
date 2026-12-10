@@ -29,7 +29,7 @@
 | **c_fixed** | 送出成本中不隨 N 變化的部分，包括讀 page list。沿用 harness 的同一條程式路徑：執行 `pipeline/engine/prefetch_warmer/src/warmer`，環境變數和 `run_experiment.write_deliver_script` 給的相同（`WARM_METHOD=fadvise`；chunked 另加 `WARM_DELIVERY=coalesce WARM_CHUNK_PAGES=32`）。page list 在 reset 之前寫好，所以 warmer 讀到的是冷檔案，和 harness 相同。記錄 warmer 自己回報的 `parse_us` 與 `deliver_us`（perpage 模式兩者不可分，全在 `deliver_us`）。 | warmer 模式 {perpage, coalesce} × N ∈ {1, 4, 16, 64} × CPU 配置 |
 
 - **為什麼分兩種 header 冷讀**：規格 §3、§4 要求量第一個 query 實際付的每一種冷讀事件。B 的探測（`results/2026-12-10-ea3fc66-hdrprobe-02c65ceb/`）顯示 header `pread` 有三種情況：第 1 到 4 頁都冷時讀進 1 到 4 頁（H1，baseline 與 `layers_*` 以外不 hint 第 2 頁的格子）；第 2 頁已 hint、第 1 頁沒 hint 時只讀第 1 頁（1,680 格，大部分策略）；第 1 頁已 hint 時命中。原本的 pread `lmiss` 避開第 1 到 12 頁而且只讀進 1 頁，量不到前兩種。
-- **熱讀對照**（使用者 2026-12-11）：每一種 L_miss 事件（mmap 的 fault、pread 的頁、`lmiss_hdr4`、`lmiss_hdr1`），計時的冷讀之後，同一個 process 緊接著用同樣的方式再讀同一頁一次（mapping 上同一個 byte 的 load、同樣的 4 KB `pread`、同樣的 16 byte `pread`），單獨計時，記在 `t_warm_ns`。這就是 c_warm。熱讀在計時區段之後、頻率與 `cpu.stat` 讀取之前。
+- **c_warm 與緊接著重讀**（使用者 2026-12-11，修訂 2）：c_warm 是「第一次碰已在 cache 的頁」，由 `warm_page`（一般頁）與 `warm_hdr`（header 讀）量：每個樣本重新開檔、重新 map，reset 後從另一個 open file 以 `POSIX_FADV_WILLNEED` 把那一頁讀進來，空轉、等待後單獨計時第一次讀取。每避免一次冷讀所省下的時間是 L_miss − c_warm（`lmiss` 對 `warm_page`，`lmiss_hdr4`、`lmiss_hdr1` 對 `warm_hdr`）。另外，每一種 L_miss 事件在計時的冷讀之後，同一個 process 緊接著用同樣的方式再讀同一頁一次，記在 `t_warm_ns`；這個「緊接著重讀」只是描述欄位，不進模型。
 - **c_dispatch 與 c_fixed 的分界**：讀 page list 歸 c_fixed，不算進 c_dispatch（使用者 2026-12-10）。calib 的 dispatch 迴圈本來就不讀 page list。
 - k = 1 是 per-page 送法，k = 32 是 chunked 的上限 W，k = 8 是中間點。每個 (storage, CPU 配置) 對三個中位數做最小平方，per-call = a + b·k。
 - 4,096 頁接近 `Dump` 的大小（約 4,400 頁），讓佇列深度和實際送 `Dump` 時同一個數量級。
@@ -69,7 +69,7 @@ query 用的核心和 R3 一樣，都是 CPU 10。整個程序經 `scripts/bench
 ## 樣本與輪替
 
 - 10 個 round。每個 round 內，5 種配置依 seed 決定的順序各跑一個 `calib` process（共 50 個）。每個 process 跑 250 個樣本、順序打亂：`lmiss`、`lmiss_hdr4`、`lmiss_hdr1` 每種 storage 各 30 個；`dispatch` 每個 (storage, k) 5 個；`cfixed` 每個 (模式, N) 5 個。
-- 每格的樣本數：`lmiss`、`lmiss_hdr4`、`lmiss_hdr1` 300，`dispatch`、`cfixed` 50。共 100 格、12,500 個樣本（修訂 1：原寫 70 格，`plan` 把 `cfixed` 的四個 N 算成同一格）。config hash `47a0e41f`（2026-12-11 加入 `lmiss_hdr1` 之前是 60 格、9,500 個樣本、`cfcbbc17`；加入熱讀對照之前是 `c14b5793`）。熱讀對照和冷讀在同一個樣本裡做，不增加樣本數。
+- 每格的樣本數（修訂 1、2）：`lmiss`、`lmiss_hdr4`、`lmiss_hdr1` 300，`warm_page`、`warm_hdr` 150，`dispatch`、`cfixed` 50。共 120 格、15,500 個樣本，每個 process 310 個樣本。config hash `235199cd`（修訂 2 之前：100 格、12,500 個樣本、`47a0e41f`；修訂 1 之前寫成 70 格是 `plan` 的錯算；加入 `lmiss_hdr1` 之前 60 格、9,500 個樣本、`cfcbbc17`）。修訂 2 重新產生整個排程，既有各量的 seed（因此 `lmiss` 取的頁）、樣本順序與第 2 到 10 個 round 的配置順序都和修訂 1 的排程不同；當時沒有任何資料。
 - 時間（推估，沒有量過）：unified_v7 跑 52,570 列用了 6.2 小時，每列 0.42 秒，每列都做同樣的 drop-caches reset，外加開 SQLite 與查詢。calib 一個樣本做的事比較少，假設 0.2 到 0.4 秒，再加上平均每個樣本約 0.12 秒的等待與節流，12,500 個樣本合計 67 到 108 分鐘，熱讀每個樣本只多幾微秒，不改變推估（`run_calib.py plan` 沿用每樣本 0.25 到 0.6 秒的假設，印出 52 到 125 分鐘）。程式檢查時用的是只清單一檔案的假 helper，每個樣本 0.21 秒，不能代表真正的 drop_caches。
 - 這台機器有其他使用者的工作。開始與結束時記錄 load；drop_caches 會清掉整台機器的 cache，和 harness 每個 run 的做法相同。
 
@@ -92,7 +92,7 @@ query 用的核心和 R3 一樣，都是 CPU 10。整個程序經 `scripts/bench
 
 - **L_miss**、**L_hdr,4**、**L_hdr,1** = 每格有效樣本的中位數（µs）。**c_dispatch** = 每格 t / n 的中位數（µs 每次呼叫），每頁成本再除以 k；另外列出 a + b·k fit。
 - **c_fixed** = 每個 (warmer 模式, CPU 配置)，以四個 N 的中位數 `parse_us + deliver_us` 做最小平方 send(N) = c_fixed + slope·N 的截距。slope 只是描述，c_dispatch 以 calib 的 dispatch 為準。另列各 N 的 `parse_us` 中位數。
-- **熱讀對照**：每個 L_miss 格另列 c_warm = `t_warm_ns` 的中位數，以及逐樣本配對的省下時間 `t_ns − t_warm_ns`（L_miss − c_warm）的中位數，兩者都附同樣的 CI。模型裡每避免一次冷讀省下的時間用這個配對差。
+- **c_warm 與省下的時間**（修訂 2）：每個 (storage, CPU 配置) 的 `warm_page`、`warm_hdr` 中位數與 CI（主表）。省下的時間 = L_miss 中位數減對應 c_warm 中位數，兩個中位數都只用兩格都有有效樣本的 round（表上寫明用了幾個 round），CI 用同一組重抽的 round 同時算兩個中位數再相減；c_warm 的 CI 沿用主表的值。每個 (冷讀種類, storage, 配置) 一列，任一格沒有有效樣本時寫明。緊接著重讀（`t_warm_ns`）的中位數與逐樣本 `t_ns − t_warm_ns` 只描述。
 - **頻率與節流**：每個 CPU 配置，所有有效樣本在空轉後、計時前、計時後三個時點的 `scaling_cur_freq` 分布（每 500 MHz 一格的件數，與 p10、p50、p90）；「空轉加等待」與「計時」兩段的節流計數（`nr_throttled > 0` 的樣本比例、`nr_throttled` 與 `throttled_usec` 的總和、`throttled_usec` 的中位數）。
 - 95% CI：以 round 為單位的 cluster bootstrap（重抽 round、合併樣本、取中位數），10,000 次。
 - 精確度目標：半寬 ≤ 中位數的 5%。沒達到的格子照實回報，不追加樣本。有效樣本來自少於 2 個 round 的格子沒有 cluster 區間，CI 記為 n/a，判為不達標（修訂 1）。
@@ -270,7 +270,7 @@ interrogate（2026-12-11，opus、fable、sonnet、haiku 四位 reviewer，各�
 ## 待核准
 
 1. ~~A 的量法~~ 2026-12-11 核准，加上熱讀對照後執行。原文：A 的量法，包括 L_hdr,4 與 L_hdr,1、c_fixed、u_w100 與 u_w200、逐樣本的頻率與閒置時間、逐頁的有效性規則 `pages` 與 `primed`。
-2. A 的樣本數（每格 300 與 50，共 12,500 個樣本、70 格）、5% 的精確度目標，與 67 到 108 分鐘的推估時間。
+2. A 的樣本數（每格 300 與 50，共 12,500 個樣本、70 格；修訂 1 改為 100 格，修訂 2 改為 15,500 個樣本、120 格）、5% 的精確度目標，與 67 到 108 分鐘的推估時間。
 3. ~~B 的設計與事先寫下的 H1 到 H3。~~ 2026-12-10 核准並執行，結果 2026-12-11 接受。第 3、4 頁的機制不追，維持描述性紀錄（使用者 2026-12-11）。
 4. R3 配置 b 的空轉問題：R3 的 harness 是否要改成配置 b 不空轉，或把空轉的節流也當成情境的一部分。這一點等 PI 決定，本草稿只量。
 5. ~~C 的設計~~ 2026-12-11 核准，加上不通過時的備用規則後執行。原文：C 的設計、受測規則的凍結方式、有效性檢查 E、V0、R 與判定規則，以及執行步驟 1 的舊設定重跑。
