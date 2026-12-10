@@ -47,6 +47,7 @@ DESIGN = {
     "lmiss_per_block": 30,
     "hdr_kinds": ["lmiss_hdr4", "lmiss_hdr1"],
     "hdr_per_block": 30,
+    "warm_read": True,
     "dispatch_per_block": 5,
     "dispatch_kn": [[1, 4096], [8, 512], [32, 128]],
     "cfixed_per_block": 5,
@@ -67,7 +68,7 @@ COLUMNS = ["config", "round", "pid", "idx", "quantity", "storage", "k", "n", "se
            "post_window", "delivered", "post_file", "deliver_ms", "cpu_max",
            "freq_spin_khz", "freq_pre_khz", "freq_post_khz", "spin_us", "wait_us", "idle_us",
            "list_resident", "w_open_us", "w_parse_us", "w_deliver_us", "w_warmed", "w_ranges",
-           "post_pages", "primed"]
+           "post_pages", "primed", "t_warm_ns"]
 EST_S_PER_SAMPLE = (0.25, 0.6)   # guess: reset (sync + drop_caches) dominates; not measured
 
 

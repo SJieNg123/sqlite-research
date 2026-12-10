@@ -25,6 +25,10 @@ otherwise "not passed". Either way, also listed: mismatches by (workload, plan, 
 repetitions that differ, and per cell the cumulative cold reads over queries 1..M for M in r3's
 grid, for this rule and for r3's readaround, as the largest absolute difference from observed.
 No rule is changed and judged again on this data.
+Fallback, registered before the run (prereg/drafts/R4-calib.md part C): if the verdict is not
+"passed", cold_reads() for the mmap setting keeps r3's readaround. Its error rate is reported
+here either way: the share of (cell, query) pairs whose predicted cold count differs from the
+observed one, on part B (query 1) and on part C (held-out pairs, and in-sample pairs).
 
   python3 -I model/probes/header_seq_judge.py results/<date>-<sha>-hdrseq-<hash> results/<B dir>
 Prints the report and writes it to judge.txt in the first directory.
@@ -92,6 +96,9 @@ def main():
         if r["delivery"] in ("", "perpage"):
             b_acc.setdefault((w, s, r["plan"]), set()).add(r["accesses"])
 
+    b_ra_bad = sum(misses([path_of(r["accesses"])], set() if r["plan"] == "baseline"
+                          else set(bpc[(r["workload"], int(r["seed"]))][r["plan"]]), "readaround")[0]
+                   != int(r["cold_events"]) for r in b_rows)
     rows = list(csv.DictReader(open(d / "raw.csv")))
     cells = list(csv.DictReader(open(d / "cells.csv")))
     pc = {}
@@ -108,6 +115,7 @@ def main():
     for r in rows:
         by_cell[(r["workload"], int(r["seed"]), r["plan"], r["delivery"], r["rep"])].append(r)
     r_bad, held, held_ok, ins, ins_ok = [], 0, 0, 0, 0
+    ra_held_bad = ra_ins_bad = 0
     mism = collections.Counter()
     cum_diff = {"kernel": [], "readaround": []}
     reps = collections.defaultdict(set)
@@ -121,13 +129,16 @@ def main():
         if (w, s, plan) in b_acc and ops[0]["accesses"] not in b_acc[(w, s, plan)]:
             r_bad.append((w, s, plan, rep, ops[0]["accesses"], sorted(b_acc[(w, s, plan)])))
         for i, (p_, o_) in enumerate(zip(pred["kernel"], obs), start=1):
+            ra_wrong = pred["readaround"][i - 1] != o_
             if i >= 2 or plan in B_ONLY_HELD_OUT:
+                ra_held_bad += ra_wrong
                 held += 1
                 held_ok += p_ == o_
                 if p_ != o_:
                     rng = "query 1" if i == 1 else ("queries 2-10" if i <= 10 else "queries 11-100")
                     mism[(w, plan, rng, "rule above observed" if p_ > o_ else "rule below observed")] += 1
             else:
+                ra_ins_bad += ra_wrong
                 ins += 1
                 ins_ok += p_ == o_
         for name in pred:
@@ -172,6 +183,10 @@ def main():
         say(f"VERDICT: {'passed' if held_ok == held else 'not passed'}")
     else:
         say(f"VERDICT: withheld, gate(s) failed: {', '.join(k for k, v in gates.items() if not v)}")
+    def rate(bad, n):
+        return f"{bad}/{n} ({bad / n:.2%})" if n else f"{bad}/0"
+    say("fallback readaround, error rate (pairs whose predicted cold count differs from observed): "
+        f"part B {rate(b_ra_bad, len(b_rows))}; part C held-out {rate(ra_held_bad, held)}, in-sample {rate(ra_ins_bad, ins)}")
     say("mismatches (held-out), by workload, plan, query range, sign:")
     for (w, plan, rng, sign), n in sorted(mism.items(), key=lambda x: (-x[1], x[0])):
         say(f"   {w} {plan} {rng}: {sign}, {n} pairs")

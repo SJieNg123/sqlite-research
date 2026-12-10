@@ -32,6 +32,16 @@ Values per cell, over valid samples:
               median), BOOT resamples. A cell meets the precision target when the half-width is
               at most 5% of the median; cells that miss it are reported as they are, with no
               added samples.
+Warm-read control (lmiss and both header kinds), per cell over valid samples:
+  c_warm      median t_warm_ns (the same read repeated at once, page resident), in us, with the
+              same cluster-bootstrap CI
+  saved       median of the per-sample difference t_ns - t_warm_ns (L_miss - c_warm, the time the
+              model saves per avoided cold read of that kind), in us, with CI
+Per CPU configuration, over all valid samples: the distribution of scaling_cur_freq after the
+spin, before and after the timed section (count per 500 MHz bin, and p10, p50, p90), and the
+throttle counters of the spin-and-wait and of the timed section (share of samples with
+nr_throttled > 0, total and median throttled_usec).
+
 Mechanism columns (descriptive): resident pages in the 32-page window after an lmiss (pages
 1-32 after a header kind), the share of samples throttled during the timed section, per-call
 time at each checkpoint j, the median scaling_cur_freq after the spin, before and after the
@@ -156,6 +166,57 @@ def main():
         print(f"{q}\t{st}\t{cfg}\t{k}\t{len(rs)}\t{inv}\t{med:.3f}\t{lo:.3f}\t{hi:.3f}\t{hw:.3f}\t"
               f"{'yes' if hw <= PRECISION else 'no'}\t{dec[0]:.3f}\t{dec[-1]:.3f}\t{thr:.2f}\t{win}\t"
               f"{mhz[0]:.0f}\t{mhz[1]:.0f}\t{mhz[2]:.0f}\t{idle:.1f}\t{cps}")
+
+    print()
+    print("# warm-read control per cell: c_warm = the same read repeated at once; saved = per-sample t_ns - t_warm_ns")
+    print("quantity\tstorage\tconfig\tvalid\tL_miss median us\tc_warm median us\tCI lo\tCI hi\t"
+          "saved median us\tCI lo\tCI hi")
+    for key in sorted(cells):
+        q, st, cfg, _ = key
+        if q not in EXPECTED_PAGES:
+            continue
+        rs = cells[key]
+        warm, saved = {}, {}
+        for r in rs:
+            warm.setdefault(r["round"], []).append(int(r["t_warm_ns"]) / 1000)
+            saved.setdefault(r["round"], []).append((int(r["t_ns"]) - int(r["t_warm_ns"])) / 1000)
+        wl, wh = cluster_ci(warm)
+        sl, shi = cluster_ci(saved)
+        print(f"{q}\t{st}\t{cfg}\t{len(rs)}\t{medians[key]:.3f}\t"
+              f"{statistics.median(v for vs in warm.values() for v in vs):.3f}\t{wl:.3f}\t{wh:.3f}\t"
+              f"{statistics.median(v for vs in saved.values() for v in vs):.3f}\t{sl:.3f}\t{shi:.3f}")
+
+    valid = [r for rs in cells.values() for r in rs]
+    print()
+    print("# scaling_cur_freq per configuration over valid samples: count per 500 MHz bin, p10 p50 p90 (MHz)")
+    print("config\tpoint\tn\tp10\tp50\tp90\tbins (lower MHz:count)")
+    for cfg in sorted(DESIGN["configs"]):
+        rs = [r for r in valid if r["config"] == cfg]
+        for col, name in (("freq_spin_khz", "after spin"), ("freq_pre_khz", "before timed"), ("freq_post_khz", "after timed")):
+            mhz = sorted(int(r[col]) / 1000 for r in rs)
+            if len(mhz) < 2:
+                print(f"{cfg}\t{name}\t{len(mhz)}")
+                continue
+            q = statistics.quantiles(mhz, n=10)
+            bins = {}
+            for v in mhz:
+                bins[int(v // 500) * 500] = bins.get(int(v // 500) * 500, 0) + 1
+            print(f"{cfg}\t{name}\t{len(mhz)}\t{q[0]:.0f}\t{statistics.median(mhz):.0f}\t{q[-1]:.0f}\t"
+                  + " ".join(f"{b}:{n}" for b, n in sorted(bins.items())))
+
+    print()
+    print("# throttle counters per configuration over valid samples")
+    print("config\tsection\tn\tshare nr_throttled>0\ttotal nr_throttled\ttotal throttled_usec\tmedian throttled_usec")
+    for cfg in sorted(DESIGN["configs"]):
+        rs = [r for r in valid if r["config"] == cfg]
+        for sec in ("wait", "timed"):
+            nt = [int(r[f"{sec}_nr_throttled"]) for r in rs]
+            tu = [int(r[f"{sec}_throttled_usec"]) for r in rs]
+            if not rs:
+                print(f"{cfg}\t{sec}\t0")
+                continue
+            print(f"{cfg}\t{sec}\t{len(rs)}\t{sum(x > 0 for x in nt) / len(rs):.3f}\t{sum(nt)}\t{sum(tu)}\t"
+                  f"{statistics.median(tu):.0f}")
 
     print()
     print("# c_dispatch fit per (storage, config): per-call us = a + b * k over the cell medians")

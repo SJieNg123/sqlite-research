@@ -29,6 +29,11 @@
  * Storage pread keeps no mapping during the spin, wait and timed section; its residency
  * checks map the file only around them.
  *
+ * Warm-read control (lmiss and both header kinds): right after the timed cold read, the same
+ * process reads the same page again in the same way (the same byte from the mapping, the same
+ * 4 KB pread, the same 16-byte pread) and times that read alone (t_warm_ns). The model's saving
+ * per avoided cold read is L_miss - c_warm, c_warm being this warm read.
+ *
  * Each sample also records the resident page ranges right after the timed section in a range
  * around the event (pages 1-33 for the header kinds, p-17..p+16 for lmiss), and for lmiss_hdr1
  * those in pages 1-33 just before the spin, so that a validity rule can check exactly which
@@ -393,17 +398,27 @@ int main(int argc, char **argv) {
         warmer_t w = {-1, -1, -1, -1, -1, 0};
         long long u1 = thread_cpu_ns();
         long long t0 = now_ns(), t1;
+        long long t_warm = -1;
         if (is_lmiss || is_hdr) {
+            long off = is_hdr ? HDR_OFF : (page - 1) * PAGE;
+            size_t len = is_hdr ? HDR_LEN : (size_t)PAGE;
             if (is_lmiss && is_mmap) {
                 volatile char v = map[(page - 1) * PAGE];
                 (void)v;
             } else {
-                long off = is_hdr ? HDR_OFF : (page - 1) * PAGE;
-                size_t len = is_hdr ? HDR_LEN : (size_t)PAGE;
                 ssize_t got = pread(fd, buf, len, off);
                 if (got != (ssize_t)len) rc = got < 0 ? errno : -1;
             }
             t1 = now_ns();
+            long long w0 = now_ns();
+            if (is_lmiss && is_mmap) {
+                volatile char v = map[(page - 1) * PAGE];
+                (void)v;
+            } else {
+                ssize_t got = pread(fd, buf, len, off);
+                if (got != (ssize_t)len && !rc) rc = got < 0 ? errno : -1;
+            }
+            t_warm = now_ns() - w0;
         } else if (is_dispatch) {
             long next = 1;
             for (long j = 0; j < n; j++) {
@@ -462,7 +477,7 @@ int main(int argc, char **argv) {
         fprintf(of, ",%ld,%ld,%ld,%.1f,%.1f,%.1f,%ld,%.2f,%.2f,%.2f,%ld,%ld", f_spin, f_pre, f_post,
                 (s1 - s0) / 1000.0, (t0 - s1) / 1000.0, ((t0 - s0) - (u1 - u0)) / 1000.0, list_res,
                 w.open_us, w.parse_us, w.deliver_us, w.warmed, w.ranges);
-        fprintf(of, ",%s,%s\n", post_pages, primed);
+        fprintf(of, ",%s,%s,%lld\n", post_pages, primed, t_warm);
         fflush(of);
     }
     fclose(pf);
