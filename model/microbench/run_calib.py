@@ -205,6 +205,15 @@ def env_text(db_sha):
     return "".join(f"{k}={v}\n" for k, v in lines.items())
 
 
+def fingerprinter(out):
+    """main's per-run fingerprint (run_experiment.write_fingerprint: host, kernel, microcode of the
+    pinned core, the DB's disk model and firmware, harness build), one line per call in
+    <out>/fingerprint.txt. Imported here, not at module level, so summarize.py does not load it."""
+    sys.path.insert(0, str(ROOT))
+    import run_experiment
+    return lambda label: run_experiment.write_fingerprint(out, label, DESIGN["cpu"])
+
+
 def cmd_run(_):
     db_sha = preflight()
     day = datetime.date.today().isoformat()
@@ -213,6 +222,8 @@ def cmd_run(_):
     (out / "plans").mkdir()
     LISTDIR.mkdir(parents=True, exist_ok=True)
     (out / "env.txt").write_text(env_text(db_sha))
+    fingerprint = fingerprinter(out)
+    fingerprint("run_start")
     raw = out / "raw.csv"
     raw.write_text(",".join(COLUMNS) + "\n")
     sched = schedule()
@@ -231,8 +242,12 @@ def cmd_run(_):
             cmd = ["systemd-run", "--user", "--scope", "--quiet", "-p", f"CPUQuota={c['quota']}",
                    "-p", f"CPUQuotaPeriodSec={c['period']}", "--"] + cmd
         print(f"[{i}/{len(sched)}] round {r} config {cfg}: {len(rows)} samples", flush=True)
+        fingerprint(f"r{r:02d}_{cfg}_start")
         if subprocess.run(cmd).returncode != 0:
+            fingerprint(f"r{r:02d}_{cfg}_failed")
             sys.exit(f"run_calib: calib failed in round {r}, config {cfg}; partial data kept in {out}")
+        fingerprint(f"r{r:02d}_{cfg}_end")
+    fingerprint("run_end")
     with open(out / "env.txt", "a") as f:
         f.write(f"end_utc={datetime.datetime.now(datetime.timezone.utc).isoformat(timespec='seconds')}\n"
                 f"end_load={Path('/proc/loadavg').read_text().strip()}\n")
