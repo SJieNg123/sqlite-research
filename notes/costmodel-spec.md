@@ -1,0 +1,196 @@
+# Cost model specification (review item #4)
+
+Status: draft for PI review. This file defines the model that `model/costmodel.py`
+will implement and the procedure for committing its predictions. It is the
+reference that `cold_reads()` in R3 and the block model in R2a align to.
+
+## 1. What the model predicts
+
+For a dispatch plan P and a request that runs M queries after a cold start
+(handle opened during init, no query has read the database yet), the model
+predicts
+
+    dT(P, M) = T_baseline(M) - T_P(M)
+
+where T_x(M) is the cumulative end-to-end time of the first M queries, delivery
+included. dT > 0 means the plan helps.
+
+A plan is the five-field dispatch plan defined in `prereg/drafts/R3.md`:
+foreground page set, foreground hint form, background page set, background hint
+form, background lead time L.
+
+From dT the model also derives:
+
+- the best region at a given M: no-prefetch, small set (Skel family), or bulk
+  (Dump family);
+- the crossover M*: the smallest M at which a plan's dT becomes positive.
+
+## 2. Model
+
+    dT(P, M) = K(P, M) * L_miss  -  s * D(P)
+
+    D(P)     = c_fixed  +  N(P) * c_dispatch  +  U_sync(P) * L_miss
+
+(D = 0 for the no-prefetch baseline.)
+
+| Symbol | Meaning | Source |
+|---|---|---|
+| K(P, M) | cold read events the baseline incurs within M queries minus the cold read events P still incurs within M queries | `cold_reads()`, deterministic replay of the query paths (Section 3) |
+| N(P) | number of hint calls the plan issues (a chunked hint covering k pages counts as one call) | the frozen page set and hint form |
+| U_sync(P) | cold read events the plan's hints complete synchronously inside the hint call | storage type (Section 3) |
+| L_miss | time of one cold read event, as defined per storage type in Section 3 (one event, not one page) | microbenchmark (Section 4) |
+| c_dispatch | time one hint call holds the caller when the fill it starts is asynchronous, measured on a cold file, per hint form (pages per call) | microbenchmark (Section 4) |
+| c_fixed | per-request cost of delivery that does not scale with N: loading the plan's page list and any setup the harness does before the first hint, on the same code path the harness uses | microbenchmark (Section 4) |
+| s | share of D(P) that lands on the request path | 1 for serial plans; see below |
+
+The second term of D(P) is what separates the storage types. On the workstation
+hints are asynchronous, so U_sync = 0. On squashfs the hint call decompresses the
+whole block before it returns (hypothesis H-sync in R2a), so U_sync is the number
+of cold blocks the plan touches.
+
+**Overlap, hybrid and init-lead plans.** For these, s lies between 0 and 1 and
+depends on contention between the helper thread and the query. The model does not
+predict s. For these plans it registers only the interval implied by s = 0 and
+s = 1, and the measurement decides. This limit is stated, not fitted.
+
+## 3. Units and K by storage type
+
+| Storage | Cold read event | What one event brings in | Evidence |
+|---|---|---|---|
+| mmap (harness setting) | one major fault | a 32-page read-around window | `prereg/design/r3_cumulative_model.*` |
+| pread (SQLite default) | one pread of a non-resident page | only that page, except the file head (pages 1 to 12) on the first read | `prereg/design/r3_pread_probe.*` |
+| squashfs (Lambda package) | one block decompression | the whole 128 KiB block, synchronously; a hint fills its own block, not the next one | `results/20261207-ccf5b168b104-56693e0f7336/` (fsdiag), `prereg/design/r2_block_model.*` |
+
+`cold_reads(storage, plan, paths)` returns the cold read events on the request
+path for each query. K is computed from it by replaying the frozen query paths.
+No benchmark is rerun to compute K. Pages brought in by an earlier event count as
+resident for later queries.
+
+Hints can also remove pages that would otherwise arrive for free. The header
+probe on the workstation (r4-costmodel, rules committed in 90de230 before the run,
+results in 5a550b4) found, over 1,980 cells:
+
+- H1: when pages 1 to 4 are cold, SQLite's header read (16 bytes at offset 24) is
+  one cold read event that brings in pages 1 to 4 (1,800/1,800).
+- H2: the next access to page 2 brings in pages 5 to 12 (120/120).
+- H3: if page 2 was hinted, the second readahead does not happen; if page 1 was
+  hinted, the header read hits. This held for every page a query read
+  (1,860/1,860). The predicted residency of pages 3 and 4 after the query did
+  not hold (420 cells); this does not change any cold read count, because those
+  pages are index roots the workloads never read, and the mechanism is not
+  known.
+
+So the header read is one of three event kinds: cold over pages 1 to 4, cold over
+page 1 only (page 2 already resident), or a hit (page 1 hinted). Calibration
+measures the first two separately (Section 4).
+
+A rule that reproduces all 1,980 cells was written from this same probe. It is
+in-sample. It is used in `cold_reads()` only after it is checked, before being
+run, on data it was not written from: queries 2 to M of the same seeds, and plans
+the probe did not include. That check is registered before it runs.
+
+The pread head rule (pages 1 to 12) was written after seeing M = 1, so only M > 1
+counts as an independent check of it.
+
+## 4. Calibration
+
+- L_miss and c_dispatch come only from workstation microbenchmarks. No batch
+  result (unified_v7, R1, or the final batch) is used to fit them.
+- Each is measured per storage type that exists on the workstation (mmap, pread)
+  and per CPU configuration registered in R3: unrestricted, and CPUQuota 7% at
+  the 100 ms and 14.3 ms periods.
+- The microbenchmark scripts, their raw output and the fitted values are
+  committed before any prediction is written.
+- Each sample records the CPU frequency the core reported and the cgroup
+  throttling counters, so that slowdown from the quota can be told apart from
+  slowdown from waiting or frequency scaling.
+- L_miss is measured for every kind of cold read event the first query actually
+  pays, not only a random 4 KiB read. On the workstation this includes the two
+  header kinds of Section 3: cold over pages 1 to 4, and cold over page 1 only
+  with page 2 already resident. Each kind has a validity rule that checks exactly
+  which pages the event brought in, and a sample that fails it is excluded.
+- unified_v7 was used once, before this spec, to choose between the one-page and
+  the 32-page read-around model for mmap. That use is recorded in
+  `.audit/r3-overlap.tsv` and is not repeated.
+- After calibration, the model may be compared with unified_v7 as an in-sample
+  diagnostic. The comparison is reported as such and never feeds back into the
+  fitted values.
+- The `majflt` column of unified_v7 counts faults over the whole run (about 185 in
+  every arm), not the faults a plan saved in the first query, so it is not used
+  as a miss count anywhere. K comes only from `cold_reads()`.
+
+## 5. Platform inputs for held-out predictions
+
+| Platform | Unit | U_sync | L_miss | c_dispatch | CPU |
+|---|---|---|---|---|---|
+| Workstation | from Section 3 | 0 | microbenchmark | microbenchmark | as registered |
+| Lambda squashfs (R2a) | 128 KiB block | cold blocks touched (H-sync) | **open item 1** | CPUQuota 7% microbenchmark | 128 MB and 256 MB functions |
+| Lambda /tmp (R2b) | 4 KiB page | 0 | **open item 1** | CPUQuota 7% microbenchmark | as above |
+
+## 6. Held-out set and outputs
+
+Held-out configurations are listed in `prereg/R4.md` (to be written):
+
+- all Lambda configurations of R2a and R2b, M in {1, 10, 100};
+- the workstation final-batch configurations of R3 (open item 2);
+- on the second host, only conditions that have never been run there (for
+  example a budget sweep), registered before they run.
+
+Results already reported for the second host are not held-out: they have been
+read, and a model can be made to match them after the fact. If the paper compares
+the model with them, it labels the comparison a retrodiction.
+
+`prereg/R4.md` states, for every held-out group, what the paper says if the
+prediction fails, not only what it says if it holds.
+
+`predictions/heldout.json` holds one record per configuration:
+
+    {config_id, platform, storage, plan, M,
+     dT_point, dT_interval, best_region, crossover_M}
+
+For overlap, hybrid and init-lead plans, `dT_point` is null and `dT_interval`
+gives the s = 0 and s = 1 bounds.
+
+## 7. Procedure
+
+1. Write `prereg/R4.md` with the held-out list and the scoring rule (predicted vs
+   measured best region, and whether the measured dT CI overlaps the predicted
+   interval).
+2. Commit calibration (Section 4).
+3. A session that has not read `main.tex`, `results/lambda/` or any held-out result
+   writes and commits `predictions/heldout.json`, given only this spec,
+   `prereg/R4.md` and the model code.
+4. Before any held-out result is read, show `git log --format='%H %ci'` for
+   `predictions/heldout.json` and every held-out results directory, and show that
+   the prediction commit is earlier.
+5. `scripts/plot_phase.py` regenerates `figures/phase_diagram.pdf` (regions:
+   no-prefetch, small set, bulk; axes: L_miss / c_dispatch and M; each platform
+   marked) and `tables/heldout.tex` (predicted vs measured region and dT with CI).
+   Every miss is reported as a miss.
+
+## 8. Merging the existing scripts
+
+`model/costmodel.py` replaces `r3_cumulative_model.py` and `r2_block_model.py` as
+the single model. The merge is accepted only if it reproduces both existing
+outputs (`r3_cumulative_model.out`, `r2_block_model.out`) byte for byte, except
+for cells that a recorded rule change explains. Each such change is listed with
+its evidence (for example, the header rule above changes the first-query count of
+workload A seed 1 by one event), and the merge test checks that every differing
+cell is covered by a listed change and that no other cell differs.
+
+Division of roles with R2a: R2a judges direction at M = 1 from the block model, as
+registered. #4 predicts the size of dT, the best region and M*. R2a cites
+`predictions/heldout.json` once it is committed, and its judgement rule does not
+change.
+
+## 9. Open items for the PI
+
+1. **Lambda L_miss.** May the model use the miss cost already published from the
+   Lambda probe, as a platform input? If yes, the held-out claim covers dT, the
+   best region and M*, not L_miss. If no, the model needs another source for it,
+   and no Lambda timing may be used.
+2. **Workstation configurations as held-out.** The model is calibrated only on
+   microbenchmarks, so predicting the R3 configurations costs little and adds a
+   second validation. Include them or not.
+3. **Headline.** Whether the paper's first contribution becomes this decision rule
+   (see `notes/r3-headline-for-pi.md` and `notes/r2-prediction-for-pi.md`).

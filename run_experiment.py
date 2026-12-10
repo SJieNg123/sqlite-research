@@ -63,7 +63,8 @@ from pathlib import Path
 # machine's path (/home/u03/...), so a checkout without the variable could not load its inputs.
 ROOT = Path(os.environ.get("EXPERIMENT_ROOT") or Path(__file__).resolve().parent)
 
-BH          = ROOT / "pipeline/engine/benchmark_harness/benchmark_harness"
+# EXPERIMENT_HARNESS picks another harness build (for an interleaved old/new comparison).
+BH          = Path(os.environ.get("EXPERIMENT_HARNESS") or ROOT / "pipeline/engine/benchmark_harness/benchmark_harness")
 WARMER      = ROOT / "pipeline/engine/prefetch_warmer/src/warmer"
 DROP_CACHES = "/usr/local/sbin/drop-caches"
 ENV_SH      = ROOT / "env.sh"
@@ -454,6 +455,34 @@ def cpu_flag(cpu):
                  f"{sorted(allowed)}; the harness would run unpinned. Pick a core in the mask "
                  f"(bench_lock.sh: 8-15).")
     return ["--cpu", str(cpu)]
+
+
+_HARNESS_SHA = {}
+
+
+def system_fingerprint(cpu=-1):
+    """Kernel release, CPU microcode (of the pinned core) and the harness build, recorded with
+    every run so that a kernel, microcode or binary change between batches (for example between
+    #4's calibration and the final batch) shows in the data."""
+    core = cpu if cpu is not None and cpu >= 0 else 0
+    try:
+        mc = Path(f"/sys/devices/system/cpu/cpu{core}/microcode/version").read_text().strip()
+    except OSError:
+        mc = "unknown"
+    if BH not in _HARNESS_SHA:
+        try:
+            _HARNESS_SHA[BH] = hashlib.sha256(Path(BH).read_bytes()).hexdigest()[:16]
+        except OSError:
+            _HARNESS_SHA[BH] = "missing"
+    return {"kernel": os.uname().release, "microcode": mc, "harness": _HARNESS_SHA[BH]}
+
+
+def write_fingerprint(outdir, label, cpu=-1):
+    """Append one fingerprint line to <outdir>/fingerprint.txt (for outputs without a row per run)."""
+    Path(outdir).mkdir(parents=True, exist_ok=True)
+    with open(Path(outdir) / "fingerprint.txt", "a") as f:
+        f.write(f"{label} {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} "
+                + " ".join(f"{k}={v}" for k, v in system_fingerprint(cpu).items()) + "\n")
 
 
 def require_bench_lock():
@@ -1073,7 +1102,7 @@ def cmd_run(args):
     cols = ["workload", "db", "strategy", "arm", "ra_kb", "rep", "warmup",
             "cold_pct", "delivery_pct", "first_query_us", "preproc_us",
             "open_us", "deliver_us", "parse_us", "ranges", "e2e_us", "e2e_warm_us",
-            "avg_us", "majflt", "minflt", "load", "memavail_kb", "ts"]
+            "avg_us", "majflt", "minflt", "load", "memavail_kb", "ts", "kernel", "microcode", "harness"]
     rawf = open(raw_path, "w", newline="")
     rw = csv.DictWriter(rawf, fieldnames=cols)
     rw.writeheader()
@@ -1102,7 +1131,7 @@ def cmd_run(args):
                "e2e_us": _fmt(e2e), "e2e_warm_us": _fmt(e2e_warm), "avg_us": _fmt(m["avg_us"]),
                "majflt": _fmt(m["majflt"]), "minflt": _fmt(m["minflt"]),
                "load": load, "memavail_kb": mem,
-               "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+               "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **system_fingerprint(args.cpu)}
         rw.writerow(row); rawf.flush(); raw_rows.append(row)
         sys.stderr.write(
             f"[rep{rep} {'warm' if warmup=='1' else 'keep'}] {w} {ly} "

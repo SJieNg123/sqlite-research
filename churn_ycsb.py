@@ -90,6 +90,7 @@ def cmd_churn(args):
 
     R.require_bench_lock()
     workdir.mkdir(parents=True, exist_ok=True)
+    R.write_fingerprint(out, "start")
     chunks = make_chunks(workdir / "chunks", n_ckpt)
     evo_rows, nsweep_rows = [], []   # evo: (w,layout,ckpt,strategy,fq); nsweep: (w,layout,N,fq)
     for layout in layouts:
@@ -133,6 +134,7 @@ def cmd_churn(args):
     with open(out / "churn_evolution.csv", "w", newline="") as f:
         wr = csv.writer(f); wr.writerow(["workload", "layout", "checkpoint", "strategy", "first_query_us"])
         wr.writerows(evo_rows)
+    R.write_fingerprint(out, "end")
     with open(out / "churn_nsweep.csv", "w", newline="") as f:
         wr = csv.writer(f); wr.writerow(["workload", "layout", "N", "first_query_us"])
         wr.writerows(nsweep_rows)
@@ -275,6 +277,7 @@ def cmd_aging(args):
 
     R.require_bench_lock()
     workdir.mkdir(parents=True, exist_ok=True)
+    R.write_fingerprint(out, "start")
     evo_rows = []   # (workload, layout, checkpoint, strategy, first_query_us)
     for layout in layouts:
         db0 = R.resolve_pointer(R.DBS[layout])
@@ -320,6 +323,7 @@ def cmd_aging(args):
                     apply_churn(workdb, chunks[ck], recdir)
 
     out.mkdir(parents=True, exist_ok=True)
+    R.write_fingerprint(out, "end")
     with open(out / "aging_evolution.csv", "w", newline="") as f:
         wr = csv.writer(f); wr.writerow(["workload", "layout", "checkpoint", "strategy", "first_query_us"])
         wr.writerows(evo_rows)

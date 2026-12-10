@@ -51,5 +51,20 @@ class ExperimentRoot(unittest.TestCase):
             self.assertEqual(probe("run_experiment_ycsb", EXPERIMENT_ROOT=other)["root"], other)
 
 
+    def test_experiment_harness_picks_the_build_and_the_fingerprint_names_it(self):
+        code = ("import sys, json; sys.path.insert(0, sys.argv[1]); import run_experiment as R; "
+                "print(json.dumps([str(R.BH), R.system_fingerprint(10)]))")
+        run = lambda **env: json.loads(subprocess.run(
+            [sys.executable, "-c", code, str(REPO)], capture_output=True, text=True, check=True,
+            env={**{k: v for k, v in os.environ.items() if k != "EXPERIMENT_HARNESS"}, **env}).stdout)
+        bh, fp = run(EXPERIMENT_HARNESS="/nonexistent/harness")
+        self.assertEqual(bh, "/nonexistent/harness")
+        self.assertEqual(fp["harness"], "missing")
+        bh, fp = run()
+        self.assertEqual(bh, str(REPO / "pipeline/engine/benchmark_harness/benchmark_harness"))
+        self.assertEqual(fp["kernel"], os.uname().release)
+        self.assertRegex(fp["microcode"], r"^0x[0-9a-f]+$|^unknown$")
+
+
 if __name__ == "__main__":
     unittest.main()
