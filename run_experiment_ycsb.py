@@ -56,14 +56,15 @@ import sys
 import tempfile
 from pathlib import Path
 
-from run_experiment import cpu_flag, require_bench_lock
+from run_experiment import cpu_flag, require_bench_lock, system_fingerprint, write_fingerprint
 
 # ----------------------------------------------------------------------------- config
 # The checkout this file is in; EXPERIMENT_ROOT overrides it. The old default was another
 # machine's path (/home/u03/...), so a checkout without the variable could not load its inputs.
 ROOT = Path(os.environ.get("EXPERIMENT_ROOT") or Path(__file__).resolve().parent)
 
-BH          = ROOT / "pipeline/engine/benchmark_harness/benchmark_harness"
+# EXPERIMENT_HARNESS picks another harness build (for an interleaved old/new comparison).
+BH          = Path(os.environ.get("EXPERIMENT_HARNESS") or ROOT / "pipeline/engine/benchmark_harness/benchmark_harness")
 WARMER      = ROOT / "pipeline/engine/prefetch_warmer/src/warmer"
 DROP_CACHES = "/usr/local/sbin/drop-caches"
 ENV_SH      = ROOT / "env.sh"
@@ -946,7 +947,7 @@ def cmd_run(args):
     cols = ["workload", "db", "strategy", "arm", "ra_kb", "rep", "warmup",
             "cold_pct", "delivery_pct", "first_query_us", "preproc_us",
             "open_us", "deliver_us", "e2e_us", "e2e_warm_us",
-            "avg_us", "majflt", "minflt", "load", "memavail_kb"]
+            "avg_us", "majflt", "minflt", "load", "memavail_kb", "host", "kernel", "microcode", "disk", "harness"]
     rawf = open(raw_path, "w", newline="")
     rw = csv.DictWriter(rawf, fieldnames=cols)
     rw.writeheader()
@@ -970,7 +971,7 @@ def cmd_run(args):
                "open_us": _fmt(open_us), "deliver_us": _fmt(deliver_us),
                "e2e_us": _fmt(e2e), "e2e_warm_us": _fmt(e2e_warm), "avg_us": _fmt(m["avg_us"]),
                "majflt": _fmt(m["majflt"]), "minflt": _fmt(m["minflt"]),
-               "load": load, "memavail_kb": mem}
+               "load": load, "memavail_kb": mem, **system_fingerprint(args.cpu)}
         rw.writerow(row); rawf.flush(); raw_rows.append(row)
         sys.stderr.write(
             f"[rep{rep} {'warm' if warmup=='1' else 'keep'}] {w} {ly} "
