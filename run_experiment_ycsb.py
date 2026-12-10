@@ -59,7 +59,9 @@ from pathlib import Path
 from run_experiment import cpu_flag
 
 # ----------------------------------------------------------------------------- config
-ROOT = Path(os.environ.get("EXPERIMENT_ROOT", "/home/u03/sqlite-research-project-sharing"))
+# The checkout this file is in; EXPERIMENT_ROOT overrides it. The old default was another
+# machine's path (/home/u03/...), so a checkout without the variable could not load its inputs.
+ROOT = Path(os.environ.get("EXPERIMENT_ROOT") or Path(__file__).resolve().parent)
 
 BH          = ROOT / "pipeline/engine/benchmark_harness/benchmark_harness"
 WARMER      = ROOT / "pipeline/engine/prefetch_warmer/src/warmer"
