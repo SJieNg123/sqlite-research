@@ -48,6 +48,8 @@ DESIGN = {
     "hdr_kinds": ["lmiss_hdr4", "lmiss_hdr1"],
     "hdr_per_block": 30,
     "warm_read": True,
+    "warm_kinds": ["warm_page", "warm_hdr"],
+    "warm_per_block": 15,
     "dispatch_per_block": 5,
     "dispatch_kn": [[1, 4096], [8, 512], [32, 128]],
     "cfixed_per_block": 5,
@@ -85,6 +87,8 @@ def schedule():
             block = [("lmiss", st, 1, 1) for st in DESIGN["storages"] for _ in range(DESIGN["lmiss_per_block"])]
             block += [(q, st, 1, 1) for q in DESIGN["hdr_kinds"] for st in DESIGN["storages"]
                       for _ in range(DESIGN["hdr_per_block"])]
+            block += [(q, st, 1, 1) for q in DESIGN["warm_kinds"] for st in DESIGN["storages"]
+                      for _ in range(DESIGN["warm_per_block"])]
             block += [("dispatch", st, k, n) for st in DESIGN["storages"] for k, n in DESIGN["dispatch_kn"]
                       for _ in range(DESIGN["dispatch_per_block"])]
             block += [("cfixed", m, 1, n) for m in DESIGN["cfixed_modes"] for n in DESIGN["cfixed_n"]

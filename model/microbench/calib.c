@@ -29,10 +29,17 @@
  * Storage pread keeps no mapping during the spin, wait and timed section; its residency
  * checks map the file only around them.
  *
- * Warm-read control (lmiss and both header kinds): right after the timed cold read, the same
+ *   warm_page  c_warm for a page (amendment 2): the first touch of a page that is already in the
+ *              page cache, as a hinted page is when the query reaches it. Fresh open (and mapping
+ *              for storage mmap) per sample; after the reset the page is hinted with
+ *              POSIX_FADV_WILLNEED from a separate open file and waited on; then the spin and wait;
+ *              then one load from the mapping (one minor fault) or one 4 KB pread, timed alone.
+ *   warm_hdr   the same for SQLite's header read: page 1 hinted, then the 16-byte pread at offset 24.
+ *
+ * Immediate repeat (described only, amendment 2): right after the timed cold read, the same
  * process reads the same page again in the same way (the same byte from the mapping, the same
- * 4 KB pread, the same 16-byte pread) and times that read alone (t_warm_ns). The model's saving
- * per avoided cold read is L_miss - c_warm, c_warm being this warm read.
+ * 4 KB pread, the same 16-byte pread) and times that read alone (t_warm_ns). Described only: the
+ * model's saving per avoided cold read is L_miss - c_warm with c_warm from warm_page / warm_hdr.
  *
  * Each sample also records the resident page ranges right after the timed section in a range
  * around the event (pages 1-33 for the header kinds, p-17..p+16 for lmiss), and for lmiss_hdr1
@@ -364,15 +371,17 @@ int main(int argc, char **argv) {
             continue;                                   /* header */
         int is_lmiss = !strcmp(quantity, "lmiss"), is_hdr1 = !strcmp(quantity, "lmiss_hdr1");
         int is_hdr = is_hdr1 || !strcmp(quantity, "lmiss_hdr4");
+        int is_wpage = !strcmp(quantity, "warm_page"), is_whdr = !strcmp(quantity, "warm_hdr");
+        int page_read = is_lmiss || is_wpage, hdr_read = is_hdr || is_whdr;
         int is_dispatch = !strcmp(quantity, "dispatch"), is_cfixed = !strcmp(quantity, "cfixed");
-        if (!(is_lmiss || is_hdr || is_dispatch || is_cfixed)) { fprintf(stderr, "calib: quantity %s\n", quantity); return 2; }
+        if (!(page_read || hdr_read || is_dispatch || is_cfixed)) { fprintf(stderr, "calib: quantity %s\n", quantity); return 2; }
         int is_mmap = !strcmp(storage, "mmap"), coalesce = !strcmp(storage, "coalesce");
 
         uint64_t s = seed;
         long *slots = (is_dispatch || is_cfixed) ? pick_slots(seed, k, n) : NULL;
-        long page = is_lmiss ? HEAD_PAGES + 1 + RA_HALF
+        long page = page_read ? HEAD_PAGES + 1 + RA_HALF
                                + (long)(splitmix(&s) % (uint64_t)(g_npages - HEAD_PAGES - 2 * RA_HALF))
-                  : is_hdr ? 1 : slots[0];
+                  : hdr_read ? 1 : slots[0];
         if (is_cfixed) {
             snprintf(list, sizeof list, "%s/list_%ld.csv", g_listdir, idx);
             write_list(list, slots, n);
@@ -385,14 +394,16 @@ int main(int argc, char **argv) {
         char *chk = is_mmap ? map : map_file(fd);
         long pre = resident(chk, 1, g_npages);
         char primed[256] = "";
-        if (is_hdr1) {
+        long prime = is_hdr1 ? 2 : (is_wpage || is_whdr) ? page : 0;
+        if (prime) {
             int hfd = open(g_db, O_RDONLY);
-            if (hfd < 0) die("open db for the page-2 hint");
-            int e = posix_fadvise(hfd, PAGE, PAGE, POSIX_FADV_WILLNEED);
+            if (hfd < 0) die("open db for the hint");
+            int e = posix_fadvise(hfd, (prime - 1) * PAGE, PAGE, POSIX_FADV_WILLNEED);
             close(hfd);
-            if (e) { fprintf(stderr, "calib: page-2 hint: %s\n", strerror(e)); exit(1); }
-            for (int ms = 0; ms < DELIVER_TIMEOUT_MS && resident(chk, 2, 1) != 1; ms++) sleep_ms(1);
-            resident_ranges(chk, 1, 2 * RA_HALF + 1, primed, sizeof primed);
+            if (e) { fprintf(stderr, "calib: hint of page %ld: %s\n", prime, strerror(e)); exit(1); }
+            for (int ms = 0; ms < DELIVER_TIMEOUT_MS && resident(chk, prime, 1) != 1; ms++) sleep_ms(1);
+            if (page_read) resident_ranges(chk, page - RA_HALF - 1, page + RA_HALF, primed, sizeof primed);
+            else resident_ranges(chk, 1, 2 * RA_HALF + 1, primed, sizeof primed);
         }
         if (!is_mmap) unmap(chk);
         long list_res = is_cfixed ? file_resident(list) : -1;
@@ -416,10 +427,10 @@ int main(int argc, char **argv) {
         long long u1 = thread_cpu_ns();
         long long t0 = now_ns(), t1;
         long long t_warm = -1;
-        if (is_lmiss || is_hdr) {
-            long off = is_hdr ? HDR_OFF : (page - 1) * PAGE;
-            size_t len = is_hdr ? HDR_LEN : (size_t)PAGE;
-            if (is_lmiss && is_mmap) {
+        if (page_read || hdr_read) {
+            long off = hdr_read ? HDR_OFF : (page - 1) * PAGE;
+            size_t len = hdr_read ? HDR_LEN : (size_t)PAGE;
+            if (page_read && is_mmap) {
                 volatile char v = map[(page - 1) * PAGE];
                 (void)v;
             } else {
@@ -428,7 +439,7 @@ int main(int argc, char **argv) {
             }
             t1 = now_ns();
             long long w0 = now_ns();
-            if (is_lmiss && is_mmap) {
+            if (page_read && is_mmap) {
                 volatile char v = map[(page - 1) * PAGE];
                 (void)v;
             } else {
@@ -461,10 +472,10 @@ int main(int argc, char **argv) {
         long post_window = 0, delivered = 0;
         long long deliver_ms = -1;
         char post_pages[256] = "";
-        if (is_lmiss) {
+        if (page_read) {
             post_window = resident(chk, page - RA_HALF, 2 * RA_HALF);
             resident_ranges(chk, page - RA_HALF - 1, page + RA_HALF, post_pages, sizeof post_pages);
-        } else if (is_hdr) {
+        } else if (hdr_read) {
             post_window = resident(chk, 1, 2 * RA_HALF);
             resident_ranges(chk, 1, 2 * RA_HALF + 1, post_pages, sizeof post_pages);
         } else {

@@ -38,11 +38,14 @@ Values per cell, over valid samples:
               added samples. A cell whose valid samples come from fewer than two rounds has no
               cluster interval: its CI is printed as n/a and it does not meet the target.
 The first line states whether raw.csv holds every sample of the design.
-Warm-read control (lmiss and both header kinds), per cell over valid samples:
-  c_warm      median t_warm_ns (the same read repeated at once, page resident), in us, with the
-              same cluster-bootstrap CI
-  saved       median of the per-sample difference t_ns - t_warm_ns (L_miss - c_warm, the time the
-              model saves per avoided cold read of that kind), in us, with CI
+c_warm and the saving (amendment 2), per (storage, config):
+  c_warm      median t_ns of warm_page (first touch of a page already in the page cache) and of
+              warm_hdr (the header pread with page 1 already in the cache), in us, with CI
+  saved       L_miss - c_warm for each cold read kind: median of lmiss minus median of warm_page,
+              median of lmiss_hdr4 / lmiss_hdr1 minus median of warm_hdr, in us; CI by the same
+              cluster bootstrap, the two medians taken over the same resampled rounds
+Immediate repeat (described only): per cold read cell, median t_warm_ns (the same read repeated
+at once) and median of the per-sample t_ns - t_warm_ns.
 Per CPU configuration, over all valid samples: the distribution of scaling_cur_freq after the
 spin, before and after the timed section (count per 500 MHz bin, and p10, p50, p90), and the
 throttle counters of the spin-and-wait and of the timed section (share of samples with
@@ -67,13 +70,21 @@ PRECISION = 0.05
 rng = random.Random(DESIGN["seed"])
 
 
+COLD_KINDS = ("lmiss", "lmiss_hdr4", "lmiss_hdr1")
+WARM_OF = {"lmiss": "warm_page", "lmiss_hdr4": "warm_hdr", "lmiss_hdr1": "warm_hdr"}
 EXPECTED_COUNT = {"lmiss": lambda r: 32 if r["storage"] == "mmap" else 1,
-                  "lmiss_hdr4": lambda r: 4, "lmiss_hdr1": lambda r: 2}
+                  "lmiss_hdr4": lambda r: 4, "lmiss_hdr1": lambda r: 2,
+                  "warm_page": lambda r: 1, "warm_hdr": lambda r: 1}
+EXPECTED_PRIMED = {"lmiss_hdr1": lambda r: "2-2", "warm_page": lambda r: f"{r['page']}-{r['page']}",
+                   "warm_hdr": lambda r: "1-1"}
+EXPECTED_MINFLT = {"warm_page": lambda r: 1 if r["storage"] == "mmap" else 0}
 EXPECTED_PAGES = {
     "lmiss": lambda r: (f"{int(r['page']) - 16}-{int(r['page']) + 15}" if r["storage"] == "mmap"
                         else f"{r['page']}-{r['page']}"),
     "lmiss_hdr4": lambda r: "1-4",
     "lmiss_hdr1": lambda r: "1-2",
+    "warm_page": lambda r: f"{r['page']}-{r['page']}",
+    "warm_hdr": lambda r: "1-1",
 }
 
 
@@ -87,12 +98,14 @@ def invalid_reason(r):
         return "cpu_max"
     if r["quantity"] == "lmiss" and r["storage"] == "mmap" and int(r["majflt"]) != 1:
         return "fault"
-    if r["quantity"] == "lmiss_hdr1" and r["primed"] != "2-2":
+    if r["quantity"] in ("warm_page", "warm_hdr") and int(r["majflt"]) != 0:
+        return "fault"
+    if r["quantity"] in EXPECTED_PRIMED and r["primed"] != EXPECTED_PRIMED[r["quantity"]](r):
         return "primed"
     if r["quantity"] in EXPECTED_PAGES and (r["post_pages"] != EXPECTED_PAGES[r["quantity"]](r)
                                             or int(r["post_file"]) != EXPECTED_COUNT[r["quantity"]](r)):
         return "pages"
-    if r["quantity"] in EXPECTED_PAGES and int(r["minflt"]) != 0:
+    if r["quantity"] in EXPECTED_PAGES and int(r["minflt"]) != EXPECTED_MINFLT.get(r["quantity"], lambda r: 0)(r):
         return "minflt"
     if min(int(r["freq_spin_khz"]), int(r["freq_pre_khz"]), int(r["freq_post_khz"])) <= 0:
         return "freq"
@@ -130,6 +143,20 @@ def cluster_ci(by_round):
     meds = sorted(statistics.median([v for rr in rng.choices(rounds, k=len(rounds)) for v in by_round[rr]])
                   for _ in range(BOOT))
     return meds[int(0.025 * BOOT)], meds[int(0.975 * BOOT) - 1]
+
+
+def cluster_ci_diff(a_by_round, b_by_round):
+    """CI of median(a) - median(b), resampling the rounds both have, the same rounds for both."""
+    rounds = sorted(set(a_by_round) & set(b_by_round))
+    if len(rounds) < 2:
+        return None
+    diffs = []
+    for _ in range(BOOT):
+        pick = rng.choices(rounds, k=len(rounds))
+        diffs.append(statistics.median([v for rr in pick for v in a_by_round[rr]])
+                     - statistics.median([v for rr in pick for v in b_by_round[rr]]))
+    diffs.sort()
+    return diffs[int(0.025 * BOOT)], diffs[int(0.975 * BOOT) - 1]
 
 
 def fmt_ci(ci):
@@ -192,12 +219,34 @@ def main():
               f"{mhz[0]:.0f}\t{mhz[1]:.0f}\t{mhz[2]:.0f}\t{idle:.1f}\t{cps}")
 
     print()
-    print("# warm-read control per cell: c_warm = the same read repeated at once; saved = per-sample t_ns - t_warm_ns")
-    print("quantity\tstorage\tconfig\tvalid\tL_miss median us\tc_warm median us\tCI lo\tCI hi\t"
-          "saved median us\tCI lo\tCI hi")
+    print("# saving per avoided cold read: L_miss - c_warm, c_warm = first touch of a page already in the cache")
+    print("cold kind\tstorage\tconfig\tL_miss median us\tc_warm kind\tc_warm median us\tc_warm CI lo\tc_warm CI hi\t"
+          "saved median us\tsaved CI lo\tsaved CI hi")
+    for key in sorted(cells):
+        q, st, cfg, k = key
+        if q not in COLD_KINDS:
+            continue
+        wkey = (WARM_OF[q], st, cfg, k)
+        if wkey not in cells:
+            print(f"{q}\t{st}\t{cfg}\t{medians[key]:.3f}\t{WARM_OF[q]}\tno valid samples")
+            continue
+        cold_r, warm_r = {}, {}
+        for r in cells[key]:
+            cold_r.setdefault(r["round"], []).append(value_us(r))
+        for r in cells[wkey]:
+            warm_r.setdefault(r["round"], []).append(value_us(r))
+        wl, wh = fmt_ci(cluster_ci(warm_r))
+        sl, shi = fmt_ci(cluster_ci_diff(cold_r, warm_r))
+        print(f"{q}\t{st}\t{cfg}\t{medians[key]:.3f}\t{WARM_OF[q]}\t{medians[wkey]:.3f}\t{wl}\t{wh}\t"
+              f"{medians[key] - medians[wkey]:.3f}\t{sl}\t{shi}")
+
+    print()
+    print("# immediate repeat (described only): the same read repeated at once after the cold read")
+    print("quantity\tstorage\tconfig\tvalid\tL_miss median us\trepeat median us\tCI lo\tCI hi\t"
+          "t_ns - repeat median us\tCI lo\tCI hi")
     for key in sorted(cells):
         q, st, cfg, _ = key
-        if q not in EXPECTED_PAGES:
+        if q not in COLD_KINDS:
             continue
         rs = cells[key]
         warm, saved = {}, {}

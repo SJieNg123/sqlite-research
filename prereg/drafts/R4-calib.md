@@ -12,7 +12,7 @@
 
 # A. 校準
 
-> 2026-12-11 interrogate 之後的修正見 `prereg/R4-calib-amend1.md`（copy-on-write fault、`WARM_*` 環境、格數 100、單一 round 的 CI、範圍外的頁、讀不到頻率、不完整的資料）。c_warm 的定義等使用者決定，A 在那之前不執行。
+> 2026-12-11 interrogate 之後的修正見 `prereg/R4-calib-amend1.md`（copy-on-write fault、`WARM_*` 環境、格數 100、單一 round 的 CI、範圍外的頁、讀不到頻率、不完整的資料）。c_warm 改為「第一次碰已在 cache 的頁」見 `prereg/R4-calib-amend2.md`（新增 `warm_page`、`warm_hdr`，每格 150 個樣本，共 15,500 個樣本、120 格，config hash `235199cd`，推估 83 到 134 分鐘）。
 
 ## 目的
 
@@ -263,7 +263,7 @@ interrogate（2026-12-11，opus、fable、sonnet、haiku 四位 reviewer，各�
 3. **mmap 的 dispatch**：規格 §4 依工作站存在的 storage（mmap、pread）與 R3 的 CPU 配置分格，沒有 `madvise` 的 hint 形式；工作站 harness 兩種 storage 都用 `posix_fadvise`。本草稿不加 `madvise` 格。已對齊。
 4. **名稱對應**：規格的 L_miss 對應 R3 的 c_miss；規格的 D(P) 對應 R3 的 D(mode)，但規格的 D 由 c_fixed、N、c_dispatch 組成，來自 microbenchmark，不從 v7 的 e2e 計時算；R3 的 F 與 c_warm 在規格的 dT 裡抵消，不出現；`cold_reads()` 對應規格 §3 的 `cold_reads(storage, plan, paths)`；`cum_latency()` 與 `Costs` 是 r3 腳本內部的名字，規格沒有規定，`model/costmodel.py` 用規格的符號。已對齊。
 5. **哪些量由 microbenchmark 校準**：L_miss（含兩種 header 冷讀）、c_dispatch、c_fixed（規格 §2、§4），以及 c_warm。K 來自 `cold_reads()` 的重播，不校準；s 不擬合；F 不在模型裡。U_sync 在工作站是 0。
-   **c_warm**（使用者 2026-12-11）：一次被避免的冷讀，那一頁並不是不讀，而是變成熱讀，所以模型裡每避免一次冷讀省下的時間是 L_miss − c_warm，不是 L_miss。c_warm 就是熱讀對照量到的時間（同一頁、同樣的讀法、緊接在冷讀之後）。所以 c_warm 不是在 dT 裡抵消，而是包進每次省下的時間：dT = K·(L_miss − c_warm) − s·D，每一種冷讀事件用它自己的配對差。這和規格 §2 寫的 K·L_miss 不同；差多少由熱讀對照的結果決定，規格要不要跟著改由你決定。R3 的 c_warm 是 Dump 的每查詢平均時間，從 v7 算出，和這裡的 c_warm 不是同一個量。
+   **c_warm**（使用者 2026-12-11，修訂 2）：每避免一次冷讀所省下的時間是 L_miss − c_warm，而 c_warm 是「第一次碰已在 cache 的頁」（`warm_page` 對一般頁、`warm_hdr` 對 header 讀；每個樣本重新開檔、重新 map，以另一個 fd 送 `WILLNEED` 把那一頁讀進來，空轉、等待後單獨計時第一次讀取）。被避免的冷讀並不是不讀，而是變成這種讀取，所以 c_warm 不是在 dT 裡抵消，而是包進每次省下的時間：dT = K·(L_miss − c_warm) − s·D，每一種冷讀事件用對應的 c_warm。「緊接著重讀」（`t_warm_ns`）保留為描述欄位，不進模型。這和規格 §2 寫的 K·L_miss 不同；規格要不要跟著改由你決定。R3 的 c_warm 是 Dump 的每查詢平均時間，從 v7 算出，和這裡的 c_warm 不是同一個量。
 
 另外與 A 有關的規格條文：§4 每個樣本記錄頻率與 cgroup 節流計數（已做）；§4 v7 只在校準之後當 in-sample 診斷，標明，不回饋到參數（統計量一節已寫）；§4 v7 的 `majflt` 不當 miss 數（本草稿不用）；§3 新的 header 規則要先通過事先登記的驗證（C）才用在 `cold_reads()`；§8 `costmodel.py` 和 r3、r2 腳本的輸出逐位元相同，除了有記錄的規則修正所解釋的格子。
 
