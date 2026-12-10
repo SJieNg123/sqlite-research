@@ -1,0 +1,162 @@
+/* readaround_probe.c: which page accesses of SQLite's first query are cold, and what made the
+ * others resident. Descriptive, not pre-registered (decision trail .audit/r4-costmodel.tsv,
+ * row readaround-probe).
+ *
+ *   readaround_probe <db-copy> <id> <label> [hint-page,hint-page,...]
+ *
+ * Mirrors benchmark_harness's default state: the handle is opened and the statement prepared
+ * before the reset (mmap_size = file size, cache_size = 0). The reset is per file (madvise
+ * COLD, PAGEOUT, DONTNEED on a private mapping, then POSIX_FADV_DONTNEED), not the machine-wide
+ * drop_caches, so run it only on a private copy of the DB. Optional WILLNEED hints follow,
+ * waited on until resident. Then one `SELECT payload FROM items WHERE id = ?`.
+ *
+ * A VFS shim in front of the unix VFS logs every xRead and xFetch during the query with the
+ * page's residency just before the access (mincore). Output: one line per access, the query's
+ * major-fault delta, and the resident page ranges after the query.
+ */
+#define _GNU_SOURCE
+#include <fcntl.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <unistd.h>
+#include "sqlite3.h"
+
+#define PAGE 4096L
+
+static sqlite3_vfs *g_base;
+static unsigned char *g_map;
+static long g_npages;
+static int g_log;
+
+static int resident(long pgno) {
+    unsigned char v = 0;
+    if (pgno < 1 || pgno > g_npages) return -1;
+    if (mincore(g_map + (pgno - 1) * PAGE, PAGE, &v) != 0) return -1;
+    return v & 1;
+}
+
+typedef struct { sqlite3_file base; sqlite3_file *real; } shim_file;
+
+static void log_access(const char *op, sqlite3_int64 off, int amt) {
+    if (!g_log) return;
+    long first = (long)(off / PAGE) + 1, last = (long)((off + amt - 1) / PAGE) + 1;
+    for (long p = first; p <= last; p++)
+        printf("access %s page=%ld off=%lld len=%d resident_before=%d\n", op, p, (long long)off, amt, resident(p));
+}
+
+#define REAL(f) (((shim_file *)(f))->real)
+static int s_close(sqlite3_file *f) { int rc = REAL(f)->pMethods->xClose(REAL(f)); sqlite3_free(REAL(f)); return rc; }
+static int s_read(sqlite3_file *f, void *b, int n, sqlite3_int64 o) { log_access("read", o, n); return REAL(f)->pMethods->xRead(REAL(f), b, n, o); }
+static int s_write(sqlite3_file *f, const void *b, int n, sqlite3_int64 o) { return REAL(f)->pMethods->xWrite(REAL(f), b, n, o); }
+static int s_trunc(sqlite3_file *f, sqlite3_int64 s) { return REAL(f)->pMethods->xTruncate(REAL(f), s); }
+static int s_sync(sqlite3_file *f, int fl) { return REAL(f)->pMethods->xSync(REAL(f), fl); }
+static int s_size(sqlite3_file *f, sqlite3_int64 *s) { return REAL(f)->pMethods->xFileSize(REAL(f), s); }
+static int s_lock(sqlite3_file *f, int l) { return REAL(f)->pMethods->xLock(REAL(f), l); }
+static int s_unlock(sqlite3_file *f, int l) { return REAL(f)->pMethods->xUnlock(REAL(f), l); }
+static int s_check(sqlite3_file *f, int *r) { return REAL(f)->pMethods->xCheckReservedLock(REAL(f), r); }
+static int s_fctl(sqlite3_file *f, int op, void *a) { return REAL(f)->pMethods->xFileControl(REAL(f), op, a); }
+static int s_sector(sqlite3_file *f) { return REAL(f)->pMethods->xSectorSize(REAL(f)); }
+static int s_dev(sqlite3_file *f) { return REAL(f)->pMethods->xDeviceCharacteristics(REAL(f)); }
+static int s_shmmap(sqlite3_file *f, int i, int sz, int e, void volatile **p) { return REAL(f)->pMethods->xShmMap(REAL(f), i, sz, e, p); }
+static int s_shmlock(sqlite3_file *f, int o, int n, int fl) { return REAL(f)->pMethods->xShmLock(REAL(f), o, n, fl); }
+static void s_shmbar(sqlite3_file *f) { REAL(f)->pMethods->xShmBarrier(REAL(f)); }
+static int s_shmunmap(sqlite3_file *f, int d) { return REAL(f)->pMethods->xShmUnmap(REAL(f), d); }
+static int s_fetch(sqlite3_file *f, sqlite3_int64 o, int n, void **pp) { log_access("fetch", o, n); return REAL(f)->pMethods->xFetch(REAL(f), o, n, pp); }
+static int s_unfetch(sqlite3_file *f, sqlite3_int64 o, void *p) { return REAL(f)->pMethods->xUnfetch(REAL(f), o, p); }
+
+static const sqlite3_io_methods shim_io = {3, s_close, s_read, s_write, s_trunc, s_sync, s_size, s_lock, s_unlock,
+    s_check, s_fctl, s_sector, s_dev, s_shmmap, s_shmlock, s_shmbar, s_shmunmap, s_fetch, s_unfetch};
+
+static int shim_open(sqlite3_vfs *v, const char *name, sqlite3_file *f, int flags, int *out) {
+    (void)v;
+    shim_file *sf = (shim_file *)f;
+    sf->real = sqlite3_malloc(g_base->szOsFile);
+    if (!sf->real) return SQLITE_NOMEM;
+    memset(sf->real, 0, g_base->szOsFile);
+    int rc = g_base->xOpen(g_base, name, sf->real, flags, out);
+    if (rc != SQLITE_OK) { sqlite3_free(sf->real); sf->base.pMethods = NULL; return rc; }
+    sf->base.pMethods = &shim_io;
+    return rc;
+}
+
+static void die(const char *m) { perror(m); exit(1); }
+
+int main(int argc, char **argv) {
+    if (argc < 4) { fprintf(stderr, "usage: %s <db-copy> <id> <label> [hint-pages]\n", argv[0]); return 2; }
+    const char *path = argv[1], *label = argv[3];
+    long long id = atoll(argv[2]);
+
+    static sqlite3_vfs shim;
+    g_base = sqlite3_vfs_find(NULL);
+    shim = *g_base;
+    shim.zName = "probe";
+    shim.szOsFile = sizeof(shim_file);
+    shim.xOpen = shim_open;
+    sqlite3_vfs_register(&shim, 0);
+
+    int fd = open(path, O_RDONLY);
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st) != 0) die("open db");
+    g_npages = st.st_size / PAGE;
+    g_map = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_SHARED, fd, 0);
+    if (g_map == MAP_FAILED) die("mmap");
+
+    sqlite3 *db;
+    sqlite3_stmt *stmt;
+    char sql[128];
+    if (sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY, "probe") != SQLITE_OK) { fprintf(stderr, "open: %s\n", sqlite3_errmsg(db)); return 1; }
+    snprintf(sql, sizeof sql, "PRAGMA mmap_size = %lld;", (long long)st.st_size);
+    sqlite3_exec(db, sql, NULL, NULL, NULL);
+    sqlite3_exec(db, "PRAGMA cache_size = 0;", NULL, NULL, NULL);
+    if (sqlite3_prepare_v2(db, "SELECT payload FROM items WHERE id = ?1;", -1, &stmt, NULL) != SQLITE_OK) { fprintf(stderr, "prepare: %s\n", sqlite3_errmsg(db)); return 1; }
+
+    madvise(g_map, (size_t)st.st_size, MADV_COLD);
+    madvise(g_map, (size_t)st.st_size, MADV_PAGEOUT);
+    madvise(g_map, (size_t)st.st_size, MADV_DONTNEED);
+    posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED);
+    long pre = 0;
+    for (long p = 1; p <= g_npages; p++) pre += resident(p) == 1;
+
+    long nhint = 0, hints[256];
+    if (argc > 4) {
+        for (char *t = strtok(argv[4], ","); t && nhint < 256; t = strtok(NULL, ",")) hints[nhint++] = atol(t);
+        for (long i = 0; i < nhint; i++) posix_fadvise(fd, (hints[i] - 1) * PAGE, PAGE, POSIX_FADV_WILLNEED);
+        for (int ms = 0; ms < 2000; ms++) {
+            long d = 0;
+            for (long i = 0; i < nhint; i++) d += resident(hints[i]) == 1;
+            if (d == nhint) break;
+            struct timespec ts = {0, 1000000L};
+            nanosleep(&ts, NULL);
+        }
+    }
+    long after_hint = 0;
+    for (long p = 1; p <= g_npages; p++) after_hint += resident(p) == 1;
+
+    printf("label=%s id=%lld hints=%ld resident_after_reset=%ld resident_before_query=%ld\n", label, id, nhint, pre, after_hint);
+    struct rusage r0, r1;
+    getrusage(RUSAGE_SELF, &r0);
+    g_log = 1;
+    sqlite3_bind_int64(stmt, 1, id);
+    int rc = sqlite3_step(stmt);
+    g_log = 0;
+    getrusage(RUSAGE_SELF, &r1);
+    printf("step_rc=%d majflt=%ld minflt=%ld\n", rc, r1.ru_majflt - r0.ru_majflt, r1.ru_minflt - r0.ru_minflt);
+
+    printf("resident_after_query");
+    for (long p = 1; p <= g_npages; p++) {
+        if (resident(p) != 1) continue;
+        long q = p;
+        while (q + 1 <= g_npages && resident(q + 1) == 1) q++;
+        printf(" %ld-%ld", p, q);
+        p = q;
+    }
+    printf("\n");
+    sqlite3_finalize(stmt);
+    sqlite3_close(db);
+    return 0;
+}
