@@ -4,11 +4,17 @@
  * run_calib.py writes the plan and starts one calib process per (round, CPU configuration),
  * inside a systemd scope for the CPUQuota configurations.
  *
- *   lmiss     one cold read of one page: a load from the mapping (storage mmap) or a 4 KB
- *             pread (storage pread). Timed alone.
- *   dispatch  n POSIX_FADV_WILLNEED hints of k pages each on a cold file, ascending offsets,
- *             as the warmer issues them. Timed as one loop, with the cumulative time at
- *             j = 1, 2, 4, ... and n.
+ *   lmiss      one cold read of one page: a load from the mapping (storage mmap) or a 4 KB
+ *              pread (storage pread). Timed alone.
+ *   lmiss_hdr  SQLite's first read of a query: a 16-byte pread at offset 24 of page 1 (the file
+ *              change counter), with or without a mapping of the file (storage mmap, pread).
+ *   dispatch   n POSIX_FADV_WILLNEED hints of k pages each on a cold file, ascending offsets,
+ *              as the warmer issues them. Timed as one loop, with the cumulative time at
+ *              j = 1, 2, 4, ... and n.
+ *   cfixed     the harness's own send path: the warmer binary run on a cold n-page list, in
+ *              its perpage or coalesce mode (storage column), with the environment
+ *              run_experiment.py gives it. The warmer times itself; its parse and deliver
+ *              times are recorded. The list is written before the reset, so it is read cold.
  *
  * Per sample, mirroring benchmark_harness: open and map the DB before the reset; reset with
  * MADV_COLD, MADV_PAGEOUT, MADV_DONTNEED on the mapping and then the drop-caches helper;
@@ -17,6 +23,10 @@
  * gives a fresh readahead state, so mmap read-around is not switched off by earlier misses.
  * Storage pread keeps no mapping during the spin, wait and timed section; its residency
  * checks map the file only around them.
+ *
+ * Each sample records scaling_cur_freq of --cpu after the spin, just before and just after the
+ * timed section, and the spin, wait and idle time (wall time from the start of the spin to
+ * the timed section, less the thread's CPU time over it).
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -36,18 +46,28 @@
 #define PAGE 4096L
 #define HEAD_PAGES 12L          /* pages 1..12 are the SQLite header area (r3_pread_probe) */
 #define RA_HALF 16L             /* half of the 32-page mmap read-around window */
+#define HDR_OFF 24L             /* SQLite reads the 16-byte change counter at offset 24 */
+#define HDR_LEN 16
+#define CHUNK_PAGES 32          /* run_experiment's WARM_CHUNK_PAGES for the window-chunked arm */
 #define DELIVER_TIMEOUT_MS 2000
 #define MAX_CP 32
 
 typedef struct { long long nr_periods, nr_throttled, throttled_usec; } cpustat_t;
+typedef struct { double open_us, parse_us, deliver_us; long warmed, ranges; int rc; } warmer_t;
 
-static const char *g_db, *g_helper, *g_config;
-static char g_cpustat[1024], g_cpumax[64] = "none";
+static const char *g_db, *g_helper, *g_config, *g_warmer, *g_listdir;
+static char g_cpustat[1024], g_cpumax[64] = "none", g_freq[128];
 static long g_npages;
 
 static long long now_ns(void) {
     struct timespec t;
     clock_gettime(CLOCK_MONOTONIC, &t);
+    return t.tv_sec * 1000000000LL + t.tv_nsec;
+}
+
+static long long thread_cpu_ns(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t);
     return t.tv_sec * 1000000000LL + t.tv_nsec;
 }
 
@@ -58,6 +78,16 @@ static uint64_t splitmix(uint64_t *s) {
     z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
     z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
     return z ^ (z >> 31);
+}
+
+static long read_freq_khz(void) {
+    FILE *f = fopen(g_freq, "r");
+    long v = -1;
+    if (f) {
+        if (fscanf(f, "%ld", &v) != 1) v = -1;
+        fclose(f);
+    }
+    return v;
 }
 
 static void cgroup_paths(void) {
@@ -132,6 +162,22 @@ static long resident(const char *map, long first, long count) {
     return n;
 }
 
+static long file_resident(const char *path) {
+    int fd = open(path, O_RDONLY);
+    struct stat st;
+    if (fd < 0 || fstat(fd, &st) != 0) die("open list");
+    long pages = (st.st_size + PAGE - 1) / PAGE, n = 0;
+    void *m = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_SHARED, fd, 0);
+    if (m == MAP_FAILED) die("mmap list");
+    unsigned char *v = malloc((size_t)pages);
+    if (!v || mincore(m, (size_t)st.st_size, v) != 0) die("mincore list");
+    for (long i = 0; i < pages; i++) n += v[i] & 1;
+    free(v);
+    munmap(m, (size_t)st.st_size);
+    close(fd);
+    return n;
+}
+
 static char *map_file(int fd) {
     char *m = mmap(NULL, (size_t)g_npages * PAGE, PROT_READ, MAP_SHARED, fd, 0);
     if (m == MAP_FAILED) die("mmap");
@@ -170,6 +216,56 @@ static long *pick_slots(uint64_t seed, long k, long n) {
     return slot;
 }
 
+/* The warmer's own hotset format, as run_experiment.write_hotset writes it. */
+static void write_list(const char *path, const long *pages, long n) {
+    FILE *f = fopen(path, "w");
+    if (!f) die("write list");
+    fprintf(f, "page_number,file_offset\n");
+    for (long i = 0; i < n; i++) fprintf(f, "%ld,%ld\n", pages[i], (pages[i] - 1) * PAGE);
+    if (fclose(f) != 0) die("close list");
+}
+
+static double field(const char *s, const char *key) {
+    const char *p = strstr(s, key);
+    return p ? atof(p + strlen(key)) : -1;
+}
+
+/* Run the warmer as run_experiment's deliver script does; parse its stderr line. */
+static warmer_t run_warmer(const char *list, int coalesce) {
+    warmer_t w = {-1, -1, -1, -1, -1, 0};
+    int pfd[2];
+    if (pipe(pfd) != 0) die("pipe");
+    pid_t p = fork();
+    if (p < 0) die("fork");
+    if (p == 0) {
+        dup2(pfd[1], 2);
+        close(pfd[0]);
+        close(pfd[1]);
+        setenv("WARM_METHOD", "fadvise", 1);
+        if (coalesce) {
+            setenv("WARM_DELIVERY", "coalesce", 1);
+            setenv("WARM_CHUNK_PAGES", "32", 1);
+        }
+        execl(g_warmer, g_warmer, g_db, list, "4096", (char *)NULL);
+        _exit(127);
+    }
+    close(pfd[1]);
+    char buf[1024] = "";
+    ssize_t got, len = 0;
+    while ((got = read(pfd[0], buf + len, sizeof buf - 1 - (size_t)len)) > 0) len += got;
+    buf[len] = 0;
+    close(pfd[0]);
+    int st;
+    if (waitpid(p, &st, 0) < 0 || !WIFEXITED(st) || WEXITSTATUS(st) != 0) { w.rc = -1; return w; }
+    w.open_us = field(buf, "open_us=");
+    w.deliver_us = field(buf, "deliver_us=");
+    w.parse_us = coalesce ? field(buf, "parse_us=") : 0;
+    w.warmed = (long)field(buf, "warmed_pages=");
+    w.ranges = coalesce ? (long)field(buf, "ranges=") : w.warmed;
+    if (w.open_us < 0 || w.deliver_us < 0 || w.parse_us < 0 || w.warmed < 0) w.rc = -2;
+    return w;
+}
+
 int main(int argc, char **argv) {
     const char *plan = NULL, *out = NULL;
     int cpu = -1, spin_ms = 10, wait_ms = 0, round_no = -1;
@@ -178,6 +274,8 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--plan")) plan = argv[i + 1];
         else if (!strcmp(argv[i], "--out")) out = argv[i + 1];
         else if (!strcmp(argv[i], "--helper")) g_helper = argv[i + 1];
+        else if (!strcmp(argv[i], "--warmer")) g_warmer = argv[i + 1];
+        else if (!strcmp(argv[i], "--listdir")) g_listdir = argv[i + 1];
         else if (!strcmp(argv[i], "--config")) g_config = argv[i + 1];
         else if (!strcmp(argv[i], "--round")) round_no = atoi(argv[i + 1]);
         else if (!strcmp(argv[i], "--cpu")) cpu = atoi(argv[i + 1]);
@@ -185,15 +283,16 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--wait-ms")) wait_ms = atoi(argv[i + 1]);
         else { fprintf(stderr, "calib: unknown argument %s\n", argv[i]); return 2; }
     }
-    if (!g_db || !plan || !out || !g_helper || !g_config || cpu < 0 || round_no < 0) {
-        fprintf(stderr, "usage: calib --db F --plan F --out F --helper F --config C --round R --cpu N"
-                        " [--spin-ms 10] [--wait-ms 0]\n");
+    if (!g_db || !plan || !out || !g_helper || !g_warmer || !g_listdir || !g_config || cpu < 0 || round_no < 0) {
+        fprintf(stderr, "usage: calib --db F --plan F --out F --helper F --warmer F --listdir D --config C"
+                        " --round R --cpu N [--spin-ms 10] [--wait-ms 0]\n");
         return 2;
     }
     cpu_set_t set;
     CPU_ZERO(&set);
     CPU_SET(cpu, &set);
     if (sched_setaffinity(0, sizeof set, &set) != 0) die("sched_setaffinity (cpu outside the mask?)");
+    snprintf(g_freq, sizeof g_freq, "/sys/devices/system/cpu/cpu%d/cpufreq/scaling_cur_freq", cpu);
     cgroup_paths();
 
     struct stat st;
@@ -203,14 +302,27 @@ int main(int argc, char **argv) {
     FILE *pf = fopen(plan, "r"), *of = fopen(out, "a");
     if (!pf || !of) die("plan/out");
     char *buf = aligned_alloc(PAGE, PAGE);
-    char line[256];
+    char line[256], list[1024];
     while (fgets(line, sizeof line, pf)) {
         long idx, k, n;
         char quantity[16], storage[16];
         unsigned long long seed;
         if (sscanf(line, "%ld,%15[^,],%15[^,],%ld,%ld,%llu", &idx, quantity, storage, &k, &n, &seed) != 6)
             continue;                                   /* header */
-        int is_mmap = !strcmp(storage, "mmap"), is_lmiss = !strcmp(quantity, "lmiss");
+        int is_lmiss = !strcmp(quantity, "lmiss"), is_hdr = !strcmp(quantity, "lmiss_hdr");
+        int is_dispatch = !strcmp(quantity, "dispatch"), is_cfixed = !strcmp(quantity, "cfixed");
+        if (!(is_lmiss || is_hdr || is_dispatch || is_cfixed)) { fprintf(stderr, "calib: quantity %s\n", quantity); return 2; }
+        int is_mmap = !strcmp(storage, "mmap"), coalesce = !strcmp(storage, "coalesce");
+
+        uint64_t s = seed;
+        long *slots = (is_dispatch || is_cfixed) ? pick_slots(seed, k, n) : NULL;
+        long page = is_lmiss ? HEAD_PAGES + 1 + RA_HALF
+                               + (long)(splitmix(&s) % (uint64_t)(g_npages - HEAD_PAGES - 2 * RA_HALF))
+                  : is_hdr ? 1 : slots[0];
+        if (is_cfixed) {
+            snprintf(list, sizeof list, "%s/list_%ld.csv", g_listdir, idx);
+            write_list(list, slots, n);
+        }
 
         int fd = open(g_db, O_RDONLY);
         if (fd < 0) die("open db");
@@ -219,33 +331,36 @@ int main(int argc, char **argv) {
         char *chk = is_mmap ? map : map_file(fd);
         long pre = resident(chk, 1, g_npages);
         if (!is_mmap) unmap(chk);
-
-        uint64_t s = seed;
-        long *slots = is_lmiss ? NULL : pick_slots(seed, k, n);
-        long page = is_lmiss ? HEAD_PAGES + 1 + RA_HALF
-                               + (long)(splitmix(&s) % (uint64_t)(g_npages - HEAD_PAGES - 2 * RA_HALF))
-                             : slots[0];
+        long list_res = is_cfixed ? file_resident(list) : -1;
 
         cpustat_t c0 = read_cpustat();
+        long long s0 = now_ns(), u0 = thread_cpu_ns();
         spin(spin_ms);
+        long long s1 = now_ns();
+        long f_spin = read_freq_khz();
         sleep_ms(wait_ms);
+        long f_pre = read_freq_khz();
         cpustat_t c1 = read_cpustat();
         struct rusage r0, r1;
         getrusage(RUSAGE_SELF, &r0);
         long long cp[MAX_CP];
         long cpj[MAX_CP];
         int ncp = 0, rc = 0;
+        warmer_t w = {-1, -1, -1, -1, -1, 0};
+        long long u1 = thread_cpu_ns();
         long long t0 = now_ns(), t1;
-        if (is_lmiss) {
-            if (is_mmap) {
+        if (is_lmiss || is_hdr) {
+            if (is_lmiss && is_mmap) {
                 volatile char v = map[(page - 1) * PAGE];
                 (void)v;
             } else {
-                ssize_t got = pread(fd, buf, PAGE, (page - 1) * PAGE);
-                if (got != PAGE) rc = got < 0 ? errno : -1;
+                long off = is_hdr ? HDR_OFF : (page - 1) * PAGE;
+                size_t len = is_hdr ? HDR_LEN : (size_t)PAGE;
+                ssize_t got = pread(fd, buf, len, off);
+                if (got != (ssize_t)len) rc = got < 0 ? errno : -1;
             }
             t1 = now_ns();
-        } else {
+        } else if (is_dispatch) {
             long next = 1;
             for (long j = 0; j < n; j++) {
                 int e = posix_fadvise(fd, (slots[j] - 1) * PAGE, k * PAGE, POSIX_FADV_WILLNEED);
@@ -256,15 +371,23 @@ int main(int argc, char **argv) {
                 }
             }
             t1 = now_ns();
+        } else {
+            w = run_warmer(list, coalesce);
+            t1 = now_ns();
+            rc = w.rc;
         }
+        long f_post = read_freq_khz();
         getrusage(RUSAGE_SELF, &r1);
         cpustat_t c2 = read_cpustat();
+        long long t_ns = is_cfixed ? (long long)((w.parse_us + w.deliver_us) * 1000.0) : t1 - t0;
 
         chk = is_mmap ? map : map_file(fd);
         long post_window = 0, delivered = 0;
         long long deliver_ms = -1;
         if (is_lmiss) {
             post_window = resident(chk, page - RA_HALF, 2 * RA_HALF);
+        } else if (is_hdr) {
+            post_window = resident(chk, 1, 2 * RA_HALF);
         } else {
             long long w0 = now_ns();
             for (;;) {
@@ -279,17 +402,19 @@ int main(int argc, char **argv) {
         unmap(chk);
         close(fd);
         free(slots);
+        if (is_cfixed) unlink(list);
 
         fprintf(of, "%s,%d,%d,%ld,%s,%s,%ld,%ld,%llu,%ld,%ld,%lld,", g_config, round_no, (int)getpid(), idx,
-                quantity, storage, k, n, seed, page, pre, t1 - t0);
+                quantity, storage, k, n, seed, page, pre, t_ns);
         for (int c = 0; c < ncp; c++) fprintf(of, "%s%ld:%lld", c ? ";" : "", cpj[c], cp[c]);
-        fprintf(of, ",%ld,%ld,%d,%lld,%lld,%lld,%lld,%lld,%lld,%ld,%ld,%ld,%lld,%s\n",
-                r1.ru_majflt - r0.ru_majflt, r1.ru_minflt - r0.ru_minflt, rc,
-                c1.nr_periods - c0.nr_periods, c1.nr_throttled - c0.nr_throttled,
-                c1.throttled_usec - c0.throttled_usec,
-                c2.nr_periods - c1.nr_periods, c2.nr_throttled - c1.nr_throttled,
-                c2.throttled_usec - c1.throttled_usec,
-                post_window, delivered, post_file, deliver_ms, g_cpumax);
+        fprintf(of, ",%ld,%ld,%d,%lld,%lld,%lld,%lld,%lld,%lld,%ld,%ld,%ld,%lld,%s", r1.ru_majflt - r0.ru_majflt,
+                r1.ru_minflt - r0.ru_minflt, rc, c1.nr_periods - c0.nr_periods, c1.nr_throttled - c0.nr_throttled,
+                c1.throttled_usec - c0.throttled_usec, c2.nr_periods - c1.nr_periods,
+                c2.nr_throttled - c1.nr_throttled, c2.throttled_usec - c1.throttled_usec, post_window, delivered,
+                post_file, deliver_ms, g_cpumax);
+        fprintf(of, ",%ld,%ld,%ld,%.1f,%.1f,%.1f,%ld,%.2f,%.2f,%.2f,%ld,%ld\n", f_spin, f_pre, f_post,
+                (s1 - s0) / 1000.0, (t0 - s1) / 1000.0, ((t0 - s0) - (u1 - u0)) / 1000.0, list_res,
+                w.open_us, w.parse_us, w.deliver_us, w.warmed, w.ranges);
         fflush(of);
     }
     fclose(pf);

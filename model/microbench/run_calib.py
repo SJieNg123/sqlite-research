@@ -4,8 +4,9 @@
   run_calib.py build              compile calib.c into model/microbench/build/calib
   run_calib.py plan               print the schedule's cell counts and a time estimate; runs nothing
   scripts/bench_lock.sh python3 model/microbench/run_calib.py run
-                                  measure; refuses to start outside bench_lock, on a dirty tree, with
-                                  a stale binary, or when the results directory already exists
+                                  measure; refuses to start unless this process holds the bench lock,
+                                  on a dirty tree, with a stale binary, or when the results directory
+                                  already exists
 
 Each (round, CPU configuration) is one calib process; the configurations rotate in a seeded
 order inside every round, and the samples inside a process are shuffled. Results go to
@@ -14,6 +15,7 @@ results/<date>-<git-sha>-<config-hash>/ and are never overwritten.
 import argparse
 import csv
 import datetime
+import fcntl
 import hashlib
 import json
 import os
@@ -29,6 +31,11 @@ SRC, BIN = HERE / "calib.c", HERE / "build" / "calib"
 DB = ROOT / "pipeline/preparation/layout_rewriter/runs/test.db"
 DB_SHA256_PREFIX = "2504a6b1"
 HELPER = "/usr/local/sbin/drop-caches"
+WARMER = ROOT / "pipeline/engine/prefetch_warmer/src/warmer"
+LISTDIR = HERE / "build" / "lists"
+BENCH_LOCK = os.environ.get("BENCH_LOCK_FILE") or os.path.join(os.environ.get("XDG_RUNTIME_DIR", "/tmp"),
+                                                              "sqlite-research-bench.lock")
+LOCK_FD = 9   # scripts/bench_lock.sh takes the flock on fd 9 and execs the command with it open
 BENCH_CPUS = set(range(8, 16))
 
 DESIGN = {
@@ -38,11 +45,16 @@ DESIGN = {
     "rounds": 10,
     "storages": ["mmap", "pread"],
     "lmiss_per_block": 30,
+    "hdr_per_block": 30,
     "dispatch_per_block": 5,
     "dispatch_kn": [[1, 4096], [8, 512], [32, 128]],
+    "cfixed_per_block": 5,
+    "cfixed_modes": ["perpage", "coalesce"],
+    "cfixed_n": [1, 4, 16, 64],
     "configs": {
         "u":      {"quota": None, "period": None, "wait_ms": 0, "cpu_max": None},
-        "u_wait": {"quota": None, "period": None, "wait_ms": 100, "cpu_max": None},
+        "u_w100": {"quota": None, "period": None, "wait_ms": 100, "cpu_max": None},
+        "u_w200": {"quota": None, "period": None, "wait_ms": 200, "cpu_max": None},
         "b100":   {"quota": "7%", "period": "100ms", "wait_ms": 100, "cpu_max": "7000 100000"},
         "b14":    {"quota": "7%", "period": "10ms", "wait_ms": 100, "cpu_max": "1000 14285"},
     },
@@ -51,7 +63,9 @@ COLUMNS = ["config", "round", "pid", "idx", "quantity", "storage", "k", "n", "se
            "t_ns", "checkpoints", "majflt", "minflt", "rc",
            "wait_nr_periods", "wait_nr_throttled", "wait_throttled_usec",
            "timed_nr_periods", "timed_nr_throttled", "timed_throttled_usec",
-           "post_window", "delivered", "post_file", "deliver_ms", "cpu_max"]
+           "post_window", "delivered", "post_file", "deliver_ms", "cpu_max",
+           "freq_spin_khz", "freq_pre_khz", "freq_post_khz", "spin_us", "wait_us", "idle_us",
+           "list_resident", "w_open_us", "w_parse_us", "w_deliver_us", "w_warmed", "w_ranges"]
 EST_S_PER_SAMPLE = (0.25, 0.6)   # guess: reset (sync + drop_caches) dominates; not measured
 
 
@@ -66,8 +80,11 @@ def schedule():
     for r in range(1, DESIGN["rounds"] + 1):
         for cfg in rng.sample(sorted(DESIGN["configs"]), len(DESIGN["configs"])):
             block = [("lmiss", st, 1, 1) for st in DESIGN["storages"] for _ in range(DESIGN["lmiss_per_block"])]
+            block += [("lmiss_hdr", st, 1, 1) for st in DESIGN["storages"] for _ in range(DESIGN["hdr_per_block"])]
             block += [("dispatch", st, k, n) for st in DESIGN["storages"] for k, n in DESIGN["dispatch_kn"]
                       for _ in range(DESIGN["dispatch_per_block"])]
+            block += [("cfixed", m, 1, n) for m in DESIGN["cfixed_modes"] for n in DESIGN["cfixed_n"]
+                      for _ in range(DESIGN["cfixed_per_block"])]
             rng.shuffle(block)
             rows = []
             for q, st, k, n in block:
@@ -102,15 +119,37 @@ def sh(*cmd):
     return subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT).stdout.strip()
 
 
+def holds_bench_lock():
+    """True only if this process's inherited fd 9 is the lock file and holds its flock.
+
+    `bench_lock.sh --status` cannot answer this: it reports "held" whenever any process holds
+    the lock, so a run started with only `taskset -c 8-15` passes it while another benchmark runs.
+    """
+    try:
+        fd, lock = os.fstat(LOCK_FD), os.stat(BENCH_LOCK)
+    except OSError:
+        return False
+    if (fd.st_dev, fd.st_ino) != (lock.st_dev, lock.st_ino):
+        return False
+    try:
+        fcntl.flock(LOCK_FD, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return False
+    return True
+
+
 def preflight():
     if os.sched_getaffinity(0) != BENCH_CPUS:
         sys.exit(f"run_calib: CPU mask {sorted(os.sched_getaffinity(0))} is not 8-15; run under scripts/bench_lock.sh")
-    if subprocess.run([str(ROOT / "scripts/bench_lock.sh"), "--status"], capture_output=True).returncode != 1:
-        sys.exit("run_calib: the bench lock is not held; run under scripts/bench_lock.sh")
+    if not holds_bench_lock():
+        sys.exit(f"run_calib: this process does not hold the bench lock ({BENCH_LOCK} on fd {LOCK_FD}); "
+                 "run under scripts/bench_lock.sh")
     if sh("git", "status", "--porcelain", "--untracked-files=no"):
         sys.exit("run_calib: the working tree has uncommitted changes; commit first so the sha names the code")
     if not BIN.exists() or BIN.stat().st_mtime < SRC.stat().st_mtime:
         sys.exit("run_calib: build/calib is missing or older than calib.c; run `run_calib.py build` first")
+    if not WARMER.exists():
+        sys.exit(f"run_calib: {WARMER.relative_to(ROOT)} is missing")
     if not (os.path.exists(HELPER) and os.stat(HELPER).st_mode & 0o4000):
         sys.exit(f"run_calib: {HELPER} is missing or not setuid")
     if shutil.which("systemd-run") is None:
@@ -135,6 +174,9 @@ def env_text(db_sha):
         "design": json.dumps(DESIGN, sort_keys=True),
         "calib_c_sha256": hashlib.sha256(SRC.read_bytes()).hexdigest(),
         "calib_bin_sha256": hashlib.sha256(BIN.read_bytes()).hexdigest(),
+        "warmer_c_sha256": hashlib.sha256((WARMER.parent / "warmer.c").read_bytes()).hexdigest(),
+        "warmer_bin_sha256": hashlib.sha256(WARMER.read_bytes()).hexdigest(),
+        "freq_source": f"/sys/devices/system/cpu/cpu{cpu}/cpufreq/scaling_cur_freq",
         "db": str(DB.relative_to(ROOT)),
         "db_sha256": db_sha,
         "kernel": os.uname().release,
@@ -157,6 +199,7 @@ def cmd_run(_):
     out = ROOT / "results" / f"{day}-{sh('git', 'rev-parse', '--short=7', 'HEAD')}-{config_hash()}"
     out.mkdir(parents=True, exist_ok=False)
     (out / "plans").mkdir()
+    LISTDIR.mkdir(parents=True, exist_ok=True)
     (out / "env.txt").write_text(env_text(db_sha))
     raw = out / "raw.csv"
     raw.write_text(",".join(COLUMNS) + "\n")
@@ -169,6 +212,7 @@ def cmd_run(_):
             w.writerow(["idx", "quantity", "storage", "k", "n", "seed"])
             w.writerows(rows)
         cmd = [str(BIN), "--db", str(DB), "--plan", str(plan), "--out", str(raw), "--helper", HELPER,
+               "--warmer", str(WARMER), "--listdir", str(LISTDIR),
                "--config", cfg, "--round", str(r), "--cpu", str(DESIGN["cpu"]),
                "--spin-ms", str(DESIGN["spin_ms"]), "--wait-ms", str(c["wait_ms"])]
         if c["quota"]:

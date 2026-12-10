@@ -2,17 +2,20 @@
  * others resident. Descriptive, not pre-registered (decision trail .audit/r4-costmodel.tsv,
  * row readaround-probe).
  *
- *   readaround_probe <db-copy> <id> <label> [hint-page,hint-page,...]
+ *   readaround_probe <db-copy> <id> <label> [<list.csv> perpage|coalesce]
  *
  * Mirrors benchmark_harness's default state: the handle is opened and the statement prepared
  * before the reset (mmap_size = file size, cache_size = 0). The reset is per file (madvise
  * COLD, PAGEOUT, DONTNEED on a private mapping, then POSIX_FADV_DONTNEED), not the machine-wide
- * drop_caches, so run it only on a private copy of the DB. Optional WILLNEED hints follow,
- * waited on until resident. Then one `SELECT payload FROM items WHERE id = ?`.
+ * drop_caches, so run it only on a private copy of the DB. Optional hints follow, sent by the
+ * harness's own warmer (env PROBE_WARMER) from a page list in its hotset format, with the
+ * environment run_experiment.py gives it for the per-page or window-chunked arm, and waited on
+ * until resident. Then one `SELECT payload FROM items WHERE id = ?`.
  *
  * A VFS shim in front of the unix VFS logs every xRead and xFetch during the query with the
- * page's residency just before the access (mincore). Output: one line per access, the query's
- * major-fault delta, and the resident page ranges after the query.
+ * page's residency just before the access (mincore). Output: the resident page ranges among
+ * pages 1-64 before the query, one line per access, the query's major-fault delta, and the
+ * resident page ranges after the query.
  */
 #define _GNU_SOURCE
 #include <fcntl.h>
@@ -22,6 +25,7 @@
 #include <sys/mman.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
+#include <sys/wait.h>
 #include <time.h>
 #include <unistd.h>
 #include "sqlite3.h"
@@ -86,8 +90,39 @@ static int shim_open(sqlite3_vfs *v, const char *name, sqlite3_file *f, int flag
 
 static void die(const char *m) { perror(m); exit(1); }
 
+static void print_ranges(const char *tag, long last) {
+    printf("%s", tag);
+    for (long p = 1; p <= last; p++) {
+        if (resident(p) != 1) continue;
+        long q = p;
+        while (q + 1 <= last && resident(q + 1) == 1) q++;
+        printf(" %ld-%ld", p, q);
+        p = q;
+    }
+    printf("\n");
+}
+
+/* Hint pages through the warmer, as run_experiment's deliver script does. */
+static void run_warmer(const char *db, const char *list, int coalesce) {
+    const char *warmer = getenv("PROBE_WARMER");
+    if (!warmer) { fprintf(stderr, "PROBE_WARMER is not set\n"); exit(2); }
+    pid_t p = fork();
+    if (p < 0) die("fork");
+    if (p == 0) {
+        setenv("WARM_METHOD", "fadvise", 1);
+        if (coalesce) {
+            setenv("WARM_DELIVERY", "coalesce", 1);
+            setenv("WARM_CHUNK_PAGES", "32", 1);
+        }
+        execl(warmer, warmer, db, list, "4096", (char *)NULL);
+        _exit(127);
+    }
+    int st;
+    if (waitpid(p, &st, 0) < 0 || !WIFEXITED(st) || WEXITSTATUS(st) != 0) { fprintf(stderr, "warmer failed\n"); exit(1); }
+}
+
 int main(int argc, char **argv) {
-    if (argc < 4) { fprintf(stderr, "usage: %s <db-copy> <id> <label> [hint-pages]\n", argv[0]); return 2; }
+    if (argc != 4 && argc != 6) { fprintf(stderr, "usage: %s <db-copy> <id> <label> [<list.csv> perpage|coalesce]\n", argv[0]); return 2; }
     const char *path = argv[1], *label = argv[3];
     long long id = atoll(argv[2]);
 
@@ -122,10 +157,19 @@ int main(int argc, char **argv) {
     long pre = 0;
     for (long p = 1; p <= g_npages; p++) pre += resident(p) == 1;
 
-    long nhint = 0, hints[256];
-    if (argc > 4) {
-        for (char *t = strtok(argv[4], ","); t && nhint < 256; t = strtok(NULL, ",")) hints[nhint++] = atol(t);
-        for (long i = 0; i < nhint; i++) posix_fadvise(fd, (hints[i] - 1) * PAGE, PAGE, POSIX_FADV_WILLNEED);
+    long nhint = 0, *hints = NULL;
+    if (argc == 6) {
+        FILE *lf = fopen(argv[4], "r");
+        char line[128];
+        long cap = 0, pg, off;
+        if (!lf) die("open list");
+        while (fgets(line, sizeof line, lf)) {
+            if (sscanf(line, "%ld,%ld", &pg, &off) != 2) continue;
+            if (nhint == cap) { cap = cap ? 2 * cap : 256; hints = realloc(hints, (size_t)cap * sizeof *hints); if (!hints) die("realloc"); }
+            hints[nhint++] = pg;
+        }
+        fclose(lf);
+        run_warmer(path, argv[4], !strcmp(argv[5], "coalesce"));
         for (int ms = 0; ms < 2000; ms++) {
             long d = 0;
             for (long i = 0; i < nhint; i++) d += resident(hints[i]) == 1;
@@ -138,6 +182,7 @@ int main(int argc, char **argv) {
     for (long p = 1; p <= g_npages; p++) after_hint += resident(p) == 1;
 
     printf("label=%s id=%lld hints=%ld resident_after_reset=%ld resident_before_query=%ld\n", label, id, nhint, pre, after_hint);
+    print_ranges("resident_1_64_before_query", g_npages < 64 ? g_npages : 64);
     struct rusage r0, r1;
     getrusage(RUSAGE_SELF, &r0);
     g_log = 1;
@@ -147,15 +192,8 @@ int main(int argc, char **argv) {
     getrusage(RUSAGE_SELF, &r1);
     printf("step_rc=%d majflt=%ld minflt=%ld\n", rc, r1.ru_majflt - r0.ru_majflt, r1.ru_minflt - r0.ru_minflt);
 
-    printf("resident_after_query");
-    for (long p = 1; p <= g_npages; p++) {
-        if (resident(p) != 1) continue;
-        long q = p;
-        while (q + 1 <= g_npages && resident(q + 1) == 1) q++;
-        printf(" %ld-%ld", p, q);
-        p = q;
-    }
-    printf("\n");
+    print_ranges("resident_after_query", g_npages);
+    free(hints);
     sqlite3_finalize(stmt);
     sqlite3_close(db);
     return 0;
