@@ -22,7 +22,7 @@ $V cleanup <run-id>
 
 Read `CLAUDE.md` before driving. Four rules bind every verification run:
 
-- **One benchmark at a time, through `scripts/bench_lock.sh`.** The script takes a per-user flock and execs the command under `taskset -c 8-15`. CPUs 8–15 are the first threads of CCD1, sharing one L3; their SMT siblings 24–31 are outside the mask. `$V run` wraps the runner in it and refuses if the lock is held (exit 75). `scripts/bench_lock.sh --status` prints `free` or `held` without taking the lock.
+- **One benchmark at a time, through `scripts/bench_lock.sh`.** The script takes a per-user flock and execs the command under `taskset -c 8-15`. CPUs 8–15 are the first threads of CCD1, sharing one L3; their SMT siblings 24–31 are outside the mask. `$V run` wraps the runner in it and refuses if the lock is held (exit 75). `scripts/bench_lock.sh --status` prints `free` or `held` without taking the lock. It tells whether anyone holds the lock, not whether you do, and the answer can change before your next command: use it only to decide whether to wait. Anything that must not overlap a benchmark runs through `scripts/bench_lock.sh` itself, and a script that must run under the lock checks with `scripts/bench_lock_held.py`.
 - **While a benchmark runs, the agent only waits.** Run `$V run` in the foreground and wait for it. Don't start builds, subagents, arena, or a second benchmark meanwhile. For the same reason, `doctor` skips its rebuild-compare while the lock is held.
 - **Verification runs are not results.** They go to `~/verify-runs/sqlite-research/<run-id>/` and must never be cited in the paper or `main.tex`.
   - Paper numbers come only from runs registered in `prereg/<id>.md`, committed before the run, with output under `results/<date>-<git-sha>-<config-hash>/`. That directory is append-only.
@@ -39,12 +39,12 @@ What the helper sets for you:
 
 ## Launch
 
-Nothing to start. The three binaries ship prebuilt in the checkout (gitignored). If doctor reports one as stale or missing, rebuild it in place, only while `scripts/bench_lock.sh --status` says `free`. The README's harness command lacks `-I.` and fails with `sqlite3.h: No such file`, so use these:
+Nothing to start. The three binaries ship prebuilt in the checkout (gitignored). If doctor reports one as stale or missing, rebuild it in place through `scripts/bench_lock.sh`, which holds the lock for the build so no benchmark starts meanwhile, and exits 75 at once if one is running. The README's harness command lacks `-I.` and fails with `sqlite3.h: No such file`, so use these:
 
 ```bash
-(cd pipeline/engine/benchmark_harness && gcc -O2 -I. -o benchmark_harness benchmark_harness.c sqlite3.c -lpthread -ldl -lm)
-gcc -O2 -o pipeline/engine/prefetch_warmer/src/warmer pipeline/engine/prefetch_warmer/src/warmer.c
-gcc -O2 -o pipeline/engine/residency_checker/residency_checker pipeline/engine/residency_checker/residency_checker.c
+(cd pipeline/engine/benchmark_harness && ../../../scripts/bench_lock.sh gcc -O2 -I. -o benchmark_harness benchmark_harness.c sqlite3.c -lpthread -ldl -lm)
+scripts/bench_lock.sh gcc -O2 -o pipeline/engine/prefetch_warmer/src/warmer pipeline/engine/prefetch_warmer/src/warmer.c
+scripts/bench_lock.sh gcc -O2 -o pipeline/engine/residency_checker/residency_checker pipeline/engine/residency_checker/residency_checker.c
 ```
 
 Ready means `$V doctor` ends `0 fail`. The inputs (test.db / test_vacuum.db / test_typeaware.db / test_db_1gb.db, classify CSVs, `strategies/*/runs/` residency and hot-leaf CSVs, `workloads/*.txt`) are committed or shipped and are only read. No step regenerates them; see `features/hotset-inputs.md` before touching `--regen-hotsets`.
@@ -54,7 +54,7 @@ Ready means `$V doctor` ends `0 fail`. The inputs (test.db / test_vacuum.db / te
 `$V doctor` answers "is this checkout and host worth driving?" and changes nothing in the repo. It checks:
 
 - that `scripts/bench_lock.sh` exists and the lock is free (FAIL if held), and that CPUs 8–15 are usable.
-- that each binary is byte-identical to a fresh `gcc -O2` build of HEAD source. mtimes are useless in this restored checkout, and the build is deterministic here. This check is skipped, with a WARN, while the lock is held.
+- that each binary is byte-identical to a fresh `gcc -O2` build of HEAD source. mtimes are useless in this restored checkout, and the build is deterministic here. This check is skipped, with a WARN, while the lock is held; each rebuild runs through `scripts/bench_lock.sh`, so a benchmark that takes the lock in between also turns it into a WARN instead of overlapping a build.
 - that `drop-caches` is setuid root.
 - that every DB and classify CSV exists.
 - that a `--dry-run` of A/orig/2d plans a hotset (`hotset=18 pages`).

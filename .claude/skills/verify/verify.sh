@@ -32,7 +32,11 @@ fresh() { # fresh <binary> <gcc args...>: rebuild into a temp dir and byte-compa
   local b="$1"; shift
   [ -x "$b" ] || { fail "missing/not executable: ${b#$REPO/}"; return; }
   local t; t=$(mktemp -d)
-  if ! (cd "$(dirname "$b")" && gcc -O2 -I. -o "$t/x" "$@" 2>"$t/err"); then
+  # the build runs through bench_lock so that no benchmark can start while it compiles
+  (cd "$(dirname "$b")" && "$LOCK" gcc -O2 -I. -o "$t/x" "$@" 2>"$t/err"); local rc=$?
+  if [ "$rc" -eq 75 ]; then
+    note "skipped rebuild-compare of ${b#$REPO/}: a benchmark took the bench lock"
+  elif [ "$rc" -ne 0 ]; then
     fail "rebuild of ${b#$REPO/} failed: $(tail -1 "$t/err")"
   elif cmp -s "$b" "$t/x"; then pass "binary matches HEAD source: ${b#$REPO/}"
   else fail "stale binary: ${b#$REPO/} differs from a fresh build of HEAD (rebuild: see SKILL.md Launch)"; fi
