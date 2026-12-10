@@ -10,6 +10,10 @@ of queries by keeping its resident set and its page-2 mark from one query to the
 Each query's path is the distinct pages of its observed accesses, in order.
 
 Gates (the verdict is withheld when one fails, and the failure is reported):
+  D  the data is the registered design: the cells of raw.csv and of cells.csv are exactly those of
+     header_seq_probe.cells() (1,170), each with queries 1..M once; part B's raw.csv holds exactly
+     the cells of header_ra_probe.cells() (1,980); so the held-out pairs are all of them. Added
+     before any part C data existed, after interrogate showed an empty or partial directory passed.
   E  kernel_seq on one query equals kernel_misses on every cell of part B (the rule is the frozen one)
   V0 the pages resident in 1-64 before the first query are exactly the hinted pages in 1-64
   R  query 1 of every (workload, seed, plan) also probed in part B has B's perpage access sequence
@@ -33,8 +37,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from header_ra_judge import accesses, misses, ranges  # noqa: E402
 from header_ra_posthoc import RA, kernel_misses  # noqa: E402
+from header_ra_probe import cells as b_cells  # noqa: E402
 from header_ra_probe import plans as b_plans  # noqa: E402
 from header_seq_probe import DESIGN, all_plans  # noqa: E402
+from header_seq_probe import cells as c_cells  # noqa: E402
 
 GRID = (1, 2, 5, 10, 20, 50, 100)
 B_ONLY_HELD_OUT = {"leaf_freq_K10", "leaf_rand_K10"}
@@ -127,8 +133,31 @@ def main():
         for name in pred:
             cum_diff[name].append(max(abs(sum(pred[name][:m]) - sum(obs[:m])) for m in GRID if m <= len(obs)))
 
-    gates = {"E": e_bad == 0, "V0": not v0_bad, "R": not r_bad}
+    def key(w, s, plan, dl, rep):
+        return (w, int(s), plan, dl or "", int(rep))
+    want_c = collections.Counter(key(w, s, label, dl, rep) for w, s, label, _, dl, rep in c_cells())
+    got_raw = collections.Counter(key(*k) for k in by_cell)
+    got_cells = collections.Counter(key(c["workload"], c["seed"], c["plan"], c["delivery"], c["rep"]) for c in cells)
+    bad_ops = [k for k, ops in by_cell.items() if sorted(int(r["op"]) for r in ops) != list(range(1, DESIGN["M"] + 1))]
+    want_b = collections.Counter((w, s, label, dl or "", rep) for w, s, _, label, _, dl, rep in b_cells())
+    got_b = collections.Counter((r["workload"], int(r["seed"]), r["plan"], r["delivery"], int(r["rep"])) for r in b_rows)
+    d_problems = []
+    if got_raw != want_c:
+        d_problems.append(f"raw.csv cells: {sum(got_raw.values())} present, {sum((want_c - got_raw).values())} missing, "
+                          f"{sum((got_raw - want_c).values())} not in the design")
+    if got_cells != want_c:
+        d_problems.append(f"cells.csv rows: {sum(got_cells.values())} present, {sum((want_c - got_cells).values())} missing, "
+                          f"{sum((got_cells - want_c).values())} not in the design")
+    if bad_ops:
+        d_problems.append(f"{len(bad_ops)} cells without queries 1..{DESIGN['M']} exactly once")
+    if got_b != want_b:
+        d_problems.append(f"part B raw.csv: {sum(got_b.values())} rows, design {sum(want_b.values())}")
+    gates = {"D": not d_problems, "E": e_bad == 0, "V0": not v0_bad, "R": not r_bad}
     say(f"{d.name}: {len(by_cell)} cells, {len(rows)} (cell, query) pairs; part B from {bdir.name}")
+    say(f"D  data is the registered design ({sum(want_c.values())} cells x {DESIGN['M']} queries, part B "
+        f"{sum(want_b.values())} cells): {'yes' if not d_problems else 'no'}")
+    for msg in d_problems:
+        say(f"   D fail: {msg}")
     say(f"E  kernel_seq equals kernel_misses on part B: {len(b_rows) - e_bad}/{len(b_rows)}")
     say(f"V0 hinted pages resident before query 1: {len(cells) - len(v0_bad)}/{len(cells)}")
     for c in v0_bad[:10]:
