@@ -1,6 +1,6 @@
 # R3 與 #4 規格的用語對照
 
-> 2026-12-11。對照 `prereg/drafts/R3.md`（〈預測〉、〈與 #4 的介面〉）、`prereg/design/r3_cumulative_model.py` 與 `notes/costmodel-spec.md`（f33edac）。只列出不一致與對應關係，**不改任何實作**。header 規則還在等 #4 的 C 驗證，相關的列都標為「待定」，驗證結果轉來之後再補上對照。
+> 2026-12-11。對照 `prereg/drafts/R3.md`（〈預測〉、〈與 #4 的介面〉）、`prereg/design/r3_cumulative_model.py` 與 `notes/costmodel-spec.md`（be931f6；f33edac 加上 §1 的換算公式）。只列出不一致與對應關係，**不改任何實作**。header 規則還在等 #4 的 C 驗證，相關的列都標為「待定」，驗證結果轉來之後再補上對照。
 
 分類：
 - **名稱**：指的是同一件事，只是名字、寫法或參數形式不同，改名就能對齊。
