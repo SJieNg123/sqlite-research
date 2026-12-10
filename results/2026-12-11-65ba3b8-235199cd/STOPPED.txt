@@ -1,0 +1,5 @@
+This run did not finish. It was started from a Claude Code background shell, which was ended
+together with the session at about 2026-12-10T21:54Z (05:54 local): process 17 of 50 (round 4,
+config b14) had begun, raw.csv holds 5,080 of the 15,500 samples, and run.log has no exit line.
+calib itself reported no error. Kept as recorded (results are append-only); not summarized and
+not used. A was rerun from the start at a later commit, in a session-independent process.

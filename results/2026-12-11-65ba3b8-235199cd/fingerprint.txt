@@ -1,0 +1,2 @@
+start_written_during_run 2026-12-10T21:40:33Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
+end_written_after_the_run_was_killed 2026-12-10T21:55:55Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
