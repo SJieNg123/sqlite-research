@@ -2,7 +2,7 @@
 
 Mechanism probe for prereg/drafts/R3.md: it records page-cache residency with mincore and
 takes no timing. It drops the database file from the page cache (POSIX_FADV_DONTNEED), so
-run it only through scripts/bench_lock.sh:
+it runs only through scripts/bench_lock.sh and stops otherwise (scripts/bench_lock_held.py):
 
   scripts/bench_lock.sh python3 -I prereg/design/r3_pread_probe.py > prereg/design/r3_pread_probe.out
 
@@ -34,6 +34,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from bench_lock_held import require_bench_lock  # noqa: E402
 from r3_cumulative_model import DB, GRID, M_MAX, ROOT, SEEDS, WORKLOADS, Tree  # noqa: E402
 
 PAGE = 4096
@@ -130,6 +132,7 @@ def e2(res, tree):
 
 
 def main():
+    require_bench_lock("r3_pread_probe.py")
     res = Residency(DB)
     tree = Tree(open(DB, "rb"))
     print(f"# kernel {os.uname().release}; read_ahead_kb {Path('/sys/block/nvme1n1/queue/read_ahead_kb').read_text().strip()}; "
