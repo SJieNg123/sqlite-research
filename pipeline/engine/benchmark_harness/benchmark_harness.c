@@ -19,6 +19,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <inttypes.h>
+#include <pthread.h>
 #include <sched.h>
 #include <stdarg.h>
 #include <sqlite3.h>
@@ -85,6 +86,8 @@ typedef enum {
     COMPETITOR_NONE
 } competitor_t;
 
+typedef enum { HINT_PERPAGE = 0, HINT_CHUNKED = 1 } hint_mode_t;   /* R3 dispatch hints */
+
 #define MMAP_SIZE_DEFAULT (-1)  /* sentinel: map the whole file; explicit 0 = mmap off */
 
 typedef struct {
@@ -122,6 +125,17 @@ typedef struct {
     const char *scratch_dir; /* holds stream.bin and hot.bin */
     int anon_cpu;
     int competitor_cpu;
+    /* R3 dispatch plan (all off by default) */
+    const char *fg_plan;     /* hotset CSV the request thread hints after t0 */
+    const char *bg_plan;     /* hotset CSV the helper thread hints */
+    int fg_hint;             /* hint_mode_t */
+    int bg_hint;
+    int64_t bg_lead_us;      /* L; 0 = overlap */
+    int helper_cpu;          /* -1 = the --cpu core */
+    int chunk_pages;         /* W for chunked hints */
+    const char *timeline_path;
+    size_t timeline_ops;
+    int post_spin_wait_ms;   /* sleep between the spin and t0 (CPUQuota configurations) */
 } options_t;
 
 typedef struct {
@@ -201,6 +215,17 @@ static void usage(const char *prog) {
             "  --require-read-first            Abort if workload op[0] is not a read (F8).\n"
             "  --warm-cpu-ms <ms>              Busy-spin the pinned core this long before op[0] (freq ramp; default 0).\n"
             "  --cpu <n>                       Pin process to core n via sched_setaffinity (default -1 = no pin).\n"
+            "R3 dispatch plan (prereg/drafts/R3.md; off unless --fg-plan, --bg-plan or --timeline is given):\n"
+            "  --fg-plan <hotset.csv>          Pages the request thread hints after t0, before the first query.\n"
+            "  --fg-hint perpage|chunked       Default: perpage.\n"
+            "  --bg-plan <hotset.csv>          Pages a helper thread hints.\n"
+            "  --bg-hint perpage|chunked       Default: chunked.\n"
+            "  --bg-lead-us <L>                The helper starts L us before t0; 0 (default) = woken at t0.\n"
+            "  --helper-cpu <n>                Pin the helper thread to core n (default -1 = the --cpu core).\n"
+            "  --chunk-pages <W>               Pages per chunked hint (default 32).\n"
+            "  --timeline <file>               Write op_no,t_end_ns (relative to t0) for the first --timeline-ops queries.\n"
+            "  --timeline-ops <n>              Default 100.\n"
+            "  --post-spin-wait-ms <ms>        Sleep this long after --warm-cpu-ms, before t0 (default 0).\n"
             "  --debug                         Print sync, madvise, drop-caches, and SQLite timing diagnostics.\n",
             prog);
 }
@@ -273,6 +298,11 @@ static void parse_args(int argc, char **argv, options_t *opts) {
     opts->stream_turnover = 1.0;
     opts->hot_ratio = 0.5;
     opts->hot_pages_per_s = 500.0;
+    opts->fg_hint = HINT_PERPAGE;
+    opts->bg_hint = HINT_CHUNKED;
+    opts->helper_cpu = -1;
+    opts->chunk_pages = 32;
+    opts->timeline_ops = 100;
     opts->anon_cpu = 12;
     opts->competitor_cpu = 14;
 
@@ -336,6 +366,30 @@ static void parse_args(int argc, char **argv, options_t *opts) {
             opts->warm_cpu_ms = (int)parse_i64(argv[++i], "--warm-cpu-ms");
         } else if (strcmp(arg, "--cpu") == 0 && i + 1 < argc) {
             opts->cpu = (int)parse_i64(argv[++i], "--cpu");
+        } else if (strcmp(arg, "--fg-plan") == 0 && i + 1 < argc) {
+            opts->fg_plan = argv[++i];
+        } else if (strcmp(arg, "--bg-plan") == 0 && i + 1 < argc) {
+            opts->bg_plan = argv[++i];
+        } else if ((strcmp(arg, "--fg-hint") == 0 || strcmp(arg, "--bg-hint") == 0) && i + 1 < argc) {
+            const char *v = argv[++i];
+            int mode = strcmp(v, "perpage") == 0 ? HINT_PERPAGE : strcmp(v, "chunked") == 0 ? HINT_CHUNKED : -1;
+            if (mode < 0) {
+                fprintf(stderr, "error: %s must be perpage or chunked (got %s)\n", arg, v);
+                exit(1);
+            }
+            *(arg[2] == 'f' ? &opts->fg_hint : &opts->bg_hint) = mode;
+        } else if (strcmp(arg, "--bg-lead-us") == 0 && i + 1 < argc) {
+            opts->bg_lead_us = parse_count(argv[++i], "--bg-lead-us");
+        } else if (strcmp(arg, "--helper-cpu") == 0 && i + 1 < argc) {
+            opts->helper_cpu = (int)parse_i64(argv[++i], "--helper-cpu");
+        } else if (strcmp(arg, "--chunk-pages") == 0 && i + 1 < argc) {
+            opts->chunk_pages = (int)parse_count(argv[++i], "--chunk-pages");
+        } else if (strcmp(arg, "--timeline") == 0 && i + 1 < argc) {
+            opts->timeline_path = argv[++i];
+        } else if (strcmp(arg, "--timeline-ops") == 0 && i + 1 < argc) {
+            opts->timeline_ops = (size_t)parse_count(argv[++i], "--timeline-ops");
+        } else if (strcmp(arg, "--post-spin-wait-ms") == 0 && i + 1 < argc) {
+            opts->post_spin_wait_ms = (int)parse_count(argv[++i], "--post-spin-wait-ms");
         } else if (strcmp(arg, "--cache-size") == 0 && i + 1 < argc) {
             opts->cache_size = parse_i64(argv[++i], "--cache-size");
         } else if (strcmp(arg, "--pre-cold-ops") == 0 && i + 1 < argc) {
@@ -2233,6 +2287,271 @@ static void fresh_process_fork(sqlite_ctx_t *ctx, const options_t *o, FILE *reco
                       "page cache left as the warm phase left it\n", (long)getpid());
 }
 
+/* ============================================================================
+ * R3 dispatch plan (prereg/drafts/R3.md). Off unless --fg-plan, --bg-plan or
+ * --timeline is given: with all three unset nothing below runs, and the original
+ * path (post-cold script, spin, run_benchmark) is unchanged.
+ *
+ *   fg          pages the request thread hints after t0, before the first query
+ *   fg_hint     perpage (one POSIX_FADV_WILLNEED per page, in file order) or chunked
+ *   bg          pages a helper thread hints
+ *   bg_hint     perpage or chunked
+ *   bg_lead_us  L: the helper starts at t0 - L; L = 0 is overlap (woken at t0)
+ * Chunked hints merge offset-adjacent pages into ranges of at most --chunk-pages
+ * pages, as the warmer's coalesce mode with WARM_CHUNK_PAGES does. t0 is the
+ * request start: before fg's first hint, or before the first query when fg is
+ * empty. --timeline writes the end of each of the first --timeline-ops queries
+ * relative to t0, so cum(M) = t_end[M]. Those queries run one run_benchmark call
+ * each; run_benchmark itself is not changed.
+ * ========================================================================== */
+
+static const char *hint_mode_name(hint_mode_t m) {
+    return m == HINT_PERPAGE ? "perpage" : "chunked";
+}
+
+typedef struct {
+    off_t *off;
+    off_t *len;
+    size_t calls;
+    uint32_t *page;   /* the plan's pages as listed, for residency */
+    size_t pages;
+} plan_t;
+
+static int cmp_u32(const void *a, const void *b) {
+    uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b;
+    return (x > y) - (x < y);
+}
+
+static plan_t plan_build(const char *path, size_t psz, hint_mode_t mode, int chunk_pages) {
+    plan_t p;
+    memset(&p, 0, sizeof(p));
+    if (path == NULL) {
+        return p;
+    }
+    p.page = load_hotset_pages(path, &p.pages);
+    size_t cap = p.pages ? p.pages : 1;
+    p.off = malloc(cap * sizeof(off_t));
+    p.len = malloc(cap * sizeof(off_t));
+    uint32_t *s = malloc(cap * sizeof(uint32_t));
+    if (p.off == NULL || p.len == NULL || s == NULL) {
+        die_errno("malloc(plan)");
+    }
+    if (mode == HINT_PERPAGE) {
+        for (size_t i = 0; i < p.pages; ++i) {
+            p.off[p.calls] = (off_t)(p.page[i] - 1) * (off_t)psz;
+            p.len[p.calls++] = (off_t)psz;
+        }
+    } else {
+        memcpy(s, p.page, p.pages * sizeof(uint32_t));
+        qsort(s, p.pages, sizeof(uint32_t), cmp_u32);
+        size_t i = 0;
+        while (i < p.pages) {
+            uint32_t first = s[i], last = s[i];
+            size_t j = i + 1;
+            while (j < p.pages && s[j] <= last + 1 && (int)(s[j] - first) < chunk_pages) {
+                last = s[j++];
+            }
+            p.off[p.calls] = (off_t)(first - 1) * (off_t)psz;
+            p.len[p.calls++] = (off_t)(last - first + 1) * (off_t)psz;
+            i = j;
+        }
+    }
+    free(s);
+    return p;
+}
+
+static int plan_issue(int fd, const plan_t *p) {
+    int errors = 0;
+    for (size_t i = 0; i < p->calls; ++i) {
+        if (posix_fadvise(fd, p->off[i], p->len[i], POSIX_FADV_WILLNEED) != 0) {
+            ++errors;
+        }
+    }
+    return errors;
+}
+
+static void plan_free(plan_t *p) {
+    free(p->off);
+    free(p->len);
+    free(p->page);
+}
+
+static uint64_t mono_ns(void) {
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000000000ull + (uint64_t)t.tv_nsec;
+}
+
+typedef struct {
+    pthread_t thread;
+    pthread_mutex_t mu;
+    pthread_cond_t cv;
+    bool go;
+    int fd;
+    int cpu;
+    const plan_t *plan;
+    uint64_t start_ns, end_ns;
+    int errors;
+} helper_t;
+
+static void *helper_main(void *arg) {
+    helper_t *h = arg;
+    pthread_mutex_lock(&h->mu);
+    while (!h->go) {
+        pthread_cond_wait(&h->cv, &h->mu);
+    }
+    pthread_mutex_unlock(&h->mu);
+    h->start_ns = mono_ns();
+    h->errors = plan_issue(h->fd, h->plan);
+    h->end_ns = mono_ns();
+    return NULL;
+}
+
+/* The helper is created and pinned during init and waits on a condition variable. */
+static void helper_start(helper_t *h, int fd, int cpu, const plan_t *plan) {
+    memset(h, 0, sizeof(*h));
+    h->fd = fd;
+    h->cpu = cpu;
+    h->plan = plan;
+    pthread_mutex_init(&h->mu, NULL);
+    pthread_cond_init(&h->cv, NULL);
+    if (pthread_create(&h->thread, NULL, helper_main, h) != 0) {
+        die_errno("pthread_create(helper)");
+    }
+    if (cpu >= 0) {
+        cpu_set_t set;
+        CPU_ZERO(&set);
+        CPU_SET(cpu, &set);
+        int rc = pthread_setaffinity_np(h->thread, sizeof(set), &set);
+        if (rc != 0) {
+            fprintf(stderr, "error: pinning the helper thread to cpu %d failed: %s\n", cpu, strerror(rc));
+            exit(1);
+        }
+    }
+}
+
+static void helper_wake(helper_t *h) {
+    pthread_mutex_lock(&h->mu);
+    h->go = true;
+    pthread_cond_signal(&h->cv);
+    pthread_mutex_unlock(&h->mu);
+}
+
+static void sleep_until_ns(uint64_t t) {
+    struct timespec ts = {(time_t)(t / 1000000000ull), (long)(t % 1000000000ull)};
+    while (clock_nanosleep(CLOCK_MONOTONIC, TIMER_ABSTIME, &ts, NULL) == EINTR) {
+    }
+}
+
+typedef struct { long long periods, throttled, throttled_usec; } cpu_stat_t;
+
+static cpu_stat_t read_cpu_stat(void) {
+    cpu_stat_t c = {-1, -1, -1};
+    char buf[2048];
+    if (!cgroup_dir()) {
+        return c;
+    }
+    cg_read_text("cpu.stat", buf, sizeof(buf));
+    c.periods = kv_lookup(buf, "nr_periods");
+    c.throttled = kv_lookup(buf, "nr_throttled");
+    c.throttled_usec = kv_lookup(buf, "throttled_usec");
+    return c;
+}
+
+/* The measured request in dispatch mode, from the spin to the end of the workload. */
+static benchmark_summary_t dispatch_run(const options_t *o, sqlite_ctx_t *ctx, const workload_t *wl,
+                                        size_t start, size_t count, FILE *out, FILE *record,
+                                        const mapped_db_t *dbmap, int hint_fd,
+                                        const plan_t *fg, const plan_t *bg, helper_t *helper) {
+    benchmark_summary_t sum;
+    memset(&sum, 0, sizeof(sum));
+    size_t tl = o->timeline_ops < count ? o->timeline_ops : count;
+    uint64_t *t_end = calloc(tl ? tl : 1, sizeof(uint64_t));
+    if (t_end == NULL) {
+        die_errno("calloc(timeline)");
+    }
+
+    spin_warm_cpu(o->warm_cpu_ms);
+    if (o->post_spin_wait_ms > 0) {
+        sleep_until_ns(mono_ns() + (uint64_t)o->post_spin_wait_ms * 1000000ull);
+    }
+    cpu_stat_t c0 = read_cpu_stat();
+    uint64_t wake = 0, t0;
+    if (bg->calls > 0 && o->bg_lead_us > 0) {
+        wake = mono_ns();
+        helper_wake(helper);
+        sleep_until_ns(wake + (uint64_t)o->bg_lead_us * 1000ull);
+        t0 = mono_ns();
+    } else {
+        t0 = mono_ns();
+        if (bg->calls > 0) {
+            wake = mono_ns();
+            helper_wake(helper);
+        }
+    }
+    int fg_errors = plan_issue(hint_fd, fg);
+    uint64_t fg_end = mono_ns();
+
+    for (size_t k = 0; k < tl; ++k) {
+        benchmark_summary_t s = run_benchmark(ctx, wl, start + k, 1, out);
+        t_end[k] = mono_ns();
+        if (k == 0) {
+            sum.first_query_ns = s.first_query_ns;
+            g_after_first_op = NULL;   /* run_benchmark calls it after the first op of every call */
+        }
+        sum.total_ns += s.total_ns;
+        sum.total_majflt += s.total_majflt;
+        sum.total_minflt += s.total_minflt;
+    }
+    cpu_stat_t c1 = read_cpu_stat();
+    size_t fg_res = fg->pages ? hotset_resident_count(dbmap, fg->page, fg->pages) : 0;
+    size_t bg_res = bg->pages ? hotset_resident_count(dbmap, bg->page, bg->pages) : 0;
+    if (count > tl) {
+        benchmark_summary_t s = run_benchmark(ctx, wl, start + tl, count - tl, out);
+        if (tl == 0) {
+            sum.first_query_ns = s.first_query_ns;
+        }
+        sum.total_ns += s.total_ns;
+        sum.total_majflt += s.total_majflt;
+        sum.total_minflt += s.total_minflt;
+    }
+    if (bg->calls > 0) {
+        pthread_join(helper->thread, NULL);
+    }
+
+    char cpu_max[64] = "none";
+    if (cgroup_dir()) {
+        cg_read_text("cpu.max", cpu_max, sizeof(cpu_max));
+        cpu_max[strcspn(cpu_max, "\n")] = '\0';
+    }
+    long long rel = (long long)t0;
+    emit_line(record,
+              "dispatch_ns fg_end=%lld helper_wake=%lld helper_start=%lld helper_end=%lld "
+              "t0_minus_wake=%lld fg_errors=%d bg_errors=%d\n",
+              (long long)fg_end - rel,
+              bg->calls ? (long long)wake - rel : 0, bg->calls ? (long long)helper->start_ns - rel : 0,
+              bg->calls ? (long long)helper->end_ns - rel : 0, bg->calls ? rel - (long long)wake : 0,
+              fg_errors, bg->calls ? helper->errors : 0);
+    emit_line(record, "dispatch_cpu_stat M=%zu nr_periods=%lld nr_throttled=%lld throttled_usec=%lld cpu_max=%s\n",
+              tl, c1.periods - c0.periods, c1.throttled - c0.throttled,
+              c1.throttled_usec - c0.throttled_usec, cpu_max);
+    emit_line(record, "dispatch_residency M=%zu fg=%zu/%zu bg=%zu/%zu\n",
+              tl, fg_res, fg->pages, bg_res, bg->pages);
+    if (o->timeline_path != NULL) {
+        FILE *f = fopen(o->timeline_path, "w");
+        if (f == NULL) {
+            die_errno("fopen(--timeline)");
+        }
+        fprintf(f, "op_no,t_end_ns\n");
+        for (size_t k = 0; k < tl; ++k) {
+            fprintf(f, "%zu,%" PRIu64 "\n", start + k + 1, t_end[k] - t0);
+        }
+        fclose(f);
+    }
+    free(t_end);
+    return sum;
+}
+
 int main(int argc, char **argv) {
     options_t opts;
     sqlite_ctx_t sqlite_ctx;
@@ -2290,6 +2609,23 @@ int main(int argc, char **argv) {
     }
     if (opts.pre_cold_ops >= workload.count && workload.count > 0) {
         fprintf(stderr, "error: --pre-cold-ops must be below the workload length\n");
+        exit(1);
+    }
+    const bool dispatch_active = opts.fg_plan != NULL || opts.bg_plan != NULL || opts.timeline_path != NULL;
+    if (dispatch_active && opts.post_cold_script != NULL) {
+        fprintf(stderr, "error: a dispatch plan hints in-process; it cannot be combined with --post-cold-script\n");
+        exit(1);
+    }
+    if (dispatch_active && opts.reset_mode != RESET_DROP_CACHES) {
+        fprintf(stderr, "error: a dispatch plan needs --reset drop_caches\n");
+        exit(1);
+    }
+    if (opts.bg_lead_us > 0 && opts.bg_plan == NULL) {
+        fprintf(stderr, "error: --bg-lead-us needs --bg-plan\n");
+        exit(1);
+    }
+    if (opts.chunk_pages < 1) {
+        fprintf(stderr, "error: --chunk-pages must be >= 1\n");
         exit(1);
     }
     FILE *devnull = fopen("/dev/null", "w");
@@ -2367,6 +2703,33 @@ int main(int argc, char **argv) {
         exit(1);
     }
     record_cpus("harness", getpid(), record);
+    plan_t fg_plan, bg_plan;
+    memset(&fg_plan, 0, sizeof(fg_plan));
+    memset(&bg_plan, 0, sizeof(bg_plan));
+    helper_t helper;
+    memset(&helper, 0, sizeof(helper));
+    int hint_fd = -1;
+    if (dispatch_active) {
+        hint_fd = open(opts.db_path, O_RDONLY);
+        if (hint_fd < 0) {
+            die_errno("open(dispatch hint fd)");
+        }
+        fg_plan = plan_build(opts.fg_plan, dbmap.sqlite_page_size, opts.fg_hint, opts.chunk_pages);
+        bg_plan = plan_build(opts.bg_plan, dbmap.sqlite_page_size, opts.bg_hint, opts.chunk_pages);
+        int hcpu = opts.helper_cpu >= 0 ? opts.helper_cpu : opts.cpu;
+        if (bg_plan.calls > 0) {
+            helper_start(&helper, hint_fd, hcpu, &bg_plan);
+        }
+        emit_line(record,
+                  "dispatch fg_plan=%s fg_hint=%s fg_pages=%zu fg_calls=%zu bg_plan=%s bg_hint=%s "
+                  "bg_pages=%zu bg_calls=%zu bg_lead_us=%" PRId64 " helper_cpu=%d chunk_pages=%d "
+                  "post_spin_wait_ms=%d timeline_ops=%zu\n",
+                  opts.fg_plan ? opts.fg_plan : "(none)", hint_mode_name(opts.fg_hint),
+                  fg_plan.pages, fg_plan.calls, opts.bg_plan ? opts.bg_plan : "(none)",
+                  hint_mode_name(opts.bg_hint), bg_plan.pages, bg_plan.calls, opts.bg_lead_us,
+                  bg_plan.calls > 0 ? hcpu : -1, opts.chunk_pages, opts.post_spin_wait_ms,
+                  opts.timeline_ops);
+    }
     memstat_open(record_path);
     record_memstat("start", record);
     report_layers(&dbmap, "start", record);
@@ -2427,7 +2790,9 @@ int main(int argc, char **argv) {
 
     /* (2) delivery check: hotset residency immediately before the first query
      * (~us mincore, so async readahead gets no meaningful extra time to land). */
-    verify_hotset_residency(&dbmap, hotset_pages, hotset_n, "delivery", record);
+    if (!dispatch_active) {   /* a dispatch plan delivers after t0; see dispatch_residency */
+        verify_hotset_residency(&dbmap, hotset_pages, hotset_n, "delivery", record);
+    }
 
     if (start > 0 && workload.ops[start].type != OP_READ) {   /* F8 on the probe op */
         fprintf(stderr, "%s: probe op[%zu] is '%s', not 'read' -- first_query_latency_us is NOT a "
@@ -2443,14 +2808,21 @@ int main(int argc, char **argv) {
         g_after_first_op = probe_after_first_op;
     }
 
-    spin_warm_cpu(opts.warm_cpu_ms);   /* ramp the pinned core to max freq before op[0] */
+    if (!dispatch_active) {
+        spin_warm_cpu(opts.warm_cpu_ms);   /* ramp the pinned core to max freq before op[0] */
+    }
 
     size_t count = workload.count - start;
     if (opts.measure_ops > 0 && opts.measure_ops < count) {
         count = opts.measure_ops;
     }
     write_csv_header(out);
-    summary = run_benchmark(&sqlite_ctx, &workload, start, count, out);
+    if (dispatch_active) {
+        summary = dispatch_run(&opts, &sqlite_ctx, &workload, start, count, out, record, &dbmap,
+                               hint_fd, &fg_plan, &bg_plan, &helper);
+    } else {
+        summary = run_benchmark(&sqlite_ctx, &workload, start, count, out);
+    }
 
     fclose(out);
 
@@ -2496,6 +2868,11 @@ int main(int argc, char **argv) {
     unmap_db_file(&dbmap);
     free_workload(&workload);
     free(hotset_pages);
+    plan_free(&fg_plan);
+    plan_free(&bg_plan);
+    if (hint_fd >= 0) {
+        close(hint_fd);
+    }
     fclose(record);
     return 0;
 }

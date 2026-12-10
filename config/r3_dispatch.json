@@ -1,0 +1,38 @@
+{
+  "_doc": "R3 dispatch plans (prereg/drafts/R3.md). Read by scripts/run_r3.py. Values marked pending in R3's PI list (lead grid, instances, config b spin) are parameters here.",
+  "db": "pipeline/preparation/layout_rewriter/runs/test.db",
+  "workload": "workloads/workload_{w}_{seed}.txt",
+  "plan_source": "results/unified_v7/seed{seed:02d}/main/work/hotset_{w}_orig_{stem}.csv",
+  "plans": {"Skel": "2d", "Skel+10": "2e_K10", "Dump": "2f_slru"},
+  "workloads": ["A", "B", "C"],
+  "seeds": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+  "reps": 10,
+  "warmup_reps": 1,
+  "rotation_seed": 20261211,
+  "chunk_pages": 32,
+  "timeline_ops": 100,
+  "m_grid": [1, 2, 5, 10, 20, 50, 100],
+  "warm_cpu_ms": 10,
+  "cpu": 10,
+  "drop_caches": "/usr/local/sbin/drop-caches",
+  "settings": {
+    "harness": ["--cache-size", "0"],
+    "sqlite_default": ["--mmap-size", "0", "--cache-size", "-2000"]
+  },
+  "cpu_configs": {
+    "a":    {"helper_cpu": 11, "quota": null, "period": null, "post_spin_wait_ms": 0, "cpu_max": null},
+    "b100": {"helper_cpu": 10, "quota": "7%", "period": "100ms", "post_spin_wait_ms": 100, "cpu_max": "7000 100000"},
+    "b14":  {"helper_cpu": 10, "quota": "7%", "period": "10ms", "post_spin_wait_ms": 100, "cpu_max": "1000 14285"}
+  },
+  "lead_us_grid": [0, 40, 200, 2000, 5000],
+  "arms": [
+    {"name": "baseline"},
+    {"name": "Skel serial-perpage", "fg": "Skel", "fg_hint": "perpage"},
+    {"name": "Skel+10 serial-perpage", "fg": "Skel+10", "fg_hint": "perpage"},
+    {"name": "Dump serial-perpage", "fg": "Dump", "fg_hint": "perpage"},
+    {"name": "Dump serial-chunked", "fg": "Dump", "fg_hint": "chunked"},
+    {"name": "Dump hybrid", "fg": "Skel", "fg_hint": "perpage", "bg": "Dump-Skel", "bg_hint": "chunked", "bg_lead_us": 0},
+    {"name": "Dump lead", "bg": "Dump", "bg_hint": "chunked", "bg_lead_us": "lead_us_grid"},
+    {"name": "Skel lead", "bg": "Skel", "bg_hint": "chunked", "bg_lead_us": "lead_us_grid"}
+  ]
+}
