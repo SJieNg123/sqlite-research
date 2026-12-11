@@ -6,6 +6,7 @@ Usage: python3 -I model/test_costmodel_merge.py
 import os
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -86,33 +87,57 @@ class ColdReadCountsMatchR3(unittest.TestCase):
         self.assertEqual(checked, 30 * 5 * 3)
 
 
-def calibration(**overrides):
-    median = {}
-    for config in cm.CONFIGS:
-        for storage in ("mmap", "pread"):
-            cell = {("lmiss", 1): 200.0, ("lmiss_hdr4", 1): 120.0, ("lmiss_hdr1", 1): 60.0,
-                    ("warm_page", 1): 2.0, ("warm_hdr", 1): 1.0,
-                    ("dispatch", 1): 1.0, ("dispatch", 8): 8.0, ("dispatch", 32): 20.0}
-            for (q, k), v in cell.items():
-                median[q, storage, config, k] = v
-    median.update(overrides.get("median", {}))
-    return cm.Calibration(median, {(m, c): 70.0 for m in cm.DELIVERY for c in cm.CONFIGS}, 32)
+FAKE_STORAGES = ("mmap", "pread")
+FAKE_BASE = {"lmiss": 200.0, "lmiss_hdr4": 120.0, "lmiss_hdr1": 60.0, "warm_page": 2.5, "warm_hdr": 1.5}
+FAKE_DISPATCH = {1: 1.0, 8: 8.0, 32: 20.0, 128: 50.0, 512: 90.0}
+
+
+def calibration(cap=32, median=()):
+    """Fake values, every one different by quantity, storage, configuration, k and warmer mode, so a
+    value taken from the wrong cell changes an asserted number."""
+    cells = {}
+    for si, storage in enumerate(FAKE_STORAGES):
+        for ci, config in enumerate(cm.CONFIGS):
+            for qi, (q, base) in enumerate(FAKE_BASE.items()):
+                cells[q, storage, config, 1] = base + 3.17 * si * (qi + 1) + 0.27 * ci * (qi + 2)
+            for k, base in FAKE_DISPATCH.items():
+                cells["dispatch", storage, config, k] = base + 0.53 * si + 0.129 * ci
+    cells.update(median)
+    c_fixed = {(m, c): 70.0 + 5.0 * mi + 0.75 * ci
+               for mi, m in enumerate(cm.DELIVERY) for ci, c in enumerate(cm.CONFIGS)}
+    return cm.Calibration(cells, c_fixed, cap)
+
+
+def interpolated(cal, k, storage, config):
+    """Spec section 2, written out: linear between the two calibrated k around k."""
+    lo = max(x for x in FAKE_DISPATCH if x <= k)
+    hi = min(x for x in FAKE_DISPATCH if x >= k)
+    a, b = cal.median["dispatch", storage, config, lo], cal.median["dispatch", storage, config, hi]
+    return a if lo == hi else a + (b - a) * (k - lo) / (hi - lo)
 
 
 class SpecModel(unittest.TestCase):
-    def test_c_dispatch_interpolates_between_measured_k(self):
+    def test_fake_calibration_has_no_two_equal_cells(self):
         cal = calibration()
-        d = lambda k: cm.c_dispatch(cal, k, "mmap", "u")
-        self.assertEqual([d(1), d(8), d(32)], [1.0, 8.0, 20.0])
-        self.assertAlmostEqual(d(4), 1.0 + 7.0 * 3 / 7)
-        self.assertAlmostEqual(d(20), 8.0 + 12.0 * 12 / 24)
-        for k in (0, 33):
-            with self.assertRaises(cm.NotCalibrated):
-                d(k)
-        wide = calibration(median={("dispatch", "mmap", "u", 128): 50.0})
-        self.assertAlmostEqual(cm.c_dispatch(wide, 80, "mmap", "u"), 20.0 + 30.0 * 48 / 96)
-        with self.assertRaises(cm.NotCalibrated):
-            cm.c_dispatch(wide, 129, "mmap", "u")
+        self.assertEqual(len(set(cal.median.values())), len(cal.median))
+        self.assertEqual(len(set(cal.c_fixed.values())), len(cal.c_fixed))
+
+    def test_c_dispatch_interpolates_between_every_pair_of_calibrated_k(self):
+        cal, ks = calibration(), sorted(FAKE_DISPATCH)
+        self.assertEqual(ks[-2:], [128, 512])
+        for storage in FAKE_STORAGES:
+            for config in cm.CONFIGS:
+                d = lambda k: cm.c_dispatch(cal, k, storage, config)
+                for k in ks:
+                    self.assertEqual(d(k), cal.median["dispatch", storage, config, k])
+                for lo, hi in zip(ks, ks[1:]):
+                    a, b = d(lo), d(hi)
+                    for k in (lo + 1, (lo + hi) // 2, hi - 1):
+                        self.assertAlmostEqual(d(k), a + (b - a) * (k - lo) / (hi - lo), msg=(storage, config, k))
+                        self.assertNotIn(d(k), (a, b))
+                for k in (0, ks[-1] + 1, 4396):
+                    with self.assertRaises(cm.NotCalibrated):
+                        d(k)
 
     def test_hint_calls_chunk_adjacent_runs_at_32_pages(self):
         pages = [5, 2, 3, 3, 100] + list(range(200, 270))
@@ -121,7 +146,7 @@ class SpecModel(unittest.TestCase):
         self.assertEqual(cm.hint_calls(range(1, 65), "coalesce"), [32, 32])
         self.assertEqual(cm.hint_calls(pages, "bulk"), [2, 1, 1, 70])
 
-    def test_header_event_kind_depends_on_page_2(self):
+    def test_header_event_is_hdr1_only_when_page_2_is_resident(self):
         path = [[1, 2, 50]]
         kinds = lambda rule, resident: [e.kind for e in cm.cold_reads(rule, resident, path)[0]]
         self.assertEqual(kinds("page", []), ["hdr4", "page", "page"])
@@ -130,49 +155,124 @@ class SpecModel(unittest.TestCase):
         self.assertEqual(kinds("readaround", []), ["hdr4", "page"])
         self.assertEqual(kinds("head12", [2]), ["hdr1", "page"])
         self.assertEqual(kinds("block128k", []), ["block", "block"])
+        for rule in ("page", "readaround", "head12"):
+            self.assertEqual(kinds(rule, [3])[0], "hdr4", rule)
+            self.assertEqual(kinds(rule, [50])[0], "hdr4", rule)
+            self.assertEqual(kinds(rule, [3, 4, 50])[0], "hdr4", rule)
+            self.assertEqual(kinds(rule, [2, 3])[0], "hdr1", rule)
 
-    def test_busy_configuration_gives_a_point(self):
-        cal, path = calibration(), [[1, 2, 50]]
-        p = cm.predict_dT(cal, path, [2, 50], "async", "mmap", "u", rule="page")
-        # K: page 2, hdr4 1, hdr1 -1; D = 70 + 2 calls at k = 1.
-        self.assertAlmostEqual(p.point, 2 * (200 - 2) + (120 - 1) - (60 - 1) - (70 + 2 * 1.0))
-        self.assertIsNone(p.interval)
+    def test_dT_takes_every_value_from_its_own_configuration_storage_and_warmer_mode(self):
+        """Path 1, 2, 50 with pages 2, 3, 50 hinted: the baseline pays hdr4 and two page events, the
+        plan pays hdr1. A busy configuration gets the point, a sleeping one the two ends."""
+        cal, path, plan = calibration(), [[1, 2, 50]], [2, 3, 50]
+        calls = {"async": (1, 1, 1), "async_win": (2, 1)}
+        mode = {"async": "perpage", "async_win": "coalesce"}
+        seen = set()
+        for storage in FAKE_STORAGES:
+            for config, state in cm.CONFIGS.items():
+                for arm in calls:
+                    v = lambda q: cal.median[q, storage, config, 1]
+                    D = cal.c_fixed[mode[arm], config] + sum(interpolated(cal, k, storage, config) for k in calls[arm])
+                    saved = 2 * (v("lmiss") - v("warm_page")) + (v("lmiss_hdr4") - v("warm_hdr"))
+                    as_hdr1 = saved - (v("lmiss_hdr1") - v("warm_hdr")) - D
+                    as_hdr4 = saved - (v("lmiss_hdr4") - v("warm_hdr")) - D
+                    p = cm.predict_dT(cal, path, plan, arm, storage, config, rule="page")
+                    if state == "busy":
+                        self.assertAlmostEqual(p.point, as_hdr1, msg=(storage, config, arm))
+                        self.assertIsNone(p.interval)
+                    else:
+                        self.assertIsNone(p.point)
+                        self.assertAlmostEqual(p.interval[0], as_hdr1, msg=(storage, config, arm))
+                        self.assertAlmostEqual(p.interval[1], as_hdr4, msg=(storage, config, arm))
+                    seen.add(round(as_hdr1, 6))
+        self.assertEqual(len(seen), len(FAKE_STORAGES) * len(cm.CONFIGS) * len(calls))
 
-    def test_sleep_configuration_gives_an_interval_and_never_substitutes(self):
-        idle = {("lmiss_hdr1", st, c, 1): None for st in ("mmap", "pread") for c in cm.CONFIGS if c != "u"}
+    def test_sleep_configuration_never_substitutes_a_missing_cell(self):
+        idle = {("lmiss_hdr1", st, c, 1): None for st in FAKE_STORAGES for c in cm.CONFIGS if c != "u"}
         cal, path = calibration(median=idle), [[1, 2, 50]]
+        full = calibration()
         for config in ("u_w100", "u_w200", "b100", "b14"):
             p = cm.predict_dT(cal, path, [2, 50], "async", "mmap", config, rule="page")
             self.assertIsNone(p.point)
-            as_hdr1, as_hdr4 = p.interval
-            self.assertIsNone(as_hdr1)
-            self.assertAlmostEqual(as_hdr4, 2 * (200 - 2) + (120 - 1) - (120 - 1) - 72.0)
-        calibrated = cm.predict_dT(calibration(), path, [2, 50], "async", "mmap", "b100", rule="page")
-        self.assertAlmostEqual(calibrated.interval[0], 2 * (200 - 2) + (120 - 1) - (60 - 1) - 72.0)
+            self.assertIsNone(p.interval[0])
+            self.assertAlmostEqual(p.interval[1], cm.predict_dT(full, path, [2, 50], "async", "mmap", config,
+                                                                rule="page").interval[1])
+
+    def test_s_scales_D_between_its_two_bounds(self):
+        cal, path, plan = calibration(), [[1, 2, 50]], [2, 50]
+        v = lambda q: cal.median[q, "pread", "u", 1]
+        D = cal.c_fixed["perpage", "u"] + 2 * cal.median["dispatch", "pread", "u", 1]
+        gain = 2 * (v("lmiss") - v("warm_page")) + (v("lmiss_hdr4") - v("warm_hdr")) - (v("lmiss_hdr1") - v("warm_hdr"))
+        at = lambda s: cm.predict_dT(cal, path, plan, "async", "pread", "u", s=s, rule="page").point
+        self.assertAlmostEqual(at(0.0), gain)
+        self.assertAlmostEqual(at(1.0), gain - D)
+        self.assertAlmostEqual(at(0.25), gain - 0.25 * D)
+        self.assertAlmostEqual(cm.predict_dT(cal, path, plan, "async", "pread", "u", rule="page").point, gain - D)
+        self.assertGreater(D, 70.0)
+        lo, hi = cm.predict_dT(cal, path, plan, "async", "pread", "b14", s=0.0, rule="page").interval
+        w = lambda q: cal.median[q, "pread", "b14", 1]
+        self.assertAlmostEqual(lo, 2 * (w("lmiss") - w("warm_page")) + w("lmiss_hdr4") - w("lmiss_hdr1"))
+        self.assertAlmostEqual(hi, 2 * (w("lmiss") - w("warm_page")))
+
+    def test_K_sums_the_cold_reads_of_all_M_queries_for_baseline_and_plan(self):
+        """Baseline: query 1 pays hdr4, 2, 50; query 2 pays 51; query 3 pays 60, 61. With 2, 50, 61
+        hinted: query 1 pays hdr1, query 2 pays 51, query 3 pays 60."""
+        cal, paths, plan = calibration(), [[1, 2, 50], [1, 2, 51], [1, 2, 60, 61]], [2, 50, 61]
+        v = lambda q: cal.median[q, "mmap", "u", 1]
+        page, header = v("lmiss") - v("warm_page"), v("lmiss_hdr4") - v("lmiss_hdr1")
+        D = cal.c_fixed["perpage", "u"] + 3 * cal.median["dispatch", "mmap", "u", 1]
+        at = lambda M: cm.predict_dT(cal, paths[:M], plan, "async", "mmap", "u", rule="page").point
+        self.assertAlmostEqual(at(1), 2 * page + header - D)
+        self.assertAlmostEqual(at(2), 2 * page + header - D)
+        self.assertAlmostEqual(at(3), 3 * page + header - D)
+        # A plan that only helps from query 2 on: nothing saved at M = 1.
+        late = lambda M: cm.predict_dT(cal, paths[:M], [51, 60], "async", "mmap", "u", rule="page").point
+        D2 = cal.c_fixed["perpage", "u"] + 2 * cal.median["dispatch", "mmap", "u", 1]
+        self.assertAlmostEqual(late(1), -D2)
+        self.assertAlmostEqual(late(2), page - D2)
+        self.assertAlmostEqual(late(3), 2 * page - D2)
 
     def test_a_hint_makes_only_its_first_cap_pages_resident(self):
-        cal = calibration(median={("dispatch", "mmap", "u", 128): 50.0})
+        cal = calibration()
         pages = list(range(100, 170)) + [300]
         self.assertEqual(cm.hint_ranges(pages, "bulk"), [(100, 70), (300, 1)])
         self.assertEqual(cm.hint_ranges(pages, "coalesce"), [(100, 32), (132, 32), (164, 6), (300, 1)])
         bulk = cm.deliver(cal, pages, "async_bulk", "mmap", "u")
         self.assertEqual(bulk.resident, frozenset(range(100, 132)) | {300})
         self.assertEqual(cm.deliver(cal, pages, "async_win", "mmap", "u").resident, frozenset(pages))
-        wide = cm.Calibration(cal.median, cal.c_fixed, 64)
-        self.assertEqual(cm.deliver(wide, pages, "async_bulk", "mmap", "u").resident, frozenset(range(100, 164)) | {300})
+        self.assertEqual(cm.deliver(calibration(cap=64), pages, "async_bulk", "mmap", "u").resident,
+                         frozenset(range(100, 164)) | {300})
+
+    def test_pages_past_the_cap_of_a_long_hint_stay_cold_in_K(self):
+        """One bulk hint over 100..169 and one over 300; the query reads 110, 150 and 300."""
+        pages, path = list(range(100, 170)) + [300], [[1, 2, 110, 150, 300]]
+        for storage in FAKE_STORAGES:
+            for cap, saved in ((32, 2), (64, 3)):
+                cal = calibration(cap=cap)
+                v = lambda q: cal.median[q, storage, "u", 1]
+                D = (cal.c_fixed["coalesce", "u"] + interpolated(cal, 70, storage, "u")
+                     + cal.median["dispatch", storage, "u", 1])
+                p = cm.predict_dT(cal, path, pages, "async_bulk", storage, "u", rule="page")
+                self.assertAlmostEqual(p.point, saved * (v("lmiss") - v("warm_page")) - D, msg=(storage, cap))
 
     def test_pread_delivery_charges_cold_reads_through_u_sync(self):
         cal = calibration()
-        d = cm.deliver(cal, [1, 5, 50], "pread", "mmap", "u")
-        # head12: page 1 is an hdr4 event that brings in 1..12, so page 5 is resident; 50 is a page event.
-        self.assertEqual((d.calls, d.u_sync), (3, 2))
-        self.assertEqual(d.resident, frozenset(range(1, 13)) | {50})
-        self.assertAlmostEqual(d.cost, 70.0 + 3 * 2.0 + 120.0 + 200.0)
+        for config in ("u", "b14"):
+            v = lambda q: cal.median[q, "pread", config, 1]
+            d = cm.deliver(cal, [1, 5, 50], "pread", "mmap", config)
+            # head12: page 1 is an hdr4 event that brings in 1..12, so page 5 is resident; 50 is a page event.
+            self.assertEqual((d.calls, d.u_sync), (3, 2))
+            self.assertEqual(d.resident, frozenset(range(1, 13)) | {50})
+            self.assertAlmostEqual(d.cost, cal.c_fixed["perpage", config] + 3 * v("warm_page")
+                                   + v("lmiss_hdr4") + v("lmiss"))
+        m = lambda q: cal.median[q, "mmap", "u", 1]
         p = cm.predict_dT(cal, [[1, 2, 50]], [1, 5, 50], "pread", "mmap", "u", rule="page")
-        self.assertAlmostEqual(p.point, (120 - 1) + 2 * (200 - 2) - d.cost)
+        d = cm.deliver(cal, [1, 5, 50], "pread", "mmap", "u")
+        self.assertAlmostEqual(p.point, (m("lmiss_hdr4") - m("warm_hdr")) + 2 * (m("lmiss") - m("warm_page")) - d.cost)
 
     def test_calibration_a_cells(self):
         cal = cm.load_calibration(cm.CALIBRATION_A)
+        self.assertEqual(cal.cap, 32)
         self.assertEqual(cal.median["lmiss", "mmap", "u", 1], 183.931)
         self.assertEqual(cal.median["dispatch", "pread", "b100", 32], 21.491)
         self.assertEqual(cal.c_fixed["coalesce", "u"], 68.451)
@@ -182,6 +282,21 @@ class SpecModel(unittest.TestCase):
                 self.assertIsNone(cal.median["lmiss_hdr1", storage, config, 1])
         others = [k for k, v in cal.median.items() if v is None and k[0] != "lmiss_hdr1"]
         self.assertEqual(others, [])
+
+    def test_cap_is_read_from_read_ahead_kb_of_the_calibration_env(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def result_dir(name, kb):
+                d = Path(tmp) / name
+                d.mkdir()
+                (d / "calibration.tsv").write_text(cm.CALIBRATION_A.read_text())
+                (d / "env.txt").write_text(f"kernel=fake\nread_ahead_kb={kb}\nnr_requests=1023\n")
+                return d / "calibration.tsv"
+            a, b = result_dir("ra128", 128), result_dir("ra256", 256)
+            self.assertEqual(cm.load_calibration(a).cap, 32)
+            self.assertEqual(cm.load_calibration(b).cap, 64)
+            self.assertEqual(cm.load_calibration(b).median, cm.load_calibration(cm.CALIBRATION_A).median)
+            with self.assertRaises(ValueError):
+                cm.load_calibration(a, b)
 
 
 if __name__ == "__main__":
