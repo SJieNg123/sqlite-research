@@ -28,6 +28,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "model" / "microbench"))
 import run_calib  # noqa: E402  (lock check, DB, helper, fingerprint: the same as part A)
 
+SCRATCH_DIR = ROOT / "model" / "microbench" / "build"   # where the code check put its scratch file
 SRC, BIN = HERE / "hdr1_delay_probe.c", ROOT / "model" / "microbench" / "build" / "hdr1_delay_probe"   # ignored build dir
 
 DESIGN = {
@@ -103,6 +104,14 @@ def preflight():
     return db_sha
 
 
+def block_device(path):
+    """'<source> <fstype> disk=<whole disk>' of the filesystem holding path, e.g. '/dev/nvme1n1 xfs disk=nvme1n1'."""
+    src = run_calib.sh("findmnt", "-no", "SOURCE,FSTYPE", "-T", str(path))
+    dev = src.split()[0] if src else ""
+    disk = run_calib.sh("lsblk", "-no", "PKNAME", dev).strip() or run_calib.sh("lsblk", "-dno", "NAME", dev).strip()
+    return f"{src} disk={disk or 'unknown'}"
+
+
 def env_text(db_sha):
     def read(p):
         try:
@@ -124,6 +133,12 @@ def env_text(db_sha):
         "epp": read(f"/sys/devices/system/cpu/cpu{cpu}/cpufreq/energy_performance_preference"),
         "cpufreq_driver": read(f"/sys/devices/system/cpu/cpu{cpu}/cpufreq/scaling_driver"),
         "read_ahead_kb": read("/sys/block/nvme1n1/queue/read_ahead_kb"),
+        # described only (amendment 1): the block devices of the DB and of the code check's scratch file,
+        # and the NVMe driver's APST limit
+        "db_block_device": block_device(run_calib.DB),
+        "scratch_dir": str(SCRATCH_DIR.relative_to(ROOT)),
+        "scratch_block_device": block_device(SCRATCH_DIR),
+        "nvme_core_default_ps_max_latency_us": read("/sys/module/nvme_core/parameters/default_ps_max_latency_us"),
         "uptime_load": read("/proc/loadavg"),
     }
     return "".join(f"{k}={v}\n" for k, v in lines.items())
