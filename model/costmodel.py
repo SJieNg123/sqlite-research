@@ -167,48 +167,65 @@ class Calibration(NamedTuple):
     c_fixed: dict
 
 
-def load_calibration(path):
-    """Medians of calibration.tsv; None where the cell has no median. L_hdr,1 is calibrated only
-    for configurations busy up to the first query (spec section 3, from probe D); in the
-    configurations that sleep first it is not calibrated yet (user decision 2026-12-11, pending
-    the PI on configuration b), so those cells are None whatever the file holds."""
-    median, c_fixed, section = {}, {}, "main"
-    for line in Path(path).read_text().splitlines():
-        f = line.split("\t")
-        if line.startswith("#") or not line.strip():
-            section = ("c_fixed" if line.startswith("# c_fixed per") else
-                       "main" if line.startswith("# raw.csv") else "other")
-        elif section == "main" and f[0] != "quantity":
-            median[f[0], f[1], f[2], int(f[3])] = float(f[6]) if f[6] not in ("", "n/a") else None
-        elif section == "c_fixed" and f[0] != "mode":
-            c_fixed[f[0], f[1]] = float(f[2])
+class NotCalibrated(ValueError):
+    """A prediction needs a value outside what the calibration measured (spec section 2)."""
+
+
+CONFIGS = {"u": "busy", "u_w100": "sleep", "u_w200": "sleep", "b100": "sleep", "b14": "sleep"}
+L_MISS = {"page": "lmiss", "hdr4": "lmiss_hdr4", "hdr1": "lmiss_hdr1"}
+C_WARM = {"page": "warm_page", "hdr4": "warm_hdr", "hdr1": "warm_hdr"}
+WARM_CHUNK_PAGES = 32
+DELIVERY = ("perpage", "coalesce")
+# harness arm -> (how the warmer delivers, pages per call, warmer mode whose c_fixed applies)
+ARMS = {"async": ("hint", "perpage", "perpage"),
+        "async_win": ("hint", "coalesce", "coalesce"),
+        "async_bulk": ("hint", "bulk", "coalesce"),
+        "pread": ("read", "perpage", "perpage")}
+READ_STORAGE = "pread"
+
+
+def load_calibration(*paths):
+    """Medians of one or more calibration.tsv files; None where a cell has no median. L_hdr,1 is
+    calibrated only for configurations busy up to the first query (spec section 3, from probe D);
+    in the configurations that sleep first it is not calibrated yet (user decision 2026-12-11,
+    pending the PI on configuration b), so those cells are None whatever the file holds."""
+    median, c_fixed = {}, {}
+    for path in paths:
+        section = "main"
+        for line in Path(path).read_text().splitlines():
+            f = line.split("\t")
+            if line.startswith("#") or not line.strip():
+                section = ("c_fixed" if line.startswith("# c_fixed per") else
+                           "main" if line.startswith("# raw.csv") else "other")
+            elif section == "main" and f[0] != "quantity":
+                key = f[0], f[1], f[2], int(f[3])
+                if key in median:
+                    raise ValueError(f"{path}: {key} is already calibrated by an earlier file")
+                median[key] = float(f[6]) if f[6] not in ("", "n/a") else None
+            elif section == "c_fixed" and f[0] != "mode":
+                c_fixed[f[0], f[1]] = float(f[2])
     for (q, storage, config, k) in list(median):
         if q == L_MISS["hdr1"] and CONFIGS[config] == "sleep":
             median[q, storage, config, k] = None
     return Calibration(median, c_fixed)
 
 
-CONFIGS = {"u": "busy", "u_w100": "sleep", "u_w200": "sleep", "b100": "sleep", "b14": "sleep"}
-L_MISS = {"page": "lmiss", "hdr4": "lmiss_hdr4", "hdr1": "lmiss_hdr1"}
-C_WARM = {"page": "warm_page", "hdr4": "warm_hdr", "hdr1": "warm_hdr"}
-DISPATCH_K = (1, 8, 32)
-WARM_CHUNK_PAGES = 32
-DELIVERY = ("perpage", "coalesce")
-
-
-def hint_calls(pages, mode):
-    """Pages covered by each hint call, as warmer.c issues them."""
+def hint_calls(pages, form):
+    """Pages covered by each hint call, as warmer.c issues them: one page per call, runs of
+    offset-adjacent pages cut at WARM_CHUNK_PAGES (coalesce), or one call per run (bulk)."""
     pages = sorted(set(pages))
-    if mode == "perpage":
+    if form == "perpage":
         return [1] * len(pages)
-    if mode != "coalesce":
-        raise ValueError(f"unknown delivery mode {mode!r}")
+    if form not in ("coalesce", "bulk"):
+        raise ValueError(f"unknown hint form {form!r}")
     runs = []
     for p in pages:
         if runs and p == runs[-1][1] + 1:
             runs[-1][1] = p
         else:
             runs.append([p, p])
+    if form == "bulk":
+        return [hi - lo + 1 for lo, hi in runs]
     calls = []
     for lo, hi in runs:
         n = hi - lo + 1
@@ -217,23 +234,56 @@ def hint_calls(pages, mode):
 
 
 def c_dispatch(cal, k, storage, config):
-    if not DISPATCH_K[0] <= k <= DISPATCH_K[-1]:
-        raise ValueError(f"c_dispatch is calibrated for k in {DISPATCH_K[0]}..{DISPATCH_K[-1]}, not {k}")
-    hi = next(x for x in DISPATCH_K if x >= k)
-    lo = max(x for x in DISPATCH_K if x <= k)
+    """Linear between calibrated k, never extrapolated (spec section 2)."""
+    ks = sorted(x for (q, st, c, x) in cal.median if q == "dispatch" and st == storage and c == config)
+    if not ks or not ks[0] <= k <= ks[-1]:
+        raise NotCalibrated(f"c_dispatch for k = {k}: calibrated k on {storage} {config} are {ks}")
+    hi = next(x for x in ks if x >= k)
+    lo = max(x for x in ks if x <= k)
     a, b = (cal.median["dispatch", storage, config, x] for x in (lo, hi))
     if a is None or b is None:
         return None
     return a if lo == hi else a + (b - a) * (k - lo) / (hi - lo)
 
 
-def delivery_cost(cal, pages, mode, storage, config):
-    """D(P) on the workstation (U_sync = 0); None when a needed cell is not calibrated."""
-    costs = [c_dispatch(cal, k, storage, config) for k in hint_calls(pages, mode)]
-    fixed = cal.c_fixed.get((mode, config))
-    if fixed is None or None in costs:
-        return None
-    return fixed + sum(costs)
+def event_cost(cal, kind, storage, config):
+    return cal.median.get((L_MISS[kind], storage, config, 1))
+
+
+class Delivery(NamedTuple):
+    cost: Optional[float]
+    resident: frozenset
+    calls: int
+    u_sync: int
+
+
+def deliver(cal, pages, arm, storage, config):
+    """D(P) and the pages resident when the first query starts.
+
+    Hints (U_sync = 0): c_fixed + one c_dispatch(k) per call. Synchronous reads (spec section 2):
+    the warmer preads each listed page once, in list order; N counts those calls and each read that
+    is a cold read event under the pread rule of section 3 is in U_sync and charged its L_miss. A
+    read call is charged c_dispatch = the pread c_warm (first touch of a resident page), the time a
+    read call holds the caller when it does not miss; this value is an interpretation, the
+    calibration has no read-form c_dispatch. None when a needed cell is not calibrated."""
+    method, form, warmer_mode = ARMS[arm]
+    fixed = cal.c_fixed.get((warmer_mode, config))
+    if method == "hint":
+        calls = hint_calls(pages, form)
+        costs = [c_dispatch(cal, k, storage, config) for k in calls]
+        cost = None if fixed is None or None in costs else fixed + sum(costs)
+        return Delivery(cost, frozenset(pages), len(calls), 0)
+    order = list(dict.fromkeys(pages))
+    rule = RULES[STORAGE_RULE[READ_STORAGE]]
+    events = cold_reads(STORAGE_RULE[READ_STORAGE], [], [order])[0]
+    resident = set(order)
+    for e in events:
+        resident.update(rule.fill(e.unit))
+    per_call = cal.median.get((C_WARM["page"], READ_STORAGE, config, 1))
+    misses = [event_cost(cal, e.kind, READ_STORAGE, config) for e in events]
+    cost = (None if fixed is None or per_call is None or None in misses
+            else fixed + len(order) * per_call + sum(misses))
+    return Delivery(cost, frozenset(resident), len(order), len(events))
 
 
 def event_kinds(events_per_query):
@@ -248,7 +298,7 @@ def _dT(cal, K, D, storage, config, hdr1_as, s):
         if n == 0:
             continue
         cost_kind = hdr1_as if kind == "hdr1" else kind
-        l_miss = cal.median.get((L_MISS[cost_kind], storage, config, 1))
+        l_miss = event_cost(cal, cost_kind, storage, config)
         warm = cal.median.get((C_WARM[cost_kind], storage, config, 1))
         if l_miss is None or warm is None:
             return None
@@ -261,20 +311,22 @@ class Prediction(NamedTuple):
     interval: Optional[tuple]
 
 
-def predict_dT(cal, baseline_events, plan_events, pages, mode, storage, config, s=1.0):
+def predict_dT(cal, paths, pages, arm, storage, config, s=1.0, rule=None):
     """dT = sum over kinds of K_kind * (L_kind - c_warm_kind) - s * D (spec section 2).
 
     A busy configuration gets a point. A configuration that sleeps before the first query
     gets an interval (hdr1 events costed as hdr1, as hdr4) and no point (spec section 3).
     None marks a value whose calibration cell is missing; no other configuration's value
-    stands in for it (spec section 4).
+    stands in for it (spec section 4). Raises NotCalibrated when a hint call needs a k beyond
+    the calibrated range.
     """
-    K = event_kinds(baseline_events)
-    K.subtract(event_kinds(plan_events))
-    D = delivery_cost(cal, pages, mode, storage, config)
+    rule = rule or STORAGE_RULE[storage]
+    d = deliver(cal, pages, arm, storage, config)
+    K = event_kinds(cold_reads(rule, [], paths))
+    K.subtract(event_kinds(cold_reads(rule, d.resident, paths)))
     if CONFIGS[config] == "busy":
-        return Prediction(_dT(cal, K, D, storage, config, "hdr1", s), None)
-    return Prediction(None, tuple(_dT(cal, K, D, storage, config, h, s) for h in ("hdr1", "hdr4")))
+        return Prediction(_dT(cal, K, d.cost, storage, config, "hdr1", s), None)
+    return Prediction(None, tuple(_dT(cal, K, d.cost, storage, config, h, s) for h in ("hdr1", "hdr4")))
 
 
 # Design-time (r3) cost source: c_warm, F, c_miss and D(mode) are unified_v7 medians of the
@@ -465,76 +517,126 @@ def report_r2():
 
 
 INSAMPLE_WORKLOADS = ("A", "B", "C", "C_hit")
-INSAMPLE_ARMS = {"async": "perpage", "async_win": "coalesce"}
-INSAMPLE_NOT_MODELLED = {"pread": "synchronous oracle, not a hint",
-                         "async_bulk": "one call per run, k > 32 is not calibrated"}
 INSAMPLE_STORAGE, INSAMPLE_CONFIG, INSAMPLE_M = "mmap", "u", 1
+CALIBRATIONS = (CALIBRATION_A,)
+GUARDRAIL_AB = ROOT / "results/20261211-6d7759bde2c7-4ff28f1d6853"
+
+
+def guardrail_rows(build):
+    """#3's guardrail 4 (r3-overlap 90f1df5): timed rows of the two runs of one harness build per seed."""
+    def rows(s):
+        cells = {}
+        for f in sorted((GUARDRAIL_AB / f"seed{s:02d}").glob(f"{build}-*/raw.csv")):
+            with open(f) as fh:
+                for r in csv.DictReader(fh):
+                    if r["warmup"] == "0":
+                        cells.setdefault((r["workload"], r["strategy"], r["arm"]), []).append(r)
+        return cells
+    return rows
+
+
+SOURCES = {
+    "v7": ("unified_v7 main family; ran 2026-10-08", v7_rows),
+    "ab-v7build": ("#3 guardrail 4, v7 harness build (24e9496); ran 2026-12-10T20:47Z-21:07Z, "
+                   "same machine and day as calibration A", guardrail_rows("v7")),
+    "ab-newbuild": ("#3 guardrail 4, new harness build; same run", guardrail_rows("new")),
+}
 
 
 def insample_rows(cal):
-    """Per (workload, strategy, arm): per-seed (predicted dT, measured dT), or the reason there is none."""
+    """predicted[w, strategy, arm] = per-seed dT; measured[source][w, strategy, arm] = per-seed dT;
+    skipped[w, strategy, arm] = why there is no prediction; calls[source] = (async_win rows whose
+    recorded call count equals the model's, rows)."""
     tree, rule = Tree(open(DB, "rb")), STORAGE_RULE[INSAMPLE_STORAGE]
-    rows, skipped = {}, {}
+    predicted, measured, skipped = {}, {src: {} for src in SOURCES}, {}
+    calls = {src: [0, 0] for src in SOURCES}
     for s in SEEDS:
-        cells = v7_rows(s)
-        e2e = lambda key: statistics.median(float(r["e2e_warm_us"]) for r in cells[key])
-        for w in INSAMPLE_WORKLOADS:
-            paths = trace_paths(tree, w, s, limit=INSAMPLE_M)
-            base_events = cold_reads(rule, [], paths)
-            for (cw, strategy, arm) in sorted(cells):
-                if cw != w or strategy == "baseline":
+        paths = {w: trace_paths(tree, w, s, limit=INSAMPLE_M) for w in INSAMPLE_WORKLOADS}
+        for src, (_, load) in SOURCES.items():
+            cells = load(s)
+            e2e = lambda key: statistics.median(float(r["e2e_warm_us"]) for r in cells[key])
+            for (w, strategy, arm) in sorted(cells):
+                if w not in INSAMPLE_WORKLOADS or strategy == "baseline":
                     continue
-                if arm in INSAMPLE_NOT_MODELLED:
-                    skipped[w, strategy, arm] = INSAMPLE_NOT_MODELLED[arm]
-                    continue
+                key = w, strategy, arm
                 if not hotset_file(w, s, strategy).exists():
-                    skipped[w, strategy, arm] = "plan page set not committed under results/unified_v7"
+                    skipped[key] = "plan page set not committed under results/unified_v7"
                     continue
                 pages = plan_pages(w, s, strategy)
-                pred = predict_dT(cal, base_events, cold_reads(rule, pages, paths), pages,
-                                  INSAMPLE_ARMS[arm], INSAMPLE_STORAGE, INSAMPLE_CONFIG).point
-                meas = e2e((w, "baseline", "baseline")) - e2e((w, strategy, arm))
-                rows.setdefault((w, strategy, arm), []).append((pred, meas))
-    return rows, skipped
+                if arm == "async_win":
+                    want = len(hint_calls(pages, "coalesce"))
+                    for r in cells[key]:
+                        calls[src][0] += r["ranges"] != "" and int(float(r["ranges"])) == want
+                        calls[src][1] += 1
+                if (key, s) not in predicted:
+                    try:
+                        predicted[key, s] = predict_dT(cal, paths[w], pages, arm, INSAMPLE_STORAGE,
+                                                       INSAMPLE_CONFIG).point
+                    except NotCalibrated as e:
+                        predicted[key, s] = None
+                        skipped[key] = f"not calibrated: {e}"
+                measured[src].setdefault(key, {})[s] = e2e((w, "baseline", "baseline")) - e2e(key)
+    return predicted, measured, skipped, calls
 
 
 def report_insample():
-    rows, skipped = insample_rows(load_calibration(CALIBRATION_A))
+    cal = load_calibration(*CALIBRATIONS)
+    predicted, measured, skipped, calls = insample_rows(cal)
     sign = lambda x: (x > 0) - (x < 0)
+    med = lambda v: f"{statistics.median(v):.1f}"
     print("# IN-SAMPLE DIAGNOSTIC (spec section 4). Not used to fit or adjust any value.")
-    print("# Calibration A was measured 2026-12-10/11; unified_v7 ran 2026-10-08. This machine is known to")
-    print("# drift between batches (CLAUDE.md), so the two sides were not measured in the same machine state.")
-    print(f"# Model: spec section 2 with calibration A ({CALIBRATION_A.relative_to(ROOT)}),")
+    print(f"# Model: spec section 2 with calibration {', '.join(str(c.relative_to(ROOT)) for c in CALIBRATIONS)}")
+    print("# (calibration A ran 2026-12-10T21:56Z-12-11T00:34Z),")
     print(f"# storage {INSAMPLE_STORAGE} (rule {STORAGE_RULE[INSAMPLE_STORAGE]}), configuration {INSAMPLE_CONFIG}, "
-          f"M = {INSAMPLE_M}, s = 1.")
-    print("# Measured dT per seed = median e2e_warm_us of baseline - median e2e_warm_us of the arm (timed reps).")
-    print("# dT in us, medians over seeds; error = predicted - measured per seed; sign = seeds where both agree.")
-    print("workload\tstrategy\tarm\tseeds\tpredicted dT\tmeasured dT\tmedian signed error\tsign agreement")
-    agree_all = agree_seeds = seeds = 0
-    for (w, strategy, arm), pairs in sorted(rows.items(), key=lambda kv: (INSAMPLE_WORKLOADS.index(kv[0][0]), kv[0][1:])):
-        if any(p is None for p, _ in pairs):
-            skipped[w, strategy, arm] = "a calibration cell the prediction needs is not calibrated"
+          f"M = {INSAMPLE_M}, s = 1; pread delivery through U_sync (spec section 2).")
+    print("# Measured sources (each: per seed, median e2e_warm_us of baseline - median of the arm, timed reps):")
+    for src, (desc, _) in SOURCES.items():
+        print(f"#   {src}: {desc}")
+    print("# This machine drifts between batches (CLAUDE.md); only the ab-* sources share calibration A's day.")
+    print("# Per source: measured dT, median signed error (predicted - measured), sign agreement over seeds.")
+    print("# Plans come from the unified_v7 hotsets; async_win rows whose recorded hint calls equal the model's:")
+    for src, (ok, n) in calls.items():
+        print(f"#   {src}: {ok}/{n}")
+    keys = sorted({k for src in measured for k in measured[src]} - set(skipped),
+                  key=lambda k: (INSAMPLE_WORKLOADS.index(k[0]), k[1:]))
+    print("workload\tstrategy\tarm\tpredicted dT\t" + "\t".join(
+        f"{src} measured\t{src} error\t{src} sign" for src in SOURCES))
+    totals = {}
+    for key in keys:
+        pred = {s: predicted[key, s] for s in SEEDS if (key, s) in predicted}
+        if any(v is None for v in pred.values()):
+            skipped[key] = "a calibration cell the prediction needs is not calibrated"
             continue
-        agree = sum(sign(p) == sign(m) for p, m in pairs)
-        agree_all += agree == len(pairs)
-        agree_seeds += agree
-        seeds += len(pairs)
-        med = lambda v: f"{statistics.median(v):.1f}"
-        print(f"{w}\t{strategy}\t{arm}\t{len(pairs)}\t{med([p for p, _ in pairs])}\t{med([m for _, m in pairs])}"
-              f"\t{med([p - m for p, m in pairs])}\t{agree}/{len(pairs)}")
-    compared = len(rows) - sum(k in skipped for k in rows)
+        cols = []
+        for src in SOURCES:
+            m = measured[src].get(key)
+            if not m:
+                cols += ["-", "-", "-"]
+                continue
+            seeds = sorted(m)
+            err = [pred[s] - m[s] for s in seeds]
+            agree = sum(sign(pred[s]) == sign(m[s]) for s in seeds)
+            t = totals.setdefault((src, key[2]), Counter())
+            t["cells"] += 1
+            t["below"] += statistics.median(err) < 0
+            t["all agree"] += agree == len(seeds)
+            t["seed agree"] += agree
+            t["seeds"] += len(seeds)
+            cols += [med([m[s] for s in seeds]), med(err), f"{agree}/{len(seeds)}"]
+        print(f"{key[0]}\t{key[1]}\t{key[2]}\t{med(list(pred.values()))}\t" + "\t".join(cols))
     print()
-    print("# summary (counts only)")
-    print(f"cells compared\t{compared}")
-    print(f"cells where every seed agrees in sign\t{agree_all}")
-    print(f"seed-level sign agreements\t{agree_seeds}/{seeds}")
-    print(f"cells not modelled\t{len(skipped)}")
+    print("# summary per source and arm (counts only)")
+    print("source\tarm\tcells compared\tcells with median error < 0\tcells where every seed agrees in sign"
+          "\tseed-level sign agreements")
+    for (src, arm), t in sorted(totals.items(), key=lambda kv: (list(SOURCES).index(kv[0][0]), kv[0][1])):
+        print(f"{src}\t{arm}\t{t['cells']}\t{t['below']}\t{t['all agree']}\t{t['seed agree']}/{t['seeds']}")
     print()
     print("# not modelled")
     print("reason\tarm\tworkload\tstrategies")
     groups = {}
     for (w, strategy, arm), reason in skipped.items():
-        groups.setdefault((reason, arm, w), []).append(strategy)
+        groups.setdefault((reason.split(":")[0] if reason.startswith("not calibrated") else reason, arm, w),
+                          []).append(strategy)
     for (reason, arm, w), strategies in sorted(groups.items()):
         print(f"{reason}\t{arm}\t{w}\t{' '.join(sorted(strategies))}")
 

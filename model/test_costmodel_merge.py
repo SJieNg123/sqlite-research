@@ -105,14 +105,19 @@ class SpecModel(unittest.TestCase):
         self.assertAlmostEqual(d(4), 1.0 + 7.0 * 3 / 7)
         self.assertAlmostEqual(d(20), 8.0 + 12.0 * 12 / 24)
         for k in (0, 33):
-            with self.assertRaises(ValueError):
+            with self.assertRaises(cm.NotCalibrated):
                 d(k)
+        wide = calibration(median={("dispatch", "mmap", "u", 128): 50.0})
+        self.assertAlmostEqual(cm.c_dispatch(wide, 80, "mmap", "u"), 20.0 + 30.0 * 48 / 96)
+        with self.assertRaises(cm.NotCalibrated):
+            cm.c_dispatch(wide, 129, "mmap", "u")
 
     def test_hint_calls_chunk_adjacent_runs_at_32_pages(self):
         pages = [5, 2, 3, 3, 100] + list(range(200, 270))
         self.assertEqual(cm.hint_calls(pages, "perpage"), [1] * 74)
         self.assertEqual(cm.hint_calls(pages, "coalesce"), [2, 1, 1, 32, 32, 6])
         self.assertEqual(cm.hint_calls(range(1, 65), "coalesce"), [32, 32])
+        self.assertEqual(cm.hint_calls(pages, "bulk"), [2, 1, 1, 70])
 
     def test_header_event_kind_depends_on_page_2(self):
         path = [[1, 2, 50]]
@@ -126,8 +131,7 @@ class SpecModel(unittest.TestCase):
 
     def test_busy_configuration_gives_a_point(self):
         cal, path = calibration(), [[1, 2, 50]]
-        base, plan = cm.cold_reads("page", [], path), cm.cold_reads("page", [2, 50], path)
-        p = cm.predict_dT(cal, base, plan, [2, 50], "perpage", "mmap", "u")
+        p = cm.predict_dT(cal, path, [2, 50], "async", "mmap", "u", rule="page")
         # K: page 2, hdr4 1, hdr1 -1; D = 70 + 2 calls at k = 1.
         self.assertAlmostEqual(p.point, 2 * (200 - 2) + (120 - 1) - (60 - 1) - (70 + 2 * 1.0))
         self.assertIsNone(p.interval)
@@ -135,15 +139,24 @@ class SpecModel(unittest.TestCase):
     def test_sleep_configuration_gives_an_interval_and_never_substitutes(self):
         idle = {("lmiss_hdr1", st, c, 1): None for st in ("mmap", "pread") for c in cm.CONFIGS if c != "u"}
         cal, path = calibration(median=idle), [[1, 2, 50]]
-        base, plan = cm.cold_reads("page", [], path), cm.cold_reads("page", [2, 50], path)
         for config in ("u_w100", "u_w200", "b100", "b14"):
-            p = cm.predict_dT(cal, base, plan, [2, 50], "perpage", "mmap", config)
+            p = cm.predict_dT(cal, path, [2, 50], "async", "mmap", config, rule="page")
             self.assertIsNone(p.point)
             as_hdr1, as_hdr4 = p.interval
             self.assertIsNone(as_hdr1)
             self.assertAlmostEqual(as_hdr4, 2 * (200 - 2) + (120 - 1) - (120 - 1) - 72.0)
-        calibrated = cm.predict_dT(calibration(), base, plan, [2, 50], "perpage", "mmap", "b100")
+        calibrated = cm.predict_dT(calibration(), path, [2, 50], "async", "mmap", "b100", rule="page")
         self.assertAlmostEqual(calibrated.interval[0], 2 * (200 - 2) + (120 - 1) - (60 - 1) - 72.0)
+
+    def test_pread_delivery_charges_cold_reads_through_u_sync(self):
+        cal = calibration()
+        d = cm.deliver(cal, [1, 5, 50], "pread", "mmap", "u")
+        # head12: page 1 is an hdr4 event that brings in 1..12, so page 5 is resident; 50 is a page event.
+        self.assertEqual((d.calls, d.u_sync), (3, 2))
+        self.assertEqual(d.resident, frozenset(range(1, 13)) | {50})
+        self.assertAlmostEqual(d.cost, 70.0 + 3 * 2.0 + 120.0 + 200.0)
+        p = cm.predict_dT(cal, [[1, 2, 50]], [1, 5, 50], "pread", "mmap", "u", rule="page")
+        self.assertAlmostEqual(p.point, (120 - 1) + 2 * (200 - 2) - d.cost)
 
     def test_calibration_a_cells(self):
         cal = cm.load_calibration(cm.CALIBRATION_A)
