@@ -3,7 +3,6 @@
 Usage: python3 -I model/test_costmodel_merge.py
   COSTMODEL_REFERENCE_DIR overrides model/reference (used to show the test fails on a changed reference).
 """
-import os
 import subprocess
 import sys
 import tempfile
@@ -14,22 +13,14 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import costmodel as cm
 
-REFERENCE = Path(os.environ.get("COSTMODEL_REFERENCE_DIR", HERE / "reference"))
-OUTPUTS = {"r3": "r3_cumulative_model.out", "r2": "r2_block_model.out"}
+import rule_changes as rc
 
-# One entry per adopted rule change and output: {"output": "r3" or "r2", "lines": [1-based line
-# numbers it changes, empty when it changes none], "change": what rule changed, "evidence": where it
-# is recorded}. The header rule failed its held-out check: mmap keeps readaround, pread keeps head12.
-_FIRST_WINDOW = {"change": "a hint makes only the first min(k, read_ahead_kb / 4) pages of its range resident",
-                 "evidence": "prereg/R4-calib-amend5.md; results/2026-12-12-4751e2d-ea5c186d (400/400 samples); "
-                             "scratch check in .audit/r4-costmodel.tsv (74cd187)"}
-RULE_CHANGES = [dict(_FIRST_WINDOW, output="r3", lines=[]), dict(_FIRST_WINDOW, output="r2", lines=[])]
-
-
-def differing_lines(got, want):
-    n = max(len(got), len(want))
-    pad = lambda v: v + [None] * (n - len(v))
-    return {i + 1 for i, (g, w) in enumerate(zip(pad(got), pad(want))) if g != w}
+OUTPUTS = rc.OUTPUTS
+# {change id: [Cell(output, line, column, row_key, column_header, old, new)]}, read from
+# model/rule_change_cells.tsv. rc.CHANGES holds the rule and the evidence of every adopted change,
+# including a change that lists no cell. The header rule failed its held-out check: mmap keeps
+# readaround, pread keeps head12.
+RULE_CHANGES = rc.listed_cells()
 
 
 def r3_misses(paths, resident, model):
@@ -53,18 +44,28 @@ def r3_misses(paths, resident, model):
 
 
 class MergeReproducesLegacyOutputs(unittest.TestCase):
-    def test_every_difference_is_a_listed_rule_change(self):
+    def test_every_differing_cell_is_listed_with_its_old_and_new_value(self):
+        self.assertLessEqual(set(RULE_CHANGES), set(rc.CHANGES))
         for name, ref in OUTPUTS.items():
             out = subprocess.run([sys.executable, "-I", str(HERE / "costmodel.py"), name],
                                  check=True, capture_output=True).stdout
-            want = (REFERENCE / ref).read_bytes()
-            changes = [c for c in RULE_CHANGES if c["output"] == name]
-            listed = {n for c in changes for n in c["lines"]}
+            want = (rc.REFERENCE / ref).read_bytes()
+            listed = sorted(c for cells in RULE_CHANGES.values() for c in cells if c.output == name)
             if not listed:
                 self.assertEqual(out, want, f"{name}: output is not byte-identical to {ref}")
-            differing = differing_lines(out.decode().splitlines(), want.decode().splitlines())
-            self.assertEqual(differing - listed, set(), f"{name}: lines differ with no listed rule change")
-            self.assertEqual(listed - differing, set(), f"{name}: a listed rule change line does not differ")
+            differing = sorted(rc.cell_differences(name, out.decode(), want.decode()))
+            self.assertEqual(differing, listed, f"{name}: the differing cells are not the listed cells")
+            self.assertEqual(rc.with_old_values(out.decode(), listed).encode(), want,
+                             f"{name}: output with the listed cells put back is not byte-identical to {ref}")
+
+    def test_each_cell_belongs_to_the_change_it_is_listed_under(self):
+        """With one change put back to the old rule, the cells that still differ are exactly those
+        listed under the other changes. So a change that lists no cell changes none."""
+        for change, spec in rc.CHANGES.items():
+            with spec["revert"](cm):
+                differing = sorted(rc.current_differences(cm))
+            others = sorted(c for k, cells in RULE_CHANGES.items() if k != change for c in cells)
+            self.assertEqual(differing, others, change)
 
 
 class ColdReadCountsMatchR3(unittest.TestCase):
