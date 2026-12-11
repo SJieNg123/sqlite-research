@@ -112,7 +112,11 @@ scripts/bench_lock.sh python3 -I model/microbench/run_calib.py run
 python3 -I model/microbench/summarize.py results/<dir> > results/<dir>/calibration.tsv
 ```
 
-`run` 在以下情況拒絕開始：CPU 遮罩不是 8 到 15；**這個 process 沒有持有 bench lock**（繼承下來的 fd 9 必須是鎖檔，而且對它 `flock(LOCK_EX|LOCK_NB)` 成功；`bench_lock.sh --status` 只回答「有沒有人持有」，別人的 benchmark 在跑時也會通過，所以不用它）；working tree 有未 commit 的改動；calib 執行檔比原始碼舊；warmer 不存在；drop-caches helper 不存在或不是 setuid；DB 的 sha256 不符；結果目錄已經存在。
+### 執行紀錄
+
+- 2026-12-11 第一次執行（commit 65ba3b8，`results/2026-12-11-65ba3b8-235199cd/`，經 bench_lock）：執行它的 Claude Code 背景 shell 隨 session 結束而被終止，停在第 17/50 個 process，5,080/15,500 個樣本，calib 沒有報錯。資料不完整，保留不用（`STOPPED.txt`）。
+- 2026-12-11 第二次執行（commit 46e7a4a，merge main 之後加上 main 的環境指紋，`results/2026-12-11-46e7a4a-235199cd/`，經 bench_lock，`setsid` 執行，21:56Z 到 00:34Z 約 158 分鐘，推估是 67 到 108 分鐘）：`raw.csv` 15,500/15,500 個樣本，`calibration.tsv` 由 `summarize.py` 產生。`fingerprint.txt` 102 行（開始、每個 process 前後、結束），每行的 host、kernel、microcode、disk 都相同；`harness=missing`，因為這個 worktree 沒有 build `benchmark_harness`，A 也不用它（calib 與 warmer 的 sha256 在 `env.txt`）。
+  - **`lmiss_hdr1` 在有閒置的四個配置幾乎全部無效**（依登記的 `pages` 規則）：u 是 296/300 與 299/300 有效（`post_pages` 1-2）；u_w100、u_w200、b100、b14 每格 0 到 8 個有效，其餘的讀取之後第 1 到 4 頁都駐留（`post_file` 4），中位數約 106 µs（u 的有效樣本約 61 µs）。`primed` 全部是 2-2，所以計時前只有第 2 頁駐留。這和 B 的 H3 描述（只有第 2 頁駐留的格子，第 3、4 頁之後才駐留）有關，但機制依使用者 2026-12-11 的決定不追。之前的程式檢查只在配置 u 上跑 `lmiss_hdr1`，所以沒有看到。這幾格沒有足夠的樣本，依登記不追加。**這個 process 沒有持有 bench lock**（繼承下來的 fd 9 必須是鎖檔，而且對它 `flock(LOCK_EX|LOCK_NB)` 成功；`bench_lock.sh --status` 只回答「有沒有人持有」，別人的 benchmark 在跑時也會通過，所以不用它）；working tree 有未 commit 的改動；calib 執行檔比原始碼舊；warmer 不存在；drop-caches helper 不存在或不是 setuid；DB 的 sha256 不符；結果目錄已經存在。
 
 ## 已做的程式檢查（不是量測）
 
