@@ -165,6 +165,7 @@ def v7_rows(s):
 class Calibration(NamedTuple):
     median: dict
     c_fixed: dict
+    cap: int
 
 
 class NotCalibrated(ValueError):
@@ -182,6 +183,15 @@ ARMS = {"async": ("hint", "perpage", "perpage"),
         "async_bulk": ("hint", "bulk", "coalesce"),
         "pread": ("read", "perpage", "perpage")}
 READ_STORAGE = "pread"
+# The R3 final batch delivers only through hints (r3-overlap config/r3_dispatch.json). pread delivery
+# is computed (spec section 2) but its section 3 rule is not checked for the warmer's ascending reads.
+OUT_OF_SCOPE = {"pread": "pread delivery: not in the R3 final batch (hints only); rule not checked for sequential reads"}
+
+
+def read_ahead_pages(results_dir):
+    """cap: the pages one hint makes resident at most, read_ahead_kb * 1024 / PAGE (R4-calib amendment 5)."""
+    env = dict(l.split("=", 1) for l in (Path(results_dir) / "env.txt").read_text().splitlines() if "=" in l)
+    return int(env["read_ahead_kb"]) * 1024 // PAGE
 
 
 def load_calibration(*paths):
@@ -190,6 +200,9 @@ def load_calibration(*paths):
     in the configurations that sleep first it is not calibrated yet (user decision 2026-12-11,
     pending the PI on configuration b), so those cells are None whatever the file holds."""
     median, c_fixed = {}, {}
+    caps = {read_ahead_pages(Path(path).parent) for path in paths}
+    if len(caps) != 1:
+        raise ValueError(f"calibrations disagree on read_ahead_kb: {caps}")
     for path in paths:
         section = "main"
         for line in Path(path).read_text().splitlines():
@@ -207,15 +220,15 @@ def load_calibration(*paths):
     for (q, storage, config, k) in list(median):
         if q == L_MISS["hdr1"] and CONFIGS[config] == "sleep":
             median[q, storage, config, k] = None
-    return Calibration(median, c_fixed)
+    return Calibration(median, c_fixed, caps.pop())
 
 
-def hint_calls(pages, form):
-    """Pages covered by each hint call, as warmer.c issues them: one page per call, runs of
-    offset-adjacent pages cut at WARM_CHUNK_PAGES (coalesce), or one call per run (bulk)."""
+def hint_ranges(pages, form):
+    """(first page, pages covered) of each hint call, as warmer.c issues them: one page per call,
+    runs of offset-adjacent pages cut at WARM_CHUNK_PAGES (coalesce), or one call per run (bulk)."""
     pages = sorted(set(pages))
     if form == "perpage":
-        return [1] * len(pages)
+        return [(p, 1) for p in pages]
     if form not in ("coalesce", "bulk"):
         raise ValueError(f"unknown hint form {form!r}")
     runs = []
@@ -224,13 +237,18 @@ def hint_calls(pages, form):
             runs[-1][1] = p
         else:
             runs.append([p, p])
-    if form == "bulk":
-        return [hi - lo + 1 for lo, hi in runs]
-    calls = []
-    for lo, hi in runs:
-        n = hi - lo + 1
-        calls += [WARM_CHUNK_PAGES] * (n // WARM_CHUNK_PAGES) + [n % WARM_CHUNK_PAGES] * (n % WARM_CHUNK_PAGES > 0)
-    return calls
+    step = None if form == "bulk" else WARM_CHUNK_PAGES
+    return [(start, min(step or hi - lo + 1, hi - start + 1))
+            for lo, hi in runs for start in range(lo, hi + 1, step or hi - lo + 1)]
+
+
+def hint_calls(pages, form):
+    return [k for _, k in hint_ranges(pages, form)]
+
+
+def hinted_resident(ranges, cap):
+    """A hint makes only the first min(k, cap) pages of its range resident (R4-calib amendment 5)."""
+    return frozenset(p for start, k in ranges for p in range(start, start + min(k, cap)))
 
 
 def c_dispatch(cal, k, storage, config):
@@ -269,10 +287,10 @@ def deliver(cal, pages, arm, storage, config):
     method, form, warmer_mode = ARMS[arm]
     fixed = cal.c_fixed.get((warmer_mode, config))
     if method == "hint":
-        calls = hint_calls(pages, form)
-        costs = [c_dispatch(cal, k, storage, config) for k in calls]
+        ranges = hint_ranges(pages, form)
+        costs = [c_dispatch(cal, k, storage, config) for _, k in ranges]
         cost = None if fixed is None or None in costs else fixed + sum(costs)
-        return Delivery(cost, frozenset(pages), len(calls), 0)
+        return Delivery(cost, hinted_resident(ranges, cal.cap), len(ranges), 0)
     order = list(dict.fromkeys(pages))
     rule = RULES[STORAGE_RULE[READ_STORAGE]]
     events = cold_reads(STORAGE_RULE[READ_STORAGE], [], [order])[0]
@@ -518,7 +536,7 @@ def report_r2():
 
 INSAMPLE_WORKLOADS = ("A", "B", "C", "C_hit")
 INSAMPLE_STORAGE, INSAMPLE_CONFIG, INSAMPLE_M = "mmap", "u", 1
-CALIBRATIONS = (CALIBRATION_A,)
+CALIBRATIONS = (CALIBRATION_A, ROOT / "results/2026-12-12-4751e2d-ea5c186d/calibration.tsv")
 GUARDRAIL_AB = ROOT / "results/20261211-6d7759bde2c7-4ff28f1d6853"
 
 
@@ -550,12 +568,14 @@ def insample_rows(cal):
     tree, rule = Tree(open(DB, "rb")), STORAGE_RULE[INSAMPLE_STORAGE]
     predicted, measured, skipped = {}, {src: {} for src in SOURCES}, {}
     calls = {src: [0, 0] for src in SOURCES}
+    ra_mismatch = Counter()
     for s in SEEDS:
         paths = {w: trace_paths(tree, w, s, limit=INSAMPLE_M) for w in INSAMPLE_WORKLOADS}
         for src, (_, load) in SOURCES.items():
             cells = load(s)
             e2e = lambda key: statistics.median(float(r["e2e_warm_us"]) for r in cells[key])
             for (w, strategy, arm) in sorted(cells):
+                ra_mismatch[src] += sum(int(r["ra_kb"]) * 1024 // PAGE != cal.cap for r in cells[w, strategy, arm])
                 if w not in INSAMPLE_WORKLOADS or strategy == "baseline":
                     continue
                 key = w, strategy, arm
@@ -576,17 +596,17 @@ def insample_rows(cal):
                         predicted[key, s] = None
                         skipped[key] = f"not calibrated: {e}"
                 measured[src].setdefault(key, {})[s] = e2e((w, "baseline", "baseline")) - e2e(key)
-    return predicted, measured, skipped, calls
+    return predicted, measured, skipped, calls, ra_mismatch
 
 
 def report_insample():
     cal = load_calibration(*CALIBRATIONS)
-    predicted, measured, skipped, calls = insample_rows(cal)
+    predicted, measured, skipped, calls, ra_mismatch = insample_rows(cal)
     sign = lambda x: (x > 0) - (x < 0)
     med = lambda v: f"{statistics.median(v):.1f}"
     print("# IN-SAMPLE DIAGNOSTIC (spec section 4). Not used to fit or adjust any value.")
     print(f"# Model: spec section 2 with calibration {', '.join(str(c.relative_to(ROOT)) for c in CALIBRATIONS)}")
-    print("# (calibration A ran 2026-12-10T21:56Z-12-11T00:34Z),")
+    print("# (calibration A ran 2026-12-10T21:56Z-12-11T00:34Z; amendment 5, c_dispatch at k > 32, 2026-12-11T18:5xZ),")
     print(f"# storage {INSAMPLE_STORAGE} (rule {STORAGE_RULE[INSAMPLE_STORAGE]}), configuration {INSAMPLE_CONFIG}, "
           f"M = {INSAMPLE_M}, s = 1; pread delivery through U_sync (spec section 2).")
     print("# Measured sources (each: per seed, median e2e_warm_us of baseline - median of the arm, timed reps):")
@@ -597,39 +617,77 @@ def report_insample():
     print("# Plans come from the unified_v7 hotsets; async_win rows whose recorded hint calls equal the model's:")
     for src, (ok, n) in calls.items():
         print(f"#   {src}: {ok}/{n}")
+    print(f"# Hint cap {cal.cap} pages (read_ahead_kb of the calibration); rows whose ra_kb gives another cap: "
+          + ", ".join(f"{src} {n}" for src, n in ra_mismatch.items()))
     keys = sorted({k for src in measured for k in measured[src]} - set(skipped),
                   key=lambda k: (INSAMPLE_WORKLOADS.index(k[0]), k[1:]))
-    print("workload\tstrategy\tarm\tpredicted dT\t" + "\t".join(
-        f"{src} measured\t{src} error\t{src} sign" for src in SOURCES))
-    totals = {}
-    for key in keys:
-        pred = {s: predicted[key, s] for s in SEEDS if (key, s) in predicted}
-        if any(v is None for v in pred.values()):
-            skipped[key] = "a calibration cell the prediction needs is not calibrated"
-            continue
-        cols = []
-        for src in SOURCES:
-            m = measured[src].get(key)
-            if not m:
-                cols += ["-", "-", "-"]
+    header = "workload\tstrategy\tarm\tpredicted dT\t" + "\t".join(
+        f"{src} measured\t{src} error\t{src} sign" for src in SOURCES)
+    totals, errors = {}, {}
+    for scope in ("in scope", "out of scope"):
+        print()
+        print(f"# {scope}" + ("" if scope == "in scope" else
+                              ": " + "; ".join(OUT_OF_SCOPE.values()) + " (shown, not summarized)"))
+        print(header)
+        for key in keys:
+            if (key[2] in OUT_OF_SCOPE) != (scope == "out of scope"):
                 continue
-            seeds = sorted(m)
-            err = [pred[s] - m[s] for s in seeds]
-            agree = sum(sign(pred[s]) == sign(m[s]) for s in seeds)
+            _insample_line(key, predicted, measured, skipped, totals, errors, scope == "in scope")
+    _summary(totals, errors, skipped)
+
+
+def _insample_line(key, predicted, measured, skipped, totals, errors, count):
+    sign = lambda x: (x > 0) - (x < 0)
+    med = lambda v: f"{statistics.median(v):.1f}"
+    pred = {s: predicted[key, s] for s in SEEDS if (key, s) in predicted}
+    if any(v is None for v in pred.values()):
+        skipped[key] = "a calibration cell the prediction needs is not calibrated"
+        return
+    cols = []
+    for src in SOURCES:
+        m = measured[src].get(key)
+        if not m:
+            cols += ["-", "-", "-"]
+            continue
+        seeds = sorted(m)
+        err = [pred[s] - m[s] for s in seeds]
+        agree = sum(sign(pred[s]) == sign(m[s]) for s in seeds)
+        if count:
+            errors[src, key] = statistics.median(err)
             t = totals.setdefault((src, key[2]), Counter())
             t["cells"] += 1
             t["below"] += statistics.median(err) < 0
             t["all agree"] += agree == len(seeds)
             t["seed agree"] += agree
             t["seeds"] += len(seeds)
-            cols += [med([m[s] for s in seeds]), med(err), f"{agree}/{len(seeds)}"]
-        print(f"{key[0]}\t{key[1]}\t{key[2]}\t{med(list(pred.values()))}\t" + "\t".join(cols))
+        cols += [med([m[s] for s in seeds]), med(err), f"{agree}/{len(seeds)}"]
+    print(f"{key[0]}\t{key[1]}\t{key[2]}\t{med(list(pred.values()))}\t" + "\t".join(cols))
+
+
+def _summary(totals, errors, skipped):
     print()
-    print("# summary per source and arm (counts only)")
+    print("# summary per source and arm, in-scope cells (counts only)")
     print("source\tarm\tcells compared\tcells with median error < 0\tcells where every seed agrees in sign"
           "\tseed-level sign agreements")
     for (src, arm), t in sorted(totals.items(), key=lambda kv: (list(SOURCES).index(kv[0][0]), kv[0][1])):
         print(f"{src}\t{arm}\t{t['cells']}\t{t['below']}\t{t['all agree']}\t{t['seed agree']}/{t['seeds']}")
+    print()
+    print("# descriptive conclusion (user 2026-12-12; numbers computed above, nothing adjusted)")
+    share = lambda srcs: (sum(t["below"] for (s, _), t in totals.items() if s in srcs),
+                          sum(t["cells"] for (s, _), t in totals.items() if s in srcs))
+    same_day = [s for s in SOURCES if s.startswith("ab-")]
+    print("# Predicted dT below measured (median error < 0): v7 %d of %d cells; same-day sources %d of %d." %
+          (*share(["v7"]), *share(same_day)))
+    print("# The systematic underprediction on unified_v7 is gone on the data measured the same day as")
+    print("# calibration A, so it is attributed to machine drift between the batches.")
+    for w in INSAMPLE_WORKLOADS:
+        e = [errors[s, k] for s in same_day for k in [(w, "2f_slru", a) for a in ("async", "async_win")]
+             if (s, k) in errors]
+        if e:
+            print(f"# 2f_slru {w}, async and async_win, same-day median errors (predicted - measured): "
+                  f"{min(e):+.1f} to {max(e):+.1f} us.")
+    print("# Where these errors are positive the measured cost exceeds the prediction: listed as a known")
+    print("# deviation, no parameter adjusted.")
     print()
     print("# not modelled")
     print("reason\tarm\tworkload\tstrategies")

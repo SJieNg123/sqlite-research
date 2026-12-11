@@ -16,10 +16,13 @@ import costmodel as cm
 REFERENCE = Path(os.environ.get("COSTMODEL_REFERENCE_DIR", HERE / "reference"))
 OUTPUTS = {"r3": "r3_cumulative_model.out", "r2": "r2_block_model.out"}
 
-# One entry per adopted rule change: {"output": "r3" or "r2", "lines": [1-based line numbers],
-# "change": what rule changed, "evidence": where the change is recorded}.
-# Empty: the header rule failed its held-out check, mmap keeps readaround and pread keeps head12.
-RULE_CHANGES = []
+# One entry per adopted rule change and output: {"output": "r3" or "r2", "lines": [1-based line
+# numbers it changes, empty when it changes none], "change": what rule changed, "evidence": where it
+# is recorded}. The header rule failed its held-out check: mmap keeps readaround, pread keeps head12.
+_FIRST_WINDOW = {"change": "a hint makes only the first min(k, read_ahead_kb / 4) pages of its range resident",
+                 "evidence": "prereg/R4-calib-amend5.md; results/2026-12-12-4751e2d-ea5c186d (400/400 samples); "
+                             "scratch check in .audit/r4-costmodel.tsv (74cd187)"}
+RULE_CHANGES = [dict(_FIRST_WINDOW, output="r3", lines=[]), dict(_FIRST_WINDOW, output="r2", lines=[])]
 
 
 def differing_lines(got, want):
@@ -55,13 +58,12 @@ class MergeReproducesLegacyOutputs(unittest.TestCase):
                                  check=True, capture_output=True).stdout
             want = (REFERENCE / ref).read_bytes()
             changes = [c for c in RULE_CHANGES if c["output"] == name]
-            if not changes:
+            listed = {n for c in changes for n in c["lines"]}
+            if not listed:
                 self.assertEqual(out, want, f"{name}: output is not byte-identical to {ref}")
             differing = differing_lines(out.decode().splitlines(), want.decode().splitlines())
-            covered = {n for c in changes for n in c["lines"]}
-            self.assertEqual(differing - covered, set(), f"{name}: lines differ with no listed rule change")
-            for c in changes:
-                self.assertTrue(differing & set(c["lines"]), f"{name}: rule change explains no differing line: {c}")
+            self.assertEqual(differing - listed, set(), f"{name}: lines differ with no listed rule change")
+            self.assertEqual(listed - differing, set(), f"{name}: a listed rule change line does not differ")
 
 
 class ColdReadCountsMatchR3(unittest.TestCase):
@@ -94,7 +96,7 @@ def calibration(**overrides):
             for (q, k), v in cell.items():
                 median[q, storage, config, k] = v
     median.update(overrides.get("median", {}))
-    return cm.Calibration(median, {(m, c): 70.0 for m in cm.DELIVERY for c in cm.CONFIGS})
+    return cm.Calibration(median, {(m, c): 70.0 for m in cm.DELIVERY for c in cm.CONFIGS}, 32)
 
 
 class SpecModel(unittest.TestCase):
@@ -147,6 +149,17 @@ class SpecModel(unittest.TestCase):
             self.assertAlmostEqual(as_hdr4, 2 * (200 - 2) + (120 - 1) - (120 - 1) - 72.0)
         calibrated = cm.predict_dT(calibration(), path, [2, 50], "async", "mmap", "b100", rule="page")
         self.assertAlmostEqual(calibrated.interval[0], 2 * (200 - 2) + (120 - 1) - (60 - 1) - 72.0)
+
+    def test_a_hint_makes_only_its_first_cap_pages_resident(self):
+        cal = calibration(median={("dispatch", "mmap", "u", 128): 50.0})
+        pages = list(range(100, 170)) + [300]
+        self.assertEqual(cm.hint_ranges(pages, "bulk"), [(100, 70), (300, 1)])
+        self.assertEqual(cm.hint_ranges(pages, "coalesce"), [(100, 32), (132, 32), (164, 6), (300, 1)])
+        bulk = cm.deliver(cal, pages, "async_bulk", "mmap", "u")
+        self.assertEqual(bulk.resident, frozenset(range(100, 132)) | {300})
+        self.assertEqual(cm.deliver(cal, pages, "async_win", "mmap", "u").resident, frozenset(pages))
+        wide = cm.Calibration(cal.median, cal.c_fixed, 64)
+        self.assertEqual(cm.deliver(wide, pages, "async_bulk", "mmap", "u").resident, frozenset(range(100, 164)) | {300})
 
     def test_pread_delivery_charges_cold_reads_through_u_sync(self):
         cal = calibration()
