@@ -1,0 +1,124 @@
+2026-12-11-9957860-hdrseq-bbc425e8: 165 of 115950 held-out pairs whose count differs (rule above observed 156, below 9); 165 pages differ in them. Described only: no verdict, no rule change.
+
+pairs by query position
+   51-60: 51 of 11700 held-out pairs
+   81-90: 48 of 11700 held-out pairs
+   21-30: 30 of 11700 held-out pairs
+   61-70: 15 of 11700 held-out pairs
+   71-80: 12 of 11700 held-out pairs
+   91-100: 6 of 11700 held-out pairs
+   41-50: 3 of 11700 held-out pairs
+
+pairs by plan
+   2e_K10: 21 of 11880 held-out pairs
+   2d: 18 of 11880 held-out pairs
+   2f_top14: 18 of 11880 held-out pairs
+   2f_top28: 18 of 11880 held-out pairs
+   layers_92: 18 of 11880 held-out pairs
+   leaf_freq_K10: 16 of 6000 held-out pairs
+   layers_5: 13 of 11880 held-out pairs
+   leaf_rand_K10: 13 of 6000 held-out pairs
+   baseline: 12 of 11880 held-out pairs
+   2e_K500: 9 of 8910 held-out pairs
+   2f_top15: 9 of 2970 held-out pairs
+
+pairs by plan family
+   2f: 45 of 35640 held-out pairs
+   layers: 31 of 23760 held-out pairs
+   2e: 30 of 20790 held-out pairs
+   2d: 18 of 11880 held-out pairs
+   leaf_freq: 16 of 6000 held-out pairs
+   leaf_rand: 13 of 6000 held-out pairs
+   baseline: 12 of 11880 held-out pairs
+
+pairs by workload and sign
+   ('C_hit', 'above'): 90
+   ('C', 'above'): 66
+   ('B', 'below'): 9
+
+pairs by (workload, seed)
+   ('C', 4): 30
+   ('C_hit', 3): 30
+   ('C_hit', 4): 30
+   ('C_hit', 6): 30
+   ('C', 7): 21
+   ('C', 9): 15
+   ('B', 1): 3
+   ('B', 3): 3
+   ('B', 5): 3
+
+(workload, seed, plan) with a mismatch: 51; in how many of the 3 repetitions: 1: 2, 2: 0, 3: 49
+   ('C', 4, '2d'): 6 pairs, 3 repetitions
+   ('C', 4, '2e_K10'): 6 pairs, 3 repetitions
+   ('C', 4, '2f_top14'): 6 pairs, 3 repetitions
+   ('C', 4, '2f_top28'): 6 pairs, 3 repetitions
+   ('C', 4, 'layers_92'): 6 pairs, 3 repetitions
+   ('C', 9, 'leaf_freq_K10'): 4 pairs, 3 repetitions
+   ('B', 1, '2e_K500'): 3 pairs, 3 repetitions
+   ('B', 3, '2e_K500'): 3 pairs, 3 repetitions
+   ('B', 5, '2e_K500'): 3 pairs, 3 repetitions
+   ('C', 7, '2d'): 3 pairs, 3 repetitions
+   ('C', 7, '2e_K10'): 3 pairs, 3 repetitions
+   ('C', 7, 'baseline'): 3 pairs, 3 repetitions
+   ('C', 7, 'layers_5'): 3 pairs, 3 repetitions
+   ('C', 7, 'layers_92'): 3 pairs, 3 repetitions
+   ('C', 7, 'leaf_freq_K10'): 3 pairs, 3 repetitions
+   ('C', 7, 'leaf_rand_K10'): 3 pairs, 3 repetitions
+   ('C', 9, '2e_K10'): 3 pairs, 3 repetitions
+   ('C', 9, '2f_top14'): 3 pairs, 3 repetitions
+   ('C', 9, '2f_top28'): 3 pairs, 3 repetitions
+   ('C_hit', 3, '2d'): 3 pairs, 3 repetitions
+   ('C_hit', 3, '2e_K10'): 3 pairs, 3 repetitions
+   ('C_hit', 3, '2f_top14'): 3 pairs, 3 repetitions
+   ('C_hit', 3, '2f_top15'): 3 pairs, 3 repetitions
+   ('C_hit', 3, '2f_top28'): 3 pairs, 3 repetitions
+   ('C_hit', 3, 'baseline'): 3 pairs, 3 repetitions
+   ('C_hit', 3, 'layers_5'): 3 pairs, 3 repetitions
+   ('C_hit', 3, 'layers_92'): 3 pairs, 3 repetitions
+   ('C_hit', 3, 'leaf_freq_K10'): 3 pairs, 3 repetitions
+   ('C_hit', 3, 'leaf_rand_K10'): 3 pairs, 3 repetitions
+   ('C_hit', 4, '2d'): 3 pairs, 3 repetitions
+   ('C_hit', 4, '2e_K10'): 3 pairs, 3 repetitions
+   ('C_hit', 4, '2f_top14'): 3 pairs, 3 repetitions
+   ('C_hit', 4, '2f_top15'): 3 pairs, 3 repetitions
+   ('C_hit', 4, '2f_top28'): 3 pairs, 3 repetitions
+   ('C_hit', 4, 'baseline'): 3 pairs, 3 repetitions
+   ('C_hit', 4, 'layers_5'): 3 pairs, 3 repetitions
+   ('C_hit', 4, 'layers_92'): 3 pairs, 3 repetitions
+   ('C_hit', 4, 'leaf_freq_K10'): 3 pairs, 3 repetitions
+   ('C_hit', 4, 'leaf_rand_K10'): 3 pairs, 3 repetitions
+   ('C_hit', 6, '2d'): 3 pairs, 3 repetitions
+   ('C_hit', 6, '2e_K10'): 3 pairs, 3 repetitions
+   ('C_hit', 6, '2f_top14'): 3 pairs, 3 repetitions
+   ('C_hit', 6, '2f_top15'): 3 pairs, 3 repetitions
+   ('C_hit', 6, '2f_top28'): 3 pairs, 3 repetitions
+   ('C_hit', 6, 'baseline'): 3 pairs, 3 repetitions
+   ('C_hit', 6, 'layers_5'): 3 pairs, 3 repetitions
+   ('C_hit', 6, 'layers_92'): 3 pairs, 3 repetitions
+   ('C_hit', 6, 'leaf_freq_K10'): 3 pairs, 3 repetitions
+   ('C_hit', 6, 'leaf_rand_K10'): 3 pairs, 3 repetitions
+   ('C', 9, 'layers_5'): 1 pairs, 1 repetitions
+   ('C', 9, 'leaf_rand_K10'): 1 pairs, 1 repetitions
+
+differing pages by page range and direction
+   ('>64', 'observed cold, rule resident'): 9
+   ('>64', 'rule cold, observed resident'): 156
+
+differing pages in the header range 1-12, by page
+
+differing pages: distance from the nearest earlier cold read of the same cell (page - that page), binned by 16 pages
+   observed cold, rule resident, [0, 16): 9
+   rule cold, observed resident, [-32, -16): 54
+   rule cold, observed resident, [16, 32): 57
+   rule cold, observed resident, [32, 48): 45
+
+per (workload, seed): query positions and pages that differ, plans affected of the seed's plans
+   ('B', 1): queries [83], pages [1907], 1 of 9 plans
+   ('B', 3): queries [99], pages [2745], 1 of 9 plans
+   ('B', 5): queries [45], pages [929], 1 of 9 plans
+   ('C', 4): queries [63, 84], pages [26058, 26078], 5 of 11 plans
+   ('C', 7): queries [59], pages [26231], 7 of 11 plans
+   ('C', 9): queries [80, 99], pages [26266, 26307], 6 of 11 plans
+   ('C_hit', 3): queries [82], pages [25765], 10 of 10 plans
+   ('C_hit', 4): queries [30], pages [26266], 10 of 10 plans
+   ('C_hit', 6): queries [58], pages [25737], 10 of 10 plans
