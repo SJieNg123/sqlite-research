@@ -4,7 +4,8 @@ Data shapes:
   path         pages one rowid lookup reads: page 1 (header), then root-to-leaf from page 2
   plan         the pages a strategy hints, as frozen in a unified_v7 hotset file
   Event        one cold read on the request path: (kind, unit); kind is hdr4, hdr1, page or block
-  RULES        what one cold read makes resident, per storage type
+  RULES        what one cold read makes resident
+  STORAGES     storage type -> its rule, what init leaves resident, whether its hints fill inside the call
   Calibration  medians keyed (quantity, storage, config, k) and c_fixed keyed (warmer mode, config)
   CONFIGS      CPU configuration -> whether the core is busy or asleep before the first query
 
@@ -54,8 +55,12 @@ def _page_rule(fill):
     return Rule(lambda p: p, fill, _page_kind)
 
 
+def _block_kind(b, resident):
+    return "block"
+
+
 def _block_rule(shift):
-    return Rule(lambda p: (p - 1) * PAGE >> shift, lambda b: (b,), lambda b, resident: "block")
+    return Rule(lambda p: (p - 1) * PAGE >> shift, lambda b: (b,), _block_kind)
 
 
 RULES = {
@@ -65,7 +70,21 @@ RULES = {
     "block128k": _block_rule(17),
     "block1m": _block_rule(20),
 }
-STORAGE_RULE = {"mmap": "readaround", "pread": "head12"}
+
+
+class Storage(NamedTuple):
+    rule: str
+    init_pages: tuple
+    sync_hints: bool
+
+
+# squashfs (spec sections 2 and 3, assumptions of R2a): the handle's open during init has read
+# page 1, so its block is resident before the first query; a hint decompresses each cold block of
+# its range inside the call (U_sync) and fills that block, with no read-ahead cap.
+STORAGES = {"mmap": Storage("readaround", (), False),
+            "pread": Storage("head12", (), False),
+            "squashfs": Storage("block128k", (1,), True)}
+STORAGE_RULE = {name: st.rule for name, st in STORAGES.items()}
 
 
 def cold_reads(rule, resident, paths):
@@ -86,6 +105,11 @@ def cold_reads(rule, resident, paths):
 
 def cold_counts(rule, resident, paths):
     return [len(q) for q in cold_reads(rule, resident, paths)]
+
+
+def sync_hint_events(rule, pages, init_pages):
+    """U_sync where hints fill inside the call: the cold units the plan's pages lie in (spec section 2)."""
+    return cold_reads(rule, init_pages, [sorted(set(pages))])[0]
 
 
 def varint(b, i):
@@ -173,8 +197,8 @@ class NotCalibrated(ValueError):
 
 
 CONFIGS = {"u": "busy", "u_w100": "sleep", "u_w200": "sleep", "b100": "sleep", "b14": "sleep"}
-L_MISS = {"page": "lmiss", "hdr4": "lmiss_hdr4", "hdr1": "lmiss_hdr1"}
-C_WARM = {"page": "warm_page", "hdr4": "warm_hdr", "hdr1": "warm_hdr"}
+L_MISS = {"page": "lmiss", "hdr4": "lmiss_hdr4", "hdr1": "lmiss_hdr1", "block": "lmiss_block"}
+C_WARM = {"page": "warm_page", "hdr4": "warm_hdr", "hdr1": "warm_hdr", "block": "warm_block"}
 WARM_CHUNK_PAGES = 32
 DELIVERY = ("perpage", "coalesce")
 # harness arm -> (how the warmer delivers, pages per call, warmer mode whose c_fixed applies)
@@ -254,9 +278,12 @@ def hinted_resident(ranges, cap):
 
 
 def c_dispatch(cal, k, storage, config):
-    """Linear between calibrated k, never extrapolated (spec section 2)."""
+    """Linear between calibrated k, never extrapolated (spec section 2). None when the storage and
+    configuration have no c_dispatch cell at all."""
     ks = sorted(x for (q, st, c, x) in cal.median if q == "dispatch" and st == storage and c == config)
-    if not ks or not ks[0] <= k <= ks[-1]:
+    if not ks:
+        return None
+    if not ks[0] <= k <= ks[-1]:
         raise NotCalibrated(f"c_dispatch for k = {k}: calibrated k on {storage} {config} are {ks}")
     hi = next(x for x in ks if x >= k)
     lo = max(x for x in ks if x <= k)
@@ -280,19 +307,29 @@ class Delivery(NamedTuple):
 def deliver(cal, pages, arm, storage, config):
     """D(P) and the pages resident when the first query starts.
 
-    Hints (U_sync = 0): c_fixed + one c_dispatch(k) per call. Synchronous reads (spec section 2):
+    Hints: c_fixed + one c_dispatch(k) per call. Where the fill is asynchronous U_sync = 0 and a
+    hint leaves the first min(k, cap) pages of its range resident. Where it is synchronous (squashfs)
+    U_sync is the cold blocks the plan touches, each charged the L_miss of a block, and every block
+    a hinted page lies in is resident afterwards. Synchronous reads (spec section 2):
     the warmer preads each listed page once, in list order; N counts those calls and each read that
     is a cold read event under the pread rule of section 3 is in U_sync and charged its L_miss. A
     read call is charged c_dispatch = the pread c_warm (first touch of a resident page), the time a
     read call holds the caller when it does not miss; this value is an interpretation, the
     calibration has no read-form c_dispatch. None when a needed cell is not calibrated."""
     method, form, warmer_mode = ARMS[arm]
+    st = STORAGES[storage]
     fixed = cal.c_fixed.get((warmer_mode, config))
     if method == "hint":
         ranges = hint_ranges(pages, form)
-        costs = [c_dispatch(cal, k, storage, config) for _, k in ranges]
+        sync = sync_hint_events(st.rule, pages, st.init_pages) if st.sync_hints else []
+        costs = ([c_dispatch(cal, k, storage, config) for _, k in ranges]
+                 + [event_cost(cal, e.kind, storage, config) for e in sync])
         cost = None if fixed is None or None in costs else fixed + sum(costs)
-        return Delivery(cost, hinted_resident(ranges, cal.cap), len(ranges), 0)
+        resident = (frozenset(pages) | frozenset(st.init_pages) if st.sync_hints
+                    else hinted_resident(ranges, cal.cap))
+        return Delivery(cost, resident, len(ranges), len(sync))
+    if st.sync_hints:
+        raise ValueError(f"read delivery on {storage} is not modelled")
     order = list(dict.fromkeys(pages))
     rule = RULES[STORAGE_RULE[READ_STORAGE]]
     events = cold_reads(STORAGE_RULE[READ_STORAGE], [], [order])[0]
@@ -335,16 +372,17 @@ def predict_dT(cal, paths, pages, arm, storage, config, s=1.0, rule=None):
     """dT = sum over kinds of K_kind * (L_kind - c_warm_kind) - s * D (spec section 2).
 
     A busy configuration gets a point. A configuration that sleeps before the first query
-    gets an interval (hdr1 events costed as hdr1, as hdr4) and no point (spec section 3).
+    gets an interval (hdr1 events costed as hdr1, as hdr4) and no point (spec section 3). A rule
+    without header events (squashfs blocks) gets a point in every configuration.
     None marks a value whose calibration cell is missing; no other configuration's value
     stands in for it (spec section 4). Raises NotCalibrated when a hint call needs a k beyond
     the calibrated range.
     """
     rule = rule or STORAGE_RULE[storage]
     d = deliver(cal, pages, arm, storage, config)
-    K = event_kinds(cold_reads(rule, [], paths))
+    K = event_kinds(cold_reads(rule, STORAGES[storage].init_pages, paths))
     K.subtract(event_kinds(cold_reads(rule, d.resident, paths)))
-    if CONFIGS[config] == "busy":
+    if CONFIGS[config] == "busy" or RULES[rule].kind is _block_kind:
         return Prediction(_dT(cal, K, d.cost, storage, config, "hdr1", s), None)
     return Prediction(None, tuple(_dT(cal, K, d.cost, storage, config, h, s) for h in ("hdr1", "hdr4")))
 
@@ -498,8 +536,9 @@ def report_r3():
                 print(f"{setting}\t{w}\t{ref}\t{name}\t" + "\t".join(cells) + f"\t{xr}")
 
 
-# Design-time (r2) block model: every cold block on the request path costs the same; the
-# handle's open during init has already read page 1's block.
+# Design-time (r2) block model: every cold block on the request path costs the same. Delivery and
+# query blocks are counted as the squashfs storage counts them (init pages, U_sync), at the
+# measured 128 KiB block and at the 1 MiB block kept as the reference table.
 
 R2_BLOCKS = {"1MB": "block1m", "128KB": "block128k"}
 R2_MEASURED = "128KB"
@@ -511,7 +550,7 @@ def report_r2():
     print("block\tworkload\tlabel\tdelivery_blocks(min/med/max)\tquery_blocks(min/med/max)\ttotal(min/med/max)\tpath_depth")
     totals = {}
     for name, rule in R2_BLOCKS.items():
-        unit = RULES[rule].unit
+        init = STORAGES["squashfs"].init_pages
         for w in WORKLOADS:
             stems = dict(PLANS, **{"Dump-N": DUMP_N[w]})
             for label in R2_LABELS:
@@ -520,9 +559,9 @@ def report_r2():
                     first = trace_paths(tree, w, s, limit=1)
                     depth.add(len(first[0]) - 1)
                     plan = [] if label == "baseline" else plan_pages(w, s, stems[label])
-                    deliver = {unit(p) for p in plan} - {unit(1)}
-                    query = cold_counts(rule, [1] + plan, first)[0]
-                    d.append(len(deliver)), q.append(query), t.append(len(deliver) + query)
+                    delivered = len(sync_hint_events(rule, plan, init))
+                    query = cold_counts(rule, [*init, *plan], first)[0]
+                    d.append(delivered), q.append(query), t.append(delivered + query)
                 fmt = lambda v: f"{min(v)}/{statistics.median(v)}/{max(v)}"
                 print(f"{name}\t{w}\t{label}\t{fmt(d)}\t{fmt(q)}\t{fmt(t)}\t{sorted(depth)}")
                 totals[name, w, label] = t

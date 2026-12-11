@@ -88,8 +88,10 @@ class ColdReadCountsMatchR3(unittest.TestCase):
         self.assertEqual(checked, 30 * 5 * 3)
 
 
-FAKE_STORAGES = ("mmap", "pread")
-FAKE_BASE = {"lmiss": 200.0, "lmiss_hdr4": 120.0, "lmiss_hdr1": 60.0, "warm_page": 2.5, "warm_hdr": 1.5}
+PAGE_STORAGES = ("mmap", "pread")
+FAKE_STORAGES = PAGE_STORAGES + ("squashfs",)
+FAKE_BASE = {"lmiss": 200.0, "lmiss_hdr4": 120.0, "lmiss_hdr1": 60.0, "warm_page": 2.5, "warm_hdr": 1.5,
+             "lmiss_block": 900.0, "warm_block": 5.5}
 FAKE_DISPATCH = {1: 1.0, 8: 8.0, 32: 20.0, 128: 50.0, 512: 90.0}
 
 
@@ -169,7 +171,7 @@ class SpecModel(unittest.TestCase):
         calls = {"async": (1, 1, 1), "async_win": (2, 1)}
         mode = {"async": "perpage", "async_win": "coalesce"}
         seen = set()
-        for storage in FAKE_STORAGES:
+        for storage in PAGE_STORAGES:
             for config, state in cm.CONFIGS.items():
                 for arm in calls:
                     v = lambda q: cal.median[q, storage, config, 1]
@@ -186,10 +188,10 @@ class SpecModel(unittest.TestCase):
                         self.assertAlmostEqual(p.interval[0], as_hdr1, msg=(storage, config, arm))
                         self.assertAlmostEqual(p.interval[1], as_hdr4, msg=(storage, config, arm))
                     seen.add(round(as_hdr1, 6))
-        self.assertEqual(len(seen), len(FAKE_STORAGES) * len(cm.CONFIGS) * len(calls))
+        self.assertEqual(len(seen), len(PAGE_STORAGES) * len(cm.CONFIGS) * len(calls))
 
     def test_sleep_configuration_never_substitutes_a_missing_cell(self):
-        idle = {("lmiss_hdr1", st, c, 1): None for st in FAKE_STORAGES for c in cm.CONFIGS if c != "u"}
+        idle = {("lmiss_hdr1", st, c, 1): None for st in PAGE_STORAGES for c in cm.CONFIGS if c != "u"}
         cal, path = calibration(median=idle), [[1, 2, 50]]
         full = calibration()
         for config in ("u_w100", "u_w200", "b100", "b14"):
@@ -247,7 +249,7 @@ class SpecModel(unittest.TestCase):
     def test_pages_past_the_cap_of_a_long_hint_stay_cold_in_K(self):
         """One bulk hint over 100..169 and one over 300; the query reads 110, 150 and 300."""
         pages, path = list(range(100, 170)) + [300], [[1, 2, 110, 150, 300]]
-        for storage in FAKE_STORAGES:
+        for storage in PAGE_STORAGES:
             for cap, saved in ((32, 2), (64, 3)):
                 cal = calibration(cap=cap)
                 v = lambda q: cal.median[q, storage, "u", 1]
@@ -270,6 +272,62 @@ class SpecModel(unittest.TestCase):
         p = cm.predict_dT(cal, [[1, 2, 50]], [1, 5, 50], "pread", "mmap", "u", rule="page")
         d = cm.deliver(cal, [1, 5, 50], "pread", "mmap", "u")
         self.assertAlmostEqual(p.point, (m("lmiss_hdr4") - m("warm_hdr")) + 2 * (m("lmiss") - m("warm_page")) - d.cost)
+
+    def test_squashfs_hints_decompress_their_cold_blocks_inside_the_call(self):
+        """128 KiB blocks: pages 1..32 are block 0, resident since init. The plan's pages lie in
+        blocks 0, 1, 1, 1, 3, 93, so its hints decompress blocks 1, 3 and 93. Query 1 reads blocks
+        0, 0, 1, 93 and query 2 reads 0, 0, 3, 96: the baseline pays 2 then 2, the plan 0 then 1."""
+        cal, plan = calibration(), [5, 33, 34, 40, 100, 3000]
+        paths = [[1, 2, 34, 3001], [1, 2, 101, 3100]]
+        calls = {"async": ("perpage", (1,) * 6), "async_win": ("coalesce", (1, 2, 1, 1, 1))}
+        seen = set()
+        for config in cm.CONFIGS:
+            block, warm = (cal.median[q, "squashfs", config, 1] for q in ("lmiss_block", "warm_block"))
+            for arm, (mode, ks) in calls.items():
+                d = cm.deliver(cal, plan, arm, "squashfs", config)
+                D = cal.c_fixed[mode, config] + sum(interpolated(cal, k, "squashfs", config) for k in ks) + 3 * block
+                self.assertEqual((d.calls, d.u_sync), (len(ks), 3))
+                self.assertAlmostEqual(d.cost, D, msg=(config, arm))
+                # A hint fills its own block, not the next one: 64 is in block 1, 65 in block 2, 97 in block 3.
+                self.assertEqual(cm.cold_counts("block128k", d.resident, [[1, 64, 65, 97]]), [1])
+                for M, K in ((1, 2), (2, 3)):
+                    for s_share in (0.0, 1.0):
+                        p = cm.predict_dT(cal, paths[:M], plan, arm, "squashfs", config, s=s_share)
+                        self.assertIsNone(p.interval)
+                        self.assertAlmostEqual(p.point, K * (block - warm) - s_share * D, msg=(config, arm, M))
+                seen.add(round(D, 6))
+        self.assertEqual(len(seen), len(cm.CONFIGS) * len(calls))
+
+    def test_squashfs_page_1_block_is_resident_before_the_first_query(self):
+        cal = calibration(median={("lmiss_block", "squashfs", "u", 1): None})
+        d = cm.deliver(cal, [2, 20], "async", "squashfs", "u")
+        D = cal.c_fixed["perpage", "u"] + 2 * cal.median["dispatch", "squashfs", "u", 1]
+        self.assertEqual(d.u_sync, 0)
+        self.assertAlmostEqual(d.cost, D)
+        self.assertEqual(cm.predict_dT(cal, [[1, 2, 20, 32]], [2, 20], "async", "squashfs", "u"), cm.Prediction(-D, None))
+
+    def test_squashfs_hint_has_no_read_ahead_cap(self):
+        """One bulk hint over pages 33..132 covers blocks 1 to 4 whatever the cap."""
+        for cap in (32, 64):
+            cal = calibration(cap=cap)
+            d = cm.deliver(cal, range(33, 133), "async_bulk", "squashfs", "b100")
+            self.assertEqual((d.calls, d.u_sync), (1, 4))
+            self.assertAlmostEqual(d.cost, cal.c_fixed["coalesce", "b100"] + interpolated(cal, 100, "squashfs", "b100")
+                                   + 4 * cal.median["lmiss_block", "squashfs", "b100", 1])
+            self.assertEqual(cm.cold_counts("block128k", d.resident, [[33, 64, 96, 128, 160]]), [0])
+            self.assertEqual(cm.cold_counts("block128k", d.resident, [[161]]), [1])
+
+    def test_squashfs_missing_cells_give_none_not_another_storage(self):
+        path, plan = [[1, 2, 34]], [33]
+        for missing in ("lmiss_block", "warm_block"):
+            cal = calibration(median={(missing, "squashfs", "u", 1): None})
+            self.assertEqual(cm.predict_dT(cal, path, plan, "async", "squashfs", "u"), cm.Prediction(None, None))
+            self.assertIsNotNone(cm.predict_dT(cal, path, plan, "async", "squashfs", "b14").point)
+        workstation = cm.load_calibration(cm.CALIBRATION_A)
+        self.assertEqual(cm.predict_dT(workstation, path, plan, "async", "squashfs", "u"), cm.Prediction(None, None))
+        self.assertIsNone(cm.deliver(workstation, plan, "async", "squashfs", "u").cost)
+        with self.assertRaises(ValueError):
+            cm.deliver(calibration(), plan, "pread", "squashfs", "u")
 
     def test_calibration_a_cells(self):
         cal = cm.load_calibration(cm.CALIBRATION_A)
