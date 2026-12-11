@@ -132,7 +132,7 @@ ab-newbuild	async_win	9	4	8	89/90
 
 # descriptive conclusion (user 2026-12-12; numbers computed above, nothing adjusted)
 # Predicted dT below measured (median error < 0): v7 51 of 52 cells; same-day sources 14 of 36.
-# Thresholds: 'systematic' when at least 90% of the v7 cells are below; 'gone on the same-day data' when at most 50% of the same-day cells are.
+# Thresholds (written after these counts had been seen; labels, not a test): 'systematic' when at least 90% of the v7 cells are below; 'gone on the same-day data' when at most 50% of the same-day cells are.
 # The underprediction is systematic on unified_v7 and gone on the data measured the same day as calibration A, so it is attributed to machine drift between the batches.
 # 2f_slru A, async and async_win, same-day median errors (predicted - measured): +297.6 to +426.1 us.
 # 2f_slru B, async and async_win, same-day median errors (predicted - measured): +221.9 to +382.8 us.

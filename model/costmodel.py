@@ -756,7 +756,7 @@ def _summary(totals, errors, skipped, bulk):
     same_day = [s for s in SOURCES if s.startswith("ab-")]
     counts = (*share(["v7"]), *share(same_day))
     print("# Predicted dT below measured (median error < 0): v7 %d of %d cells; same-day sources %d of %d." % counts)
-    print(f"# Thresholds: 'systematic' when at least {SYSTEMATIC_SHARE:.0%} of the v7 cells are below; 'gone on the "
+    print(f"# Thresholds (written after these counts had been seen; labels, not a test): 'systematic' when at least {SYSTEMATIC_SHARE:.0%} of the v7 cells are below; 'gone on the "
           f"same-day data' when at most {GONE_SHARE:.0%} of the same-day cells are.")
     print(f"# {drift_sentence(*counts)}")
     for w in INSAMPLE_WORKLOADS:
