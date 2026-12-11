@@ -15,6 +15,7 @@ Lambda. Timing values are not asserted on.
 
 Run: python3 -m unittest tests.test_r2_handler   (from repo root)
 """
+import fcntl
 import hashlib
 import json
 import os
@@ -42,9 +43,19 @@ print("RESULT " + json.dumps(out))
 """
 
 
-def bench_running():
-    r = subprocess.run([str(ROOT / "scripts/bench_lock.sh"), "--status"], capture_output=True)
-    return r.returncode != 0
+def take_bench_lock():
+    """The bench lock's fd if this test could take it, else None. Taking it, not asking
+    bench_lock.sh --status, makes the check and the test one step: no benchmark starts
+    while the test moves the page cache."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    from bench_lock_held import lock_path
+    fd = os.open(lock_path(), os.O_WRONLY | os.O_CREAT, 0o644)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd
+    except BlockingIOError:
+        os.close(fd)
+        return None
 
 
 def fs_type(path):
@@ -54,13 +65,13 @@ def fs_type(path):
 
 class R2Handler(unittest.TestCase):
     @classmethod
-    def make_task(cls, name, deliver_c=None, bridge_suffix=""):
+    def make_task(cls, name, deliver_c=None, bridge_suffix="", oracle_suffix=""):
         """A Lambda task root: the handler, the OpenWhisk modules, the C delivery loop."""
         task = Path(cls.tmp, name)
         task.mkdir()
         shutil.copy(R2 / "handler.py", task)
-        for f in ("oracle.py", "residency.py"):
-            shutil.copy(OW / f, task)
+        shutil.copy(OW / "residency.py", task)
+        (task / "oracle.py").write_text((OW / "oracle.py").read_text() + oracle_suffix)
         (task / "sqlite_bridge.py").write_text((OW / "sqlite_bridge.py").read_text() + bridge_suffix)
         src = task / "deliver.c"
         src.write_text(deliver_c if deliver_c is not None else (R2 / "deliver.c").read_text())
@@ -199,8 +210,10 @@ class R2Handler(unittest.TestCase):
         self.assertFalse(rec["measured_valid"])
 
     def test_cold_tmp_copy_makes_the_query_and_the_delivery_reach_the_device(self):
-        if bench_running():
+        fd = take_bench_lock()
+        if fd is None:
             self.skipTest("a benchmark holds the bench lock; this test moves page cache")
+        self.addCleanup(os.close, fd)
         DISK_TMP.mkdir(parents=True, exist_ok=True)
         if fs_type(DISK_TMP) in ("tmpfs", ""):
             self.skipTest(f"{DISK_TMP} is not disk-backed")
@@ -217,6 +230,179 @@ class R2Handler(unittest.TestCase):
                                tmp_dir=DISK_TMP)
         self.assertIsNone(warm["tmp_cold_verified"])
         self.assertEqual(warm["tmp_cold_probe_read_bytes"], 0)
+
+    # ---- R3 dispatch plans (dispatch "plan") ----
+
+    PLANS = {
+        "baseline": dict(fg=None, fg_hint=None, bg=None, bg_hint=None, bg_start=None, bg_lead_us=0),
+        "Skel serial-perpage": dict(fg="Skel", fg_hint="perpage", bg=None, bg_hint=None, bg_start=None, bg_lead_us=0),
+        "Dump serial-chunked": dict(fg="Dump", fg_hint="chunked", bg=None, bg_hint=None, bg_start=None, bg_lead_us=0),
+        "Dump hybrid": dict(fg="Skel", fg_hint="perpage", bg="Dump-Skel", bg_hint="chunked", bg_start="request", bg_lead_us=0),
+        "Dump overlap": dict(fg=None, fg_hint=None, bg="Dump", bg_hint="chunked", bg_start="request", bg_lead_us=0),
+        "Dump init L=2000": dict(fg=None, fg_hint=None, bg="Dump", bg_hint="chunked", bg_start="init", bg_lead_us=2000),
+    }
+
+    def plan_point(self, name, m=10, chunk_pages=32, **kw):
+        p = self.point(point_id=name, label=name, dispatch="plan", m=m,
+                       plan=dict(self.PLANS[name], chunk_pages=chunk_pages))
+        p.update(kw)
+        return p
+
+    @staticmethod
+    def chunk_calls(offsets, chunk_pages):
+        """Independent count of chunked calls: runs of adjacent pages, each cut to chunk_pages."""
+        calls, run = 0, 0
+        prev = None
+        for o in sorted(set(offsets)):
+            if prev is not None and o == prev + 4096 and run < chunk_pages:
+                run += 1
+            else:
+                calls, run = calls + 1, 1
+            prev = o
+        return calls
+
+    def offsets(self, name, w="A", seed=1):
+        plans = self.bundle["plans"][w][str(seed)]
+        if name == "Dump-Skel":
+            return [o for o in plans["Dump"]["offsets"] if o not in set(plans["Skel"]["offsets"])]
+        return plans[name]["offsets"]
+
+    def assert_timeline(self, rec, m):
+        t = rec["t_end_us"]
+        self.assertEqual(len(t), m)
+        self.assertEqual(rec["cum_us"], t[-1])
+        self.assertTrue(all(b > a for a, b in zip(t, t[1:])), t)
+        self.assertGreaterEqual(t[0], rec["fg_deliver_us"])
+        gaps = [t[0] - rec["fg_deliver_us"]] + [b - a for a, b in zip(t, t[1:])]
+        self.assertTrue(all(step <= gap + 1 for step, gap in zip(rec["query_step_us"], gaps)))
+
+    def test_every_plan_mode_is_valid_and_times_m_queries_from_t0(self):
+        for name in self.PLANS:
+            for pragmas in ("harness", "sqlite_default"):
+                with self.subTest(plan=name, pragmas=pragmas):
+                    rec, = self.run_point(self.plan_point(name, pragmas=pragmas))
+                    self.assertIsNone(rec["error"])
+                    self.assertTrue(rec["measured_valid"], rec)
+                    self.assertTrue(rec["oracle_passed"])
+                    self.assert_timeline(rec, 10)
+                    plan = self.PLANS[name]
+                    if plan["fg"]:
+                        self.assertEqual(rec["fg_pages"], len(self.offsets(plan["fg"])))
+                        self.assertEqual(rec["fg_accepted"], rec["fg_calls"])
+                    if plan["bg"]:
+                        self.assertEqual(rec["bg_pages"], len(self.offsets(plan["bg"])))
+                        self.assertEqual(rec["bg_accepted"], rec["bg_calls"])
+                    if plan["bg_start"] == "request":
+                        self.assertGreaterEqual(rec["helper_start_us"], 0)
+                    if plan["bg_start"] == "init":
+                        self.assertLess(rec["helper_start_us"], 0)
+                        self.assertGreaterEqual(rec["lead_actual_us"], plan["bg_lead_us"])
+
+    def test_m_axis_runs_the_first_m_queries_of_the_trace(self):
+        for m in (1, 100):
+            with self.subTest(m=m):
+                rec, = self.run_point(self.plan_point("Skel serial-perpage", m=m))
+                self.assertTrue(rec["measured_valid"], rec)
+                self.assert_timeline(rec, m)
+
+    def test_chunk_pages_is_a_parameter(self):
+        for chunk in (8, 32):
+            with self.subTest(chunk_pages=chunk):
+                rec, = self.run_point(self.plan_point("Dump serial-chunked", chunk_pages=chunk))
+                self.assertTrue(rec["measured_valid"], rec)
+                self.assertEqual(rec["fg_calls"], self.chunk_calls(self.offsets("Dump"), chunk))
+                self.assertLess(rec["fg_calls"], rec["fg_pages"])
+
+    def test_a_wrong_answer_to_any_of_the_m_queries_is_not_valid(self):
+        b = json.loads(self.raw_bundle)
+        b["queries"]["A"]["1"][4]["expected_digest"] = "0" * 64
+        rec, = self.run_point(self.plan_point("Skel serial-perpage"), bundle=b)
+        self.assertEqual(rec["oracle_failed"], [5])
+        self.assertFalse(rec["measured_valid"])
+
+    def test_fg_delivery_is_inside_cum(self):
+        slow = (R2 / "deliver.c").read_text().replace("int r2_deliver_willneed(void *mapping, const uint64_t *offsets, int n) {",
+                                                      "#include <unistd.h>\nint r2_deliver_willneed(void *mapping, const uint64_t *offsets, int n) {\n    usleep(200000);")
+        task = self.make_task("slow_fg", deliver_c=slow)
+        rec, = self.run_point(self.plan_point("Skel serial-perpage"), task=task)
+        self.assertTrue(rec["measured_valid"], rec)
+        self.assertGreaterEqual(rec["fg_deliver_us"], 200_000)
+        self.assertGreaterEqual(rec["t_end_us"][0], 200_000)
+
+    def test_a_slow_helper_does_not_reach_cum(self):
+        slow = (R2 / "deliver.c").read_text().replace(
+            "int r2_deliver_willneed_ranges(void *mapping, const uint64_t *starts, const uint64_t *lengths, int n) {",
+            "#include <unistd.h>\nint r2_deliver_willneed_ranges(void *mapping, const uint64_t *starts, const uint64_t *lengths, int n) {\n    usleep(300000);")
+        task = self.make_task("slow_helper", deliver_c=slow)
+        for name in ("Dump overlap", "Dump init L=2000"):
+            with self.subTest(plan=name):
+                rec, = self.run_point(self.plan_point(name), task=task)
+                self.assertTrue(rec["measured_valid"], rec)
+                self.assertGreater(rec["helper_end_us"], rec["cum_us"])
+                self.assertLess(rec["cum_us"], 300_000)
+
+    def test_query_oracles_are_checked_outside_the_timed_window(self):
+        slow = ("\nimport time as _t\n_real_digest = digest_payload\n"
+                "def digest_payload(*a):\n    _t.sleep(0.02)\n    return _real_digest(*a)\n")
+        task = self.make_task("slow_oracle", oracle_suffix=slow)
+        rec, = self.run_point(self.plan_point("baseline"), task=task)   # m = 10
+        self.assertTrue(rec["measured_valid"], rec)
+        self.assertLess(rec["cum_us"], 90_000)   # a check between queries would add 9 x 20 ms
+
+    def test_a_partly_accepted_fg_or_bg_delivery_is_not_valid(self):
+        short = (R2 / "deliver.c").read_text().replace("return ok;", "return ok > 0 ? ok - 1 : ok;")
+        task = self.make_task("short_plan", deliver_c=short)
+        for name, side in (("Dump serial-chunked", "fg"), ("Dump overlap", "bg")):
+            with self.subTest(plan=name):
+                rec, = self.run_point(self.plan_point(name), task=task)
+                self.assertEqual(rec[f"{side}_accepted"], rec[f"{side}_calls"] - 1)
+                self.assertFalse(rec["delivery_valid"])
+                self.assertFalse(rec["measured_valid"])
+
+    def run_with_fault(self, p, fault):
+        """Run point p, executing fault after initialization and before the request."""
+        code = ("import json, os, sys\nsys.path.insert(0, os.getcwd())\nimport handler\n"
+                "class Ctx: memory_limit_in_mb = 128; log_stream_name = 'local'\n" + fault + "\n"
+                "print('RESULT ' + json.dumps(handler.lambda_handler(json.loads(sys.argv[1]), Ctx())))\n")
+        env = dict(os.environ, LAMBDA_TASK_ROOT=str(self.task), R2_TMP_DIR=self.tmp, R2_POINT=json.dumps(p))
+        req = {"point_id": p["point_id"], "bundle_sha256": hashlib.sha256(self.raw_bundle).hexdigest()}
+        r = subprocess.run([sys.executable, "-I", "-c", code, json.dumps(req)], cwd=self.task, env=env,
+                           capture_output=True, text=True, check=True)
+        return json.loads(next(l for l in r.stdout.splitlines() if l.startswith("RESULT "))[len("RESULT "):])
+
+    def test_a_request_helper_that_starts_before_t0_is_not_valid(self):
+        rec = self.run_with_fault(self.plan_point("Dump overlap"),
+                                  "handler.ENV.helper.wake(); handler.ENV.helper.started.wait()")
+        self.assertLess(rec["helper_start_us"], 0)
+        self.assertTrue(rec["oracle_passed"] and rec["delivery_valid"])
+        self.assertFalse(rec["lead_valid"])
+        self.assertFalse(rec["measured_valid"])
+
+    def test_an_init_lead_shorter_than_registered_is_not_valid(self):
+        rec = self.run_with_fault(self.plan_point("Dump init L=2000"),
+                                  "handler.ENV.point['plan']['bg_lead_us'] = 10**9")
+        self.assertLess(rec["lead_actual_us"], 10**9)
+        self.assertTrue(rec["oracle_passed"] and rec["delivery_valid"])
+        self.assertFalse(rec["lead_valid"])
+        self.assertFalse(rec["measured_valid"])
+
+    def test_malformed_plan_points_are_refused_at_init(self):
+        base = self.plan_point("Dump hybrid")
+        bad = {"lead with request start": dict(base, plan=dict(base["plan"], bg_lead_us=10)),
+               "unknown hint": dict(base, plan=dict(base["plan"], fg_hint="bulk")),
+               "set without hint": dict(base, plan=dict(base["plan"], fg_hint=None)),
+               "chunk_pages 0": dict(base, plan=dict(base["plan"], chunk_pages=0)),
+               "m above the bundle": dict(base, m=101),
+               "m zero": dict(base, m=0),
+               "unknown set": dict(base, plan=dict(base["plan"], bg="Dump-Skel+10")),
+               "missing m": {k: v for k, v in base.items() if k != "m"},
+               "plan on a legacy point": dict(self.point(), plan=base["plan"], m=1)}
+        for why, p in bad.items():
+            with self.subTest(why=why):
+                rec, = self.run_point(p, request={"point_id": p["point_id"],
+                                                  "bundle_sha256": hashlib.sha256(self.raw_bundle).hexdigest()})
+                self.assertIsNotNone(rec["error"])
+                self.assertFalse(rec["measured_valid"])
 
 
 if __name__ == "__main__":
