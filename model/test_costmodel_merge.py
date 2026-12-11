@@ -51,10 +51,13 @@ def r3_misses(paths, resident, model):
 class MergeReproducesLegacyOutputs(unittest.TestCase):
     def test_every_difference_is_a_listed_rule_change(self):
         for name, ref in OUTPUTS.items():
-            got = subprocess.run([sys.executable, "-I", str(HERE / "costmodel.py"), name],
-                                 check=True, capture_output=True, text=True).stdout.splitlines()
-            differing = differing_lines(got, (REFERENCE / ref).read_text().splitlines())
+            out = subprocess.run([sys.executable, "-I", str(HERE / "costmodel.py"), name],
+                                 check=True, capture_output=True).stdout
+            want = (REFERENCE / ref).read_bytes()
             changes = [c for c in RULE_CHANGES if c["output"] == name]
+            if not changes:
+                self.assertEqual(out, want, f"{name}: output is not byte-identical to {ref}")
+            differing = differing_lines(out.decode().splitlines(), want.decode().splitlines())
             covered = {n for c in changes for n in c["lines"]}
             self.assertEqual(differing - covered, set(), f"{name}: lines differ with no listed rule change")
             for c in changes:

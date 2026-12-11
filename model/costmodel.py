@@ -168,8 +168,10 @@ class Calibration(NamedTuple):
 
 
 def load_calibration(path):
-    """A cell is calibrated only when most of its samples passed their validity rule;
-    otherwise the median describes an event the cell was not designed to measure."""
+    """Medians of calibration.tsv; None where the cell has no median. L_hdr,1 is calibrated only
+    for configurations busy up to the first query (spec section 3, from probe D); in the
+    configurations that sleep first it is not calibrated yet (user decision 2026-12-11, pending
+    the PI on configuration b), so those cells are None whatever the file holds."""
     median, c_fixed, section = {}, {}, "main"
     for line in Path(path).read_text().splitlines():
         f = line.split("\t")
@@ -177,12 +179,12 @@ def load_calibration(path):
             section = ("c_fixed" if line.startswith("# c_fixed per") else
                        "main" if line.startswith("# raw.csv") else "other")
         elif section == "main" and f[0] != "quantity":
-            valid = int(f[4])
-            invalid = sum(int(x.rsplit(":", 1)[1]) for x in f[5].split() if ":" in x)
-            ok = f[6] not in ("", "n/a") and valid > invalid
-            median[f[0], f[1], f[2], int(f[3])] = float(f[6]) if ok else None
+            median[f[0], f[1], f[2], int(f[3])] = float(f[6]) if f[6] not in ("", "n/a") else None
         elif section == "c_fixed" and f[0] != "mode":
             c_fixed[f[0], f[1]] = float(f[2])
+    for (q, storage, config, k) in list(median):
+        if q == L_MISS["hdr1"] and CONFIGS[config] == "sleep":
+            median[q, storage, config, k] = None
     return Calibration(median, c_fixed)
 
 
