@@ -54,6 +54,16 @@ From dT the model also derives:
 | c_fixed | per-request cost of delivery that does not scale with N: loading the plan's page list and any setup the harness does before the first hint, on the same code path the harness uses | microbenchmark (Section 4) |
 | s | share of D(P) that lands on the request path | 1 for serial plans; see below |
 
+c_dispatch depends on k, the pages one hint call covers. It is calibrated at a set
+of k values that spans every k the plans use, bulk calls included. Between two
+calibrated values it is interpolated linearly; it is never extrapolated beyond
+the largest calibrated k, and a plan that needs a larger k is not predicted until
+that k is calibrated.
+
+A plan that delivers with synchronous reads (pread) instead of hints is modeled
+with the same formula: N counts its read calls, and every cold read event its
+reads incur is in U_sync, so it is charged L_miss inside D(P).
+
 The second term of D(P) is what separates the storage types. On the workstation
 hints are asynchronous, so U_sync = 0. On squashfs the hint call decompresses the
 whole block before it returns (hypothesis H-sync in R2a), so U_sync is the number
