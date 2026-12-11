@@ -132,13 +132,16 @@ ab-newbuild	async_win	9	4	8	89/90
 
 # descriptive conclusion (user 2026-12-12; numbers computed above, nothing adjusted)
 # Predicted dT below measured (median error < 0): v7 51 of 52 cells; same-day sources 14 of 36.
-# The systematic underprediction on unified_v7 is gone on the data measured the same day as
-# calibration A, so it is attributed to machine drift between the batches.
+# Thresholds: 'systematic' when at least 90% of the v7 cells are below; 'gone on the same-day data' when at most 50% of the same-day cells are.
+# The underprediction is systematic on unified_v7 and gone on the data measured the same day as calibration A, so it is attributed to machine drift between the batches.
 # 2f_slru A, async and async_win, same-day median errors (predicted - measured): +297.6 to +426.1 us.
 # 2f_slru B, async and async_win, same-day median errors (predicted - measured): +221.9 to +382.8 us.
 # 2f_slru C, async and async_win, same-day median errors (predicted - measured): -61.4 to +7.5 us.
 # Where these errors are positive the measured cost exceeds the prediction: listed as a known
 # deviation, no parameter adjusted.
+# async_bulk 2f_slru: out of scope, not used by the paper or R3, and not predicted by the model.
+# Descriptive data only: costed with calibration A plus amendment 5's c_dispatch at k > 32 (results/2026-12-12-4751e2d-ea5c186d/calibration.tsv),
+# seeds whose predicted dT agrees in sign with v7: A 1/10, B 2/10, C 3/10.
 
 # not modelled
 reason	arm	workload	strategies

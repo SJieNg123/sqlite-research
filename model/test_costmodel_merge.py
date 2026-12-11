@@ -3,6 +3,7 @@
 Usage: python3 -I model/test_costmodel_merge.py
   COSTMODEL_REFERENCE_DIR overrides model/reference (used to show the test fails on a changed reference).
 """
+import re
 import subprocess
 import sys
 import tempfile
@@ -393,6 +394,34 @@ class SpecModel(unittest.TestCase):
             self.assertEqual(cm.load_calibration(b).median, cm.load_calibration(cm.CALIBRATION_A).median)
             with self.assertRaises(ValueError):
                 cm.load_calibration(a, b)
+
+
+class InSample(unittest.TestCase):
+    def test_output_is_the_committed_file_byte_for_byte(self):
+        out = subprocess.run([sys.executable, "-I", str(HERE / "costmodel.py"), "insample"],
+                             check=True, capture_output=True).stdout
+        self.assertEqual(out, (HERE / "costmodel_insample.out").read_bytes())
+        text = out.decode()
+        self.assertIsNone(re.search(r"\d[xX?]Z|[xX?]{2}:|:[xX?]{2}|TODO|TBD", text), "placeholder timestamp")
+        self.assertIn("# async_bulk 2f_slru: out of scope, not used by the paper or R3", text)
+        self.assertIn("Descriptive data only", text)
+        self.assertIn("agrees in sign with v7: A 1/10, B 2/10, C 3/10.", text)
+        self.assertIn(f"# {cm.drift_sentence(51, 52, 14, 36)}\n", text)
+
+    def test_conclusion_sentence_follows_the_counts(self):
+        self.assertEqual((cm.SYSTEMATIC_SHARE, cm.GONE_SHARE), (0.90, 0.50))
+        drift = cm.drift_sentence(51, 52, 14, 36)
+        self.assertIn("so it is attributed to machine drift", drift)
+        self.assertEqual(cm.drift_sentence(90, 100, 50, 100), drift)
+        remains = cm.drift_sentence(51, 52, 29, 36)
+        self.assertIn("is not gone", remains)
+        self.assertIn("not attributed to machine drift", remains)
+        self.assertEqual(cm.drift_sentence(90, 100, 51, 100), remains)
+        unsystematic = cm.drift_sentence(89, 100, 14, 36)
+        self.assertIn("not systematic", unsystematic)
+        self.assertEqual(cm.drift_sentence(20, 52, 29, 36), unsystematic)
+        self.assertEqual(len({drift, remains, unsystematic, cm.drift_sentence(0, 0, 0, 0)}), 4)
+        self.assertEqual(cm.drift_sentence(51, 52, 0, 0), cm.drift_sentence(0, 0, 14, 36))
 
 
 if __name__ == "__main__":

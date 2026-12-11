@@ -580,6 +580,12 @@ def report_r2():
 INSAMPLE_WORKLOADS = ("A", "B", "C", "C_hit")
 INSAMPLE_STORAGE, INSAMPLE_CONFIG, INSAMPLE_M = "mmap", "u", 1
 CALIBRATIONS = (CALIBRATION_A,)
+AMENDMENT_5 = ROOT / "results/2026-12-12-4751e2d-ea5c186d/calibration.tsv"
+BULK_DESCRIBED = ("2f_slru", "async_bulk")
+# Thresholds of the descriptive conclusion, on the share of compared cells whose median error is
+# below 0. Written 2026-12-12 after the counts had been seen; they label, they do not test.
+SYSTEMATIC_SHARE = 0.90
+GONE_SHARE = 0.50
 GUARDRAIL_AB = ROOT / "results/20261211-6d7759bde2c7-4ff28f1d6853"
 
 
@@ -645,8 +651,6 @@ def insample_rows(cal):
 def report_insample():
     cal = load_calibration(*CALIBRATIONS)
     predicted, measured, skipped, calls, ra_mismatch = insample_rows(cal)
-    sign = lambda x: (x > 0) - (x < 0)
-    med = lambda v: f"{statistics.median(v):.1f}"
     print("# IN-SAMPLE DIAGNOSTIC (spec section 4). Not used to fit or adjust any value.")
     print(f"# Model: spec section 2 with calibration {', '.join(str(c.relative_to(ROOT)) for c in CALIBRATIONS)}")
     print("# (calibration A ran 2026-12-10T21:56Z-12-11T00:34Z; amendment 5's c_dispatch at k > 32 is descriptive only),")
@@ -676,11 +680,42 @@ def report_insample():
             if (key[2] in OUT_OF_SCOPE) != (scope == "out of scope"):
                 continue
             _insample_line(key, predicted, measured, skipped, totals, errors, scope == "in scope")
-    _summary(totals, errors, skipped)
+    _summary(totals, errors, skipped, bulk_sign_agreement(measured["v7"]))
+
+
+def sign(x):
+    return (x > 0) - (x < 0)
+
+
+def bulk_sign_agreement(measured_v7):
+    """{workload: (seeds whose predicted and v7 dT agree in sign, seeds)} for async_bulk 2f_slru,
+    costed with calibration A plus amendment 5's c_dispatch at k > 32. Descriptive only: the arm
+    is out of scope and amendment 5 is not part of the model's calibration."""
+    cal, tree, out = load_calibration(CALIBRATION_A, AMENDMENT_5), Tree(open(DB, "rb")), {}
+    for w in INSAMPLE_WORKLOADS:
+        m = measured_v7.get((w, *BULK_DESCRIBED), {})
+        pred = {s: predict_dT(cal, trace_paths(tree, w, s, limit=INSAMPLE_M), plan_pages(w, s, BULK_DESCRIBED[0]),
+                              BULK_DESCRIBED[1], INSAMPLE_STORAGE, INSAMPLE_CONFIG).point for s in m}
+        if m:
+            out[w] = (sum(sign(pred[s]) == sign(m[s]) for s in m), len(m))
+    return out
+
+
+def drift_sentence(v7_below, v7_cells, same_day_below, same_day_cells):
+    """The conclusion the counts support, by SYSTEMATIC_SHARE and GONE_SHARE."""
+    if not v7_cells or not same_day_cells:
+        return "A source has no compared cell, so no statement about the underprediction is made."
+    if v7_below < SYSTEMATIC_SHARE * v7_cells:
+        return ("The underprediction on unified_v7 is not systematic by this threshold, so no statement "
+                "about machine drift is made.")
+    if same_day_below > GONE_SHARE * same_day_cells:
+        return ("The underprediction is systematic on unified_v7 and is not gone on the data measured the same "
+                "day as calibration A, so it is not attributed to machine drift between the batches.")
+    return ("The underprediction is systematic on unified_v7 and gone on the data measured the same day as "
+            "calibration A, so it is attributed to machine drift between the batches.")
 
 
 def _insample_line(key, predicted, measured, skipped, totals, errors, count):
-    sign = lambda x: (x > 0) - (x < 0)
     med = lambda v: f"{statistics.median(v):.1f}"
     pred = {s: predicted[key, s] for s in SEEDS if (key, s) in predicted}
     if any(v is None for v in pred.values()):
@@ -707,7 +742,7 @@ def _insample_line(key, predicted, measured, skipped, totals, errors, count):
     print(f"{key[0]}\t{key[1]}\t{key[2]}\t{med(list(pred.values()))}\t" + "\t".join(cols))
 
 
-def _summary(totals, errors, skipped):
+def _summary(totals, errors, skipped, bulk):
     print()
     print("# summary per source and arm, in-scope cells (counts only)")
     print("source\tarm\tcells compared\tcells with median error < 0\tcells where every seed agrees in sign"
@@ -719,10 +754,11 @@ def _summary(totals, errors, skipped):
     share = lambda srcs: (sum(t["below"] for (s, _), t in totals.items() if s in srcs),
                           sum(t["cells"] for (s, _), t in totals.items() if s in srcs))
     same_day = [s for s in SOURCES if s.startswith("ab-")]
-    print("# Predicted dT below measured (median error < 0): v7 %d of %d cells; same-day sources %d of %d." %
-          (*share(["v7"]), *share(same_day)))
-    print("# The systematic underprediction on unified_v7 is gone on the data measured the same day as")
-    print("# calibration A, so it is attributed to machine drift between the batches.")
+    counts = (*share(["v7"]), *share(same_day))
+    print("# Predicted dT below measured (median error < 0): v7 %d of %d cells; same-day sources %d of %d." % counts)
+    print(f"# Thresholds: 'systematic' when at least {SYSTEMATIC_SHARE:.0%} of the v7 cells are below; 'gone on the "
+          f"same-day data' when at most {GONE_SHARE:.0%} of the same-day cells are.")
+    print(f"# {drift_sentence(*counts)}")
     for w in INSAMPLE_WORKLOADS:
         e = [errors[s, k] for s in same_day for k in [(w, "2f_slru", a) for a in ("async", "async_win")]
              if (s, k) in errors]
@@ -731,6 +767,11 @@ def _summary(totals, errors, skipped):
                   f"{min(e):+.1f} to {max(e):+.1f} us.")
     print("# Where these errors are positive the measured cost exceeds the prediction: listed as a known")
     print("# deviation, no parameter adjusted.")
+    print(f"# {' '.join(reversed(BULK_DESCRIBED))}: out of scope, not used by the paper or R3, and not predicted by the model.")
+    print(f"# Descriptive data only: costed with calibration A plus amendment 5's c_dispatch at k > 32 "
+          f"({AMENDMENT_5.relative_to(ROOT)}),")
+    print("# seeds whose predicted dT agrees in sign with v7: "
+          + ", ".join(f"{w} {ok}/{n}" for w, (ok, n) in bulk.items()) + ".")
     print()
     print("# not modelled")
     print("reason\tarm\tworkload\tstrategies")
