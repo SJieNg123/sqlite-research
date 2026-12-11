@@ -98,10 +98,26 @@ measures the first two separately (Section 4).
 Calibration A then found that the header event with page 2 already resident is
 not fixed: with no idle before timing it brought in page 1 only, but after 100 to
 200 ms of idle it brought in pages 1 to 4 (results/2026-12-11-46e7a4a-235199cd).
-Whether this depends on the time since page 2 was filled or on the CPU state
-after idle is not known. The header event kind may therefore depend on the lead
-time L, and `cold_reads()` must not assume either behaviour for plans with L > 0
-until a registered probe separates the two.
+Probe D (r4-costmodel, 62bb2d6) separated the two. With the core kept busy, time
+since the hint never changed the event: up to 100 ms after page 2 was filled, all
+300 busy samples (both storages) read page 1 only. The change appeared only after
+100 ms of sleep: pread read pages 1 to 4 in 47 of 50 samples, mmap in 10 of 50,
+with the rest split between page 1 only and an outcome the probe did not resolve.
+So:
+
+- For configurations whose CPU stays busy up to the first query (no idle before
+  timing; the lead time L spent busy-waiting), `cold_reads()` uses "page 1 only"
+  for any L, and L_hdr,1 is the value calibrated with no idle.
+- For configurations that sleep before the first query, the header event is not
+  one fixed kind. The model gives an interval whose two ends assume "page 1
+  only" and "pages 1 to 4", and does not give a point prediction for it.
+- On squashfs the header question does not arise: pages 1 to 32 share one
+  128 KiB block, so the header read is one block decompression in every case.
+
+At d = 100 ms, 4 to 8 of 50 samples in every cell, busy ones included, took 0.5
+to 1.7 ms. The cause is not recorded (NVMe power saving is one candidate;
+`default_ps_max_latency_us` is 100000). It matters only for leads of about
+100 ms or more on the workstation, beyond the registered L grid.
 
 A rule that reproduces all 1,980 cells was written from this same probe. It is
 in-sample. It is used in `cold_reads()` only after it is checked, before being
