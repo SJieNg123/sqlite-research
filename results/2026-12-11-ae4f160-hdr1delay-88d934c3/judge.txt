@@ -1,0 +1,36 @@
+2026-12-11-ae4f160-hdr1delay-88d934c3: 700 samples; design 700 in 14 cells
+D  data is the registered design: yes
+
+cell (storage mode d_ms): valid/total, invalid reasons, P1 P4 other, p4, median freq_pre MHz, median idle_us, median since_hint_us, median t_ns us by outcome
+   mmap none 0: 50/50, -, P1 50 P4 0 other 0, p4 0.00, freq 5430, idle 1.0, since hint 77, t_ns P1 56.8 P4 nan other nan
+   mmap busy 1: 50/50, -, P1 50 P4 0 other 0, p4 0.00, freq 5428, idle 1.0, since hint 1076, t_ns P1 56.8 P4 nan other nan
+   mmap busy 10: 50/50, -, P1 50 P4 0 other 0, p4 0.00, freq 5428, idle 1.0, since hint 10076, t_ns P1 57.2 P4 nan other nan
+   mmap busy 100: 50/50, -, P1 50 P4 0 other 0, p4 0.00, freq 5418, idle 9.4, since hint 100078, t_ns P1 63.6 P4 nan other nan
+   mmap sleep 1: 50/50, -, P1 50 P4 0 other 0, p4 0.00, freq 5428, idle 1051.3, since hint 1129, t_ns P1 56.5 P4 nan other nan
+   mmap sleep 10: 50/50, -, P1 50 P4 0 other 0, p4 0.00, freq 5443, idle 10051.3, since hint 10130, t_ns P1 56.6 P4 nan other nan
+   mmap sleep 100: 50/50, -, P1 21 P4 10 other 19, p4 0.20, freq 624, idle 100067.2, since hint 100231, t_ns P1 103.7 P4 1156.0 other 105.6
+   pread none 0: 50/50, -, P1 50 P4 0 other 0, p4 0.00, freq 5429, idle 1.0, since hint 78, t_ns P1 56.7 P4 nan other nan
+   pread busy 1: 50/50, -, P1 50 P4 0 other 0, p4 0.00, freq 5431, idle 1.1, since hint 1079, t_ns P1 56.9 P4 nan other nan
+   pread busy 10: 50/50, -, P1 50 P4 0 other 0, p4 0.00, freq 5424, idle 1.1, since hint 10079, t_ns P1 57.3 P4 nan other nan
+   pread busy 100: 50/50, -, P1 50 P4 0 other 0, p4 0.00, freq 5420, idle 8.4, since hint 100080, t_ns P1 63.6 P4 nan other nan
+   pread sleep 1: 50/50, -, P1 50 P4 0 other 0, p4 0.00, freq 5427, idle 1051.3, since hint 1131, t_ns P1 56.4 P4 nan other nan
+   pread sleep 10: 50/50, -, P1 50 P4 0 other 0, p4 0.00, freq 5443, idle 10051.2, since hint 10131, t_ns P1 56.9 P4 nan other nan
+   pread sleep 100: 50/50, -, P1 0 P4 47 other 3, p4 0.94, freq 624, idle 100061.4, since hint 100231, t_ns P1 nan P4 106.0 other 89.1
+
+other outcomes (post_pages, post_file): count
+   ('mmap', 'sleep', '100', '1-2', '4'): 19
+   ('pread', 'sleep', '100', '1-2', '4'): 3
+
+storage mmap
+   N yes; F_busy yes (medians MHz [5430, 5428, 5428, 5418]); I_busy yes (medians us [1.0, 1.0, 9.4]); I_sleep yes (100067 us)
+   base p4(none, 0) = 0.00; p4 - base: busy 1: +0.00, 10: +0.00, 100: +0.00; sleep 1: +0.00, 10: +0.00, 100: +0.20
+   changes: busy False, sleep False; flat: busy True, sleep False
+   verdict mmap: undetermined
+
+storage pread
+   N yes; F_busy yes (medians MHz [5429, 5431, 5424, 5420]); I_busy yes (medians us [1.1, 1.1, 8.4]); I_sleep yes (100061 us)
+   base p4(none, 0) = 0.00; p4 - base: busy 1: +0.00, 10: +0.00, 100: +0.00; sleep 1: +0.00, 10: +0.00, 100: +0.94
+   changes: busy False, sleep True; flat: busy True, sleep False
+   verdict pread: CPU state
+
+VERDICT: storages differ, no overall verdict: mmap undetermined; pread CPU state

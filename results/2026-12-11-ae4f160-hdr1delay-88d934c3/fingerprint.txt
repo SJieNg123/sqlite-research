@@ -1,0 +1,12 @@
+run_start 2026-12-11T10:12:55Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
+r01_start 2026-12-11T10:12:55Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
+r01_end 2026-12-11T10:13:14Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
+r02_start 2026-12-11T10:13:14Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
+r02_end 2026-12-11T10:13:30Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
+r03_start 2026-12-11T10:13:30Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
+r03_end 2026-12-11T10:13:45Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
+r04_start 2026-12-11T10:13:45Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
+r04_end 2026-12-11T10:14:01Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
+r05_start 2026-12-11T10:14:01Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
+r05_end 2026-12-11T10:14:17Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
+run_end 2026-12-11T10:14:17Z host=meow1 kernel=6.17.0-41-generic microcode=0xb404035 disk=nvme1n1:KINGSTON_SKC3000D2048G:EIFK51.2 harness=missing
