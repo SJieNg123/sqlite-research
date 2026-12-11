@@ -27,6 +27,16 @@ class _Args:                      # mimic run_experiment argparse for the measur
     cpu = 2; warm_cpu_ms = 10; mem_limit = "none"
 _HARNESS_ARGS = _Args()
 
+# aging feeds main.tex (Hotspot Drift, results/aging_v2), so it reruns in the final batch under
+# scripts/bench_lock.sh, whose mask is CPUs 8-15: core 2 would stop at run_experiment.cpu_flag.
+# 10 is the core of the final batch's other runs (R1, R3). churn is not in the paper and keeps 2.
+AGING_CPU = 10
+
+
+class _AgingArgs(_Args):
+    cpu = AGING_CPU
+_AGING_ARGS = _AgingArgs()
+
 
 def add_parser(sub):
     ap = sub.add_parser("churn", help="churn-checkpoint experiment (DB mutated between measurements)",
@@ -55,11 +65,11 @@ def make_chunks(chunks_dir, n_ckpt, src=CHURN_SRC):
     return out
 
 
-def apply_churn(workdb, chunkfile, recdir):
+def apply_churn(workdb, chunkfile, recdir, cpu=2):
     """Mutate workdb by running a churn slice through the harness in write mode."""
     cmd = [str(R.BH), "--db", str(workdb), "--workload", str(chunkfile),
            "--output", str(recdir / "churn_ops.csv"), "--record-dir", str(recdir),
-           "--cold-advice", "none", "--cpu", "2"]   # write mode (no --readonly/--require-read-first)
+           "--cold-advice", "none"] + R.cpu_flag(cpu)   # write mode (no --readonly/--require-read-first)
     subprocess.run(cmd, capture_output=True, text=True, timeout=900)
 
 
@@ -88,7 +98,9 @@ def cmd_churn(args):
         print(f"  -> {out/'churn_evolution.csv'} + {out/'churn_nsweep.csv'}")
         return 0
 
+    R.require_bench_lock()
     workdir.mkdir(parents=True, exist_ok=True)
+    R.write_fingerprint(out, "start")
     chunks = make_chunks(workdir / "chunks", n_ckpt)
     evo_rows, nsweep_rows = [], []   # evo: (w,layout,ckpt,strategy,fq); nsweep: (w,layout,N,fq)
     for layout in layouts:
@@ -132,6 +144,7 @@ def cmd_churn(args):
     with open(out / "churn_evolution.csv", "w", newline="") as f:
         wr = csv.writer(f); wr.writerow(["workload", "layout", "checkpoint", "strategy", "first_query_us"])
         wr.writerows(evo_rows)
+    R.write_fingerprint(out, "end")
     with open(out / "churn_nsweep.csv", "w", newline="") as f:
         wr = csv.writer(f); wr.writerow(["workload", "layout", "N", "first_query_us"])
         wr.writerows(nsweep_rows)
@@ -209,7 +222,7 @@ def _build_t0_hotsets(workdb, w, layout, classify, probe, workdir):
         [str(R.BH), "--db", str(workdb), "--workload", str(probe),
          "--output", str(warm_rec / "warm_ops.csv"), "--record-dir", str(warm_rec),
          "--cold-advice", "none", "--mmap-size", str(Path(workdb).stat().st_size),
-         "--readonly", "--require-read-first", "--cpu", "2"],
+         "--readonly", "--require-read-first"] + R.cpu_flag(AGING_CPU),
         capture_output=True, text=True, timeout=600)
     base = workdir / f"aging_base_{w}_{layout}.csv"
     subprocess.run([str(R.RESIDENCY_CHECKER), str(workdb), str(base)],
@@ -244,7 +257,9 @@ def cmd_aging(args):
         print(f"  -> {out/'aging_evolution.csv'}")
         return 0
 
+    R.require_bench_lock()
     workdir.mkdir(parents=True, exist_ok=True)
+    R.write_fingerprint(out, "start")
     evo_rows = []   # (workload, layout, checkpoint, strategy, first_query_us)
     for layout in layouts:
         db0 = R.resolve_pointer(R.DBS[layout])
@@ -274,18 +289,19 @@ def cmd_aging(args):
 
             for ck in range(n_ckpt + 1):
                 pk = probes[ck]
-                base = _med_fq(lambda pk=pk: R.run_baseline(workdb, pk, recdir, _HARNESS_ARGS,
+                base = _med_fq(lambda pk=pk: R.run_baseline(workdb, pk, recdir, _AGING_ARGS,
                                                       verify_hotset=hot_2e), reps)
-                s2e  = _med_fq(lambda pk=pk: R.run_one(workdb, pk, hot_2e,  "fadvise", recdir, _HARNESS_ARGS), reps)
-                sl92 = _med_fq(lambda pk=pk: R.run_one(workdb, pk, hot_l92, "fadvise", recdir, _HARNESS_ARGS), reps)
+                s2e  = _med_fq(lambda pk=pk: R.run_one(workdb, pk, hot_2e,  "fadvise", recdir, _AGING_ARGS), reps)
+                sl92 = _med_fq(lambda pk=pk: R.run_one(workdb, pk, hot_l92, "fadvise", recdir, _AGING_ARGS), reps)
                 for strat, v in [("baseline", base), ("2e_K10_static", s2e), ("layers_92_static", sl92)]:
                     if v is not None:
                         evo_rows.append((w, layout, ck, strat, f"{v:.2f}"))
                 sys.stderr.write(f"[aging ckpt {ck}/{n_ckpt}] {w}/{layout}: base={base} 2e={s2e} l92={sl92}\n")
                 if ck < n_ckpt:
-                    apply_churn(workdb, chunks[ck], recdir)
+                    apply_churn(workdb, chunks[ck], recdir, cpu=AGING_CPU)
 
     out.mkdir(parents=True, exist_ok=True)
+    R.write_fingerprint(out, "end")
     with open(out / "aging_evolution.csv", "w", newline="") as f:
         wr = csv.writer(f); wr.writerow(["workload", "layout", "checkpoint", "strategy", "first_query_us"])
         wr.writerows(evo_rows)

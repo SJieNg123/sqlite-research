@@ -7,6 +7,7 @@ Goal: answer the 5 points in the T210 review (cos/briefings/2026-11-05-sqlite-pa
 - Paired baseline, 10 workload instances, bootstrap CI, pre-registered margin.
 - Every benchmark runs through scripts/bench_lock.sh (flock). Never run two at once.
 - Results are append-only: results/<date>-<git-sha>-<config-hash>/. Never overwrite or delete.
+- A change to the measurement path is checked by rerunning an old configuration with the old binary and the new one interleaved on the same day, against a margin registered before the run. Never compare with a historical batch's CI: the machine drifts (cold reads here were about 36% faster in December 2026 than in unified_v7).
 
 ## Integrity
 
@@ -20,6 +21,8 @@ Goal: answer the 5 points in the T210 review (cos/briefings/2026-11-05-sqlite-pa
 
 - Ask before any AWS deploy, any command that costs money, and any git push.
 - Do not run heavy builds or parallel agents while a benchmark is running.
+- Each session works in its own worktree (`git worktree add ../<name> <branch>`). Never switch the branch of the shared checkout; another session may be reading it.
+- The repository is public. After cloning, run `git config core.hooksPath tools/git-hooks`; its commit-msg hook removes Co-Authored-By and Claude-Session trailers, and the Git LFS hooks (pre-push uploads the LFS objects, such as test.db) live there too. Git looks for the hook in each worktree's own `tools/git-hooks`, so a branch without that directory runs no hook and gives no warning: merge main into it before committing.
 
 ## Decisions (do not revisit without the PI)
 

@@ -45,6 +45,7 @@ Usage:
 import argparse
 import csv
 import hashlib
+import importlib.util
 import os
 import random
 import re
@@ -58,9 +59,12 @@ import time
 from pathlib import Path
 
 # ----------------------------------------------------------------------------- config
-ROOT = Path(os.environ.get("EXPERIMENT_ROOT", "/home/u03/sqlite-research-project-sharing"))
+# The checkout this file is in; EXPERIMENT_ROOT overrides it. The old default was another
+# machine's path (/home/u03/...), so a checkout without the variable could not load its inputs.
+ROOT = Path(os.environ.get("EXPERIMENT_ROOT") or Path(__file__).resolve().parent)
 
-BH          = ROOT / "pipeline/engine/benchmark_harness/benchmark_harness"
+# EXPERIMENT_HARNESS picks another harness build (for an interleaved old/new comparison).
+BH          = Path(os.environ.get("EXPERIMENT_HARNESS") or ROOT / "pipeline/engine/benchmark_harness/benchmark_harness")
 WARMER      = ROOT / "pipeline/engine/prefetch_warmer/src/warmer"
 DROP_CACHES = "/usr/local/sbin/drop-caches"
 ENV_SH      = ROOT / "env.sh"
@@ -441,12 +445,104 @@ def write_deliver_script(workdir, db, hotset, method, sleep_ms=0, delivery=None)
     return path
 
 
+def cpu_flag(cpu):
+    """The harness's --cpu flag. sched_setaffinity outside the inherited mask fails, and the
+    harness then only warns and runs unpinned; scripts/bench_lock.sh runs every benchmark
+    under taskset -c 8-15, so a core outside it stops the run here instead. -1 = no pin."""
+    allowed = os.sched_getaffinity(0)
+    if cpu >= 0 and cpu not in allowed:
+        sys.exit(f"{os.path.basename(sys.argv[0])}: --cpu {cpu} is outside this process's CPU mask "
+                 f"{sorted(allowed)}; the harness would run unpinned. Pick a core in the mask "
+                 f"(bench_lock.sh: 8-15).")
+    return ["--cpu", str(cpu)]
+
+
+_HARNESS_SHA = {}
+_DISK = []
+
+
+def _db_disk_dir():
+    """/sys/block/<disk> of the whole disk that holds the default database, or None."""
+    try:
+        st = os.stat(DBS["orig"])
+        dev = Path(f"/sys/dev/block/{os.major(st.st_dev)}:{os.minor(st.st_dev)}").resolve()
+        return dev if (dev / "device").exists() else dev.parent   # a partition: its disk is the parent
+    except (OSError, KeyError):
+        return None
+
+
+def _db_disk():
+    """Model and firmware of the disk that holds the default database."""
+    if not _DISK:
+        dev = _db_disk_dir()
+        try:
+            read = lambda f: (dev / "device" / f).read_text().strip()
+            _DISK.append(f"{dev.name}:{read('model')}:{read('firmware_rev')}".replace(" ", "_"))
+        except (OSError, TypeError):
+            _DISK.append("unknown")
+    return _DISK[0]
+
+
+def _db_read_ahead_kb():
+    """read_ahead_kb of that disk, read at every call: env.sh may change it during a batch. It sets
+    the largest WILLNEED hint the kernel fully delivers (read_ahead_kb * 1024 / 4096 pages)."""
+    dev = _db_disk_dir()
+    try:
+        return (dev / "queue" / "read_ahead_kb").read_text().strip()
+    except (OSError, TypeError):
+        return "unknown"
+
+
+def system_fingerprint(cpu=-1):
+    """Host, kernel release, CPU microcode (of the pinned core), the database's disk (model and
+    firmware) and the harness build, recorded with every run so that a change of machine, kernel,
+    microcode, disk or binary between batches (for example between #4's calibration and the final
+    batch) shows in the data. unified_v7 recorded none of host, microcode or disk model."""
+    core = cpu if cpu is not None and cpu >= 0 else 0
+    try:
+        mc = Path(f"/sys/devices/system/cpu/cpu{core}/microcode/version").read_text().strip()
+    except OSError:
+        mc = "unknown"
+    if BH not in _HARNESS_SHA:
+        try:
+            _HARNESS_SHA[BH] = hashlib.sha256(Path(BH).read_bytes()).hexdigest()[:16]
+        except OSError:
+            _HARNESS_SHA[BH] = "missing"
+    return {"host": os.uname().nodename, "kernel": os.uname().release, "microcode": mc,
+            "disk": _db_disk(), "read_ahead_kb": _db_read_ahead_kb(), "harness": _HARNESS_SHA[BH]}
+
+
+def write_fingerprint(outdir, label, cpu=-1):
+    """Append one fingerprint line to <outdir>/fingerprint.txt (for outputs without a row per run)."""
+    Path(outdir).mkdir(parents=True, exist_ok=True)
+    with open(Path(outdir) / "fingerprint.txt", "a") as f:
+        f.write(f"{label} {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} "
+                + " ".join(f"{k}={v}" for k, v in system_fingerprint(cpu).items()) + "\n")
+
+
+def require_bench_lock():
+    """Measuring commands run only under scripts/bench_lock.sh. The lock counts as held when the
+    inherited fd 9 is the lock file and flock(LOCK_EX|LOCK_NB) on it succeeds
+    (scripts/bench_lock_held.py); `bench_lock.sh --status` cannot tell the holder from anyone
+    else. Each subcommand calls this after its planning-only exits (--list, --dry-run,
+    --regen-hotsets without --yes) and before its first directory, environment pin, cache drop
+    or harness run, so it never runs inside a timed section."""
+    spec = importlib.util.spec_from_file_location(
+        "bench_lock_held", Path(__file__).resolve().parent / "scripts" / "bench_lock_held.py")
+    held = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(held)
+    if not held.holds_bench_lock():
+        prog = os.path.basename(sys.argv[0])
+        sys.exit(f"{prog}: this process does not hold the bench lock ({held.lock_path()} on fd "
+                 f"{held.LOCK_FD}); run it as scripts/bench_lock.sh python3 {prog} ...")
+
+
 def _harness_hardening(args):
     """Flags every measurement run carries: read-only open, F8 assert, freq ramp, and
     self-pinning to one core (harness sched_setaffinity, so the warmed core == op[0]'s core
     without depending on an external taskset wrapper)."""
     return ["--readonly", "--require-read-first",
-            "--warm-cpu-ms", str(args.warm_cpu_ms), "--cpu", str(args.cpu)]
+            "--warm-cpu-ms", str(args.warm_cpu_ms)] + cpu_flag(args.cpu)
 
 
 def _mem_prefix(args):
@@ -688,6 +784,7 @@ def regen_hotsets(args):
         print("  Originals are backed up to *.orig.bak; freeze manifest written to")
         print(f"  {FREEZE_PATH}. Re-run with --yes during the announced window.")
         return 0
+    require_bench_lock()
 
     # sanity: tools present
     for tool in (BH, RESIDENCY_CHECKER, GEN_HOTLEAVES):
@@ -874,7 +971,8 @@ def add_run_parser(sub):
                     help="S5 intermediate delivery point: sleep this many ms after the async "
                          "(fadvise) warmer, before first query, so kernel readahead can land "
                          "(0=tight-timing lower bound; pread arm=upper bound). fadvise arm only.")
-    ap.add_argument("--cpu", type=int, default=2, help="core the harness pins itself to via sched_setaffinity (-1 = no pin)")
+    ap.add_argument("--cpu", type=int, default=2, help="core the harness pins itself to via sched_setaffinity; must be in this "
+                         "process's CPU mask (bench_lock.sh: 8-15), else the run stops (-1 = no pin)")
     ap.add_argument("--warm-cpu-ms", type=int, default=10, help="busy-spin the pinned core this long before op[0]")
     ap.add_argument("--mem-limit", default="none", help="RAM-pressure: run harness in a systemd --user scope with MemoryMax (e.g. 20M); 'none'=unconfined")
     ap.add_argument("--cold-pct-max", type=float, default=1.0, help="exclude cells whose cold check exceeds this %% from summary")
@@ -915,6 +1013,8 @@ def cmd_run(args):
               f"pread {args.pread_reps} reps, async {args.async_reps} reps (+1 warmup each)")
         return
 
+    if not args.dry_run:
+        require_bench_lock()
     outdir = Path(args.outdir)
     workdir = outdir / "work"
     if not args.dry_run:
@@ -1037,7 +1137,7 @@ def cmd_run(args):
     cols = ["workload", "db", "strategy", "arm", "ra_kb", "rep", "warmup",
             "cold_pct", "delivery_pct", "first_query_us", "preproc_us",
             "open_us", "deliver_us", "parse_us", "ranges", "e2e_us", "e2e_warm_us",
-            "avg_us", "majflt", "minflt", "load", "memavail_kb", "ts"]
+            "avg_us", "majflt", "minflt", "load", "memavail_kb", "ts", "host", "kernel", "microcode", "disk", "read_ahead_kb", "harness"]
     rawf = open(raw_path, "w", newline="")
     rw = csv.DictWriter(rawf, fieldnames=cols)
     rw.writeheader()
@@ -1066,7 +1166,7 @@ def cmd_run(args):
                "e2e_us": _fmt(e2e), "e2e_warm_us": _fmt(e2e_warm), "avg_us": _fmt(m["avg_us"]),
                "majflt": _fmt(m["majflt"]), "minflt": _fmt(m["minflt"]),
                "load": load, "memavail_kb": mem,
-               "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+               "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **system_fingerprint(args.cpu)}
         rw.writerow(row); rawf.flush(); raw_rows.append(row)
         sys.stderr.write(
             f"[rep{rep} {'warm' if warmup=='1' else 'keep'}] {w} {ly} "

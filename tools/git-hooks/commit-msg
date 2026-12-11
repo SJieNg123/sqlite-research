@@ -1,0 +1,7 @@
+#!/bin/sh
+# The repository is public: commit messages carry no Co-Authored-By or Claude-Session trailer.
+msg="$1"
+tmp="$msg.strip.$$"
+grep -viE '^[[:space:]]*(co-authored-by|claude-session):' "$msg" |
+  awk '{ lines[NR] = $0 } END { n = NR; while (n > 0 && lines[n] ~ /^[[:space:]]*$/) n--; for (i = 1; i <= n; i++) print lines[i] }' > "$tmp"
+mv "$tmp" "$msg"

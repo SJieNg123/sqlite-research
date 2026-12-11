@@ -56,10 +56,15 @@ import sys
 import tempfile
 from pathlib import Path
 
-# ----------------------------------------------------------------------------- config
-ROOT = Path(os.environ.get("EXPERIMENT_ROOT", "/home/u03/sqlite-research-project-sharing"))
+from run_experiment import cpu_flag, require_bench_lock, system_fingerprint, write_fingerprint
 
-BH          = ROOT / "pipeline/engine/benchmark_harness/benchmark_harness"
+# ----------------------------------------------------------------------------- config
+# The checkout this file is in; EXPERIMENT_ROOT overrides it. The old default was another
+# machine's path (/home/u03/...), so a checkout without the variable could not load its inputs.
+ROOT = Path(os.environ.get("EXPERIMENT_ROOT") or Path(__file__).resolve().parent)
+
+# EXPERIMENT_HARNESS picks another harness build (for an interleaved old/new comparison).
+BH          = Path(os.environ.get("EXPERIMENT_HARNESS") or ROOT / "pipeline/engine/benchmark_harness/benchmark_harness")
 WARMER      = ROOT / "pipeline/engine/prefetch_warmer/src/warmer"
 DROP_CACHES = "/usr/local/sbin/drop-caches"
 ENV_SH      = ROOT / "env.sh"
@@ -410,7 +415,7 @@ def _harness_hardening(args):
     self-pinning to one core (harness sched_setaffinity, so the warmed core == op[0]'s core
     without depending on an external taskset wrapper)."""
     return ["--readonly", "--require-read-first",
-            "--warm-cpu-ms", str(args.warm_cpu_ms), "--cpu", str(args.cpu)]
+            "--warm-cpu-ms", str(args.warm_cpu_ms)] + cpu_flag(args.cpu)
 
 
 def _mem_prefix(args):
@@ -632,6 +637,7 @@ def regen_hotsets(args):
         print("  Originals are backed up to *.orig.bak; freeze manifest written to")
         print(f"  {FREEZE_PATH}. Re-run with --yes during the announced window.")
         return 0
+    require_bench_lock()
 
     # sanity: tools present
     for tool in (BH, RESIDENCY_CHECKER, GEN_HOTLEAVES):
@@ -847,6 +853,8 @@ def cmd_run(args):
               f"pread {args.pread_reps} reps, async {args.async_reps} reps (+1 warmup each)")
         return
 
+    if not args.dry_run:
+        require_bench_lock()
     outdir = Path(args.outdir)
     workdir = outdir / "work"
     if not args.dry_run:
@@ -939,7 +947,7 @@ def cmd_run(args):
     cols = ["workload", "db", "strategy", "arm", "ra_kb", "rep", "warmup",
             "cold_pct", "delivery_pct", "first_query_us", "preproc_us",
             "open_us", "deliver_us", "e2e_us", "e2e_warm_us",
-            "avg_us", "majflt", "minflt", "load", "memavail_kb"]
+            "avg_us", "majflt", "minflt", "load", "memavail_kb", "host", "kernel", "microcode", "disk", "read_ahead_kb", "harness"]
     rawf = open(raw_path, "w", newline="")
     rw = csv.DictWriter(rawf, fieldnames=cols)
     rw.writeheader()
@@ -963,7 +971,7 @@ def cmd_run(args):
                "open_us": _fmt(open_us), "deliver_us": _fmt(deliver_us),
                "e2e_us": _fmt(e2e), "e2e_warm_us": _fmt(e2e_warm), "avg_us": _fmt(m["avg_us"]),
                "majflt": _fmt(m["majflt"]), "minflt": _fmt(m["minflt"]),
-               "load": load, "memavail_kb": mem}
+               "load": load, "memavail_kb": mem, **system_fingerprint(args.cpu)}
         rw.writerow(row); rawf.flush(); raw_rows.append(row)
         sys.stderr.write(
             f"[rep{rep} {'warm' if warmup=='1' else 'keep'}] {w} {ly} "

@@ -69,7 +69,9 @@ def cmd_cadence(args):
         print(f"  -> {out/'cadence_results.csv'}")
         return 0
 
+    R.require_bench_lock()
     work.mkdir(parents=True, exist_ok=True)
+    R.write_fingerprint(out, "start")
     classify = R.load_classify(layout)
     pages = R.select_pages(R.resolve_strategy("2f_slru"), w, layout, classify)
     hotset = work / "cadence_hotset.csv"
@@ -97,6 +99,7 @@ def cmd_cadence(args):
                     pass
 
     out.mkdir(parents=True, exist_ok=True)
+    R.write_fingerprint(out, "end")
     with open(out / "cadence_results.csv", "w", newline="") as f:
         wr = csv.writer(f); wr.writerow(["cadence", "round", "first_q_us", "delivery_pct"]); wr.writerows(rows)
     # quick summary

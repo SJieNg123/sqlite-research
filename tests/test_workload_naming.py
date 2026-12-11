@@ -229,8 +229,12 @@ class PaperHasNoForbiddenTerms(unittest.TestCase):
         r"|\\textbf\{[ABCZ]\}")
 
     def test_main_tex_clean(self):
-        tex = _ROOT / "paper" / "main.tex"
-        self.assertTrue(tex.exists(), f"missing {tex}")
+        paper = _ROOT / "paper"
+        if not (paper / ".git").exists():
+            self.skipTest(f"paper submodule not checked out at {paper} "
+                          f"(git submodule update --init paper); main.tex not checked")
+        tex = paper / "main.tex"
+        self.assertTrue(tex.exists(), f"missing {tex} although the paper submodule is checked out")
         hits = []
         for i, line in enumerate(tex.read_text(encoding="utf-8").splitlines(), 1):
             if self.FORBIDDEN.search(line):

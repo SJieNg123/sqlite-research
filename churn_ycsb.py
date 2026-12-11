@@ -59,7 +59,7 @@ def apply_churn(workdb, chunkfile, recdir):
     """Mutate workdb by running a churn slice through the harness in write mode."""
     cmd = [str(R.BH), "--db", str(workdb), "--workload", str(chunkfile),
            "--output", str(recdir / "churn_ops.csv"), "--record-dir", str(recdir),
-           "--cold-advice", "none", "--cpu", "2"]   # write mode (no --readonly/--require-read-first)
+           "--cold-advice", "none"] + R.cpu_flag(2)   # write mode (no --readonly/--require-read-first)
     subprocess.run(cmd, capture_output=True, text=True, timeout=900)
 
 
@@ -88,7 +88,9 @@ def cmd_churn(args):
         print(f"  -> {out/'churn_evolution.csv'} + {out/'churn_nsweep.csv'}")
         return 0
 
+    R.require_bench_lock()
     workdir.mkdir(parents=True, exist_ok=True)
+    R.write_fingerprint(out, "start")
     chunks = make_chunks(workdir / "chunks", n_ckpt)
     evo_rows, nsweep_rows = [], []   # evo: (w,layout,ckpt,strategy,fq); nsweep: (w,layout,N,fq)
     for layout in layouts:
@@ -132,6 +134,7 @@ def cmd_churn(args):
     with open(out / "churn_evolution.csv", "w", newline="") as f:
         wr = csv.writer(f); wr.writerow(["workload", "layout", "checkpoint", "strategy", "first_query_us"])
         wr.writerows(evo_rows)
+    R.write_fingerprint(out, "end")
     with open(out / "churn_nsweep.csv", "w", newline="") as f:
         wr = csv.writer(f); wr.writerow(["workload", "layout", "N", "first_query_us"])
         wr.writerows(nsweep_rows)
@@ -219,7 +222,7 @@ def _build_t0_hotsets(workdb, w, layout, classify, probe, workdir):
         [str(R.BH), "--db", str(workdb), "--workload", str(probe),
          "--output", str(warm_rec / "warm_ops.csv"), "--record-dir", str(warm_rec),
          "--cold-advice", "none", "--mmap-size", str(Path(workdb).stat().st_size),
-         "--readonly", "--require-read-first", "--cpu", "2"],
+         "--readonly", "--require-read-first"] + R.cpu_flag(2),
         capture_output=True, text=True, timeout=600)
     base = workdir / f"aging_base_{w}_{layout}.csv"
     subprocess.run([str(R.RESIDENCY_CHECKER), str(workdb), str(base)],
@@ -272,7 +275,9 @@ def cmd_aging(args):
         print(f"  -> {out/'aging_evolution.csv'}")
         return 0
 
+    R.require_bench_lock()
     workdir.mkdir(parents=True, exist_ok=True)
+    R.write_fingerprint(out, "start")
     evo_rows = []   # (workload, layout, checkpoint, strategy, first_query_us)
     for layout in layouts:
         db0 = R.resolve_pointer(R.DBS[layout])
@@ -318,6 +323,7 @@ def cmd_aging(args):
                     apply_churn(workdb, chunks[ck], recdir)
 
     out.mkdir(parents=True, exist_ok=True)
+    R.write_fingerprint(out, "end")
     with open(out / "aging_evolution.csv", "w", newline="") as f:
         wr = csv.writer(f); wr.writerow(["workload", "layout", "checkpoint", "strategy", "first_query_us"])
         wr.writerows(evo_rows)
