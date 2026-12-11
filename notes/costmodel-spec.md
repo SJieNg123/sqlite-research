@@ -37,7 +37,7 @@ From dT the model also derives:
 
 ## 2. Model
 
-    dT(P, M) = K(P, M) * L_miss  -  s * D(P)
+    dT(P, M) = K(P, M) * (L_miss - c_warm)  -  s * D(P)
 
     D(P)     = c_fixed  +  N(P) * c_dispatch  +  U_sync(P) * L_miss
 
@@ -50,6 +50,7 @@ From dT the model also derives:
 | U_sync(P) | cold read events the plan's hints complete synchronously inside the hint call | storage type (Section 3) |
 | L_miss | time of one cold read event, as defined per storage type in Section 3 (one event, not one page) | microbenchmark (Section 4) |
 | c_dispatch | time one hint call holds the caller when the fill it starts is asynchronous, measured on a cold file, per hint form (pages per call) | microbenchmark (Section 4) |
+| c_warm | time of the query's first touch of a page that is already in the page cache (it was hinted), per storage type; an avoided cold read still costs this, so the saving per event is L_miss - c_warm | microbenchmark (Section 4) |
 | c_fixed | per-request cost of delivery that does not scale with N: loading the plan's page list and any setup the harness does before the first hint, on the same code path the harness uses | microbenchmark (Section 4) |
 | s | share of D(P) that lands on the request path | 1 for serial plans; see below |
 
@@ -94,6 +95,14 @@ So the header read is one of three event kinds: cold over pages 1 to 4, cold ove
 page 1 only (page 2 already resident), or a hit (page 1 hinted). Calibration
 measures the first two separately (Section 4).
 
+Calibration A then found that the header event with page 2 already resident is
+not fixed: with no idle before timing it brought in page 1 only, but after 100 to
+200 ms of idle it brought in pages 1 to 4 (results/2026-12-11-46e7a4a-235199cd).
+Whether this depends on the time since page 2 was filled or on the CPU state
+after idle is not known. The header event kind may therefore depend on the lead
+time L, and `cold_reads()` must not assume either behaviour for plans with L > 0
+until a registered probe separates the two.
+
 A rule that reproduces all 1,980 cells was written from this same probe. It is
 in-sample. It is used in `cold_reads()` only after it is checked, before being
 run, on data it was not written from: queries 2 to M of the same seeds, and plans
@@ -114,6 +123,11 @@ counts as an independent check of it.
 - Each sample records the CPU frequency the core reported and the cgroup
   throttling counters, so that slowdown from the quota can be told apart from
   slowdown from waiting or frequency scaling.
+- Calibration A showed that on this machine 100 to 200 ms of idle drops the core
+  to about 624 MHz and raises L_miss by 34 to 61%, with or without a quota. A
+  prediction for a configuration uses the calibration values of the
+  configuration with the same CPU state at timing (same idle before timing, same
+  quota), never values from another one.
 - L_miss is measured for every kind of cold read event the first query actually
   pays, not only a random 4 KiB read. On the workstation this includes the two
   header kinds of Section 3: cold over pages 1 to 4, and cold over page 1 only
