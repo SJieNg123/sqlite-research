@@ -329,6 +329,7 @@ static warmer_t run_warmer(const char *list, int coalesce) {
 int main(int argc, char **argv) {
     const char *plan = NULL, *out = NULL;
     int cpu = -1, spin_ms = 10, wait_ms = 0, round_no = -1;
+    long ra_pages = 0;      /* amendment 5: > 0 means a hint delivers only the first ra_pages of its range */
     for (int i = 1; i + 1 < argc; i += 2) {
         if (!strcmp(argv[i], "--db")) g_db = argv[i + 1];
         else if (!strcmp(argv[i], "--plan")) plan = argv[i + 1];
@@ -341,11 +342,12 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--cpu")) cpu = atoi(argv[i + 1]);
         else if (!strcmp(argv[i], "--spin-ms")) spin_ms = atoi(argv[i + 1]);
         else if (!strcmp(argv[i], "--wait-ms")) wait_ms = atoi(argv[i + 1]);
+        else if (!strcmp(argv[i], "--ra-pages")) ra_pages = atol(argv[i + 1]);
         else { fprintf(stderr, "calib: unknown argument %s\n", argv[i]); return 2; }
     }
     if (!g_db || !plan || !out || !g_helper || !g_warmer || !g_listdir || !g_config || cpu < 0 || round_no < 0) {
         fprintf(stderr, "usage: calib --db F --plan F --out F --helper F --warmer F --listdir D --config C"
-                        " --round R --cpu N [--spin-ms 10] [--wait-ms 0]\n");
+                        " --round R --cpu N [--spin-ms 10] [--wait-ms 0] [--ra-pages P]\n");
         return 2;
     }
     cpu_set_t set;
@@ -469,7 +471,8 @@ int main(int argc, char **argv) {
         long long t_ns = is_cfixed ? (long long)((w.parse_us + w.deliver_us) * 1000.0) : t1 - t0;
 
         chk = is_mmap ? map : map_file(fd);
-        long post_window = 0, delivered = 0;
+        long post_window = 0, delivered = 0, delivered_head = -1;
+        long head = ra_pages > 0 && ra_pages < k ? ra_pages : k;
         long long deliver_ms = -1;
         char post_pages[256] = "";
         if (page_read) {
@@ -483,8 +486,12 @@ int main(int argc, char **argv) {
             for (;;) {
                 delivered = 0;
                 for (long j = 0; j < n; j++) delivered += resident(chk, slots[j], k);
+                if (ra_pages > 0) {
+                    delivered_head = 0;
+                    for (long j = 0; j < n; j++) delivered_head += resident(chk, slots[j], head);
+                }
                 long long el = (now_ns() - w0) / 1000000LL;
-                if (delivered == n * k || el >= DELIVER_TIMEOUT_MS) { deliver_ms = el; break; }
+                if (delivered == n * head || el >= DELIVER_TIMEOUT_MS) { deliver_ms = el; break; }
                 sleep_ms(1);
             }
         }
@@ -505,7 +512,7 @@ int main(int argc, char **argv) {
         fprintf(of, ",%ld,%ld,%ld,%.1f,%.1f,%.1f,%ld,%.2f,%.2f,%.2f,%ld,%ld", f_spin, f_pre, f_post,
                 (s1 - s0) / 1000.0, (t0 - s1) / 1000.0, ((t0 - s0) - (u1 - u0)) / 1000.0, list_res,
                 w.open_us, w.parse_us, w.deliver_us, w.warmed, w.ranges);
-        fprintf(of, ",%s,%s,%lld\n", post_pages, primed, t_warm);
+        fprintf(of, ",%s,%s,%lld,%ld,%ld\n", post_pages, primed, t_warm, delivered_head, ra_pages);
         fflush(of);
     }
     fclose(pf);

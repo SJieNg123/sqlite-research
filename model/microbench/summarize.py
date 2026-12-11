@@ -66,10 +66,11 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from run_calib import DESIGN, schedule  # noqa: E402
+import run_calib  # noqa: E402
 
 BOOT = 10000
 PRECISION = 0.05
+DESIGN = run_calib.DESIGN
 rng = random.Random(DESIGN["seed"])
 
 
@@ -112,7 +113,12 @@ def invalid_reason(r):
         return "minflt"
     if min(int(r["freq_spin_khz"]), int(r["freq_pre_khz"]), int(r["freq_post_khz"])) <= 0:
         return "freq"
-    if r["quantity"] in ("dispatch", "cfixed") and int(r["delivered"]) != int(r["n"]) * int(r["k"]):
+    cap = int(r.get("ra_pages") or 0)
+    if cap > 0:
+        want = int(r["n"]) * min(int(r["k"]), cap)
+        if r["quantity"] in ("dispatch", "cfixed") and not int(r["delivered"]) == int(r["delivered_head"]) == want:
+            return "delivered"
+    elif r["quantity"] in ("dispatch", "cfixed") and int(r["delivered"]) != int(r["n"]) * int(r["k"]):
         return "delivered"
     if r["quantity"] == "cfixed" and int(r["list_resident"]) != 0:
         return "list_cold"
@@ -167,9 +173,13 @@ def fmt_ci(ci):
 
 
 def main():
+    global DESIGN, rng
     d = Path(sys.argv[1])
+    run_calib.use(run_calib.design_of(d))
+    DESIGN = run_calib.DESIGN
+    rng = random.Random(DESIGN["seed"])
     rows = list(csv.DictReader(open(d / "raw.csv")))
-    design = sum(len(rs) for _, _, rs in schedule())
+    design = sum(len(rs) for _, _, rs in run_calib.schedule())
     print(f"# raw.csv holds {len(rows)} of the design's {design} samples: "
           f"{'complete' if len(rows) == design else 'INCOMPLETE'}")
     cells, bad = {}, {}

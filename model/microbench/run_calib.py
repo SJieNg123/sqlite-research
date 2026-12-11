@@ -3,6 +3,7 @@
 
   run_calib.py build              compile calib.c into model/microbench/build/calib
   run_calib.py plan               print the schedule's cell counts and a time estimate; runs nothing
+  run_calib.py --design amend5 ...  the same for amendment 5 (prereg/R4-calib-amend5.md)
   scripts/bench_lock.sh python3 model/microbench/run_calib.py run
                                   measure; refuses to start unless this process holds the bench lock,
                                   on a dirty tree, with a stale binary, or when the results directory
@@ -63,6 +64,49 @@ DESIGN = {
         "b14":    {"quota": "7%", "period": "10ms", "wait_ms": 100, "cpu_max": "1000 14285"},
     },
 }
+# Amendment 5 (prereg/R4-calib-amend5.md): c_dispatch at k beyond 32, configuration u only. A hint
+# delivers only the first read_ahead_kb / 4 pages of its range, so calib is given that cap and checks it.
+AMEND5 = {
+    "cpu": 10,
+    "spin_ms": 10,
+    "seed": 20261212,
+    "rounds": 10,
+    "storages": ["mmap", "pread"],
+    "lmiss_per_block": 0,
+    "hdr_kinds": [],
+    "hdr_per_block": 0,
+    "warm_read": True,
+    "warm_kinds": [],
+    "warm_per_block": 0,
+    "dispatch_per_block": 5,
+    "dispatch_kn": [[128, 32], [512, 8], [4096, 1], [4396, 1]],
+    "cfixed_per_block": 0,
+    "cfixed_modes": [],
+    "cfixed_n": [],
+    "configs": {"u": {"quota": None, "period": None, "wait_ms": 0, "cpu_max": None}},
+    "ra_pages": "read_ahead_kb",
+}
+DESIGNS = {"A": DESIGN, "amend5": AMEND5}
+
+
+def use(name):
+    global DESIGN
+    DESIGN = DESIGNS[name]
+
+
+def design_of(results_dir):
+    """The design whose config hash names this results directory's env.txt."""
+    env = dict(l.split("=", 1) for l in (Path(results_dir) / "env.txt").read_text().splitlines() if "=" in l)
+    for name, design in DESIGNS.items():
+        if hashlib.sha256(json.dumps(design, sort_keys=True).encode()).hexdigest()[:8] == env["config_hash"]:
+            return name
+    sys.exit(f"{results_dir}: config_hash {env['config_hash']} matches no design")
+
+
+def ra_pages():
+    return int(Path("/sys/block/nvme1n1/queue/read_ahead_kb").read_text()) * 1024 // 4096
+
+
 COLUMNS = ["config", "round", "pid", "idx", "quantity", "storage", "k", "n", "seed", "page", "pre_resident",
            "t_ns", "checkpoints", "majflt", "minflt", "rc",
            "wait_nr_periods", "wait_nr_throttled", "wait_throttled_usec",
@@ -70,7 +114,7 @@ COLUMNS = ["config", "round", "pid", "idx", "quantity", "storage", "k", "n", "se
            "post_window", "delivered", "post_file", "deliver_ms", "cpu_max",
            "freq_spin_khz", "freq_pre_khz", "freq_post_khz", "spin_us", "wait_us", "idle_us",
            "list_resident", "w_open_us", "w_parse_us", "w_deliver_us", "w_warmed", "w_ranges",
-           "post_pages", "primed", "t_warm_ns"]
+           "post_pages", "primed", "t_warm_ns", "delivered_head", "ra_pages"]
 EST_S_PER_SAMPLE = (0.25, 0.6)   # guess: reset (sync + drop_caches) dominates; not measured
 
 
@@ -238,6 +282,8 @@ def cmd_run(_):
                "--warmer", str(WARMER), "--listdir", str(LISTDIR),
                "--config", cfg, "--round", str(r), "--cpu", str(DESIGN["cpu"]),
                "--spin-ms", str(DESIGN["spin_ms"]), "--wait-ms", str(c["wait_ms"])]
+        if DESIGN.get("ra_pages") == "read_ahead_kb":
+            cmd += ["--ra-pages", str(ra_pages())]
         if c["quota"]:
             cmd = ["systemd-run", "--user", "--scope", "--quiet", "-p", f"CPUQuota={c['quota']}",
                    "-p", f"CPUQuotaPeriodSec={c['period']}", "--"] + cmd
@@ -256,10 +302,12 @@ def cmd_run(_):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--design", choices=sorted(DESIGNS), default="A", help="A, or an amendment's design")
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name, fn in (("build", cmd_build), ("plan", cmd_plan), ("run", cmd_run)):
         sub.add_parser(name).set_defaults(fn=fn)
     args = ap.parse_args()
+    use(args.design)
     args.fn(args)
 
 
