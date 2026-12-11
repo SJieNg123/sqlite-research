@@ -19,7 +19,9 @@ hints (planned pages differ from the record, or a hint failed), cpu_max (a quota
 cpu.max differs from the config), lead (L > 0: the helper's first hint is more than
 lead_tolerance_us from t0 - L; L = 0: the wake-up is that far from t0), oracle (rows or bytes
 of the first timeline_ops queries differ from plans/<w-seed>/oracle.csv, computed from the
-database before any run), timeline (fewer than timeline_ops rows).
+database before any run), timeline (fewer than timeline_ops rows), chunk_pages (an arm with a chunked hint while
+chunk_pages exceeds read_ahead_kb * 1024 / 4096, the most pages one WILLNEED delivers, or while
+read_ahead_kb cannot be read).
 """
 import argparse
 import datetime
@@ -126,14 +128,35 @@ def plan_files(cfg, out, w, seed):
     return final
 
 
-def validity(cfg, r, a, plans, rc):
-    """Reasons to void one run (empty = valid), and the actual lead in us."""
+PAGE = 4096
+
+
+def chunk_cap_problem(cfg, arm, read_ahead_kb):
+    """Why a chunked hint of this arm could be cut short, or None. One POSIX_FADV_WILLNEED delivers
+    only the first read_ahead_kb * 1024 / PAGE pages of its range and still returns success, so a
+    chunk larger than that would hint pages it never delivers. Per-page hints are one page long."""
+    if "chunked" not in (arm.get("fg") and arm.get("fg_hint"), arm.get("bg") and arm.get("bg_hint")):
+        return None
+    if not str(read_ahead_kb).isdigit():
+        return f"read_ahead_kb is {read_ahead_kb!r}, so the chunk_pages cap cannot be checked"
+    cap = int(read_ahead_kb) * 1024 // PAGE
+    if cfg["chunk_pages"] > cap:
+        return f"chunk_pages {cfg['chunk_pages']} > read_ahead_kb {read_ahead_kb} * 1024 / {PAGE} = {cap}"
+    return None
+
+
+def validity(cfg, r, a, plans, rc, read_ahead_kb):
+    """Reasons to void one run (empty = valid), the actual lead in us, and printable details."""
     import csv
     import glob
     import re
-    reasons, lead = [], ""
+    reasons, lead, details = [], "", []
+    cap = chunk_cap_problem(cfg, r["arm"], read_ahead_kb)
+    if cap:
+        reasons.append("chunk_pages")
+        details.append(cap)
     if rc != 0:
-        return ["rc"], lead
+        return reasons + ["rc"], lead, details
     logs = glob.glob(str(a / "run-*.log"))
     log = Path(logs[0]).read_text() if logs else ""
     get = lambda pat: (re.search(pat, log) or [None, None])[1]
@@ -153,15 +176,15 @@ def validity(cfg, r, a, plans, rc):
         lead = f"{-start:.1f}"
         if abs((-start if L > 0 else -wake) - L) > cfg["lead_tolerance_us"]:
             reasons.append("lead")
-    tl = list(csv.DictReader(open(a / "timeline.csv"))) if (a / "timeline.csv").exists() else []
+    rows = lambda f: list(csv.DictReader(f.read_text().splitlines())) if f.exists() else []
+    tl = rows(a / "timeline.csv")
     if len(tl) < cfg["timeline_ops"]:
         reasons.append("timeline")
-    ops = {row["op_no"]: (row["rows_returned"], row["bytes_returned"])
-           for row in csv.DictReader(open(a / "ops_head.csv"))} if (a / "ops_head.csv").exists() else {}
-    oracle = {row["op_no"]: (row["rows_returned"], row["bytes_returned"]) for row in csv.DictReader(open(plans / "oracle.csv"))}
+    ops = {row["op_no"]: (row["rows_returned"], row["bytes_returned"]) for row in rows(a / "ops_head.csv")}
+    oracle = {row["op_no"]: (row["rows_returned"], row["bytes_returned"]) for row in rows(plans / "oracle.csv")}
     if any(ops.get(k) != v for k, v in oracle.items()):
         reasons.append("oracle")
-    return reasons, lead
+    return reasons, lead, details
 
 
 def harness_cmd(cfg, r, plans, rundir, ops_csv):
@@ -218,7 +241,7 @@ def cmd_run(args):
             "date_utc": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
             "git": sh("git", "rev-parse", "HEAD"), "config_sha256_12": h,
             "harness_sha256": hashlib.sha256(BH.read_bytes()).hexdigest(),
-            "argv": " ".join(sys.argv), "kernel": os.uname().release,
+            "argv": " ".join(sys.argv), **fingerprint(cfg["cpu"]),
             "load": Path("/proc/loadavg").read_text().strip()}.items()))
         shutil.copy(CONFIG, out / "r3_dispatch.json")
     for w, seed in sorted({(r["w"], r["seed"]) for r in runs}):
@@ -226,7 +249,7 @@ def cmd_run(args):
     index = out / "index.tsv"
     if not index.exists():
         index.write_text("run\tattempt\trc\tw\tseed\tsetting\tconfig\tarm\trep\twarmup\tstart_utc\tend_utc"
-                         "\tvalid\tvoid_reasons\tlead_actual_us\thost\tkernel\tmicrocode\tdisk\tharness\n")
+                         "\tvalid\tvoid_reasons\tlead_actual_us\thost\tkernel\tmicrocode\tdisk\tread_ahead_kb\tharness\n")
     SHM.mkdir(exist_ok=True)
     fails = 0
     for i, r in enumerate(runs, 1):
@@ -241,6 +264,7 @@ def cmd_run(args):
         ops = SHM / f"{run_id(r)}-{n}.csv"
         cmd = harness_cmd(cfg, r, plan_files(cfg, out, r["w"], r["seed"]), a, ops)
         (a / "cmd.txt").write_text(" ".join(cmd) + "\n")
+        fp = fingerprint(cfg["cpu"])              # before the run: the read_ahead_kb it runs with
         start = datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ")
         with open(a / "stdout.txt", "w") as so, open(a / "stderr.txt", "w") as se:
             rc = subprocess.run(cmd, stdout=so, stderr=se, cwd=ROOT).returncode
@@ -252,18 +276,19 @@ def cmd_run(args):
                         break
                     dst.write(line)
             f.unlink()
-        reasons, lead = validity(cfg, r, a, plan_files(cfg, out, r["w"], r["seed"]), rc)
-        fp = fingerprint(cfg["cpu"])
+        reasons, lead, details = validity(cfg, r, a, plan_files(cfg, out, r["w"], r["seed"]), rc, fp["read_ahead_kb"])
         with open(index, "a") as f:
             f.write("\t".join(map(str, [run_id(r), n, rc, r["w"], r["seed"], r["setting"], r["config"],
                                         r["arm"]["name"], r["rep"], int(r["warmup"]), start, end,
                                         int(not reasons), ",".join(reasons), lead,
-                                        fp["host"], fp["kernel"], fp["microcode"], fp["disk"], fp["harness"]])) + "\n")
+                                        fp["host"], fp["kernel"], fp["microcode"], fp["disk"], fp["read_ahead_kb"],
+                                        fp["harness"]])) + "\n")
         if rc == 0:
             (d / ".done").touch()        # a void run is recorded, not retried (R3: report the void rate)
         else:
             fails += 1
-        print(f"[{i}/{len(runs)}] {run_id(r)} rc={rc} {'valid' if not reasons else 'void:' + ','.join(reasons)}", flush=True)
+        print(f"[{i}/{len(runs)}] {run_id(r)} rc={rc} {'valid' if not reasons else 'void:' + ','.join(reasons)}"
+              + "".join(f" ({d})" for d in details), flush=True)
     print(f"run_r3.py: {len(runs)} runs, {fails} failed this pass; output {out}")
     return 1 if fails else 0
 
