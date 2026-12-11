@@ -23,8 +23,10 @@ OUTPUTS = rc.OUTPUTS
 RULE_CHANGES = rc.listed_cells()
 
 
-def r3_misses(paths, resident, model):
-    """misses() of prereg/design/r3_cumulative_model.py at r3-overlap, unchanged: the oracle."""
+def r3_misses(paths, resident, model, hdr1_page_1_only=False):
+    """misses() of prereg/design/r3_cumulative_model.py at r3-overlap: the oracle. Unchanged by
+    default; with hdr1_page_1_only, a cold read of page 1 while page 2 is resident brings in page 1
+    only (prereg/R4-costmodel-hdr1.md)."""
     RA = 32
     resident, out = set(resident), []
     for pages in paths:
@@ -33,7 +35,9 @@ def r3_misses(paths, resident, model):
             if p in resident:
                 continue
             n += 1
-            if model == "readaround":
+            if hdr1_page_1_only and p == 1 and 2 in resident:
+                resident.add(p)
+            elif model == "readaround":
                 resident.update(range(max(1, p - RA // 2), p + RA // 2))
             elif model == "head12" and p == 1:
                 resident.update(range(1, 13))
@@ -58,6 +62,12 @@ class MergeReproducesLegacyOutputs(unittest.TestCase):
             self.assertEqual(rc.with_old_values(out.decode(), listed).encode(), want,
                              f"{name}: output with the listed cells put back is not byte-identical to {ref}")
 
+    def test_registered_hdr1_cells_are_the_listed_cells(self):
+        registered = (HERE.parent / "prereg/R4-costmodel-hdr1.md").read_text()
+        self.assertIn("\n\n" + rc.markdown("hdr1-page-1-only") + "\n\n", registered)
+        self.assertEqual({c.output for c in RULE_CHANGES["hdr1-page-1-only"]}, {"r3"})
+        self.assertNotIn("first-window", RULE_CHANGES)
+
     def test_each_cell_belongs_to_the_change_it_is_listed_under(self):
         """With one change put back to the old rule, the cells that still differ are exactly those
         listed under the other changes. So a change that lists no cell changes none."""
@@ -70,9 +80,11 @@ class MergeReproducesLegacyOutputs(unittest.TestCase):
 
 class ColdReadCountsMatchR3(unittest.TestCase):
     def test_all_workloads_seeds_plans_rules_over_the_full_trace(self):
+        """Counts equal the r3 oracle with the hdr1 change applied. The unchanged oracle may differ
+        only where the replay has an hdr1 event, and never under the one-page rule."""
         db = open(cm.DB, "rb")
         self.addCleanup(db.close)
-        tree, checked = cm.Tree(db), 0
+        tree, checked, with_hdr1, differing = cm.Tree(db), 0, 0, 0
         for w in cm.WORKLOADS:
             for s in cm.SEEDS:
                 paths = cm.trace_paths(tree, w, s)
@@ -80,12 +92,24 @@ class ColdReadCountsMatchR3(unittest.TestCase):
                 residents = [[]] + [cm.plan_pages(w, s, st) for st in stems.values()]
                 for resident in residents:
                     for rule in ("page", "readaround", "head12"):
-                        got = [len(q) for q in cm.cold_reads(rule, resident, paths)]
-                        want = r3_misses(paths, resident, rule)
+                        events = cm.cold_reads(rule, resident, paths)
+                        got = [len(q) for q in events]
+                        want = r3_misses(paths, resident, rule, hdr1_page_1_only=True)
                         self.assertEqual(got[:100], want[:100], (w, s, rule, "M = 100"))
                         self.assertEqual(got, want, (w, s, rule, "full trace"))
+                        hdr1 = [i for i, q in enumerate(events) for e in q if e.kind == "hdr1"]
+                        self.assertEqual(hdr1, [0] if 2 in resident and 1 not in resident else [], (w, s, rule))
+                        unchanged = r3_misses(paths, resident, rule)
+                        if not hdr1 or rule == "page":
+                            self.assertEqual(got, unchanged, (w, s, rule, "no hdr1 event, unchanged oracle"))
+                        with_hdr1 += bool(hdr1)
+                        differing += got != unchanged
                         checked += 1
         self.assertEqual(checked, 30 * 5 * 3)
+        self.assertGreater(differing, 0)
+        self.assertLessEqual(differing, with_hdr1)
+        print(f"cold_reads vs r3 misses(): {checked} replays, {with_hdr1} with an hdr1 event, "
+              f"{differing} differ from the unchanged oracle", file=sys.stderr)
 
 
 PAGE_STORAGES = ("mmap", "pread")
@@ -163,6 +187,19 @@ class SpecModel(unittest.TestCase):
             self.assertEqual(kinds(rule, [50])[0], "hdr4", rule)
             self.assertEqual(kinds(rule, [3, 4, 50])[0], "hdr4", rule)
             self.assertEqual(kinds(rule, [2, 3])[0], "hdr1", rule)
+
+    def test_hdr1_event_brings_in_page_1_only_under_every_page_rule(self):
+        for rule in ("page", "readaround", "head12"):
+            # Page 2 hinted: the header read is hdr1, so 3..16 stay cold and page 5 is a cold read.
+            self.assertEqual([(e.kind, e.unit) for e in cm.cold_reads(rule, [2], [[1, 2, 5]])[0]],
+                             [("hdr1", 1), ("page", 5)], rule)
+        # Page 2 cold: hdr4 brings in the rule's window, as before.
+        self.assertEqual(cm.cold_counts("readaround", [], [[1, 2, 5, 16], [17]]), [1, 1])
+        self.assertEqual(cm.cold_counts("head12", [], [[1, 2, 5, 12], [13]]), [1, 1])
+        self.assertEqual(cm.cold_counts("readaround", [2], [[1, 2, 5, 20], [21]]), [2, 1])
+        # Sequential reads of the pread warmer: 2 is a page event, then 1 is hdr1 and brings in only itself.
+        d = cm.deliver(calibration(), [2, 1, 5], "pread", "mmap", "u")
+        self.assertEqual((d.u_sync, d.resident), (3, frozenset({1, 2, 5})))
 
     def test_dT_takes_every_value_from_its_own_configuration_storage_and_warmer_mode(self):
         """Path 1, 2, 50 with pages 2, 3, 50 hinted: the baseline pays hdr4 and two page events, the

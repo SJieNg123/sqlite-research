@@ -281,6 +281,8 @@ interrogate（2026-12-11，opus、fable、sonnet、haiku 四位 reviewer，各�
 
 **修訂 5 與 async_bulk（使用者 2026-12-12）**：#3 確認論文與 R3 都沒有用 async_bulk（只有 per-page 與 window-chunked）。所以 k > 32 的 c_dispatch 不進模型；修訂 5 已經跑完的結果（`results/2026-12-12-4751e2d-ea5c186d/`，400/400 有效）保留為描述性資料。`model/costmodel.py` 只載入 A 的校準，async_bulk 與 pread 送出在模型與 in-sample 輸出中標為「不在範圍內」。保留的規則修正是「一次 hint 只讓範圍開頭的 min(k, cap) 頁駐留」，cap = `read_ahead_kb` × 1024 / 4096；main 的環境指紋（`run_experiment.system_fingerprint`）沒有 `read_ahead_kb` 欄位，所以 cap 從校準的 `env.txt` 讀，並和 in-sample 每一列 `raw.csv` 的 `ra_kb` 比對（0 列不同）。這條規則在範圍內的送法（k = 1 與 k ≤ 32 = cap）不改變任何預測，合併測試把它列為規則修正並確認 r3、r2 的輸出不變。
 
+**hdr1 事件帶進的頁（使用者 2026-12-12，C 判定之後的決定，不是 C 判定的一部分）**：`model/costmodel.py` 原本在 `readaround` 與 `head12` 下把 hdr1 事件（第 1 頁是冷的、第 2 頁已駐留）當成讀進整個窗（第 1 到 16 頁、第 1 到 12 頁），和規格 §3「只讀第 1 頁」不一致。現在 hdr1 事件在每一種頁規則下都只讓第 1 頁駐留；mmap 其他冷讀仍是 `readaround`，pread 仍是 `head12`。登記、證據與受影響的 r3 輸出格（含原值與新值）在 `prereg/R4-costmodel-hdr1.md`。
+
 ## 規格對齊（`notes/costmodel-spec.md`，main f33edac，2026-12-11 逐條對照）
 
 1. **L_miss 的單位**：規格 §2 是「一次冷讀事件的時間，依 §3 的 storage 定義（一次事件，不是一頁）」。§3 把 header 讀分成三種事件，§4 要求前兩種分開量。所以 L_hdr,4 與 L_hdr,1 是 L_miss 在 header 事件上的兩種，不是另一個參數；本草稿保留這兩個名字只為了和 calib 的量名對應。已對齊。

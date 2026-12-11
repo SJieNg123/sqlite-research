@@ -33,12 +33,23 @@ def _every_hinted_page_resident(cm):
         p for start, k in ranges for p in range(start, start + k)))
 
 
+def _hdr1_fills_the_window(cm):
+    as_other_header_read = lambda fill: lambda p, kind: fill(p, "hdr4" if kind == "hdr1" else kind)
+    return mock.patch.dict(cm.RULES, {name: rule._replace(fill=as_other_header_read(rule.fill))
+                                      for name, rule in cm.RULES.items()})
+
+
 CHANGES = {
     "first-window": {
         "change": "a hint makes only the first min(k, read_ahead_kb / 4) pages of its range resident",
         "evidence": "prereg/R4-calib-amend5.md; results/2026-12-12-4751e2d-ea5c186d (400/400 samples); "
                     "scratch check in .audit/r4-costmodel.tsv (74cd187)",
         "revert": _every_hinted_page_resident,
+    },
+    "hdr1-page-1-only": {
+        "change": "an hdr1 cold read (page 1 cold, page 2 resident) brings in page 1 only under every page rule",
+        "evidence": "prereg/R4-costmodel-hdr1.md",
+        "revert": _hdr1_fills_the_window,
     },
 }
 

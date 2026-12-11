@@ -41,7 +41,7 @@ class Event(NamedTuple):
 
 class Rule(NamedTuple):
     unit: Callable[[int], int]
-    fill: Callable[[int], Iterable[int]]
+    fill: Callable[[int, str], Iterable[int]]
     kind: Callable[[int, set], str]
 
 
@@ -51,8 +51,10 @@ def _page_kind(p, resident):
     return "hdr1" if 2 in resident else "hdr4"
 
 
-def _page_rule(fill):
-    return Rule(lambda p: p, fill, _page_kind)
+def _page_rule(window):
+    """An hdr1 event (page 1 cold, page 2 resident) brings in page 1 only, whatever window another
+    cold read brings in (spec section 3; prereg/R4-costmodel-hdr1.md)."""
+    return Rule(lambda p: p, lambda p, kind: (p,) if kind == "hdr1" else window(p), _page_kind)
 
 
 def _block_kind(b, resident):
@@ -60,7 +62,7 @@ def _block_kind(b, resident):
 
 
 def _block_rule(shift):
-    return Rule(lambda p: (p - 1) * PAGE >> shift, lambda b: (b,), _block_kind)
+    return Rule(lambda p: (p - 1) * PAGE >> shift, lambda b, kind: (b,), _block_kind)
 
 
 RULES = {
@@ -98,7 +100,7 @@ def cold_reads(rule, resident, paths):
             if u in resident:
                 continue
             events.append(Event(kind(u, resident), u))
-            resident.update(fill(u))
+            resident.update(fill(u, events[-1].kind))
         out.append(events)
     return out
 
@@ -335,7 +337,7 @@ def deliver(cal, pages, arm, storage, config):
     events = cold_reads(STORAGE_RULE[READ_STORAGE], [], [order])[0]
     resident = set(order)
     for e in events:
-        resident.update(rule.fill(e.unit))
+        resident.update(rule.fill(e.unit, e.kind))
     per_call = cal.median.get((C_WARM["page"], READ_STORAGE, config, 1))
     misses = [event_cost(cal, e.kind, READ_STORAGE, config) for e in events]
     cost = (None if fixed is None or per_call is None or None in misses

@@ -16,18 +16,18 @@
 
 # in scope
 workload	strategy	arm	predicted dT	v7 measured	v7 error	v7 sign	ab-v7build measured	ab-v7build error	ab-v7build sign	ab-newbuild measured	ab-newbuild error	ab-newbuild sign
-A	2d	async	149.2	237.6	-88.4	10/10	143.2	6.0	9/10	139.7	9.5	9/10
-A	2d	async_win	153.2	243.4	-90.2	10/10	140.1	13.0	9/10	136.9	16.3	9/10
-A	2e_K10	async	134.0	284.6	-150.6	10/10	127.5	22.0	9/10	126.8	19.1	9/10
-A	2e_K10	async_win	137.9	288.3	-150.4	10/10	132.9	21.2	9/10	125.0	20.8	9/10
+A	2d	async	149.2	237.6	-92.2	9/10	143.2	5.1	10/10	139.7	7.5	10/10
+A	2d	async_win	153.2	243.4	-92.8	9/10	140.1	11.0	10/10	136.9	15.3	10/10
+A	2e_K10	async	134.0	284.6	-168.6	9/10	127.5	12.0	10/10	126.8	14.3	10/10
+A	2e_K10	async_win	137.9	288.3	-165.4	9/10	132.9	11.7	10/10	125.0	16.2	10/10
 A	2e_K500	async	-613.3	-507.3	-106.0	10/10	-	-	-	-	-	-
 A	2e_K500	async_win	-543.5	-381.2	-166.1	10/10	-	-	-	-	-	-
 A	2f_slru	async	-6314.8	-6314.6	14.6	10/10	-6698.4	405.6	10/10	-6724.9	426.1	10/10
 A	2f_slru	async_win	-1755.4	-1618.5	-130.8	10/10	-2055.9	297.6	10/10	-2058.2	307.0	10/10
-A	2f_top14	async	155.3	273.5	-118.2	10/10	-	-	-	-	-	-
-A	2f_top14	async_win	155.2	272.9	-117.7	10/10	-	-	-	-	-	-
-A	2f_top28	async	134.0	285.0	-151.0	10/10	-	-	-	-	-	-
-A	2f_top28	async_win	133.9	282.8	-148.9	10/10	-	-	-	-	-	-
+A	2f_top14	async	155.3	273.5	-122.3	9/10	-	-	-	-	-	-
+A	2f_top14	async_win	155.2	272.9	-117.7	9/10	-	-	-	-	-	-
+A	2f_top28	async	134.0	285.0	-153.5	9/10	-	-	-	-	-	-
+A	2f_top28	async_win	133.9	282.8	-152.3	9/10	-	-	-	-	-	-
 B	2d	async	149.2	289.2	-140.0	10/10	143.8	4.6	10/10	154.8	-5.6	10/10
 B	2d	async_win	153.2	281.8	-128.7	10/10	148.0	5.1	10/10	157.6	-6.5	9/10
 B	2e_K10	async	134.0	271.0	-137.1	10/10	130.2	1.7	10/10	141.1	-10.0	10/10
@@ -71,16 +71,16 @@ C_hit	leaf_rand_K10	async_win	-83.7	-58.3	-25.4	9/10	-	-	-	-	-	-
 
 # out of scope: pread delivery: not in the R3 final batch (hints only); rule not checked for sequential reads; async_bulk: not used by the paper or R3 (#3, 2026-12-12: per-page and window-chunked only; run_experiment.py calls it the naive whole-range WILLNEED) (shown, not summarized)
 workload	strategy	arm	predicted dT	v7 measured	v7 error	v7 sign	ab-v7build measured	ab-v7build error	ab-v7build sign	ab-newbuild measured	ab-newbuild error	ab-newbuild sign
-A	2d	async_bulk	153.2	253.0	-99.9	10/10	-	-	-	-	-	-
-A	2d	pread	-1101.0	-1339.3	238.3	10/10	-965.6	-135.4	10/10	-968.6	-132.4	10/10
-A	2e_K10	async_bulk	137.9	282.2	-144.3	10/10	-	-	-	-	-	-
-A	2e_K10	pread	-1810.8	-2135.5	324.7	10/10	-1490.7	-288.0	10/10	-1479.7	-287.1	10/10
+A	2d	async_bulk	153.2	253.0	-107.1	9/10	-	-	-	-	-	-
+A	2d	pread	-1101.0	-1339.3	214.7	10/10	-965.6	-139.0	10/10	-968.6	-133.5	10/10
+A	2e_K10	async_bulk	137.9	282.2	-149.9	9/10	-	-	-	-	-	-
+A	2e_K10	pread	-1810.8	-2135.5	295.6	10/10	-1490.7	-288.0	10/10	-1479.7	-287.1	10/10
 A	2e_K500	async_bulk	-543.5	-413.2	-148.0	10/10	-	-	-	-	-	-
 A	2e_K500	pread	-36592.5	-19625.2	-16876.1	10/10	-	-	-	-	-	-
 A	2f_slru	pread	-312297.8	-17508.4	-294784.0	10/10	-7119.9	-305142.5	10/10	-7152.4	-305116.8	10/10
-A	2f_top14	async_bulk	155.2	284.6	-129.4	10/10	-	-	-	-	-	-
+A	2f_top14	async_bulk	155.2	284.6	-129.4	9/10	-	-	-	-	-	-
 A	2f_top14	pread	-817.1	-871.2	54.1	10/10	-	-	-	-	-	-
-A	2f_top28	async_bulk	133.9	286.0	-152.2	10/10	-	-	-	-	-	-
+A	2f_top28	async_bulk	133.9	286.0	-152.2	9/10	-	-	-	-	-	-
 A	2f_top28	pread	-1810.8	-2061.5	250.7	10/10	-	-	-	-	-	-
 B	2d	async_bulk	153.2	273.0	-119.9	10/10	-	-	-	-	-	-
 B	2d	pread	-1101.0	-1333.7	232.7	10/10	-958.9	-143.7	10/10	-953.1	-148.5	10/10
@@ -123,12 +123,12 @@ C_hit	leaf_rand_K10	pread	-777.2	-886.3	109.1	10/10	-	-	-	-	-	-
 
 # summary per source and arm, in-scope cells (counts only)
 source	arm	cells compared	cells with median error < 0	cells where every seed agrees in sign	seed-level sign agreements
-v7	async	26	25	20	236/260
-v7	async_win	26	26	20	250/260
-ab-v7build	async	9	3	7	88/90
-ab-v7build	async_win	9	2	7	88/90
-ab-newbuild	async	9	5	7	88/90
-ab-newbuild	async_win	9	4	6	87/90
+v7	async	26	25	16	232/260
+v7	async_win	26	26	16	246/260
+ab-v7build	async	9	3	9	90/90
+ab-v7build	async_win	9	2	9	90/90
+ab-newbuild	async	9	5	9	90/90
+ab-newbuild	async_win	9	4	8	89/90
 
 # descriptive conclusion (user 2026-12-12; numbers computed above, nothing adjusted)
 # Predicted dT below measured (median error < 0): v7 51 of 52 cells; same-day sources 14 of 36.
