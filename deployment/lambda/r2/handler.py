@@ -50,9 +50,10 @@ hints, then the m queries, run on the request thread; t_end_us[i] is query i's e
 t0, so cum_us = t_end_us[m-1] includes fg delivery and everything between queries. Query
 oracles are checked after the last query, outside the timed window, and waiting for the
 helper to finish is outside it too. Valid only if every query answers its oracle, every fg
-and bg hint call was accepted, the helper finished without error, and (lead_valid) the
-helper started at or after t0 for bg_start request, or at least bg_lead_us before t0 for
-bg_start init.
+and bg hint call was accepted, the helper finished without error, and (lead_valid) for bg_start request the helper was
+woken after t0 and before fg's first hint (or, without fg, before the first query), or for
+bg_start init its first hint went out at least bg_lead_us before t0. The helper's start and
+end are its first and last hint, timed in C (deliver.c), not the Python thread around them.
 """
 import ctypes
 import hashlib
@@ -79,9 +80,12 @@ TMP_DIR = os.environ.get("R2_TMP_DIR", "/tmp")
 _deliver = ctypes.CDLL(os.path.join(TASK_ROOT, "libr2deliver.so")).r2_deliver_willneed
 _deliver.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint64), ctypes.c_int]
 _deliver.restype = ctypes.c_int
+_U64P = ctypes.POINTER(ctypes.c_uint64)
+_deliver_timed = ctypes.CDLL(os.path.join(TASK_ROOT, "libr2deliver.so")).r2_deliver_willneed_timed
+_deliver_timed.argtypes = [ctypes.c_void_p, _U64P, ctypes.c_int, _U64P, _U64P]
+_deliver_timed.restype = ctypes.c_int
 _deliver_ranges = ctypes.CDLL(os.path.join(TASK_ROOT, "libr2deliver.so")).r2_deliver_willneed_ranges
-_deliver_ranges.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_uint64), ctypes.POINTER(ctypes.c_uint64),
-                            ctypes.c_int]
+_deliver_ranges.argtypes = [ctypes.c_void_p, _U64P, _U64P, ctypes.c_int, _U64P, _U64P]
 _deliver_ranges.restype = ctypes.c_int
 
 
@@ -133,8 +137,8 @@ def parse_plan(p, bundle):
         if pl[side] is not None and (pl[side] not in sets or pl[side + "_hint"] not in HINTS):
             raise ValueError(f"{side} {pl[side]!r} / {side}_hint {pl[side + '_hint']!r} unsupported")
     if pl["bg"] is None:
-        if pl["bg_start"] is not None or pl["bg_lead_us"] != 0:
-            raise ValueError("bg_start must be null and bg_lead_us 0 without bg")
+        if pl["bg_start"] is not None or not _is_int(pl["bg_lead_us"]) or pl["bg_lead_us"] != 0:
+            raise ValueError("bg_start must be null and bg_lead_us the integer 0 without bg")
     elif pl["bg_start"] not in BG_STARTS or not _is_int(pl["bg_lead_us"]) or pl["bg_lead_us"] < 0:
         raise ValueError("bg_start must be request or init and bg_lead_us an integer >= 0")
     elif pl["bg_start"] == "request" and pl["bg_lead_us"] != 0:
@@ -212,7 +216,8 @@ def plan_offsets(bundle, w, s, name):
 
 class Hints:
     """One set's MADV_WILLNEED calls, built during init. perpage: one call per page, in the
-    plan's order. chunked: adjacent pages merged into ranges of at most chunk_pages pages."""
+    plan's order. chunked: adjacent pages merged into ranges of at most chunk_pages pages.
+    deliver() records, in C, the clock just before the first hint and just after the last."""
 
     def __init__(self, offsets, form, chunk_pages):
         self.pages, self.form = len(offsets), form
@@ -231,36 +236,46 @@ class Hints:
         self._starts = (ctypes.c_uint64 * len(starts))(*starts)
         self._lengths = (ctypes.c_uint64 * len(lengths))(*lengths)
 
-    def deliver(self, addr):
-        """Number of hint calls the kernel accepted."""
+    def deliver(self, addr, first, last):
+        """Number of hint calls the kernel accepted; first and last are ctypes.c_uint64 that receive
+        the monotonic ns before the first hint and after the last."""
         if self.form == "perpage":
-            return _deliver(addr, self._offsets, self.calls)
-        return _deliver_ranges(addr, self._starts, self._lengths, self.calls)
+            return _deliver_timed(addr, self._offsets, self.calls, ctypes.byref(first), ctypes.byref(last))
+        return _deliver_ranges(addr, self._starts, self._lengths, self.calls, ctypes.byref(first), ctypes.byref(last))
 
 
 class Helper:
     """The thread that sends the bg hints. Created during init with its own mapping; it waits
-    on an event, and the ctypes call releases the GIL while the hints go out."""
+    on an event, and the ctypes call releases the GIL while the hints go out. wake_ns is when
+    it was woken; start_ns and end_ns are its first and last hint, taken in C."""
 
     def __init__(self, db_path, hints):
         self.hints, self.accepted, self.error = hints, None, None
-        self.start_ns = self.end_ns = None
+        self.wake_ns = None
+        self.first, self.last = ctypes.c_uint64(0), ctypes.c_uint64(0)
         self.pm = residency.PageMap(db_path)
-        self.go, self.started = threading.Event(), threading.Event()
+        self.go = threading.Event()
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
     def _run(self):
         self.go.wait()
-        self.start_ns = time.monotonic_ns()
-        self.started.set()
         try:
-            self.accepted = self.hints.deliver(self.pm.addr)
+            self.accepted = self.hints.deliver(self.pm.addr, self.first, self.last)
         except Exception as e:  # reported, and the point is not valid
             self.error = f"{type(e).__name__}: {e}"
-        self.end_ns = time.monotonic_ns()
+
+    @property
+    def start_ns(self):
+        return self.first.value or None
+
+    @property
+    def end_ns(self):
+        return self.last.value or None
 
     def wake(self):
+        if self.wake_ns is None:   # the first wake counts; a later one cannot hide an early one
+            self.wake_ns = time.monotonic_ns()
         self.go.set()
 
     def finish(self):
@@ -316,7 +331,8 @@ class Env:
 
     def _init_plan(self, bundle, plan, w, s):
         """Hint calls, the helper and the queries of a plan point. With bg_start init the helper
-        starts here, after the handle is open, and init returns bg_lead_us after its first hint."""
+        starts here, after the handle is open, and init returns bg_lead_us after its first hint
+        (the time C took just before that hint), not after the thread was woken."""
         hint = lambda side: (Hints(plan_offsets(bundle, w, s, plan[side]), plan[side + "_hint"], plan["chunk_pages"])
                              if plan[side] else None)
         self.fg_hints, self.bg_hints = hint("fg"), hint("bg")
@@ -324,8 +340,11 @@ class Env:
         self.helper = Helper(self.db_path, self.bg_hints) if self.bg_hints else None
         if self.helper and plan["bg_start"] == "init":
             self.helper.wake()
-            self.helper.started.wait()
-            until = self.helper.start_ns + plan["bg_lead_us"] * 1000
+            while self.helper.first.value == 0:
+                if not self.helper.thread.is_alive():
+                    raise RuntimeError(f"helper sent no hint: {self.helper.error}")
+                time.sleep(10e-6)
+            until = self.helper.first.value + plan["bg_lead_us"] * 1000
             while (left := until - time.monotonic_ns()) > 0:
                 time.sleep(left / 1e9)
 
@@ -409,13 +428,14 @@ def _measure_plan():
     out = {"meminfo_before": _meminfo(), "m": ENV.point["m"]}
     pm = residency.PageMap(ENV.db_path)
     ENV.db.cache_hit_miss(reset=True)
+    fg_first, fg_last = ctypes.c_uint64(0), ctypes.c_uint64(0)
     t_end, step_us, answers, sqlite_error = [], [], [], None
     try:
         rb0 = _read_bytes()
         t0 = time.monotonic_ns()
         if helper and plan["bg_start"] == "request":
             helper.wake()
-        fg_accepted = fg.deliver(pm.addr) if fg else 0
+        fg_accepted = fg.deliver(pm.addr, fg_first, fg_last) if fg else 0
         t_fg = time.monotonic_ns()
         for q in ENV.queries:
             try:
@@ -431,12 +451,13 @@ def _measure_plan():
         pm.close()
     if helper:
         helper.finish()
+    rel = lambda ns: (ns - t0) / 1000.0
     out["sqlite_cache_hit"], out["sqlite_cache_miss"] = ENV.db.cache_hit_miss(reset=True)
     out["request_read_bytes"] = None if rb0 is None else rb1 - rb0
-    out["t_end_us"] = [(t - t0) / 1000.0 for t in t_end]
+    out["t_end_us"] = [rel(t) for t in t_end]
     out["query_step_us"] = step_us
     out["cum_us"] = out["t_end_us"][-1] if len(t_end) == len(ENV.queries) else None
-    out["fg_deliver_us"] = (t_fg - t0) / 1000.0
+    out["fg_deliver_us"] = rel(t_fg)
     out["sqlite_error"] = sqlite_error
     failed = [i for i, (q, a) in enumerate(zip(ENV.queries, answers), 1)
               if oracle.digest_payload(*a) != (q["expected_hit"], q["expected_digest"])]
@@ -444,16 +465,23 @@ def _measure_plan():
     out["oracle_passed"] = sqlite_error is None and len(answers) == len(ENV.queries) and not failed
     out["fg_calls"], out["fg_pages"] = (fg.calls, fg.pages) if fg else (0, 0)
     out["fg_accepted"] = fg_accepted
+    if fg:
+        out["fg_first_us"], out["fg_last_us"] = rel(fg_first.value), rel(fg_last.value)
     fg_ok = fg_accepted == out["fg_calls"]
     bg_ok, lead_ok = True, True
     if helper:
         bg = ENV.bg_hints
         out.update(bg_calls=bg.calls, bg_pages=bg.pages, bg_accepted=helper.accepted, helper_error=helper.error,
-                   helper_start_us=(helper.start_ns - t0) / 1000.0, helper_end_us=(helper.end_ns - t0) / 1000.0)
-        out["lead_actual_us"] = -out["helper_start_us"]
+                   helper_wake_us=rel(helper.wake_ns),
+                   helper_start_us=rel(helper.start_ns) if helper.start_ns else None,
+                   helper_end_us=rel(helper.end_ns) if helper.end_ns else None)
         bg_ok = helper.error is None and helper.accepted == bg.calls
-        lead_ok = (out["lead_actual_us"] >= plan["bg_lead_us"] if plan["bg_start"] == "init"
-                   else out["helper_start_us"] >= 0)
+        if plan["bg_start"] == "init":
+            out["lead_actual_us"] = -out["helper_start_us"] if helper.start_ns else None
+            lead_ok = out["lead_actual_us"] is not None and out["lead_actual_us"] >= plan["bg_lead_us"]
+        else:   # woken inside the request, after t0 and before fg's first hint (or the first query)
+            before = out["fg_first_us"] if fg else out["fg_deliver_us"]
+            lead_ok = 0 <= out["helper_wake_us"] <= before
     out["delivery_valid"] = fg_ok and bg_ok
     out["lead_valid"] = lead_ok
     out["meminfo_after"] = _meminfo()

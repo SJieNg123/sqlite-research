@@ -115,6 +115,19 @@ class R2Handler(unittest.TestCase):
         return json.loads(line[len("RESULT "):])
 
     @staticmethod
+    def deliver_with(function, before_first="", after_first="", after_last=""):
+        """deliver.c with statements injected into one plan loop (r2_deliver_willneed_timed or
+        r2_deliver_willneed_ranges): before or after the first-hint timestamp, or after the last."""
+        src = (R2 / "deliver.c").read_text()
+        i = src.index(f"int {function}(")
+        j = src.index("\n}\n", i)
+        body = src[i:j]
+        assert body.count("*first_ns = r2_now_ns();") == 1 and body.count("*last_ns = r2_now_ns();") == 1
+        body = body.replace("*first_ns = r2_now_ns();", before_first + "*first_ns = r2_now_ns();" + after_first)
+        body = body.replace("*last_ns = r2_now_ns();", "*last_ns = r2_now_ns();" + after_last)
+        return "#include <unistd.h>\n" + src[:i] + body + src[j:]
+
+    @staticmethod
     def point(**kw):
         p = {"point_id": "p", "workload": "A", "seed": 1, "label": "Skel", "pragmas": "harness",
              "dispatch": "perpage_madvise", "storage": "package", "tmp_cold": "none"}
@@ -321,19 +334,14 @@ class R2Handler(unittest.TestCase):
         self.assertFalse(rec["measured_valid"])
 
     def test_fg_delivery_is_inside_cum(self):
-        slow = (R2 / "deliver.c").read_text().replace("int r2_deliver_willneed(void *mapping, const uint64_t *offsets, int n) {",
-                                                      "#include <unistd.h>\nint r2_deliver_willneed(void *mapping, const uint64_t *offsets, int n) {\n    usleep(200000);")
-        task = self.make_task("slow_fg", deliver_c=slow)
+        task = self.make_task("slow_fg", deliver_c=self.deliver_with("r2_deliver_willneed_timed", after_first="usleep(200000);"))
         rec, = self.run_point(self.plan_point("Skel serial-perpage"), task=task)
         self.assertTrue(rec["measured_valid"], rec)
         self.assertGreaterEqual(rec["fg_deliver_us"], 200_000)
         self.assertGreaterEqual(rec["t_end_us"][0], 200_000)
 
     def test_a_slow_helper_does_not_reach_cum(self):
-        slow = (R2 / "deliver.c").read_text().replace(
-            "int r2_deliver_willneed_ranges(void *mapping, const uint64_t *starts, const uint64_t *lengths, int n) {",
-            "#include <unistd.h>\nint r2_deliver_willneed_ranges(void *mapping, const uint64_t *starts, const uint64_t *lengths, int n) {\n    usleep(300000);")
-        task = self.make_task("slow_helper", deliver_c=slow)
+        task = self.make_task("slow_helper", deliver_c=self.deliver_with("r2_deliver_willneed_ranges", after_first="usleep(300000);"))
         for name in ("Dump overlap", "Dump init L=2000"):
             with self.subTest(plan=name):
                 rec, = self.run_point(self.plan_point(name), task=task)
@@ -372,7 +380,7 @@ class R2Handler(unittest.TestCase):
 
     def test_a_request_helper_that_starts_before_t0_is_not_valid(self):
         rec = self.run_with_fault(self.plan_point("Dump overlap"),
-                                  "handler.ENV.helper.wake(); handler.ENV.helper.started.wait()")
+                                  "import time; handler.ENV.helper.wake(); time.sleep(0.01)")
         self.assertLess(rec["helper_start_us"], 0)
         self.assertTrue(rec["oracle_passed"] and rec["delivery_valid"])
         self.assertFalse(rec["lead_valid"])
@@ -386,6 +394,88 @@ class R2Handler(unittest.TestCase):
         self.assertFalse(rec["lead_valid"])
         self.assertFalse(rec["measured_valid"])
 
+    def test_the_request_helper_is_woken_inside_the_window_before_fg(self):
+        rec = self.run_with_fault(self.plan_point("Dump hybrid"),
+                                  "import time\nw = handler.ENV.helper.wake\n"
+                                  "handler.ENV.helper.wake = lambda: (time.sleep(0.05), w())")
+        self.assertTrue(rec["measured_valid"], rec)
+        self.assertGreaterEqual(rec["helper_wake_us"], 0)
+        self.assertGreaterEqual(rec["fg_first_us"], 50_000)
+        self.assertLessEqual(rec["helper_wake_us"], rec["fg_first_us"])
+
+    def test_bg_hints_follow_bg_hint_and_chunk_pages(self):
+        cases = {"chunked, chunk_pages 8": (dict(self.PLANS["Dump overlap"]), 8,
+                                            self.chunk_calls(self.offsets("Dump"), 8)),
+                 "perpage": (dict(self.PLANS["Dump overlap"], bg_hint="perpage"), 32, len(self.offsets("Dump")))}
+        for why, (plan, chunk, calls) in cases.items():
+            with self.subTest(case=why):
+                p = self.plan_point("Dump overlap", chunk_pages=chunk)
+                p["plan"] = dict(plan, chunk_pages=chunk)
+                rec, = self.run_point(p)
+                self.assertTrue(rec["measured_valid"], rec)
+                self.assertEqual(rec["bg_calls"], calls)
+
+    def test_a_chunked_hint_covers_its_whole_range(self):
+        """deliver.c itself, with madvise replaced by a recorder: each range call asks for its full length."""
+        rec_c = ("#include <stddef.h>\n#include <stdint.h>\nstatic uintptr_t a[64]; static size_t l[64]; static int n;\n"
+                 "int r2_rec_madvise(void *p, size_t len, int adv) { (void)adv; a[n] = (uintptr_t)p; l[n++] = len; return 0; }\n"
+                 "int r2_rec_n(void) { return n; }\nuintptr_t r2_rec_a(int i) { return a[i]; }\nsize_t r2_rec_l(int i) { return l[i]; }\n")
+        d = Path(self.tmp, "rec_madvise")
+        d.mkdir()
+        (d / "rec.c").write_text(rec_c)
+        (d / "deliver.c").write_text((R2 / "deliver.c").read_text().replace("#include <sys/mman.h>",
+                                     "#include <sys/mman.h>\nint r2_rec_madvise(void *, size_t, int);\n#define madvise r2_rec_madvise"))
+        subprocess.run(["gcc", "-O2", "-shared", "-fPIC", "-o", str(d / "lib.so"), str(d / "deliver.c"), str(d / "rec.c")], check=True)
+        import ctypes
+        lib = ctypes.CDLL(str(d / "lib.so"))
+        lib.r2_rec_a.restype, lib.r2_rec_l.restype = ctypes.c_size_t, ctypes.c_size_t
+        starts, lengths = [4096, 65536, 1 << 20], [4096, 8 * 4096, 32 * 4096]
+        u64 = ctypes.c_uint64
+        first, last = u64(0), u64(0)
+        ok = lib.r2_deliver_willneed_ranges(ctypes.c_void_p(1 << 30), (u64 * 3)(*starts), (u64 * 3)(*lengths), 3,
+                                            ctypes.byref(first), ctypes.byref(last))
+        self.assertEqual(ok, 3)
+        got = [(lib.r2_rec_a(i) - (1 << 30), lib.r2_rec_l(i)) for i in range(lib.r2_rec_n())]
+        self.assertEqual(got, list(zip(starts, lengths)))
+        self.assertTrue(0 < first.value <= last.value)
+
+    def test_a_sqlite_error_at_a_later_query_is_not_valid(self):
+        fail5 = ("\n_real_query = WarmDb.query\n_calls = [0]\n"
+                 "def _query_failing_fifth(self, key):\n    _calls[0] += 1\n"
+                 "    if _calls[0] == 5:\n        raise SqliteError('injected at query 5')\n"
+                 "    return _real_query(self, key)\nWarmDb.query = _query_failing_fifth\n")
+        task = self.make_task("sqlite_error_5", bridge_suffix=fail5)
+        rec, = self.run_point(self.plan_point("Skel serial-perpage"), task=task)
+        self.assertIn("query 5", rec["sqlite_error"])
+        self.assertEqual(len(rec["t_end_us"]), 4)
+        self.assertIsNone(rec["cum_us"])
+        self.assertFalse(rec["oracle_passed"])
+        self.assertFalse(rec["measured_valid"])
+
+    def test_a_helper_that_raises_is_not_valid(self):
+        rec = self.run_with_fault(self.plan_point("Dump overlap"),
+                                  "def boom(*a):\n    raise OSError(5, 'injected')\nhandler.ENV.bg_hints.deliver = boom")
+        self.assertIn("injected", rec["helper_error"])
+        self.assertFalse(rec["delivery_valid"])
+        self.assertFalse(rec["measured_valid"])
+
+    def test_the_init_lead_counts_from_the_first_hint(self):
+        task = self.make_task("late_first_hint", deliver_c=self.deliver_with("r2_deliver_willneed_ranges",
+                                                                             before_first="usleep(20000);"))
+        rec, = self.run_point(self.plan_point("Dump init L=2000"), task=task)
+        self.assertTrue(rec["measured_valid"], rec)
+        self.assertGreaterEqual(rec["lead_actual_us"], 2000)
+        self.assertLessEqual(rec["helper_start_us"], -2000)
+
+    def test_helper_end_is_its_last_hint(self):
+        task = self.make_task("late_return", deliver_c=self.deliver_with("r2_deliver_willneed_ranges",
+                                                                         after_last="usleep(20000);"))
+        for name in ("Dump overlap", "Dump init L=2000"):
+            with self.subTest(plan=name):
+                rec, = self.run_point(self.plan_point(name), task=task)
+                self.assertTrue(rec["measured_valid"], rec)
+                self.assertLess(rec["helper_end_us"] - rec["helper_start_us"], 20_000)
+
     def test_malformed_plan_points_are_refused_at_init(self):
         base = self.plan_point("Dump hybrid")
         bad = {"lead with request start": dict(base, plan=dict(base["plan"], bg_lead_us=10)),
@@ -396,7 +486,12 @@ class R2Handler(unittest.TestCase):
                "m zero": dict(base, m=0),
                "unknown set": dict(base, plan=dict(base["plan"], bg="Dump-Skel+10")),
                "missing m": {k: v for k, v in base.items() if k != "m"},
-               "plan on a legacy point": dict(self.point(), plan=base["plan"], m=1)}
+               "plan on a legacy point": dict(self.point(), plan=base["plan"], m=1),
+               "negative lead": dict(base, plan=dict(base["plan"], bg_start="init", bg_lead_us=-1)),
+               "bg_start without bg": dict(base, plan=dict(base["plan"], bg=None, bg_hint=None, bg_start="init")),
+               "lead without bg": dict(base, plan=dict(base["plan"], bg=None, bg_hint=None, bg_start=None, bg_lead_us=5)),
+               "lead False without bg": dict(base, plan=dict(base["plan"], bg=None, bg_hint=None, bg_start=None, bg_lead_us=False)),
+               "lead 0.0 without bg": dict(base, plan=dict(base["plan"], bg=None, bg_hint=None, bg_start=None, bg_lead_us=0.0))}
         for why, p in bad.items():
             with self.subTest(why=why):
                 rec, = self.run_point(p, request={"point_id": p["point_id"],
