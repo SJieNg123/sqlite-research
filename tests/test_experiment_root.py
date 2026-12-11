@@ -66,6 +66,8 @@ class ExperimentRoot(unittest.TestCase):
         self.assertRegex(fp["microcode"], r"^0x[0-9a-f]+$|^unknown$")
         self.assertEqual(fp["host"], os.uname().nodename)
         self.assertNotEqual(fp["disk"], "unknown")
+        disk = fp["disk"].split(":")[0]
+        self.assertEqual(fp["read_ahead_kb"], Path(f"/sys/block/{disk}/queue/read_ahead_kb").read_text().strip())
 
 
 if __name__ == "__main__":
