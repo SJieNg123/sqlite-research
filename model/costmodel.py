@@ -185,7 +185,9 @@ ARMS = {"async": ("hint", "perpage", "perpage"),
 READ_STORAGE = "pread"
 # The R3 final batch delivers only through hints (r3-overlap config/r3_dispatch.json). pread delivery
 # is computed (spec section 2) but its section 3 rule is not checked for the warmer's ascending reads.
-OUT_OF_SCOPE = {"pread": "pread delivery: not in the R3 final batch (hints only); rule not checked for sequential reads"}
+OUT_OF_SCOPE = {"pread": "pread delivery: not in the R3 final batch (hints only); rule not checked for sequential reads",
+                "async_bulk": "async_bulk: not used by the paper or R3 (#3, 2026-12-12: per-page and window-chunked "
+                              "only; run_experiment.py calls it the naive whole-range WILLNEED)"}
 
 
 def read_ahead_pages(results_dir):
@@ -536,7 +538,7 @@ def report_r2():
 
 INSAMPLE_WORKLOADS = ("A", "B", "C", "C_hit")
 INSAMPLE_STORAGE, INSAMPLE_CONFIG, INSAMPLE_M = "mmap", "u", 1
-CALIBRATIONS = (CALIBRATION_A, ROOT / "results/2026-12-12-4751e2d-ea5c186d/calibration.tsv")
+CALIBRATIONS = (CALIBRATION_A,)
 GUARDRAIL_AB = ROOT / "results/20261211-6d7759bde2c7-4ff28f1d6853"
 
 
@@ -594,7 +596,7 @@ def insample_rows(cal):
                                                        INSAMPLE_CONFIG).point
                     except NotCalibrated as e:
                         predicted[key, s] = None
-                        skipped[key] = f"not calibrated: {e}"
+                        skipped[key] = ("out of scope; " if arm in OUT_OF_SCOPE else "") + f"not calibrated: {e}"
                 measured[src].setdefault(key, {})[s] = e2e((w, "baseline", "baseline")) - e2e(key)
     return predicted, measured, skipped, calls, ra_mismatch
 
@@ -606,7 +608,7 @@ def report_insample():
     med = lambda v: f"{statistics.median(v):.1f}"
     print("# IN-SAMPLE DIAGNOSTIC (spec section 4). Not used to fit or adjust any value.")
     print(f"# Model: spec section 2 with calibration {', '.join(str(c.relative_to(ROOT)) for c in CALIBRATIONS)}")
-    print("# (calibration A ran 2026-12-10T21:56Z-12-11T00:34Z; amendment 5, c_dispatch at k > 32, 2026-12-11T18:5xZ),")
+    print("# (calibration A ran 2026-12-10T21:56Z-12-11T00:34Z; amendment 5's c_dispatch at k > 32 is descriptive only),")
     print(f"# storage {INSAMPLE_STORAGE} (rule {STORAGE_RULE[INSAMPLE_STORAGE]}), configuration {INSAMPLE_CONFIG}, "
           f"M = {INSAMPLE_M}, s = 1; pread delivery through U_sync (spec section 2).")
     print("# Measured sources (each: per seed, median e2e_warm_us of baseline - median of the arm, timed reps):")
@@ -693,7 +695,7 @@ def _summary(totals, errors, skipped):
     print("reason\tarm\tworkload\tstrategies")
     groups = {}
     for (w, strategy, arm), reason in skipped.items():
-        groups.setdefault((reason.split(":")[0] if reason.startswith("not calibrated") else reason, arm, w),
+        groups.setdefault((reason.split(":")[0] if "not calibrated:" in reason else reason, arm, w),
                           []).append(strategy)
     for (reason, arm, w), strategies in sorted(groups.items()):
         print(f"{reason}\t{arm}\t{w}\t{' '.join(sorted(strategies))}")

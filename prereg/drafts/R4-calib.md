@@ -279,6 +279,8 @@ interrogate（2026-12-11，opus、fable、sonnet、haiku 四位 reviewer，各�
 - 同樣是閒置之後的 mmap header 讀取，A 的閒置配置約 95% 讀進第 1 到 4 頁，D 的 sleep 100 只有 20%。兩者的程序不同：A 是先讓第 2 頁駐留、再空轉 10 ms、再 sleep；D 是先空轉、再送 hint 並忙著輪詢、再 sleep。這個差異是不是原因沒有測。
 - 規格第七版 §3 依 D 處理：CPU 忙到第一個查詢的配置用「只讀第 1 頁」與配置 u 的 L_hdr,1；第一個查詢前有 sleep 的配置，header 給區間，不給點預測。閒置配置的 L_hdr,1 先不量，等 PI 決定配置 b 是否保留（使用者 2026-12-11）。
 
+**修訂 5 與 async_bulk（使用者 2026-12-12）**：#3 確認論文與 R3 都沒有用 async_bulk（只有 per-page 與 window-chunked）。所以 k > 32 的 c_dispatch 不進模型；修訂 5 已經跑完的結果（`results/2026-12-12-4751e2d-ea5c186d/`，400/400 有效）保留為描述性資料。`model/costmodel.py` 只載入 A 的校準，async_bulk 與 pread 送出在模型與 in-sample 輸出中標為「不在範圍內」。保留的規則修正是「一次 hint 只讓範圍開頭的 min(k, cap) 頁駐留」，cap = `read_ahead_kb` × 1024 / 4096；main 的環境指紋（`run_experiment.system_fingerprint`）沒有 `read_ahead_kb` 欄位，所以 cap 從校準的 `env.txt` 讀，並和 in-sample 每一列 `raw.csv` 的 `ra_kb` 比對（0 列不同）。這條規則在範圍內的送法（k = 1 與 k ≤ 32 = cap）不改變任何預測，合併測試把它列為規則修正並確認 r3、r2 的輸出不變。
+
 ## 規格對齊（`notes/costmodel-spec.md`，main f33edac，2026-12-11 逐條對照）
 
 1. **L_miss 的單位**：規格 §2 是「一次冷讀事件的時間，依 §3 的 storage 定義（一次事件，不是一頁）」。§3 把 header 讀分成三種事件，§4 要求前兩種分開量。所以 L_hdr,4 與 L_hdr,1 是 L_miss 在 header 事件上的兩種，不是另一個參數；本草稿保留這兩個名字只為了和 calib 的量名對應。已對齊。

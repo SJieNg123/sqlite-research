@@ -1,6 +1,6 @@
 # IN-SAMPLE DIAGNOSTIC (spec section 4). Not used to fit or adjust any value.
-# Model: spec section 2 with calibration results/2026-12-11-46e7a4a-235199cd/calibration.tsv, results/2026-12-12-4751e2d-ea5c186d/calibration.tsv
-# (calibration A ran 2026-12-10T21:56Z-12-11T00:34Z; amendment 5, c_dispatch at k > 32, 2026-12-11T18:5xZ),
+# Model: spec section 2 with calibration results/2026-12-11-46e7a4a-235199cd/calibration.tsv
+# (calibration A ran 2026-12-10T21:56Z-12-11T00:34Z; amendment 5's c_dispatch at k > 32 is descriptive only),
 # storage mmap (rule readaround), configuration u, M = 1, s = 1; pread delivery through U_sync (spec section 2).
 # Measured sources (each: per seed, median e2e_warm_us of baseline - median of the arm, timed reps):
 #   v7: unified_v7 main family; ran 2026-10-08
@@ -17,117 +17,113 @@
 # in scope
 workload	strategy	arm	predicted dT	v7 measured	v7 error	v7 sign	ab-v7build measured	ab-v7build error	ab-v7build sign	ab-newbuild measured	ab-newbuild error	ab-newbuild sign
 A	2d	async	149.2	237.6	-88.4	10/10	143.2	6.0	9/10	139.7	9.5	9/10
-A	2d	async_bulk	153.2	253.0	-99.9	10/10	-	-	-	-	-	-
 A	2d	async_win	153.2	243.4	-90.2	10/10	140.1	13.0	9/10	136.9	16.3	9/10
 A	2e_K10	async	134.0	284.6	-150.6	10/10	127.5	22.0	9/10	126.8	19.1	9/10
-A	2e_K10	async_bulk	137.9	282.2	-144.3	10/10	-	-	-	-	-	-
 A	2e_K10	async_win	137.9	288.3	-150.4	10/10	132.9	21.2	9/10	125.0	20.8	9/10
 A	2e_K500	async	-613.3	-507.3	-106.0	10/10	-	-	-	-	-	-
-A	2e_K500	async_bulk	-543.5	-413.2	-148.0	10/10	-	-	-	-	-	-
 A	2e_K500	async_win	-543.5	-381.2	-166.1	10/10	-	-	-	-	-	-
 A	2f_slru	async	-6314.8	-6314.6	14.6	10/10	-6698.4	405.6	10/10	-6724.9	426.1	10/10
-A	2f_slru	async_bulk	12.7	-342.8	355.5	1/10	-	-	-	-	-	-
 A	2f_slru	async_win	-1755.4	-1618.5	-130.8	10/10	-2055.9	297.6	10/10	-2058.2	307.0	10/10
 A	2f_top14	async	155.3	273.5	-118.2	10/10	-	-	-	-	-	-
-A	2f_top14	async_bulk	155.2	284.6	-129.4	10/10	-	-	-	-	-	-
 A	2f_top14	async_win	155.2	272.9	-117.7	10/10	-	-	-	-	-	-
 A	2f_top28	async	134.0	285.0	-151.0	10/10	-	-	-	-	-	-
-A	2f_top28	async_bulk	133.9	286.0	-152.2	10/10	-	-	-	-	-	-
 A	2f_top28	async_win	133.9	282.8	-148.9	10/10	-	-	-	-	-	-
 B	2d	async	149.2	289.2	-140.0	10/10	143.8	4.6	10/10	154.8	-5.6	10/10
-B	2d	async_bulk	153.2	273.0	-119.9	10/10	-	-	-	-	-	-
 B	2d	async_win	153.2	281.8	-128.7	10/10	148.0	5.1	10/10	157.6	-6.5	9/10
 B	2e_K10	async	134.0	271.0	-137.1	10/10	130.2	1.7	10/10	141.1	-10.0	10/10
-B	2e_K10	async_bulk	137.9	273.3	-135.4	10/10	-	-	-	-	-	-
 B	2e_K10	async_win	137.9	275.4	-137.5	10/10	133.1	4.8	10/10	141.4	-5.1	10/10
 B	2e_K500	async	-613.3	-475.6	-137.7	10/10	-	-	-	-	-	-
-B	2e_K500	async_bulk	-547.5	-413.8	-135.3	8/10	-	-	-	-	-	-
 B	2e_K500	async_win	-547.5	-417.9	-137.2	8/10	-	-	-	-	-	-
 B	2f_slru	async	-6315.6	-6257.5	-22.3	10/10	-6717.7	382.8	10/10	-6699.3	376.2	10/10
-B	2f_slru	async_bulk	12.7	-384.2	388.8	2/10	-	-	-	-	-	-
 B	2f_slru	async_win	-1755.4	-1562.5	-188.4	10/10	-2020.1	239.9	10/10	-1985.6	221.9	10/10
 B	2f_top14	async	155.3	304.9	-149.5	10/10	-	-	-	-	-	-
-B	2f_top14	async_bulk	155.2	303.2	-148.0	10/10	-	-	-	-	-	-
 B	2f_top14	async_win	155.2	304.5	-149.3	10/10	-	-	-	-	-	-
 B	2f_top28	async	134.0	277.9	-143.9	10/10	-	-	-	-	-	-
-B	2f_top28	async_bulk	133.9	270.0	-136.1	10/10	-	-	-	-	-	-
 B	2f_top28	async_win	133.9	279.2	-145.3	10/10	-	-	-	-	-	-
 C	2d	async	170.6	355.3	-184.7	10/10	236.1	-65.5	10/10	236.4	-65.8	10/10
-C	2d	async_bulk	171.5	364.9	-193.4	10/10	-	-	-	-	-	-
 C	2d	async_win	171.5	355.5	-184.0	10/10	239.9	-68.4	10/10	243.0	-71.5	10/10
 C	2e_K10	async	337.7	606.3	-280.2	10/10	368.8	-33.9	10/10	370.5	-42.6	10/10
-C	2e_K10	async_bulk	342.7	608.5	-265.8	10/10	-	-	-	-	-	-
 C	2e_K10	async_win	342.7	608.3	-265.6	10/10	370.4	-43.3	10/10	371.3	-50.4	10/10
 C	2e_K500	async	-156.4	258.5	-414.9	0/10	-	-	-	-	-	-
-C	2e_K500	async_bulk	93.7	429.8	-336.0	10/10	-	-	-	-	-	-
 C	2e_K500	async_win	93.7	428.1	-334.3	10/10	-	-	-	-	-	-
 C	2f_slru	async	-302.5	30.9	-331.9	4/10	-262.1	-48.1	10/10	-244.2	-61.4	10/10
-C	2f_slru	async_bulk	21.7	-8.8	30.6	3/10	-	-	-	-	-	-
 C	2f_slru	async_win	184.6	468.7	-286.3	10/10	175.0	6.7	10/10	175.8	7.5	10/10
 C	2f_top14	async	337.7	605.8	-279.8	10/10	-	-	-	-	-	-
-C	2f_top14	async_bulk	341.7	605.7	-264.0	10/10	-	-	-	-	-	-
 C	2f_top14	async_win	341.7	606.6	-264.9	10/10	-	-	-	-	-	-
 C	2f_top28	async	316.4	602.5	-286.1	10/10	-	-	-	-	-	-
-C	2f_top28	async_bulk	330.5	608.6	-284.9	10/10	-	-	-	-	-	-
 C	2f_top28	async_win	330.5	608.2	-277.8	10/10	-	-	-	-	-	-
 C	leaf_freq_K10	async	99.9	111.2	-17.7	10/10	-	-	-	-	-	-
-C	leaf_freq_K10	async_bulk	102.8	220.6	-117.9	9/10	-	-	-	-	-	-
 C	leaf_freq_K10	async_win	102.8	224.0	-121.3	9/10	-	-	-	-	-	-
 C	leaf_rand_K10	async	-82.6	-51.1	-31.5	10/10	-	-	-	-	-	-
-C	leaf_rand_K10	async_bulk	-83.7	-32.0	-51.7	10/10	-	-	-	-	-	-
 C	leaf_rand_K10	async_win	-83.7	-51.2	-32.5	10/10	-	-	-	-	-	-
 C_hit	2d	async	169.0	322.2	-153.1	9/10	-	-	-	-	-	-
-C_hit	2d	async_bulk	169.9	331.4	-161.5	9/10	-	-	-	-	-	-
 C_hit	2d	async_win	169.9	339.2	-169.3	9/10	-	-	-	-	-	-
 C_hit	2e_K10	async	153.8	339.4	-185.7	8/10	-	-	-	-	-	-
-C_hit	2e_K10	async_bulk	161.8	319.0	-157.2	9/10	-	-	-	-	-	-
 C_hit	2e_K10	async_win	161.8	320.9	-159.2	10/10	-	-	-	-	-	-
 C_hit	2f_top14	async	155.3	326.2	-170.8	8/10	-	-	-	-	-	-
-C_hit	2f_top14	async_bulk	162.3	322.6	-160.3	9/10	-	-	-	-	-	-
 C_hit	2f_top14	async_win	162.3	321.0	-158.7	9/10	-	-	-	-	-	-
 C_hit	2f_top28	async	134.0	311.0	-177.0	10/10	-	-	-	-	-	-
-C_hit	2f_top28	async_bulk	153.1	348.5	-195.4	10/10	-	-	-	-	-	-
 C_hit	2f_top28	async_win	153.1	347.2	-194.1	10/10	-	-	-	-	-	-
 C_hit	leaf_freq_K10	async	-82.6	-46.2	-36.4	7/10	-	-	-	-	-	-
-C_hit	leaf_freq_K10	async_bulk	-76.6	-19.7	-56.9	6/10	-	-	-	-	-	-
 C_hit	leaf_freq_K10	async_win	-76.6	-19.6	-57.0	6/10	-	-	-	-	-	-
 C_hit	leaf_rand_K10	async	-82.6	-61.5	-21.0	10/10	-	-	-	-	-	-
-C_hit	leaf_rand_K10	async_bulk	-83.7	-61.6	-22.1	10/10	-	-	-	-	-	-
 C_hit	leaf_rand_K10	async_win	-83.7	-58.3	-25.4	9/10	-	-	-	-	-	-
 
-# out of scope: pread delivery: not in the R3 final batch (hints only); rule not checked for sequential reads (shown, not summarized)
+# out of scope: pread delivery: not in the R3 final batch (hints only); rule not checked for sequential reads; async_bulk: not used by the paper or R3 (#3, 2026-12-12: per-page and window-chunked only; run_experiment.py calls it the naive whole-range WILLNEED) (shown, not summarized)
 workload	strategy	arm	predicted dT	v7 measured	v7 error	v7 sign	ab-v7build measured	ab-v7build error	ab-v7build sign	ab-newbuild measured	ab-newbuild error	ab-newbuild sign
+A	2d	async_bulk	153.2	253.0	-99.9	10/10	-	-	-	-	-	-
 A	2d	pread	-1101.0	-1339.3	238.3	10/10	-965.6	-135.4	10/10	-968.6	-132.4	10/10
+A	2e_K10	async_bulk	137.9	282.2	-144.3	10/10	-	-	-	-	-	-
 A	2e_K10	pread	-1810.8	-2135.5	324.7	10/10	-1490.7	-288.0	10/10	-1479.7	-287.1	10/10
+A	2e_K500	async_bulk	-543.5	-413.2	-148.0	10/10	-	-	-	-	-	-
 A	2e_K500	pread	-36592.5	-19625.2	-16876.1	10/10	-	-	-	-	-	-
 A	2f_slru	pread	-312297.8	-17508.4	-294784.0	10/10	-7119.9	-305142.5	10/10	-7152.4	-305116.8	10/10
+A	2f_top14	async_bulk	155.2	284.6	-129.4	10/10	-	-	-	-	-	-
 A	2f_top14	pread	-817.1	-871.2	54.1	10/10	-	-	-	-	-	-
+A	2f_top28	async_bulk	133.9	286.0	-152.2	10/10	-	-	-	-	-	-
 A	2f_top28	pread	-1810.8	-2061.5	250.7	10/10	-	-	-	-	-	-
+B	2d	async_bulk	153.2	273.0	-119.9	10/10	-	-	-	-	-	-
 B	2d	pread	-1101.0	-1333.7	232.7	10/10	-958.9	-143.7	10/10	-953.1	-148.5	10/10
+B	2e_K10	async_bulk	137.9	273.3	-135.4	10/10	-	-	-	-	-	-
 B	2e_K10	pread	-1810.8	-2215.1	404.3	10/10	-1518.2	-297.0	10/10	-1513.3	-302.0	10/10
+B	2e_K500	async_bulk	-547.5	-413.8	-135.3	8/10	-	-	-	-	-	-
 B	2e_K500	pread	-36592.5	-18654.0	-17938.5	10/10	-	-	-	-	-	-
 B	2f_slru	pread	-312333.3	-17357.2	-295045.5	10/10	-7068.0	-305269.5	10/10	-7099.2	-305284.2	10/10
+B	2f_top14	async_bulk	155.2	303.2	-148.0	10/10	-	-	-	-	-	-
 B	2f_top14	pread	-817.1	-879.4	62.3	10/10	-	-	-	-	-	-
+B	2f_top28	async_bulk	133.9	270.0	-136.1	10/10	-	-	-	-	-	-
 B	2f_top28	pread	-1810.8	-2075.5	264.6	10/10	-	-	-	-	-	-
+C	2d	async_bulk	171.5	364.9	-193.4	10/10	-	-	-	-	-	-
 C	2d	pread	-107.3	74.1	-181.3	0/10	-47.3	-60.0	10/10	-47.9	-59.3	10/10
+C	2e_K10	async_bulk	342.7	608.5	-265.8	10/10	-	-	-	-	-	-
 C	2e_K10	pread	-634.7	-506.4	-128.2	10/10	-280.9	-359.1	10/10	-287.7	-372.3	10/10
+C	2e_K500	async_bulk	93.7	429.8	-336.0	10/10	-	-	-	-	-	-
 C	2e_K500	pread	-23633.2	-1486.4	-22146.8	10/10	-	-	-	-	-	-
 C	2f_slru	pread	-32447.3	-1849.5	-30495.8	10/10	-1113.7	-31330.8	10/10	-1106.8	-31313.7	10/10
+C	2f_top14	async_bulk	341.7	605.7	-264.0	10/10	-	-	-	-	-	-
 C	2f_top14	pread	-634.7	-392.5	-242.1	10/10	-	-	-	-	-	-
+C	2f_top28	async_bulk	330.5	608.6	-284.9	10/10	-	-	-	-	-	-
 C	2f_top28	pread	-1628.4	-395.1	-1239.6	10/10	-	-	-	-	-	-
+C	leaf_freq_K10	async_bulk	102.8	220.6	-117.9	9/10	-	-	-	-	-	-
 C	leaf_freq_K10	pread	-594.7	-565.8	-28.9	10/10	-	-	-	-	-	-
+C	leaf_rand_K10	async_bulk	-83.7	-32.0	-51.7	10/10	-	-	-	-	-	-
 C	leaf_rand_K10	pread	-777.2	-881.0	103.8	10/10	-	-	-	-	-	-
+C_hit	2d	async_bulk	169.9	331.4	-161.5	9/10	-	-	-	-	-	-
 C_hit	2d	pread	-178.2	-44.7	-133.5	7/10	-	-	-	-	-	-
+C_hit	2e_K10	async_bulk	161.8	319.0	-157.2	9/10	-	-	-	-	-	-
 C_hit	2e_K10	pread	-888.1	-576.8	-338.0	10/10	-	-	-	-	-	-
+C_hit	2f_top14	async_bulk	162.3	322.6	-160.3	9/10	-	-	-	-	-	-
 C_hit	2f_top14	pread	-817.1	-454.2	-376.7	10/10	-	-	-	-	-	-
+C_hit	2f_top28	async_bulk	153.1	348.5	-195.4	10/10	-	-	-	-	-	-
 C_hit	2f_top28	pread	-1810.8	-449.5	-1361.3	10/10	-	-	-	-	-	-
+C_hit	leaf_freq_K10	async_bulk	-76.6	-19.7	-56.9	6/10	-	-	-	-	-	-
 C_hit	leaf_freq_K10	pread	-777.2	-387.3	-389.9	10/10	-	-	-	-	-	-
+C_hit	leaf_rand_K10	async_bulk	-83.7	-61.6	-22.1	10/10	-	-	-	-	-	-
 C_hit	leaf_rand_K10	pread	-777.2	-886.3	109.1	10/10	-	-	-	-	-	-
 
 # summary per source and arm, in-scope cells (counts only)
 source	arm	cells compared	cells with median error < 0	cells where every seed agrees in sign	seed-level sign agreements
 v7	async	26	25	20	236/260
-v7	async_bulk	26	23	17	226/260
 v7	async_win	26	26	20	250/260
 ab-v7build	async	9	3	7	88/90
 ab-v7build	async_win	9	2	7	88/90
@@ -135,7 +131,7 @@ ab-newbuild	async	9	5	7	88/90
 ab-newbuild	async_win	9	4	6	87/90
 
 # descriptive conclusion (user 2026-12-12; numbers computed above, nothing adjusted)
-# Predicted dT below measured (median error < 0): v7 74 of 78 cells; same-day sources 14 of 36.
+# Predicted dT below measured (median error < 0): v7 51 of 52 cells; same-day sources 14 of 36.
 # The systematic underprediction on unified_v7 is gone on the data measured the same day as
 # calibration A, so it is attributed to machine drift between the batches.
 # 2f_slru A, async and async_win, same-day median errors (predicted - measured): +297.6 to +426.1 us.
@@ -146,6 +142,9 @@ ab-newbuild	async_win	9	4	6	87/90
 
 # not modelled
 reason	arm	workload	strategies
+out of scope; not calibrated	async_bulk	A	2f_slru
+out of scope; not calibrated	async_bulk	B	2f_slru
+out of scope; not calibrated	async_bulk	C	2f_slru
 plan page set not committed under results/unified_v7	async	A	2f_top100 2f_top500 layers_5 layers_92 leaf_freq_K10 leaf_rand_K10 learned_markov_14 learned_markov_28
 plan page set not committed under results/unified_v7	async	B	2f_top100 2f_top500 layers_5 layers_92 leaf_freq_K10 leaf_rand_K10 learned_markov_14 learned_markov_28
 plan page set not committed under results/unified_v7	async	C	2f_top100 2f_top500 layers_5 layers_92 learned_markov_14 learned_markov_28
