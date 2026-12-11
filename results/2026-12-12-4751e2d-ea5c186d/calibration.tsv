@@ -1,0 +1,41 @@
+# raw.csv holds 400 of the design's 400 samples: complete
+quantity	storage	config	k or N	valid	invalid (reason:count)	median us	CI lo	CI hi	hw/median	meets 5%	p10	p90	throttled share	window resident median	MHz after spin	MHz before timed	MHz after timed	idle ms	per-call us at checkpoints j
+dispatch	mmap	u	128	50	0	15.504	15.257	15.639	0.012	yes	14.111	17.802	0.00		5408	5408	5407	0.1	1:23.91 2:18.67 4:16.17 8:15.26 16:15.33 32:15.50
+dispatch	mmap	u	512	50	0	15.335	15.076	15.449	0.012	yes	14.223	16.758	0.00		5410	5411	5412	0.1	1:23.98 2:18.74 4:16.27 8:15.33
+dispatch	mmap	u	4096	50	0	24.331	23.274	24.636	0.028	yes	20.449	26.958	0.00		5407	5407	5408	0.1	1:24.29
+dispatch	mmap	u	4396	50	0	24.436	24.156	24.782	0.013	yes	20.655	26.227	0.00		5407	5408	5408	0.1	1:24.40
+dispatch	pread	u	128	50	0	15.879	15.491	16.440	0.030	yes	14.332	17.712	0.00		5410	5410	5407	0.1	1:23.96 2:18.73 4:16.06 8:15.01 16:15.33 32:15.88
+dispatch	pread	u	512	50	0	15.260	15.001	15.408	0.013	yes	14.501	16.905	0.00		5413	5413	5409	0.1	1:24.04 2:18.86 4:16.35 8:15.26
+dispatch	pread	u	4096	50	0	22.508	21.305	24.090	0.062	no	19.702	25.497	0.00		5405	5405	5405	0.1	1:22.47
+dispatch	pread	u	4396	50	0	23.680	22.252	24.587	0.049	yes	19.545	26.008	0.00		5411	5410	5410	0.1	1:23.61
+
+# saving per avoided cold read: L_miss - c_warm, c_warm = first touch of a page already in the cache
+cold kind	storage	config	L_miss median us	c_warm kind	c_warm median us	c_warm CI lo	c_warm CI hi	saved median us	saved CI lo	saved CI hi	rounds used (cold, warm)
+lmiss	mmap	u		warm_page				no valid cold samples
+lmiss	pread	u		warm_page				no valid cold samples
+lmiss_hdr4	mmap	u		warm_hdr				no valid cold samples
+lmiss_hdr4	pread	u		warm_hdr				no valid cold samples
+lmiss_hdr1	mmap	u		warm_hdr				no valid cold samples
+lmiss_hdr1	pread	u		warm_hdr				no valid cold samples
+
+# immediate repeat (described only): the same read repeated at once after the cold read
+quantity	storage	config	valid	L_miss median us	repeat median us	CI lo	CI hi	t_ns - repeat median us	CI lo	CI hi
+
+# scaling_cur_freq per configuration over valid samples: count per 500 MHz bin, p10 p50 p90 (MHz)
+config	point	n	p10	p50	p90	bins (lower MHz:count)
+u	after spin	400	5397	5409	5417	5000:400
+u	before timed	400	5397	5409	5417	5000:400
+u	after timed	400	5397	5408	5417	5000:400
+
+# throttle counters per configuration over valid samples
+config	section	n	share nr_throttled>0	total nr_throttled	total throttled_usec	median throttled_usec
+u	wait	400	0.000	0	0	0
+u	timed	400	0.000	0	0	0
+
+# c_dispatch fit per (storage, config): per-call us = a + b * k over the cell medians
+storage	config	a (us per call)	b (us per page)
+mmap	u	14.731	0.0023
+pread	u	14.981	0.0019
+
+# c_fixed per (warmer mode, config): send us (parse + deliver) = c_fixed + slope * N over the cell medians
+mode	config	c_fixed (us)	slope (us per page)	median parse_us at each N
