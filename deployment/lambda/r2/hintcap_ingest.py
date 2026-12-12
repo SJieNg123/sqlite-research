@@ -173,6 +173,15 @@ def ingest(inbox, zip_path, code_sha, date, write):
                 want = f"hintcap-{s}-m{m} CodeSha256 expected={code_sha} zip={code_sha} deployed={code_sha}"
                 if want not in lines:
                     problems.append(f"{codesha}: no line '{want}'")
+    manual = os.path.join(inbox, "codesha_manual.txt")   # RUNBOOK step c, by hand before teardown
+    if not os.path.exists(manual):
+        problems.append(f"missing {manual}")
+    else:
+        files.append(manual)
+        got = sorted(tuple(l.split()) for l in open(manual).read().splitlines() if l.strip())
+        want = sorted((f"hintcap-{s}-m{m}", code_sha) for s in STORAGES for m in MEMS)
+        if got != want:
+            problems.append(f"{manual}: {got} is not {want}")
     teardowns = sorted(f for f in os.listdir(inbox) if re.fullmatch(r"teardown_\d{8}T\d{6}Z\.txt", f))
     if not teardowns:
         problems.append("missing teardown_<utc>.txt")
