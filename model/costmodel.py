@@ -9,6 +9,8 @@ Data shapes:
   Calibration  medians keyed (quantity, storage, config, k) and c_fixed keyed (warmer mode, config)
   CONFIGS      CPU configuration -> whether the core is busy or asleep before the first query
   Prediction   dT as a point or as an interval, and why an interval end is None
+  LambdaHint   what one hint call does on Lambda: the longest k that makes its whole range resident,
+               the pages per call of window-chunked delivery, and where both were measured
   parameter    on Lambda, (name, key) with an interval instead of a value: L_miss per event kind
                (given by the caller), c_warm per calibration quantity, c_dispatch per k, c_fixed
                per warmer mode (each over LAMBDA_CONFIGS); dT is a sum of coefficient * parameter
@@ -86,8 +88,8 @@ class Storage(NamedTuple):
 
 # squashfs (spec sections 2 and 3, assumptions of R2a): the handle's open during init has read
 # page 1, so its block is resident before the first query; a hint decompresses each cold block of
-# its range inside the call (U_sync) and fills that block, with no read-ahead cap. It exists only
-# on Lambda, so only predict_lambda costs it.
+# its range inside the call (U_sync) and fills that block, for hints of up to LambdaHint.full_up_to
+# pages. It exists only on Lambda, so only predict_lambda costs it.
 STORAGES = {"mmap": Storage("readaround", (), False),
             "pread": Storage("head12", (), False),
             "squashfs": Storage("block128k", (1,), True)}
@@ -256,9 +258,9 @@ def load_calibration(*paths):
     return Calibration(median, c_fixed, caps.pop())
 
 
-def hint_ranges(pages, form):
+def hint_ranges(pages, form, chunk_pages):
     """(first page, pages covered) of each hint call, as warmer.c issues them: one page per call,
-    runs of offset-adjacent pages cut at WARM_CHUNK_PAGES (coalesce), or one call per run (bulk)."""
+    runs of offset-adjacent pages cut at chunk_pages (coalesce), or one call per run (bulk)."""
     pages = sorted(set(pages))
     if form == "perpage":
         return [(p, 1) for p in pages]
@@ -270,13 +272,13 @@ def hint_ranges(pages, form):
             runs[-1][1] = p
         else:
             runs.append([p, p])
-    step = None if form == "bulk" else WARM_CHUNK_PAGES
+    step = None if form == "bulk" else chunk_pages
     return [(start, min(step or hi - lo + 1, hi - start + 1))
             for lo, hi in runs for start in range(lo, hi + 1, step or hi - lo + 1)]
 
 
-def hint_calls(pages, form):
-    return [k for _, k in hint_ranges(pages, form)]
+def hint_calls(pages, form, chunk_pages):
+    return [k for _, k in hint_ranges(pages, form, chunk_pages)]
 
 
 def hinted_resident(ranges, cap):
@@ -291,7 +293,8 @@ def c_dispatch(cal, k, storage, config):
     if not ks:
         return None
     if not ks[0] <= k <= ks[-1]:
-        raise NotCalibrated(f"c_dispatch for k = {k}: calibrated k on {storage} {config} are {ks}")
+        raise NotCalibrated(f"c_dispatch for k = {k} is not calibrated on {storage} in configuration {config} "
+                            f"(calibrated k: {ks})")
     hi = next(x for x in ks if x >= k)
     lo = max(x for x in ks if x <= k)
     a, b = (cal.median["dispatch", storage, config, x] for x in (lo, hi))
@@ -327,7 +330,7 @@ def deliver(cal, pages, arm, storage, config):
         raise ValueError(f"{storage} has no workstation calibration: use predict_lambda")
     fixed = cal.c_fixed.get((warmer_mode, config))
     if method == "hint":
-        ranges = hint_ranges(pages, form)
+        ranges = hint_ranges(pages, form, WARM_CHUNK_PAGES)
         costs = [c_dispatch(cal, k, storage, config) for _, k in ranges]
         cost = None if fixed is None or None in costs else fixed + sum(costs)
         return Delivery(cost, hinted_resident(ranges, cal.cap), len(ranges), 0)
@@ -418,6 +421,17 @@ LAMBDA_CONFIGS = ("u", "b100", "b14")
 WORKSTATION_READS = ("mmap", "pread")
 
 
+class LambdaHint(NamedTuple):
+    full_up_to: int
+    chunk_pages: int
+    source: str
+
+
+# The residency probe measured hints of up to 128 pages only; a longer hint is not predicted.
+LAMBDA_HINT = LambdaHint(128, 128, "r2-lambda results/20261212-1f9096479050-163031abaf6c/ "
+                                   "(residency probe, no timing; user 2026-12-12)")
+
+
 def lambda_storage(storage, read_storage):
     """squashfs as in STORAGES. Lambda /tmp is a page cache file read through the SQLite read path:
     that path's page rule, nothing resident after init, asynchronous hints (spec section 5)."""
@@ -436,7 +450,8 @@ def lambda_parameter(cal, name, key, read_storage, l_miss):
     L_miss of an event kind is the caller's interval. c_warm, c_dispatch(k) and c_fixed
     are [smallest, largest] over LAMBDA_CONFIGS of the workstation value for read_storage (spec
     section 5); c_dispatch is interpolated within each configuration first. A configuration
-    without the cell is named in the reason, and the others never stand in for it."""
+    without the cell is named in the reason, and the others never stand in for it. A k beyond the
+    calibrated c_dispatch range raises NotCalibrated naming every configuration it is beyond."""
     if name == "L_miss":
         if key not in l_miss:
             return None, f"L_miss of a {key} event is not given"
@@ -444,7 +459,14 @@ def lambda_parameter(cal, name, key, read_storage, l_miss):
     cell = {"c_warm": lambda config: cal.median.get((key, read_storage, config, 1)),
             "c_dispatch": lambda config: c_dispatch(cal, key, read_storage, config),
             "c_fixed": lambda config: cal.c_fixed.get((key, config))}[name]
-    values = {config: cell(config) for config in LAMBDA_CONFIGS}
+    values, beyond = {}, []
+    for config in LAMBDA_CONFIGS:
+        try:
+            values[config] = cell(config)
+        except NotCalibrated as e:
+            beyond.append(str(e))
+    if beyond:
+        raise NotCalibrated("; ".join(beyond))
     lacking = [config for config, v in values.items() if v is None]
     if lacking:
         where = "" if name == "c_fixed" else f" on {read_storage}"
@@ -452,15 +474,16 @@ def lambda_parameter(cal, name, key, read_storage, l_miss):
     return (min(values.values()), max(values.values())), None
 
 
-def predict_lambda(cal, paths, pages, arm, storage, read_storage, l_miss, cap, s=1.0):
+def predict_lambda(cal, paths, pages, arm, storage, read_storage, l_miss, hint, s=1.0):
     """The interval of dT on Lambda (spec sections 2 and 5); always an interval, never a point.
 
     storage       squashfs or tmp (lambda_storage)
     read_storage  mmap or pread: the SQLite read path on Lambda, which picks the workstation
                   calibration cells and, on /tmp, the page rule
     l_miss        event kind -> L_miss on Lambda, a value or an interval (lo, hi)
-    cap           pages one hint makes resident at most on Lambda /tmp, as the residency probe
-                  measured it; on squashfs a hint fills whole blocks and cap is not used
+    hint          LambdaHint, as the residency probe measured it (LAMBDA_HINT): window-chunked
+                  delivery cuts runs at hint.chunk_pages; a hint call of k <= hint.full_up_to
+                  makes its whole range resident (on squashfs every block its pages lie in)
     s             1 for a serial plan; (0, 1) for overlap, hybrid and init-lead plans
 
     dT = sum over kinds of K_kind * (L_kind - c_warm_kind) - s * (c_fixed + sum over calls of
@@ -482,17 +505,22 @@ def predict_lambda(cal, paths, pages, arm, storage, read_storage, l_miss, cap, s
     - Delivery by synchronous reads is not modelled on Lambda (hint arms only).
 
     If a parameter with a non-zero coefficient has no interval, neither bound is known: the result
-    is (None, None) with every reason in .missing. Raises NotCalibrated when a hint call needs a k
-    beyond the calibrated range of one of LAMBDA_CONFIGS.
+    is (None, None) with every reason in .missing. Raises NotCalibrated when a hint call covers more
+    than hint.full_up_to pages, or needs a k beyond the calibrated c_dispatch range of one of
+    LAMBDA_CONFIGS.
     """
     method, form, warmer_mode = ARMS[arm]
     if method != "hint":
         raise ValueError(f"{arm}: delivery by synchronous reads is not modelled on Lambda")
     st = lambda_storage(storage, read_storage)
     l_miss = {kind: _ends(v) for kind, v in l_miss.items()}
-    ranges = hint_ranges(pages, form)
+    ranges = hint_ranges(pages, form, hint.chunk_pages)
+    longest = max((k for _, k in ranges), default=0)
+    if longest > hint.full_up_to:
+        raise NotCalibrated(f"a hint call of k = {longest} pages on Lambda {storage}: only hints of up to "
+                            f"{hint.full_up_to} pages are measured to make their range resident ({hint.source})")
     sync = sync_hint_events(st.rule, pages, st.init_pages) if st.sync_hints else []
-    resident = frozenset(pages) | frozenset(st.init_pages) if st.sync_hints else hinted_resident(ranges, cap)
+    resident = frozenset(pages) | frozenset(st.init_pages)
     K = event_kinds(cold_reads(st.rule, st.init_pages, paths))
     K.subtract(event_kinds(cold_reads(st.rule, resident, paths)))
     block_is_calibrated = any((C_WARM["block"], read_storage, c, 1) in cal.median for c in LAMBDA_CONFIGS)
@@ -770,7 +798,7 @@ def insample_rows(cal):
                     continue
                 pages = plan_pages(w, s, strategy)
                 if arm == "async_win":
-                    want = len(hint_calls(pages, "coalesce"))
+                    want = len(hint_calls(pages, "coalesce", WARM_CHUNK_PAGES))
                     for r in cells[key]:
                         calls[src][0] += r["ranges"] != "" and int(float(r["ranges"])) == want
                         calls[src][1] += 1

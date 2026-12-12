@@ -167,10 +167,18 @@ class SpecModel(unittest.TestCase):
 
     def test_hint_calls_chunk_adjacent_runs_at_32_pages(self):
         pages = [5, 2, 3, 3, 100] + list(range(200, 270))
-        self.assertEqual(cm.hint_calls(pages, "perpage"), [1] * 74)
-        self.assertEqual(cm.hint_calls(pages, "coalesce"), [2, 1, 1, 32, 32, 6])
-        self.assertEqual(cm.hint_calls(range(1, 65), "coalesce"), [32, 32])
-        self.assertEqual(cm.hint_calls(pages, "bulk"), [2, 1, 1, 70])
+        calls = lambda pages, form: cm.hint_calls(pages, form, cm.WARM_CHUNK_PAGES)
+        self.assertEqual(calls(pages, "perpage"), [1] * 74)
+        self.assertEqual(calls(pages, "coalesce"), [2, 1, 1, 32, 32, 6])
+        self.assertEqual(calls(range(1, 65), "coalesce"), [32, 32])
+        self.assertEqual(calls(pages, "bulk"), [2, 1, 1, 70])
+
+    def test_workstation_async_win_chunks_a_300_page_run_at_32_pages(self):
+        cal = calibration()
+        d = cm.deliver(cal, range(1, 301), "async_win", "mmap", "u")
+        self.assertEqual(d.calls, 10)
+        self.assertAlmostEqual(d.cost, cal.c_fixed["coalesce", "u"] + 9 * cal.median["dispatch", "mmap", "u", 32]
+                               + interpolated(cal, 12, "mmap", "u"))
 
     def test_header_event_is_hdr1_only_when_page_2_is_resident(self):
         path = [[1, 2, 50]]
@@ -275,8 +283,9 @@ class SpecModel(unittest.TestCase):
     def test_a_hint_makes_only_its_first_cap_pages_resident(self):
         cal = calibration()
         pages = list(range(100, 170)) + [300]
-        self.assertEqual(cm.hint_ranges(pages, "bulk"), [(100, 70), (300, 1)])
-        self.assertEqual(cm.hint_ranges(pages, "coalesce"), [(100, 32), (132, 32), (164, 6), (300, 1)])
+        self.assertEqual(cm.hint_ranges(pages, "bulk", cm.WARM_CHUNK_PAGES), [(100, 70), (300, 1)])
+        self.assertEqual(cm.hint_ranges(pages, "coalesce", cm.WARM_CHUNK_PAGES),
+                         [(100, 32), (132, 32), (164, 6), (300, 1)])
         bulk = cm.deliver(cal, pages, "async_bulk", "mmap", "u")
         self.assertEqual(bulk.resident, frozenset(range(100, 132)) | {300})
         self.assertEqual(cm.deliver(cal, pages, "async_win", "mmap", "u").resident, frozenset(pages))
@@ -424,9 +433,10 @@ class LambdaIntervals(unittest.TestCase):
     BLOCK_PATHS = [[1, 2, 34, 3001], [1, 2, 101, 3100]]
     L_BLOCK = {"block": (800.0, 1000.0)}
 
-    def squashfs(self, M=1, arm="async", read_storage="pread", l_miss=None, cap=32, s=1.0, cal=None, plan=None):
+    def squashfs(self, M=1, arm="async", read_storage="pread", l_miss=None, s=1.0, cal=None, plan=None):
         return cm.predict_lambda(cal or lambda_calibration(), self.BLOCK_PATHS[:M], plan or self.BLOCK_PLAN, arm,
-                                 "squashfs", read_storage, self.L_BLOCK if l_miss is None else l_miss, cap, s=s)
+                                 "squashfs", read_storage, self.L_BLOCK if l_miss is None else l_miss,
+                                 cm.LAMBDA_HINT, s=s)
 
     def assertInterval(self, prediction, low, high):
         self.assertIsNone(prediction.point)
@@ -465,21 +475,21 @@ class LambdaIntervals(unittest.TestCase):
                             -900 - 2 * 3 - 70 - 6 * 10, 2 * (900 - 3))
         # /tmp through pread: the baseline's hdr4 event brings in page 2, so one page event is saved.
         tmp = cm.predict_lambda(cal, [[1, 2, 50]], [2, 50], "async", "tmp", "pread",
-                                {"page": 200.0, "hdr4": 120.0, "hdr1": 60.0}, 32, s=(0.0, 1.0))
+                                {"page": 200.0, "hdr4": 120.0, "hdr1": 60.0}, cm.LAMBDA_HINT, s=(0.0, 1.0))
         self.assertInterval(tmp, (200 - 3) + 120 - 60 - 70 - 2 * 10, (200 - 3) + 120 - 60)
 
-    def test_squashfs_hint_fills_whole_blocks_whatever_the_cap(self):
+    def test_squashfs_hint_fills_whole_blocks(self):
         """One bulk hint over pages 33..132 decompresses blocks 1 to 4; the query reads all four.
         K = U_sync = 4: dT = -4 w - F - c_dispatch(100), with c_dispatch(100) between b100's
         16 + 74 * 92/120 and u's 20 + 80 * 92/120."""
-        for cap in (1, WORKSTATION_CAP, 64):
-            p = cm.predict_lambda(lambda_calibration(), [[33, 64, 96, 128, 160]], range(33, 133), "async_bulk",
-                                  "squashfs", "pread", self.L_BLOCK, cap)
-            self.assertInterval(p, -4 * 5 - 130 - (20 + 80 * 92 / 120), -4 * 2 - 90 - (16 + 74 * 92 / 120))
+        p = cm.predict_lambda(lambda_calibration(), [[33, 64, 96, 128, 160]], range(33, 133), "async_bulk",
+                              "squashfs", "pread", self.L_BLOCK, cm.LAMBDA_HINT)
+        self.assertInterval(p, -4 * 5 - 130 - (20 + 80 * 92 / 120), -4 * 2 - 90 - (16 + 74 * 92 / 120))
 
     def test_squashfs_page_1_block_is_resident_before_the_first_query(self):
         # Pages 2 and 20 are in block 0: nothing to decompress, nothing saved, no L_miss needed.
-        p = cm.predict_lambda(lambda_calibration(), [[1, 2, 20, 32]], [2, 20], "async", "squashfs", "pread", {}, 32)
+        p = cm.predict_lambda(lambda_calibration(), [[1, 2, 20, 32]], [2, 20], "async", "squashfs", "pread", {},
+                              cm.LAMBDA_HINT)
         self.assertInterval(p, -80 - 2 * 12, -60 - 2 * 9)
 
     def test_squashfs_block_c_warm_is_the_warm_block_cell_when_one_exists(self):
@@ -499,20 +509,62 @@ class LambdaIntervals(unittest.TestCase):
         cold page, so warm_page enters with a plus sign, and the header c_warm cancels."""
         l_miss = {"page": (150.0, 250.0), "hdr4": (100.0, 130.0), "hdr1": (40.0, 70.0)}
         at = lambda read_storage: cm.predict_lambda(lambda_calibration(), [[1, 2, 5]], [2], "async", "tmp",
-                                                    read_storage, l_miss, 32)
+                                                    read_storage, l_miss, cm.LAMBDA_HINT)
         self.assertInterval(at("mmap"), 100 - 70 - 250 + 6 - 80 - 14, 130 - 40 - 150 + 8 - 60 - 11)
         self.assertInterval(at("pread"), 100 - 70 - 250 + 2 - 80 - 12, 130 - 40 - 150 + 5 - 60 - 9)
 
-    def test_tmp_hint_makes_its_first_lambda_cap_pages_resident(self):
-        """One bulk hint over 100..169 and one over 300; the query reads 1, 2, 110, 150, 300 through
-        pread. The header event stays, so K counts page events only: 2 with a cap of 32 pages (150 is
-        past it), 3 with 64, and it would be 1 with the workstation's cap of 8.
-        c_dispatch(70) lies between b100's 16 + 74 * 62/120 and b14's 30 + 65 * 62/120."""
-        pages, path, l_miss = list(range(100, 170)) + [300], [[1, 2, 110, 150, 300]], {"page": (150.0, 250.0)}
-        low_D, high_D = 90 + (16 + 74 * 62 / 120) + 9, 130 + (30 + 65 * 62 / 120) + 12
-        for cap, K in ((32, 2), (64, 3)):
-            p = cm.predict_lambda(lambda_calibration(), path, pages, "async_bulk", "tmp", "pread", l_miss, cap)
-            self.assertInterval(p, K * (150 - 5) - high_D, K * (250 - 2) - low_D)
+    def test_tmp_hint_of_128_pages_makes_its_whole_range_resident(self):
+        """async_win over 100..227 and 300: one call of k = 128 and one of k = 1. The query reads 1, 2,
+        100, 227, 300 through pread; the header event stays, so K is the 3 page events, the last
+        page of the 128-page range included. The workstation cap of 8 would leave 227 cold."""
+        pages, path, l_miss = list(range(100, 228)) + [300], [[1, 2, 100, 227, 300]], {"page": (150.0, 250.0)}
+        p = cm.predict_lambda(lambda_calibration(), path, pages, "async_win", "tmp", "pread", l_miss, cm.LAMBDA_HINT)
+        self.assertInterval(p, 3 * (150 - 5) - 130 - 100 - 12, 3 * (250 - 2) - 90 - 90 - 9)
+
+    def test_squashfs_hint_of_128_pages_fills_every_block_its_pages_lie_in(self):
+        """async_win over 40..167: one call of k = 128 over blocks 1 to 5, so U_sync = 5. The query
+        reads blocks 0, 0, 1, 5: K = 2. dT = 2 (L - w) - F - c_dispatch(128) - 5 L."""
+        p = cm.predict_lambda(lambda_calibration(), [[1, 2, 40, 167]], range(40, 168), "async_win", "squashfs",
+                              "pread", self.L_BLOCK, cm.LAMBDA_HINT)
+        self.assertInterval(p, -3 * 1000 - 2 * 5 - 130 - 100, -3 * 800 - 2 * 2 - 90 - 90)
+
+    def test_a_hint_of_129_pages_is_not_predicted_on_either_storage(self):
+        """A bulk hint over 1..129 is one call of k = 129. c_dispatch is calibrated up to k = 512
+        here, so only the residency limit of the probe refuses it."""
+        k512 = {("dispatch", st, c, 512): 600.0 + i for st in cm.WORKSTATION_READS
+                for i, c in enumerate(LAMBDA_ROW_CONFIGS)}
+        cal, l_miss = lambda_calibration(median=k512), {"page": 200.0, "hdr4": 120.0, "block": 900.0}
+        at = lambda storage, plan: cm.predict_lambda(cal, [[1, 2, 129]], plan, "async_bulk", storage, "pread",
+                                                     l_miss, cm.LAMBDA_HINT)
+        for storage in ("tmp", "squashfs"):
+            self.assertIsNotNone(at(storage, range(1, 129)).interval[0], storage)
+            with self.assertRaises(cm.NotCalibrated, msg=storage) as e:
+                at(storage, range(1, 130))
+            self.assertIn("k = 129", str(e.exception))
+            self.assertIn("up to 128 pages", str(e.exception))
+            self.assertIn(cm.LAMBDA_HINT.source, str(e.exception))
+            self.assertIn("20261212-1f9096479050-163031abaf6c", str(e.exception))
+
+    def test_lambda_async_win_chunks_a_300_page_run_as_128_128_44(self):
+        """Pages 1..300 delivered by async_win; the query reads 1, 2, 300. c_dispatch(44) lies between
+        b100's 16 + 74 * 36/120 and b14's 30 + 65 * 36/120.
+        tmp through pread: K is one hdr4 and one page event, nothing cold after delivery.
+        squashfs: blocks 1 to 9 are decompressed (U_sync = 9), K is one block event."""
+        D = lambda end: {0: 90 + 2 * 90 + (16 + 74 * 36 / 120), 1: 130 + 2 * 100 + (30 + 65 * 36 / 120)}[end]
+        self.assertEqual(cm.hint_ranges(range(1, 301), "coalesce", cm.LAMBDA_HINT.chunk_pages),
+                         [(1, 128), (129, 128), (257, 44)])
+        tmp = cm.predict_lambda(lambda_calibration(), [[1, 2, 300]], range(1, 301), "async_win", "tmp", "pread",
+                                {"page": 200.0, "hdr4": 120.0}, cm.LAMBDA_HINT)
+        self.assertInterval(tmp, 120 - 4 + 200 - 5 - D(1), 120 - 1 + 200 - 2 - D(0))
+        sq = cm.predict_lambda(lambda_calibration(), [[1, 2, 300]], range(1, 301), "async_win", "squashfs", "pread",
+                               {"block": 900.0}, cm.LAMBDA_HINT)
+        self.assertInterval(sq, -8 * 900 - 5 - D(1), -8 * 900 - 2 - D(0))
+
+    def test_lambda_per_page_delivery_is_one_call_per_page_whatever_the_run(self):
+        """async over 1..200 on /tmp: 200 calls of k = 1, none refused; the query reads 1, 2, 200."""
+        p = cm.predict_lambda(lambda_calibration(), [[1, 2, 200]], range(1, 201), "async", "tmp", "pread",
+                              {"page": 200.0, "hdr4": 120.0}, cm.LAMBDA_HINT)
+        self.assertInterval(p, 120 - 4 + 200 - 5 - 80 - 200 * 12, 120 - 1 + 200 - 2 - 60 - 200 * 9)
 
     def test_a_cell_missing_in_one_configuration_gives_none_with_the_reason(self):
         none = lambda reasons: cm.Prediction(None, (None, None), reasons)
@@ -547,15 +599,16 @@ class LambdaIntervals(unittest.TestCase):
     def test_lambda_inputs_outside_the_model_are_refused(self):
         cal, l_miss = lambda_calibration(), {"page": 200.0, "block": 900.0}
         at = lambda arm, storage, read_storage, s=1.0: cm.predict_lambda(
-            cal, [[1, 2, 34]], [33], arm, storage, read_storage, l_miss, 32, s=s)
+            cal, [[1, 2, 34]], [33], arm, storage, read_storage, l_miss, cm.LAMBDA_HINT, s=s)
         for args in (("pread", "tmp", "pread"), ("async", "mmap", "pread"), ("async", "squashfs", "squashfs"),
                      ("async", "tmp", "tmp"), ("async", "tmp", "pread", (1.0, 0.0)), ("async", "tmp", "pread", 2.0)):
             with self.assertRaises(ValueError, msg=args):
                 at(*args)
         with self.assertRaises(ValueError):
-            cm.predict_lambda(cal, [[1, 2, 34]], [33], "async", "squashfs", "pread", {"block": (1000.0, 800.0)}, 32)
+            cm.predict_lambda(cal, [[1, 2, 34]], [33], "async", "squashfs", "pread", {"block": (1000.0, 800.0)},
+                              cm.LAMBDA_HINT)
         with self.assertRaises(TypeError):
-            cm.predict_lambda(cal, [[1, 2, 34]], [33], "async", "squashfs", l_miss=l_miss, cap=32)
+            cm.predict_lambda(cal, [[1, 2, 34]], [33], "async", "squashfs", l_miss=l_miss, hint=cm.LAMBDA_HINT)
 
     def test_workstation_calibration_a_has_every_cell_a_lambda_hint_plan_needs(self):
         """Presence of cells only: no Lambda prediction is computed from real data here."""
@@ -567,6 +620,18 @@ class LambdaIntervals(unittest.TestCase):
                 self.assertIsNone(reason, (read_storage, name, key))
                 self.assertLessEqual(ends[0], ends[1])
             self.assertFalse(any(k[0] == "warm_block" for k in cal.median))
+
+    def test_calibration_a_refuses_a_lambda_call_above_k_32_naming_each_configuration(self):
+        """Calibration A has c_dispatch up to k = 32 only, so a Lambda chunked call of 33 to 128 pages
+        is not predicted. No Lambda data: the call is a 33-page run under async_win."""
+        cal = cm.load_calibration(cm.CALIBRATION_A)
+        with self.assertRaises(cm.NotCalibrated) as e:
+            cm.predict_lambda(cal, [[1, 2, 40]], range(8, 41), "async_win", "tmp", "pread",
+                              {"page": 200.0, "hdr4": 120.0}, cm.LAMBDA_HINT)
+        for config in cm.LAMBDA_CONFIGS:
+            self.assertIn(f"k = 33 is not calibrated on pread in configuration {config}", str(e.exception))
+        self.assertIsNotNone(cm.predict_lambda(cal, [[1, 2, 40]], range(9, 41), "async_win", "tmp", "pread",
+                                               {"page": 200.0, "hdr4": 120.0}, cm.LAMBDA_HINT).interval[0])
 
 
 class InSample(unittest.TestCase):

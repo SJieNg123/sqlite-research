@@ -40,10 +40,13 @@ INSAMPLE_POINT = ("predict_dT(cal, paths[w], pages, arm, INSAMPLE_STORAGE,\n"
 SYNC = "sync = sync_hint_events(st.rule, pages, st.init_pages) if st.sync_hints else []"
 SHARES = "    return (lo, hi) if isinstance(s, tuple) else (lo,)"
 LAMBDA_CONFIGS = 'LAMBDA_CONFIGS = ("u", "b100", "b14")'
-LAMBDA_RESIDENT = "if st.sync_hints else hinted_resident(ranges, cap)"
+LAMBDA_RESIDENT = "    resident = frozenset(pages) | frozenset(st.init_pages)\n"
+LAMBDA_CHECK = "    if longest > hint.full_up_to:\n"
+LAMBDA_RANGES = "    ranges = hint_ranges(pages, form, hint.chunk_pages)\n"
+LAMBDA_HINT = "LAMBDA_HINT = LambdaHint(128, 128, "
 LAMBDA_WARM = '"c_warm": lambda config: cal.median.get((key, read_storage, config, 1))'
 LAMBDA_DISPATCH = '"c_dispatch": lambda config: c_dispatch(cal, key, read_storage, config)'
-LAMBDA_VALUES = "    values = {config: cell(config) for config in LAMBDA_CONFIGS}\n"
+LAMBDA_VALUES = "            values[config] = cell(config)\n"
 LAMBDA_LOW, LAMBDA_HIGH = "low += a * ends[a < 0]", "high += a * ends[a > 0]"
 OTHER_READ = '{"mmap": "pread", "pread": "mmap"}[read_storage]'
 FIRST_CELL = "hdr1-page-1-only\tr3\t12\t3\tA / Skel\tpredicted(min/med/max)\t306/628/723\t514/628/723\n"
@@ -107,7 +110,6 @@ MUTATIONS = {
         ("    return cold_reads(rule, init_pages, [sorted(set(pages))])[0]", "    return []")]),
     "squashfs_page_1_block_not_cached_at_init": (CM, [('"squashfs": Storage("block128k", (1,), True)',
                                                        '"squashfs": Storage("block128k", (), True)')]),
-    "squashfs_hint_capped_like_the_page_cache": (CM, [(LAMBDA_RESIDENT, LAMBDA_RESIDENT.replace("st.sync_hints", "False"))]),
     "squashfs_block_fill_reaches_the_next_block": (CM, [("lambda b, kind: (b,)", "lambda b, kind: (b, b + 1)")]),
     "squashfs_delivery_l_miss_not_charged": (CM, [('coefficient["L_miss", e.kind] -= share',
                                                    'coefficient["L_miss", e.kind] -= 0')]),
@@ -137,7 +139,7 @@ MUTATIONS = {
     "lambda_u_left_out": (CM, [(LAMBDA_CONFIGS, 'LAMBDA_CONFIGS = ("b100", "b14")')]),
     "lambda_u_w100_included": (CM, [(LAMBDA_CONFIGS, 'LAMBDA_CONFIGS = ("u", "u_w100", "b100", "b14")')]),
     "lambda_configuration_without_the_cell_dropped": (CM, [(LAMBDA_VALUES, LAMBDA_VALUES.replace(
-        "for config in LAMBDA_CONFIGS}", "for config in LAMBDA_CONFIGS if cell(config) is not None}"))]),
+        "values[config] = cell(config)", "if cell(config) is not None: values[config] = cell(config)"))]),
     "lambda_c_warm_ends_swapped_when_K_is_negative": (CM, [
         (LAMBDA_LOW, 'low += a * ends[a < 0 or name == "c_warm"]'),
         (LAMBDA_HIGH, 'high += a * ends[a > 0 and name != "c_warm"]')]),
@@ -149,10 +151,29 @@ MUTATIONS = {
     "lambda_header_c_warm_not_cancelled_between_hdr4_and_hdr1": (CM, [
         ('coefficient["c_warm", c_warm[kind]] -= n', 'coefficient["c_warm", c_warm[kind] + " " * (kind == "hdr1")] -= n'),
         ("cal.median.get((key, read_storage, config, 1))", "cal.median.get((key.strip(), read_storage, config, 1))")]),
-    "lambda_cap_is_the_workstation_read_ahead_cap": (CM, [(LAMBDA_RESIDENT, LAMBDA_RESIDENT.replace(
-        "ranges, cap", "ranges, cal.cap"))]),
-    "lambda_tmp_hint_fills_its_whole_range": (CM, [(LAMBDA_RESIDENT, LAMBDA_RESIDENT.replace(
-        "ranges, cap", "ranges, 1 << 30"))]),
+    "lambda_hint_capped_at_the_workstation_read_ahead_cap": (CM, [(LAMBDA_RESIDENT, LAMBDA_RESIDENT.replace(
+        "frozenset(pages)", "hinted_resident(ranges, cal.cap)"))]),
+    "lambda_hint_fills_only_its_first_page": (CM, [(LAMBDA_RESIDENT, LAMBDA_RESIDENT.replace(
+        "frozenset(pages)", "frozenset(start for start, _ in ranges)"))]),
+    "lambda_hint_longer_than_full_up_to_assumed_resident": (CM, [(LAMBDA_CHECK, "    if False:\n")]),
+    "lambda_long_hint_capped_to_its_first_full_up_to_pages": (CM, [
+        (LAMBDA_CHECK, "    if False:\n"),
+        (LAMBDA_RESIDENT, LAMBDA_RESIDENT.replace("frozenset(pages)", "hinted_resident(ranges, hint.full_up_to)"))]),
+    "squashfs_long_hint_not_refused": (CM, [(LAMBDA_CHECK, LAMBDA_CHECK.replace(":", " and not st.sync_hints:"))]),
+    "tmp_long_hint_not_refused": (CM, [(LAMBDA_CHECK, LAMBDA_CHECK.replace(":", " and st.sync_hints:"))]),
+    "lambda_full_up_to_127": (CM, [(LAMBDA_HINT, "LAMBDA_HINT = LambdaHint(127, 128, ")]),
+    "lambda_full_up_to_129": (CM, [(LAMBDA_HINT, "LAMBDA_HINT = LambdaHint(129, 128, ")]),
+    "lambda_full_up_to_compared_inclusively": (CM, [(LAMBDA_CHECK, LAMBDA_CHECK.replace(">", ">="))]),
+    "lambda_chunk_32": (CM, [(LAMBDA_HINT, "LAMBDA_HINT = LambdaHint(128, 32, ")]),
+    "lambda_chunk_from_the_workstation_constant": (CM, [(LAMBDA_RANGES, LAMBDA_RANGES.replace(
+        "hint.chunk_pages", "WARM_CHUNK_PAGES"))]),
+    "lambda_async_win_unchunked": (CM, [(LAMBDA_RANGES, LAMBDA_RANGES.replace(
+        "form,", '"bulk" if form == "coalesce" else form,'))]),
+    "lambda_refusal_does_not_name_the_source": (CM, [("make their range resident ({hint.source})",
+                                                      "make their range resident (residency probe)")]),
+    "lambda_c_dispatch_refusal_names_only_the_first_configuration": (CM, [
+        ("            beyond.append(str(e))\n", "            raise\n")]),
+    "workstation_chunk_128": (CM, [("WARM_CHUNK_PAGES = 32", "WARM_CHUNK_PAGES = 128")]),
     "lambda_tmp_rule_is_one_page_per_event": (CM, [("return Storage(STORAGE_RULE[read_storage], (), False)",
                                                     'return Storage("page", (), False)')]),
     "lambda_tmp_page_1_resident_after_init": (CM, [("return Storage(STORAGE_RULE[read_storage], (), False)",
