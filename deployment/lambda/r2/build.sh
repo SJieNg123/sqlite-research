@@ -35,9 +35,12 @@ rm -rf "$STAGE" "$OUT"
 mkdir -p "$STAGE"
 cp "$ROOT/pipeline/preparation/layout_rewriter/runs/test.db" "$STAGE/"
 gcc -O2 -shared -fPIC -fno-stack-protector -o "$STAGE/libr2deliver.so" "$HERE/deliver.c"
-if objdump -T "$STAGE/libr2deliver.so" | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1 | grep -qvx 'GLIBC_2.2.5'; then
-  refuse "libr2deliver.so needs a glibc symbol newer than GLIBC_2.2.5"
-fi
+# python3.12 on Lambda runs on Amazon Linux 2023 (glibc 2.34); hintcap.py records the runtime's
+# glibc. clock_gettime (GLIBC_2.17) came in with the C-timed hint loops in 1ba9084.
+GLIBC_MAX=2.34
+need=$(objdump -T "$STAGE/libr2deliver.so" | grep -o 'GLIBC_[0-9.]*' | sed 's/^GLIBC_//' | sort -uV | tail -1)
+[ "$(printf '%s\n%s\n' "$need" "$GLIBC_MAX" | sort -V | tail -1)" = "$GLIBC_MAX" ] ||
+  refuse "libr2deliver.so needs GLIBC_$need, newer than the runtime's $GLIBC_MAX"
 if [ "$KIND" != r2 ]; then
   cp "$HERE/$KIND.py" "$STAGE/"
 else

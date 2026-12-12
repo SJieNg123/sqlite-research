@@ -82,7 +82,8 @@ class Regions:
 
 
 def environment(path):
-    out = {"uname": list(os.uname()), "page_size": os.sysconf("SC_PAGE_SIZE"), "db_size": os.path.getsize(path)}
+    out = {"uname": list(os.uname()), "page_size": os.sysconf("SC_PAGE_SIZE"), "db_size": os.path.getsize(path),
+           "libc": os.confstr("CS_GNU_LIBC_VERSION")}
     with open("/proc/mounts") as f:
         mounts = [l.split() for l in f]
     d = os.path.dirname(os.path.realpath(path))

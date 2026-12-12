@@ -101,7 +101,8 @@ def summarize(rec):
     return {"storage": storage, "mem_mb": rec.get("mem_mb"), "valid": not problems, "problems": problems,
             "unit": "block" if storage == "package" else "page", "max_full_k": max_full_k, "by_k": by_k,
             "read_ahead_kb": rec.get("environment", {}).get("read_ahead_kb"),
-            "mount": rec.get("environment", {}).get("mount"), "trials": rows}
+            "mount": rec.get("environment", {}).get("mount"), "libc": rec.get("environment", {}).get("libc"),
+            "trials": rows}
 
 
 def recommend(summaries):
@@ -115,7 +116,7 @@ def text(summaries, rec_k):
     out = []
     for s in summaries:
         out.append(f"{s['storage']} m{s['mem_mb']}: valid={s['valid']} unit={s['unit']} max_full_k={s['max_full_k']}"
-                   f" mount={s['mount']} read_ahead_kb={s['read_ahead_kb']}")
+                   f" mount={s['mount']} read_ahead_kb={s['read_ahead_kb']} libc={s['libc']}")
         out += [f"  problem: {p}" for p in s["problems"]]
         for k, v in s["by_k"].items():
             out.append(f"  k={k:<3} " + "  ".join(
