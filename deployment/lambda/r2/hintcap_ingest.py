@@ -23,6 +23,7 @@ STORAGES = ("package", "tmp")
 MEMS = (128, 256)
 KS = (0, 1, 8, 32, 64, 128)
 STARTS = ("aligned", "cross")
+ACCOUNT = re.compile(r"(?<![0-9])[0-9]{12}(?![0-9])")
 TIME_KEY = re.compile(r"(^|_)(ns|us|ms|sec|secs|seconds|time|times|duration|elapsed|latency|clock|t0|wall)($|_)", re.I)
 
 
@@ -202,11 +203,20 @@ def ingest(inbox, zip_path, code_sha, date, write):
         os.makedirs(out, exist_ok=False)
         with open(os.path.join(out, "config.txt"), "w") as f:
             f.write(config)
+        redacted = {}
         for p in files:
-            shutil.copy2(p, out)
+            if os.path.basename(p).startswith("teardown_"):   # the repo is public: no AWS account id
+                with open(p) as f:
+                    body = ACCOUNT.sub("<account>", f.read())
+                with open(os.path.join(out, os.path.basename(p)), "w") as f:
+                    f.write(body)
+                redacted[os.path.basename(p)] = hashlib.sha256(body.encode()).hexdigest()
+            else:
+                shutil.copy2(p, out)
         with open(os.path.join(out, "summary.json"), "w") as f:
             json.dump({"chunk_pages_lambda": rec_k, "rule": "prereg/HC1.md",
                        "files": {os.path.basename(p): sha256(p) for p in files},
+                       "redacted_copies": redacted,
                        "records": summaries}, f, indent=1)
         with open(os.path.join(out, "summary.txt"), "w") as f:
             f.write(report)
