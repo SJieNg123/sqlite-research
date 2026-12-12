@@ -1,0 +1,12 @@
+teardown PREFIX=hintcap region=ap-southeast-2 account=<account>
+deleted function hintcap-tmp-m128
+deleted function hintcap-package-m128
+deleted function hintcap-package-m256
+deleted function hintcap-tmp-m256
+deleted log group /aws/lambda/hintcap-package-m128 (not downloaded, not read)
+deleted log group /aws/lambda/hintcap-package-m256 (not downloaded, not read)
+deleted log group /aws/lambda/hintcap-tmp-m128 (not downloaded, not read)
+deleted log group /aws/lambda/hintcap-tmp-m256 (not downloaded, not read)
+deleted role hintcap-lambda
+deleted bucket hintcap-<account>-ap-southeast-2
+left: 0 log groups, 0 functions

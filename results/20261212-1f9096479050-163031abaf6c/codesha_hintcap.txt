@@ -1,0 +1,8 @@
+hintcap-package-m128 CodeSha256 expected=BkO5Yfl9KL8IypRIKeBGoiBol/7ZUy6KfJ017kp+88w= zip=BkO5Yfl9KL8IypRIKeBGoiBol/7ZUy6KfJ017kp+88w= deployed=BkO5Yfl9KL8IypRIKeBGoiBol/7ZUy6KfJ017kp+88w=
+hintcap-package-m128 settings python3.12 x86_64 300 128 512
+hintcap-tmp-m128 CodeSha256 expected=BkO5Yfl9KL8IypRIKeBGoiBol/7ZUy6KfJ017kp+88w= zip=BkO5Yfl9KL8IypRIKeBGoiBol/7ZUy6KfJ017kp+88w= deployed=BkO5Yfl9KL8IypRIKeBGoiBol/7ZUy6KfJ017kp+88w=
+hintcap-tmp-m128 settings python3.12 x86_64 300 128 512
+hintcap-package-m256 CodeSha256 expected=BkO5Yfl9KL8IypRIKeBGoiBol/7ZUy6KfJ017kp+88w= zip=BkO5Yfl9KL8IypRIKeBGoiBol/7ZUy6KfJ017kp+88w= deployed=BkO5Yfl9KL8IypRIKeBGoiBol/7ZUy6KfJ017kp+88w=
+hintcap-package-m256 settings python3.12 x86_64 300 256 512
+hintcap-tmp-m256 CodeSha256 expected=BkO5Yfl9KL8IypRIKeBGoiBol/7ZUy6KfJ017kp+88w= zip=BkO5Yfl9KL8IypRIKeBGoiBol/7ZUy6KfJ017kp+88w= deployed=BkO5Yfl9KL8IypRIKeBGoiBol/7ZUy6KfJ017kp+88w=
+hintcap-tmp-m256 settings python3.12 x86_64 300 256 512

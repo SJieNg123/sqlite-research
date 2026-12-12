@@ -1,0 +1,25 @@
+package m128: valid=True unit=block max_full_k=128 mount=/dev/vdc /var/task squashfs ro,nosuid,nodev,relatime read_ahead_kb={} libc=glibc 2.34
+  k=1   aligned: full 3/3 prefix [1] of [1] blocks, after [0]  cross: full 3/3 prefix [1] of [1] blocks, after [0]
+  k=8   aligned: full 3/3 prefix [1] of [1] blocks, after [0]  cross: full 3/3 prefix [2] of [2] blocks, after [0]
+  k=32  aligned: full 3/3 prefix [1] of [1] blocks, after [0]  cross: full 3/3 prefix [2] of [2] blocks, after [0]
+  k=64  aligned: full 3/3 prefix [2] of [2] blocks, after [0]  cross: full 3/3 prefix [3] of [3] blocks, after [0]
+  k=128 aligned: full 3/3 prefix [4] of [4] blocks, after [0]  cross: full 3/3 prefix [5] of [5] blocks, after [0]
+package m256: valid=True unit=block max_full_k=128 mount=/dev/vdc /var/task squashfs ro,nosuid,nodev,relatime read_ahead_kb={} libc=glibc 2.34
+  k=1   aligned: full 3/3 prefix [1] of [1] blocks, after [0]  cross: full 3/3 prefix [1] of [1] blocks, after [0]
+  k=8   aligned: full 3/3 prefix [1] of [1] blocks, after [0]  cross: full 3/3 prefix [2] of [2] blocks, after [0]
+  k=32  aligned: full 3/3 prefix [1] of [1] blocks, after [0]  cross: full 3/3 prefix [2] of [2] blocks, after [0]
+  k=64  aligned: full 3/3 prefix [2] of [2] blocks, after [0]  cross: full 3/3 prefix [3] of [3] blocks, after [0]
+  k=128 aligned: full 3/3 prefix [4] of [4] blocks, after [0]  cross: full 3/3 prefix [5] of [5] blocks, after [0]
+tmp m128: valid=True unit=page max_full_k=128 mount=/dev/vdd /tmp ext4 rw,relatime,data=writeback read_ahead_kb={} libc=glibc 2.34
+  k=1   aligned: full 3/3 prefix [1] of [1] pages, after [0]  cross: full 3/3 prefix [1] of [1] pages, after [0]
+  k=8   aligned: full 3/3 prefix [8] of [8] pages, after [0]  cross: full 3/3 prefix [8] of [8] pages, after [0]
+  k=32  aligned: full 3/3 prefix [32] of [32] pages, after [0]  cross: full 3/3 prefix [32] of [32] pages, after [0]
+  k=64  aligned: full 3/3 prefix [64] of [64] pages, after [0]  cross: full 3/3 prefix [64] of [64] pages, after [0]
+  k=128 aligned: full 3/3 prefix [128] of [128] pages, after [0]  cross: full 3/3 prefix [128] of [128] pages, after [0]
+tmp m256: valid=True unit=page max_full_k=128 mount=/dev/vdd /tmp ext4 rw,relatime,data=writeback read_ahead_kb={} libc=glibc 2.34
+  k=1   aligned: full 3/3 prefix [1] of [1] pages, after [0]  cross: full 3/3 prefix [1] of [1] pages, after [0]
+  k=8   aligned: full 3/3 prefix [8] of [8] pages, after [0]  cross: full 3/3 prefix [8] of [8] pages, after [0]
+  k=32  aligned: full 3/3 prefix [32] of [32] pages, after [0]  cross: full 3/3 prefix [32] of [32] pages, after [0]
+  k=64  aligned: full 3/3 prefix [64] of [64] pages, after [0]  cross: full 3/3 prefix [64] of [64] pages, after [0]
+  k=128 aligned: full 3/3 prefix [128] of [128] pages, after [0]  cross: full 3/3 prefix [128] of [128] pages, after [0]
+chunk_pages for Lambda (prereg/HC1.md): 128

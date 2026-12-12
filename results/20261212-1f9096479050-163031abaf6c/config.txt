@@ -1,0 +1,14 @@
+git 1f909647905016235a47ad4f5bedf16d2540ec33
+platform aws-lambda
+kind hintcap
+REGION ap-southeast-2
+RUNTIME python3.12
+ARCH x86_64
+TIMEOUT_S 300
+EPHEMERAL_MB 512
+MEMS "128 256"
+hintcap.py 5da6d02bdf3af32ef34690a296ff6c294ec852671f3eb80b993a12979fe57eaa
+libr2deliver.so 9d56764ac896a086dad887dbb64d7d088cd62d88cfc891ca6883f08ed28a2644
+test.db 2504a6b15f4b202b11234549ab1d46e22eb808e0b03a5731236083122237fdd1
+code_sha256 BkO5Yfl9KL8IypRIKeBGoiBol/7ZUy6KfJ017kp+88w=
+config_hash 163031abaf6c
