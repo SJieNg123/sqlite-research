@@ -174,8 +174,18 @@ counts as an independent check of it.
 | Platform | Unit | U_sync | L_miss | c_dispatch | CPU |
 |---|---|---|---|---|---|
 | Workstation | from Section 3 | 0 | microbenchmark | microbenchmark | as registered |
-| Lambda squashfs (R2a) | 128 KiB block | cold blocks touched (H-sync) | **open item 1** | CPUQuota 7% microbenchmark | 128 MB and 256 MB functions |
-| Lambda /tmp (R2b) | 4 KiB page | 0 | **open item 1** | CPUQuota 7% microbenchmark | as above |
+| Lambda squashfs (R2a) | 128 KiB block | cold blocks touched (H-sync) | **open item 1** | interval, see below | 128 MB and 256 MB functions |
+| Lambda /tmp (R2b) | 4 KiB page | 0 | **open item 1** | interval, see below | as above |
+
+No workstation configuration is known to match the CPU state of a Lambda
+function: calibration A showed that the quota configurations differ from the
+unrestricted one mainly through idle frequency scaling, and that b14 throttles
+inside the timed section. So for Lambda, c_dispatch, c_warm and c_fixed are not
+taken from one configuration. Each is an interval whose ends are the smallest and
+largest calibrated value across the workstation configurations u, b100 and b14,
+for the matching storage and hint form, and the Lambda prediction is the interval
+these imply. The hint cap on Lambda is the value measured there by the residency
+probe (no timing), not the workstation's read_ahead_kb.
 
 ## 6. Held-out set and outputs
 
