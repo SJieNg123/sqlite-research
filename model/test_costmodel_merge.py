@@ -114,9 +114,7 @@ class ColdReadCountsMatchR3(unittest.TestCase):
 
 
 PAGE_STORAGES = ("mmap", "pread")
-FAKE_STORAGES = PAGE_STORAGES + ("squashfs",)
-FAKE_BASE = {"lmiss": 200.0, "lmiss_hdr4": 120.0, "lmiss_hdr1": 60.0, "warm_page": 2.5, "warm_hdr": 1.5,
-             "lmiss_block": 900.0, "warm_block": 5.5}
+FAKE_BASE = {"lmiss": 200.0, "lmiss_hdr4": 120.0, "lmiss_hdr1": 60.0, "warm_page": 2.5, "warm_hdr": 1.5}
 FAKE_DISPATCH = {1: 1.0, 8: 8.0, 32: 20.0, 128: 50.0, 512: 90.0}
 
 
@@ -124,7 +122,7 @@ def calibration(cap=32, median=()):
     """Fake values, every one different by quantity, storage, configuration, k and warmer mode, so a
     value taken from the wrong cell changes an asserted number."""
     cells = {}
-    for si, storage in enumerate(FAKE_STORAGES):
+    for si, storage in enumerate(PAGE_STORAGES):
         for ci, config in enumerate(cm.CONFIGS):
             for qi, (q, base) in enumerate(FAKE_BASE.items()):
                 cells[q, storage, config, 1] = base + 3.17 * si * (qi + 1) + 0.27 * ci * (qi + 2)
@@ -153,7 +151,7 @@ class SpecModel(unittest.TestCase):
     def test_c_dispatch_interpolates_between_every_pair_of_calibrated_k(self):
         cal, ks = calibration(), sorted(FAKE_DISPATCH)
         self.assertEqual(ks[-2:], [128, 512])
-        for storage in FAKE_STORAGES:
+        for storage in PAGE_STORAGES:
             for config in cm.CONFIGS:
                 d = lambda k: cm.c_dispatch(cal, k, storage, config)
                 for k in ks:
@@ -183,6 +181,7 @@ class SpecModel(unittest.TestCase):
         self.assertEqual(kinds("readaround", []), ["hdr4", "page"])
         self.assertEqual(kinds("head12", [2]), ["hdr1", "page"])
         self.assertEqual(kinds("block128k", []), ["block", "block"])
+        self.assertEqual(kinds("block128k", [1]), ["block"])
         for rule in ("page", "readaround", "head12"):
             self.assertEqual(kinds(rule, [3])[0], "hdr4", rule)
             self.assertEqual(kinds(rule, [50])[0], "hdr4", rule)
@@ -311,61 +310,45 @@ class SpecModel(unittest.TestCase):
         d = cm.deliver(cal, [1, 5, 50], "pread", "mmap", "u")
         self.assertAlmostEqual(p.point, (m("lmiss_hdr4") - m("warm_hdr")) + 2 * (m("lmiss") - m("warm_page")) - d.cost)
 
-    def test_squashfs_hints_decompress_their_cold_blocks_inside_the_call(self):
-        """128 KiB blocks: pages 1..32 are block 0, resident since init. The plan's pages lie in
-        blocks 0, 1, 1, 1, 3, 93, so its hints decompress blocks 1, 3 and 93. Query 1 reads blocks
-        0, 0, 1, 93 and query 2 reads 0, 0, 3, 96: the baseline pays 2 then 2, the plan 0 then 1."""
-        cal, plan = calibration(), [5, 33, 34, 40, 100, 3000]
-        paths = [[1, 2, 34, 3001], [1, 2, 101, 3100]]
-        calls = {"async": ("perpage", (1,) * 6), "async_win": ("coalesce", (1, 2, 1, 1, 1))}
-        seen = set()
-        for config in cm.CONFIGS:
-            block, warm = (cal.median[q, "squashfs", config, 1] for q in ("lmiss_block", "warm_block"))
-            for arm, (mode, ks) in calls.items():
-                d = cm.deliver(cal, plan, arm, "squashfs", config)
-                D = cal.c_fixed[mode, config] + sum(interpolated(cal, k, "squashfs", config) for k in ks) + 3 * block
-                self.assertEqual((d.calls, d.u_sync), (len(ks), 3))
-                self.assertAlmostEqual(d.cost, D, msg=(config, arm))
-                # A hint fills its own block, not the next one: 64 is in block 1, 65 in block 2, 97 in block 3.
-                self.assertEqual(cm.cold_counts("block128k", d.resident, [[1, 64, 65, 97]]), [1])
-                for M, K in ((1, 2), (2, 3)):
-                    for s_share in (0.0, 1.0):
-                        p = cm.predict_dT(cal, paths[:M], plan, arm, "squashfs", config, s=s_share)
-                        self.assertIsNone(p.interval)
-                        self.assertAlmostEqual(p.point, K * (block - warm) - s_share * D, msg=(config, arm, M))
-                seen.add(round(D, 6))
-        self.assertEqual(len(seen), len(cm.CONFIGS) * len(calls))
+    def test_s_interval_gives_an_interval_and_no_point_in_every_configuration(self):
+        """Overlap, hybrid and init-lead plans (spec section 2): the ends are s = 0 and s = 1, and in
+        a configuration that sleeps first also the two header kinds."""
+        cal, path, plan = calibration(), [[1, 2, 50]], [2, 50]
+        at = lambda storage, config, s: cm.predict_dT(cal, path, plan, "async", storage, config, s=s, rule="page")
+        for storage in PAGE_STORAGES:
+            v = lambda q: cal.median[q, storage, "u", 1]
+            D = cal.c_fixed["perpage", "u"] + 2 * cal.median["dispatch", storage, "u", 1]
+            gain = 2 * (v("lmiss") - v("warm_page")) + v("lmiss_hdr4") - v("lmiss_hdr1")
+            p = at(storage, "u", (0.0, 1.0))
+            self.assertIsNone(p.point)
+            self.assertAlmostEqual(p.interval[0], gain - D)
+            self.assertAlmostEqual(p.interval[1], gain)
+            self.assertGreater(p.interval[1] - p.interval[0], 70.0)
+            self.assertAlmostEqual(at(storage, "u", 1.0).point, gain - D)
+            self.assertIsNone(at(storage, "u", 1.0).interval)
+            for config in ("u_w100", "u_w200", "b100", "b14"):
+                corners = [e for s in (0.0, 1.0) for e in at(storage, config, s).interval]
+                p = at(storage, config, (0.0, 1.0))
+                self.assertIsNone(p.point)
+                self.assertEqual(p.interval, (min(corners), max(corners)))
+                self.assertEqual(len(set(corners)), 4)
+        self.assertEqual(at("mmap", "u", (0.25, 0.25)), cm.Prediction(None, (at("mmap", "u", 0.25).point,) * 2))
+        for bad in ((0.5, 0.25), (0.0, 1.5), -0.1):
+            with self.assertRaises(ValueError):
+                at("mmap", "u", bad)
 
-    def test_squashfs_page_1_block_is_resident_before_the_first_query(self):
-        cal = calibration(median={("lmiss_block", "squashfs", "u", 1): None})
-        d = cm.deliver(cal, [2, 20], "async", "squashfs", "u")
-        D = cal.c_fixed["perpage", "u"] + 2 * cal.median["dispatch", "squashfs", "u", 1]
-        self.assertEqual(d.u_sync, 0)
-        self.assertAlmostEqual(d.cost, D)
-        self.assertEqual(cm.predict_dT(cal, [[1, 2, 20, 32]], [2, 20], "async", "squashfs", "u"), cm.Prediction(-D, None))
+    def test_s_interval_with_a_missing_end_knows_neither_bound(self):
+        idle = {("lmiss_hdr1", "mmap", "b14", 1): None}
+        at = lambda config: cm.predict_dT(calibration(median=idle), [[1, 2, 50]], [2, 50], "async", "mmap",
+                                          config, s=(0.0, 1.0), rule="page")
+        self.assertEqual(at("b14"), cm.Prediction(None, (None, None)))
+        self.assertNotIn(None, at("b100").interval)
 
-    def test_squashfs_hint_has_no_read_ahead_cap(self):
-        """One bulk hint over pages 33..132 covers blocks 1 to 4 whatever the cap."""
-        for cap in (32, 64):
-            cal = calibration(cap=cap)
-            d = cm.deliver(cal, range(33, 133), "async_bulk", "squashfs", "b100")
-            self.assertEqual((d.calls, d.u_sync), (1, 4))
-            self.assertAlmostEqual(d.cost, cal.c_fixed["coalesce", "b100"] + interpolated(cal, 100, "squashfs", "b100")
-                                   + 4 * cal.median["lmiss_block", "squashfs", "b100", 1])
-            self.assertEqual(cm.cold_counts("block128k", d.resident, [[33, 64, 96, 128, 160]]), [0])
-            self.assertEqual(cm.cold_counts("block128k", d.resident, [[161]]), [1])
-
-    def test_squashfs_missing_cells_give_none_not_another_storage(self):
-        path, plan = [[1, 2, 34]], [33]
-        for missing in ("lmiss_block", "warm_block"):
-            cal = calibration(median={(missing, "squashfs", "u", 1): None})
-            self.assertEqual(cm.predict_dT(cal, path, plan, "async", "squashfs", "u"), cm.Prediction(None, None))
-            self.assertIsNotNone(cm.predict_dT(cal, path, plan, "async", "squashfs", "b14").point)
-        workstation = cm.load_calibration(cm.CALIBRATION_A)
-        self.assertEqual(cm.predict_dT(workstation, path, plan, "async", "squashfs", "u"), cm.Prediction(None, None))
-        self.assertIsNone(cm.deliver(workstation, plan, "async", "squashfs", "u").cost)
-        with self.assertRaises(ValueError):
-            cm.deliver(calibration(), plan, "pread", "squashfs", "u")
+    def test_squashfs_is_not_a_workstation_storage(self):
+        for call in (cm.predict_dT, cm.deliver):
+            args = (calibration(), [[1, 2, 34]], [33]) if call is cm.predict_dT else (calibration(), [33])
+            with self.assertRaises(ValueError):
+                call(*args, "async", "squashfs", "u")
 
     def test_calibration_a_cells(self):
         cal = cm.load_calibration(cm.CALIBRATION_A)
@@ -394,6 +377,196 @@ class SpecModel(unittest.TestCase):
             self.assertEqual(cm.load_calibration(b).median, cm.load_calibration(cm.CALIBRATION_A).median)
             with self.assertRaises(ValueError):
                 cm.load_calibration(a, b)
+
+
+LAMBDA_ROWS = {  # (quantity, storage, k): value in u, b100, b14, u_w100
+    ("warm_page", "pread", 1): (3.0, 2.0, 5.0, 9.0),
+    ("warm_hdr", "pread", 1): (1.0, 4.0, 2.0, 0.5),
+    ("dispatch", "pread", 1): (10.0, 12.0, 9.0, 20.0),
+    ("dispatch", "pread", 8): (20.0, 16.0, 30.0, 40.0),
+    ("dispatch", "pread", 128): (100.0, 90.0, 95.0, 300.0),
+    ("warm_page", "mmap", 1): (6.0, 8.0, 7.0, 1.0),
+    ("warm_hdr", "mmap", 1): (2.5, 1.5, 3.5, 9.5),
+    ("dispatch", "mmap", 1): (11.0, 13.0, 14.0, 5.0),
+    ("dispatch", "mmap", 8): (25.0, 21.0, 22.0, 50.0),
+    ("dispatch", "mmap", 128): (110.0, 140.0, 120.0, 10.0),
+}
+LAMBDA_FIXED = {"perpage": (70.0, 60.0, 80.0, 10.0), "coalesce": (100.0, 130.0, 90.0, 500.0)}
+LAMBDA_ROW_CONFIGS = ("u", "b100", "b14", "u_w100")
+WORKSTATION_CAP = 8
+
+
+def lambda_calibration(drop=(), median=(), same_as_u=False):
+    """Round workstation values for the Lambda tests. Which of u, b100, b14 holds the smallest and
+    the largest value changes from cell to cell, and u_w100 lies outside them, so a bound taken
+    from another set of configurations is a different number. The intervals over u, b100, b14:
+      pread  warm_page [2, 5]  warm_hdr [1, 4]      c_dispatch k=1 [9, 12]   k=8 [16, 30]  k=128 [90, 100]
+      mmap   warm_page [6, 8]  warm_hdr [1.5, 3.5]  c_dispatch k=1 [11, 14]  k=8 [21, 25]  k=128 [110, 140]
+      c_fixed  perpage [60, 80]  coalesce [90, 130]
+    same_as_u gives every configuration the value of u."""
+    pick = lambda values, i: values[0] if same_as_u else values[i]
+    cells = {(q, st, c, k): pick(vs, i) for (q, st, k), vs in LAMBDA_ROWS.items()
+             for i, c in enumerate(LAMBDA_ROW_CONFIGS)}
+    c_fixed = {(m, c): pick(vs, i) for m, vs in LAMBDA_FIXED.items() for i, c in enumerate(LAMBDA_ROW_CONFIGS)}
+    cells.update(median)
+    for key in drop:
+        del (cells if len(key) == 4 else c_fixed)[key]
+    return cm.Calibration(cells, c_fixed, WORKSTATION_CAP)
+
+
+class LambdaIntervals(unittest.TestCase):
+    """Spec section 5. Every expected bound is written out from the intervals listed in
+    lambda_calibration, with the end each coefficient's sign selects."""
+    # Pages 1..32 are block 0, resident since init. The plan's hints decompress blocks 1, 3 and 93.
+    # Query 1 reads blocks 0, 0, 1, 93 and query 2 reads 0, 0, 3, 96: the baseline pays 2 then 2,
+    # the plan 0 then 1. So U_sync = 3, and K = 2 at M = 1, K = 3 at M = 2.
+    BLOCK_PLAN = [5, 33, 34, 40, 100, 3000]
+    BLOCK_PATHS = [[1, 2, 34, 3001], [1, 2, 101, 3100]]
+    L_BLOCK = {"block": (800.0, 1000.0)}
+
+    def squashfs(self, M=1, arm="async", read_storage="pread", l_miss=None, cap=32, s=1.0, cal=None, plan=None):
+        return cm.predict_lambda(cal or lambda_calibration(), self.BLOCK_PATHS[:M], plan or self.BLOCK_PLAN, arm,
+                                 "squashfs", read_storage, self.L_BLOCK if l_miss is None else l_miss, cap, s=s)
+
+    def assertInterval(self, prediction, low, high):
+        self.assertIsNone(prediction.point)
+        self.assertEqual(prediction.missing, ())
+        self.assertAlmostEqual(prediction.interval[0], low)
+        self.assertAlmostEqual(prediction.interval[1], high)
+
+    def test_squashfs_serial_bounds_take_the_end_each_coefficient_selects(self):
+        # M = 1: dT = 2 (L - w) - (F + 6 c1 + 3 L) = -L - 2 w - F - 6 c1.
+        self.assertInterval(self.squashfs(M=1), -1000 - 2 * 5 - 80 - 6 * 12, -800 - 2 * 2 - 60 - 6 * 9)
+        # M = 2: K = U_sync = 3, so L drops out: dT = -3 w - F - 6 c1.
+        self.assertInterval(self.squashfs(M=2), -3 * 5 - 80 - 6 * 12, -3 * 2 - 60 - 6 * 9)
+        self.assertInterval(self.squashfs(M=2, l_miss={}), -3 * 5 - 80 - 6 * 12, -3 * 2 - 60 - 6 * 9)
+        # mmap as the read path: its warm_page [6, 8] and c_dispatch [11, 14], the same c_fixed.
+        self.assertInterval(self.squashfs(M=1, read_storage="mmap"),
+                            -1000 - 2 * 8 - 80 - 6 * 14, -800 - 2 * 6 - 60 - 6 * 11)
+
+    def test_c_dispatch_is_interpolated_in_each_configuration_before_min_and_max(self):
+        """async_win issues calls of 1, 2, 1, 1, 1 pages. c_dispatch(2) is 10 + 10/7 in u, 12 + 4/7 in
+        b100 and 9 + 21/7 in b14: the smallest is u's and the largest b100's, neither of which is the
+        interpolation of the k = 1 and k = 8 ends."""
+        self.assertInterval(self.squashfs(M=1, arm="async_win"),
+                            -1000 - 2 * 5 - 130 - 4 * 12 - (12 + 4 / 7), -800 - 2 * 2 - 90 - 4 * 9 - (10 + 10 / 7))
+
+    def test_squashfs_s_interval_reaches_the_end_without_delivery(self):
+        # s = 0: dT = 2 (L - w), where L has the opposite sign from s = 1.
+        self.assertInterval(self.squashfs(M=1, s=0.0), 2 * (800 - 5), 2 * (1000 - 2))
+        self.assertInterval(self.squashfs(M=1, s=(0.0, 1.0)), -1000 - 2 * 5 - 80 - 6 * 12, 2 * (1000 - 2))
+        self.assertInterval(self.squashfs(M=2, s=(0.0, 1.0)), -3 * 5 - 80 - 6 * 12, 3 * (1000 - 2))
+
+    def test_s_alone_makes_an_interval_when_every_parameter_is_a_point(self):
+        cal, l_miss = lambda_calibration(same_as_u=True), {"block": 900.0}
+        serial = self.squashfs(M=1, cal=cal, l_miss=l_miss)
+        self.assertInterval(serial, -900 - 2 * 3 - 70 - 6 * 10, -900 - 2 * 3 - 70 - 6 * 10)
+        self.assertInterval(self.squashfs(M=1, cal=cal, l_miss=l_miss, s=(0.0, 1.0)),
+                            -900 - 2 * 3 - 70 - 6 * 10, 2 * (900 - 3))
+        # /tmp through pread: the baseline's hdr4 event brings in page 2, so one page event is saved.
+        tmp = cm.predict_lambda(cal, [[1, 2, 50]], [2, 50], "async", "tmp", "pread",
+                                {"page": 200.0, "hdr4": 120.0, "hdr1": 60.0}, 32, s=(0.0, 1.0))
+        self.assertInterval(tmp, (200 - 3) + 120 - 60 - 70 - 2 * 10, (200 - 3) + 120 - 60)
+
+    def test_squashfs_hint_fills_whole_blocks_whatever_the_cap(self):
+        """One bulk hint over pages 33..132 decompresses blocks 1 to 4; the query reads all four.
+        K = U_sync = 4: dT = -4 w - F - c_dispatch(100), with c_dispatch(100) between b100's
+        16 + 74 * 92/120 and u's 20 + 80 * 92/120."""
+        for cap in (1, WORKSTATION_CAP, 64):
+            p = cm.predict_lambda(lambda_calibration(), [[33, 64, 96, 128, 160]], range(33, 133), "async_bulk",
+                                  "squashfs", "pread", self.L_BLOCK, cap)
+            self.assertInterval(p, -4 * 5 - 130 - (20 + 80 * 92 / 120), -4 * 2 - 90 - (16 + 74 * 92 / 120))
+
+    def test_squashfs_page_1_block_is_resident_before_the_first_query(self):
+        # Pages 2 and 20 are in block 0: nothing to decompress, nothing saved, no L_miss needed.
+        p = cm.predict_lambda(lambda_calibration(), [[1, 2, 20, 32]], [2, 20], "async", "squashfs", "pread", {}, 32)
+        self.assertInterval(p, -80 - 2 * 12, -60 - 2 * 9)
+
+    def test_squashfs_block_c_warm_is_the_warm_block_cell_when_one_exists(self):
+        block = lambda storage, values: {("warm_block", storage, c, 1): v for c, v in values.items()}
+        cal = lambda_calibration(median=block("pread", {"u": 20.0, "b100": 26.0, "b14": 23.0, "u_w100": 90.0}))
+        self.assertInterval(self.squashfs(M=2, cal=cal), -3 * 26 - 80 - 6 * 12, -3 * 20 - 60 - 6 * 9)
+        other = lambda_calibration(median=block("mmap", {"u": 20.0, "b100": 26.0, "b14": 23.0}))
+        self.assertInterval(self.squashfs(M=2, cal=other), -3 * 5 - 80 - 6 * 12, -3 * 2 - 60 - 6 * 9)
+        partial = self.squashfs(M=2, cal=lambda_calibration(median=block("pread", {"u": 20.0})))
+        self.assertEqual(partial, cm.Prediction(None, (None, None), (
+            "c_warm warm_block on pread is not calibrated in configuration b100, b14",)))
+
+    def test_tmp_negative_K_takes_the_opposite_end_and_a_shared_cell_cancels(self):
+        """Page 2 hinted, the query reads 1, 2, 5. The baseline pays one hdr4 event, which brings in
+        page 5 too; the plan pays hdr1 and a page event. K is +1 hdr4, -1 hdr1, -1 page, so
+        dT = L_hdr4 - L_hdr1 - L_page + warm_page - F - c1: the plan pays one more first touch of a
+        cold page, so warm_page enters with a plus sign, and the header c_warm cancels."""
+        l_miss = {"page": (150.0, 250.0), "hdr4": (100.0, 130.0), "hdr1": (40.0, 70.0)}
+        at = lambda read_storage: cm.predict_lambda(lambda_calibration(), [[1, 2, 5]], [2], "async", "tmp",
+                                                    read_storage, l_miss, 32)
+        self.assertInterval(at("mmap"), 100 - 70 - 250 + 6 - 80 - 14, 130 - 40 - 150 + 8 - 60 - 11)
+        self.assertInterval(at("pread"), 100 - 70 - 250 + 2 - 80 - 12, 130 - 40 - 150 + 5 - 60 - 9)
+
+    def test_tmp_hint_makes_its_first_lambda_cap_pages_resident(self):
+        """One bulk hint over 100..169 and one over 300; the query reads 1, 2, 110, 150, 300 through
+        pread. The header event stays, so K counts page events only: 2 with a cap of 32 pages (150 is
+        past it), 3 with 64, and it would be 1 with the workstation's cap of 8.
+        c_dispatch(70) lies between b100's 16 + 74 * 62/120 and b14's 30 + 65 * 62/120."""
+        pages, path, l_miss = list(range(100, 170)) + [300], [[1, 2, 110, 150, 300]], {"page": (150.0, 250.0)}
+        low_D, high_D = 90 + (16 + 74 * 62 / 120) + 9, 130 + (30 + 65 * 62 / 120) + 12
+        for cap, K in ((32, 2), (64, 3)):
+            p = cm.predict_lambda(lambda_calibration(), path, pages, "async_bulk", "tmp", "pread", l_miss, cap)
+            self.assertInterval(p, K * (150 - 5) - high_D, K * (250 - 2) - low_D)
+
+    def test_a_cell_missing_in_one_configuration_gives_none_with_the_reason(self):
+        none = lambda reasons: cm.Prediction(None, (None, None), reasons)
+        warm, fixed = ("warm_page", "pread", "b100", 1), ("perpage", "b14")
+        self.assertEqual(self.squashfs(cal=lambda_calibration(drop=[warm])),
+                         none(("c_warm warm_page on pread is not calibrated in configuration b100",)))
+        self.assertEqual(self.squashfs(cal=lambda_calibration(drop=[fixed])),
+                         none(("c_fixed perpage is not calibrated in configuration b14",)))
+        no_u = [("dispatch", "pread", "u", k) for k in (1, 8, 128)]
+        self.assertEqual(self.squashfs(cal=lambda_calibration(drop=no_u)),
+                         none(("c_dispatch 1 on pread is not calibrated in configuration u",)))
+        unmeasured = lambda_calibration(median={("dispatch", "pread", "b14", 1): None, warm: None})
+        self.assertEqual(self.squashfs(cal=unmeasured, l_miss={}), none((
+            "L_miss of a block event is not given",
+            "c_warm warm_page on pread is not calibrated in configuration b100",
+            "c_dispatch 1 on pread is not calibrated in configuration b14")))
+        # The same reason at both ends of s is listed once.
+        self.assertEqual(self.squashfs(cal=lambda_calibration(drop=[warm]), s=(0.0, 1.0)).missing,
+                         ("c_warm warm_page on pread is not calibrated in configuration b100",))
+        with self.assertRaises(cm.NotCalibrated):
+            self.squashfs(cal=lambda_calibration(drop=[("dispatch", "pread", "u", 1)]))
+
+    def test_a_cell_the_prediction_does_not_use_may_be_missing(self):
+        unused = [("warm_hdr", "pread", "b100", 1), ("warm_page", "mmap", "u", 1), ("warm_page", "pread", "u_w100", 1),
+                  ("coalesce", "b14"), ("perpage", "u_w100"), ("dispatch", "pread", "u_w100", 1)]
+        self.assertEqual(self.squashfs(cal=lambda_calibration(drop=unused)), self.squashfs())
+        # With s = 0 the delivery cost has no weight; with s = (0, 1) it has.
+        no_fixed = lambda_calibration(drop=[("perpage", "b14")])
+        self.assertInterval(self.squashfs(cal=no_fixed, s=0.0), 2 * (800 - 5), 2 * (1000 - 2))
+        self.assertEqual(self.squashfs(cal=no_fixed, s=(0.0, 1.0)).interval, (None, None))
+
+    def test_lambda_inputs_outside_the_model_are_refused(self):
+        cal, l_miss = lambda_calibration(), {"page": 200.0, "block": 900.0}
+        at = lambda arm, storage, read_storage, s=1.0: cm.predict_lambda(
+            cal, [[1, 2, 34]], [33], arm, storage, read_storage, l_miss, 32, s=s)
+        for args in (("pread", "tmp", "pread"), ("async", "mmap", "pread"), ("async", "squashfs", "squashfs"),
+                     ("async", "tmp", "tmp"), ("async", "tmp", "pread", (1.0, 0.0)), ("async", "tmp", "pread", 2.0)):
+            with self.assertRaises(ValueError, msg=args):
+                at(*args)
+        with self.assertRaises(ValueError):
+            cm.predict_lambda(cal, [[1, 2, 34]], [33], "async", "squashfs", "pread", {"block": (1000.0, 800.0)}, 32)
+        with self.assertRaises(TypeError):
+            cm.predict_lambda(cal, [[1, 2, 34]], [33], "async", "squashfs", l_miss=l_miss, cap=32)
+
+    def test_workstation_calibration_a_has_every_cell_a_lambda_hint_plan_needs(self):
+        """Presence of cells only: no Lambda prediction is computed from real data here."""
+        cal = cm.load_calibration(cm.CALIBRATION_A)
+        for read_storage in cm.WORKSTATION_READS:
+            for name, key in (("c_warm", "warm_page"), ("c_warm", "warm_hdr"), ("c_dispatch", 1), ("c_dispatch", 32),
+                              ("c_fixed", "perpage"), ("c_fixed", "coalesce")):
+                ends, reason = cm.lambda_parameter(cal, name, key, read_storage, {})
+                self.assertIsNone(reason, (read_storage, name, key))
+                self.assertLessEqual(ends[0], ends[1])
+            self.assertFalse(any(k[0] == "warm_block" for k in cal.median))
 
 
 class InSample(unittest.TestCase):

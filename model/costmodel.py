@@ -8,6 +8,10 @@ Data shapes:
   STORAGES     storage type -> its rule, what init leaves resident, whether its hints fill inside the call
   Calibration  medians keyed (quantity, storage, config, k) and c_fixed keyed (warmer mode, config)
   CONFIGS      CPU configuration -> whether the core is busy or asleep before the first query
+  Prediction   dT as a point or as an interval, and why an interval end is None
+  parameter    on Lambda, (name, key) with an interval instead of a value: L_miss per event kind
+               (given by the caller), c_warm per calibration quantity, c_dispatch per k, c_fixed
+               per warmer mode (each over LAMBDA_CONFIGS); dT is a sum of coefficient * parameter
 
 Subcommands:
   r3        design-time report of prereg/design/r3_cumulative_model.py (spec section 8)
@@ -82,7 +86,8 @@ class Storage(NamedTuple):
 
 # squashfs (spec sections 2 and 3, assumptions of R2a): the handle's open during init has read
 # page 1, so its block is resident before the first query; a hint decompresses each cold block of
-# its range inside the call (U_sync) and fills that block, with no read-ahead cap.
+# its range inside the call (U_sync) and fills that block, with no read-ahead cap. It exists only
+# on Lambda, so only predict_lambda costs it.
 STORAGES = {"mmap": Storage("readaround", (), False),
             "pread": Storage("head12", (), False),
             "squashfs": Storage("block128k", (1,), True)}
@@ -199,7 +204,7 @@ class NotCalibrated(ValueError):
 
 
 CONFIGS = {"u": "busy", "u_w100": "sleep", "u_w200": "sleep", "b100": "sleep", "b14": "sleep"}
-L_MISS = {"page": "lmiss", "hdr4": "lmiss_hdr4", "hdr1": "lmiss_hdr1", "block": "lmiss_block"}
+L_MISS = {"page": "lmiss", "hdr4": "lmiss_hdr4", "hdr1": "lmiss_hdr1"}
 C_WARM = {"page": "warm_page", "hdr4": "warm_hdr", "hdr1": "warm_hdr", "block": "warm_block"}
 WARM_CHUNK_PAGES = 32
 DELIVERY = ("perpage", "coalesce")
@@ -309,29 +314,23 @@ class Delivery(NamedTuple):
 def deliver(cal, pages, arm, storage, config):
     """D(P) and the pages resident when the first query starts.
 
-    Hints: c_fixed + one c_dispatch(k) per call. Where the fill is asynchronous U_sync = 0 and a
-    hint leaves the first min(k, cap) pages of its range resident. Where it is synchronous (squashfs)
-    U_sync is the cold blocks the plan touches, each charged the L_miss of a block, and every block
-    a hinted page lies in is resident afterwards. Synchronous reads (spec section 2):
+    Workstation storages only (predict_lambda costs squashfs). Hints: c_fixed + one c_dispatch(k)
+    per call; the fill is asynchronous, so U_sync = 0 and a hint leaves the first min(k, cap) pages
+    of its range resident. Synchronous reads (spec section 2):
     the warmer preads each listed page once, in list order; N counts those calls and each read that
     is a cold read event under the pread rule of section 3 is in U_sync and charged its L_miss. A
     read call is charged c_dispatch = the pread c_warm (first touch of a resident page), the time a
     read call holds the caller when it does not miss; this value is an interpretation, the
     calibration has no read-form c_dispatch. None when a needed cell is not calibrated."""
     method, form, warmer_mode = ARMS[arm]
-    st = STORAGES[storage]
+    if STORAGES[storage].sync_hints:
+        raise ValueError(f"{storage} has no workstation calibration: use predict_lambda")
     fixed = cal.c_fixed.get((warmer_mode, config))
     if method == "hint":
         ranges = hint_ranges(pages, form)
-        sync = sync_hint_events(st.rule, pages, st.init_pages) if st.sync_hints else []
-        costs = ([c_dispatch(cal, k, storage, config) for _, k in ranges]
-                 + [event_cost(cal, e.kind, storage, config) for e in sync])
+        costs = [c_dispatch(cal, k, storage, config) for _, k in ranges]
         cost = None if fixed is None or None in costs else fixed + sum(costs)
-        resident = (frozenset(pages) | frozenset(st.init_pages) if st.sync_hints
-                    else hinted_resident(ranges, cal.cap))
-        return Delivery(cost, resident, len(ranges), len(sync))
-    if st.sync_hints:
-        raise ValueError(f"read delivery on {storage} is not modelled")
+        return Delivery(cost, hinted_resident(ranges, cal.cap), len(ranges), 0)
     order = list(dict.fromkeys(pages))
     rule = RULES[STORAGE_RULE[READ_STORAGE]]
     events = cold_reads(STORAGE_RULE[READ_STORAGE], [], [order])[0]
@@ -368,14 +367,36 @@ def _dT(cal, K, D, storage, config, hdr1_as, s):
 class Prediction(NamedTuple):
     point: Optional[float]
     interval: Optional[tuple]
+    missing: tuple = ()
+
+
+def _ends(x):
+    """(lo, hi) of a value or of an interval given as a pair."""
+    lo, hi = x if isinstance(x, tuple) else (x, x)
+    if lo > hi:
+        raise ValueError(f"interval ends out of order: {x}")
+    return lo, hi
+
+
+def _shares(s):
+    """The ends of s: one share for a serial plan (s = 1), two for the interval that overlap,
+    hybrid and init-lead plans register (spec section 2)."""
+    lo, hi = _ends(s)
+    if not 0 <= lo <= hi <= 1:
+        raise ValueError(f"s must lie in [0, 1]: {s}")
+    return (lo, hi) if isinstance(s, tuple) else (lo,)
 
 
 def predict_dT(cal, paths, pages, arm, storage, config, s=1.0, rule=None):
-    """dT = sum over kinds of K_kind * (L_kind - c_warm_kind) - s * D (spec section 2).
+    """dT = sum over kinds of K_kind * (L_kind - c_warm_kind) - s * D (spec section 2), on the
+    workstation storages (mmap, pread).
 
-    A busy configuration gets a point. A configuration that sleeps before the first query
-    gets an interval (hdr1 events costed as hdr1, as hdr4) and no point (spec section 3). A rule
-    without header events (squashfs blocks) gets a point in every configuration.
+    With s a number: a busy configuration gets a point; a configuration that sleeps before the
+    first query gets the interval (hdr1 events costed as hdr1, as hdr4), in that order, and no
+    point (spec section 3). With s an interval (lo, hi), for overlap, hybrid and init-lead plans:
+    every configuration gets an interval (smallest, largest) over the ends of s and of the header
+    kind, and no point; dT is linear in s, so these ends are exact. If one of those ends has no
+    value, neither bound is known and both are None.
     None marks a value whose calibration cell is missing; no other configuration's value
     stands in for it (spec section 4). Raises NotCalibrated when a hint call needs a k beyond
     the calibrated range.
@@ -384,9 +405,125 @@ def predict_dT(cal, paths, pages, arm, storage, config, s=1.0, rule=None):
     d = deliver(cal, pages, arm, storage, config)
     K = event_kinds(cold_reads(rule, STORAGES[storage].init_pages, paths))
     K.subtract(event_kinds(cold_reads(rule, d.resident, paths)))
-    if CONFIGS[config] == "busy" or RULES[rule].kind is _block_kind:
-        return Prediction(_dT(cal, K, d.cost, storage, config, "hdr1", s), None)
-    return Prediction(None, tuple(_dT(cal, K, d.cost, storage, config, h, s) for h in ("hdr1", "hdr4")))
+    headers = ("hdr1",) if CONFIGS[config] == "busy" else ("hdr1", "hdr4")
+    ends = tuple(_dT(cal, K, d.cost, storage, config, h, share) for share in _shares(s) for h in headers)
+    if len(ends) == 1:
+        return Prediction(ends[0], None)
+    if not isinstance(s, tuple):
+        return Prediction(None, ends)
+    return Prediction(None, (None, None) if None in ends else (min(ends), max(ends)))
+
+
+LAMBDA_CONFIGS = ("u", "b100", "b14")
+WORKSTATION_READS = ("mmap", "pread")
+
+
+def lambda_storage(storage, read_storage):
+    """squashfs as in STORAGES. Lambda /tmp is a page cache file read through the SQLite read path:
+    that path's page rule, nothing resident after init, asynchronous hints (spec section 5)."""
+    if read_storage not in WORKSTATION_READS:
+        raise ValueError(f"read_storage must be one of {WORKSTATION_READS}: {read_storage!r}")
+    if storage == "squashfs":
+        return STORAGES["squashfs"]
+    if storage == "tmp":
+        return Storage(STORAGE_RULE[read_storage], (), False)
+    raise ValueError(f"unknown Lambda storage {storage!r}")
+
+
+def lambda_parameter(cal, name, key, read_storage, l_miss):
+    """((lo, hi), None) of one parameter on Lambda, or (None, why it has no interval).
+
+    L_miss of an event kind is the caller's interval. c_warm, c_dispatch(k) and c_fixed
+    are [smallest, largest] over LAMBDA_CONFIGS of the workstation value for read_storage (spec
+    section 5); c_dispatch is interpolated within each configuration first. A configuration
+    without the cell is named in the reason, and the others never stand in for it."""
+    if name == "L_miss":
+        if key not in l_miss:
+            return None, f"L_miss of a {key} event is not given"
+        return l_miss[key], None
+    cell = {"c_warm": lambda config: cal.median.get((key, read_storage, config, 1)),
+            "c_dispatch": lambda config: c_dispatch(cal, key, read_storage, config),
+            "c_fixed": lambda config: cal.c_fixed.get((key, config))}[name]
+    values = {config: cell(config) for config in LAMBDA_CONFIGS}
+    lacking = [config for config, v in values.items() if v is None]
+    if lacking:
+        where = "" if name == "c_fixed" else f" on {read_storage}"
+        return None, f"{name} {key}{where} is not calibrated in configuration {', '.join(lacking)}"
+    return (min(values.values()), max(values.values())), None
+
+
+def predict_lambda(cal, paths, pages, arm, storage, read_storage, l_miss, cap, s=1.0):
+    """The interval of dT on Lambda (spec sections 2 and 5); always an interval, never a point.
+
+    storage       squashfs or tmp (lambda_storage)
+    read_storage  mmap or pread: the SQLite read path on Lambda, which picks the workstation
+                  calibration cells and, on /tmp, the page rule
+    l_miss        event kind -> L_miss on Lambda, a value or an interval (lo, hi)
+    cap           pages one hint makes resident at most on Lambda /tmp, as the residency probe
+                  measured it; on squashfs a hint fills whole blocks and cap is not used
+    s             1 for a serial plan; (0, 1) for overlap, hybrid and init-lead plans
+
+    dT = sum over kinds of K_kind * (L_kind - c_warm_kind) - s * (c_fixed + sum over calls of
+    c_dispatch(k) + sum over the U_sync events of L_kind). At a fixed s this is a sum of
+    coefficient * parameter (lambda_parameter), so each bound takes, for every parameter, the end
+    its coefficient's sign selects: the bound is exact, not one configuration's values. The
+    coefficient of L_kind is K_kind - s * U_sync,kind, so its sign can change with s. dT is linear
+    in s too, so with s an interval the bounds are the smallest and largest over its two ends.
+
+    Interpretations, none of them fixed by the spec:
+    - Two terms that read the same calibration cell are one parameter. hdr4 and hdr1 events share
+      the header c_warm, so when the baseline pays hdr4 and the plan pays hdr1 that cell cancels,
+      as it does on the workstation.
+    - A block event on squashfs takes the page c_warm of read_storage (the query's first touch of
+      a page of a hinted block is a first touch of a resident page), unless the calibration holds
+      a warm_block cell for read_storage in some configuration of LAMBDA_CONFIGS.
+    - On /tmp an hdr1 event brings in page 1 only, as on the workstation; what it costs is the
+      caller's l_miss["hdr1"], which can be an interval.
+    - Delivery by synchronous reads is not modelled on Lambda (hint arms only).
+
+    If a parameter with a non-zero coefficient has no interval, neither bound is known: the result
+    is (None, None) with every reason in .missing. Raises NotCalibrated when a hint call needs a k
+    beyond the calibrated range of one of LAMBDA_CONFIGS.
+    """
+    method, form, warmer_mode = ARMS[arm]
+    if method != "hint":
+        raise ValueError(f"{arm}: delivery by synchronous reads is not modelled on Lambda")
+    st = lambda_storage(storage, read_storage)
+    l_miss = {kind: _ends(v) for kind, v in l_miss.items()}
+    ranges = hint_ranges(pages, form)
+    sync = sync_hint_events(st.rule, pages, st.init_pages) if st.sync_hints else []
+    resident = frozenset(pages) | frozenset(st.init_pages) if st.sync_hints else hinted_resident(ranges, cap)
+    K = event_kinds(cold_reads(st.rule, st.init_pages, paths))
+    K.subtract(event_kinds(cold_reads(st.rule, resident, paths)))
+    block_is_calibrated = any((C_WARM["block"], read_storage, c, 1) in cal.median for c in LAMBDA_CONFIGS)
+    c_warm = dict(C_WARM, block=C_WARM["block" if block_is_calibrated else "page"])
+    lows, highs, missing = [], [], []
+    for share in _shares(s):
+        coefficient = Counter()
+        for kind, n in K.items():
+            coefficient["L_miss", kind] += n
+            coefficient["c_warm", c_warm[kind]] -= n
+        coefficient["c_fixed", warmer_mode] -= share
+        for _, k in ranges:
+            coefficient["c_dispatch", k] -= share
+        for e in sync:
+            coefficient["L_miss", e.kind] -= share
+        low = high = 0.0
+        for (name, key), a in coefficient.items():
+            if a == 0:
+                continue
+            ends, reason = lambda_parameter(cal, name, key, read_storage, l_miss)
+            if ends is None:
+                if reason not in missing:
+                    missing.append(reason)
+                continue
+            low += a * ends[a < 0]
+            high += a * ends[a > 0]
+        lows.append(low)
+        highs.append(high)
+    if missing:
+        return Prediction(None, (None, None), tuple(missing))
+    return Prediction(None, (min(lows), max(highs)))
 
 
 # Design-time (r3) cost source: c_warm, F, c_miss and D(mode) are unified_v7 medians of the

@@ -38,6 +38,14 @@ L_MISS_ROW = "l_miss = event_cost(cal, cost_kind, storage, config)"
 INSAMPLE_POINT = ("predict_dT(cal, paths[w], pages, arm, INSAMPLE_STORAGE,\n"
                   + " " * 55 + "INSAMPLE_CONFIG).point")
 SYNC = "sync = sync_hint_events(st.rule, pages, st.init_pages) if st.sync_hints else []"
+SHARES = "    return (lo, hi) if isinstance(s, tuple) else (lo,)"
+LAMBDA_CONFIGS = 'LAMBDA_CONFIGS = ("u", "b100", "b14")'
+LAMBDA_RESIDENT = "if st.sync_hints else hinted_resident(ranges, cap)"
+LAMBDA_WARM = '"c_warm": lambda config: cal.median.get((key, read_storage, config, 1))'
+LAMBDA_DISPATCH = '"c_dispatch": lambda config: c_dispatch(cal, key, read_storage, config)'
+LAMBDA_VALUES = "    values = {config: cell(config) for config in LAMBDA_CONFIGS}\n"
+LAMBDA_LOW, LAMBDA_HIGH = "low += a * ends[a < 0]", "high += a * ends[a > 0]"
+OTHER_READ = '{"mmap": "pread", "pread": "mmap"}[read_storage]'
 FIRST_CELL = "hdr1-page-1-only\tr3\t12\t3\tA / Skel\tpredicted(min/med/max)\t306/628/723\t514/628/723\n"
 
 MUTATIONS = {
@@ -81,7 +89,7 @@ MUTATIONS = {
     "hint_makes_its_whole_range_resident": (CM, [("range(start, start + min(k, cap))", "range(start, start + k)")]),
     "sleep_hdr4_end_takes_l_hdr4_from_config_u": (CM, [(L_MISS_ROW, L_MISS_ROW.replace(
         "config", '"u" if kind == "hdr1" and cost_kind == "hdr4" else config'))]),
-    "sleep_interval_ends_both_hdr1": (CM, [('for h in ("hdr1", "hdr4")))', 'for h in ("hdr1", "hdr1")))')]),
+    "sleep_interval_ends_both_hdr1": (CM, [('else ("hdr1", "hdr4")', 'else ("hdr1", "hdr1")')]),
     "insample_measured_sign_flipped": (CM, [('= e2e((w, "baseline", "baseline")) - e2e(key)',
                                              '= e2e(key) - e2e((w, "baseline", "baseline"))')]),
     "insample_predictions_scaled": (CM, [(INSAMPLE_POINT, INSAMPLE_POINT + " * 1.9")]),
@@ -99,14 +107,58 @@ MUTATIONS = {
         ("    return cold_reads(rule, init_pages, [sorted(set(pages))])[0]", "    return []")]),
     "squashfs_page_1_block_not_cached_at_init": (CM, [('"squashfs": Storage("block128k", (1,), True)',
                                                        '"squashfs": Storage("block128k", (), True)')]),
-    "squashfs_hint_capped_like_the_page_cache": (CM, [
-        ("resident = (frozenset(pages) | frozenset(st.init_pages) if st.sync_hints",
-         "resident = (frozenset(pages) | frozenset(st.init_pages) if False")]),
+    "squashfs_hint_capped_like_the_page_cache": (CM, [(LAMBDA_RESIDENT, LAMBDA_RESIDENT.replace("st.sync_hints", "False"))]),
     "squashfs_block_fill_reaches_the_next_block": (CM, [("lambda b, kind: (b,)", "lambda b, kind: (b, b + 1)")]),
-    "squashfs_block_costed_as_a_page": (CM, [('"block": "lmiss_block"', '"block": "lmiss"')]),
-    "squashfs_warm_block_costed_as_a_page": (CM, [('"block": "warm_block"', '"block": "warm_page"')]),
-    "squashfs_sleep_configuration_gets_an_interval": (CM, [(
-        'if CONFIGS[config] == "busy" or RULES[rule].kind is _block_kind:', 'if CONFIGS[config] == "busy":')]),
+    "squashfs_delivery_l_miss_not_charged": (CM, [('coefficient["L_miss", e.kind] -= share',
+                                                   'coefficient["L_miss", e.kind] -= 0')]),
+    "squashfs_delivery_l_miss_of_a_page_event": (CM, [('coefficient["L_miss", e.kind] -= share',
+                                                       'coefficient["L_miss", "page"] -= share')]),
+    "squashfs_warm_block_cell_ignored": (CM, [('block=C_WARM["block" if block_is_calibrated else "page"]',
+                                               'block=C_WARM["page"]')]),
+    "squashfs_block_c_warm_from_the_other_read_storage": (CM, [(LAMBDA_WARM, LAMBDA_WARM.replace(
+        "read_storage", f'({OTHER_READ} if key == "warm_page" else read_storage)'))]),
+    "lambda_c_warm_from_the_other_read_storage": (CM, [(LAMBDA_WARM, LAMBDA_WARM.replace("read_storage", OTHER_READ))]),
+    "lambda_c_dispatch_from_the_other_read_storage": (CM, [(LAMBDA_DISPATCH, LAMBDA_DISPATCH.replace(
+        "read_storage", OTHER_READ))]),
+    "s_interval_collapsed_to_s_1": (CM, [(SHARES, "    return (hi,)")]),
+    "s_interval_collapsed_to_s_0": (CM, [(SHARES, "    return (lo,)")]),
+    "s_interval_collapsed_to_its_midpoint": (CM, [(SHARES, "    return ((lo + hi) / 2,)")]),
+    "workstation_s_interval_collapsed_to_s_1": (CM, [("for share in _shares(s) for h in headers)",
+                                                      "for share in _shares(s)[-1:] for h in headers)")]),
+    "workstation_s_interval_ends_not_ordered": (CM, [("else (min(ends), max(ends)))", "else (ends[0], ends[-1]))")]),
+    "workstation_s_interval_drops_a_missing_end": (CM, [
+        ("(None, None) if None in ends else (min(ends), max(ends))",
+         "(min(e for e in ends if e is not None), max(e for e in ends if e is not None))")]),
+    "lambda_s_interval_collapsed_to_s_1": (CM, [("    for share in _shares(s):", "    for share in _shares(s)[-1:]:")]),
+    "lambda_s_interval_collapsed_to_s_0": (CM, [("    for share in _shares(s):", "    for share in _shares(s)[:1]:")]),
+    "lambda_interval_from_configuration_u_only": (CM, [(LAMBDA_CONFIGS, 'LAMBDA_CONFIGS = ("u",)')]),
+    "lambda_b14_left_out": (CM, [(LAMBDA_CONFIGS, 'LAMBDA_CONFIGS = ("u", "b100")')]),
+    "lambda_b100_left_out": (CM, [(LAMBDA_CONFIGS, 'LAMBDA_CONFIGS = ("u", "b14")')]),
+    "lambda_u_left_out": (CM, [(LAMBDA_CONFIGS, 'LAMBDA_CONFIGS = ("b100", "b14")')]),
+    "lambda_u_w100_included": (CM, [(LAMBDA_CONFIGS, 'LAMBDA_CONFIGS = ("u", "u_w100", "b100", "b14")')]),
+    "lambda_configuration_without_the_cell_dropped": (CM, [(LAMBDA_VALUES, LAMBDA_VALUES.replace(
+        "for config in LAMBDA_CONFIGS}", "for config in LAMBDA_CONFIGS if cell(config) is not None}"))]),
+    "lambda_c_warm_ends_swapped_when_K_is_negative": (CM, [
+        (LAMBDA_LOW, 'low += a * ends[a < 0 or name == "c_warm"]'),
+        (LAMBDA_HIGH, 'high += a * ends[a > 0 and name != "c_warm"]')]),
+    "lambda_ends_ignore_the_sign_of_the_coefficient": (CM, [(LAMBDA_LOW, "low += a * ends[0]"),
+                                                            (LAMBDA_HIGH, "high += a * ends[1]")]),
+    "lambda_l_miss_end_chosen_by_the_sign_of_K_alone": (CM, [
+        (LAMBDA_LOW, 'low += a * ends[a < 0 and not (name == "L_miss" and K[key] > 0)]'),
+        (LAMBDA_HIGH, 'high += a * ends[a > 0 or (name == "L_miss" and K[key] > 0)]')]),
+    "lambda_header_c_warm_not_cancelled_between_hdr4_and_hdr1": (CM, [
+        ('coefficient["c_warm", c_warm[kind]] -= n', 'coefficient["c_warm", c_warm[kind] + " " * (kind == "hdr1")] -= n'),
+        ("cal.median.get((key, read_storage, config, 1))", "cal.median.get((key.strip(), read_storage, config, 1))")]),
+    "lambda_cap_is_the_workstation_read_ahead_cap": (CM, [(LAMBDA_RESIDENT, LAMBDA_RESIDENT.replace(
+        "ranges, cap", "ranges, cal.cap"))]),
+    "lambda_tmp_hint_fills_its_whole_range": (CM, [(LAMBDA_RESIDENT, LAMBDA_RESIDENT.replace(
+        "ranges, cap", "ranges, 1 << 30"))]),
+    "lambda_tmp_rule_is_one_page_per_event": (CM, [("return Storage(STORAGE_RULE[read_storage], (), False)",
+                                                    'return Storage("page", (), False)')]),
+    "lambda_tmp_page_1_resident_after_init": (CM, [("return Storage(STORAGE_RULE[read_storage], (), False)",
+                                                    "return Storage(STORAGE_RULE[read_storage], (1,), False)")]),
+    "lambda_missing_parameter_counted_as_zero": (CM, [
+        ("    if missing:\n        return Prediction(None, (None, None), tuple(missing))\n", "")]),
     "hdr1_fill_reverted_to_the_window": (CM, [('(p,) if kind == "hdr1" else window(p)', "window(p)")]),
 }
 
