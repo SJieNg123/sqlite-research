@@ -6,6 +6,11 @@
 #       deployed CodeSha256 against the zip and against EXPECT_CODE_SHA256, check the
 #       function settings against lambda.conf, then invoke each once and save
 #       fsdiag_m<mem>.json. The invoke asks for no log tail: nothing reads a REPORT line.
+#   PREFIX=hintcap EXPECT_CODE_SHA256=<from build.sh> ./deploy.sh hintcap
+#       create hintcap-<storage>-m<mem> for each MEMS and package|tmp from hintcap.zip (refused if
+#       any of them exists already, or if a hintcap_*.json is in this folder), run the same checks,
+#       then invoke each once, in its first and so fresh environment, and save
+#       hintcap_<storage>_m<mem>.json. No log tail. The records hold no time (prereg/HC1.md).
 #   EXPECT_CODE_SHA256=<from build.sh> ./deploy.sh functions
 #       the same checks for <prefix>-<storage>-m<mem> from r2.zip; invokes nothing
 #   ./deploy.sh run SCHEDULE.json OUT.jsonl     the timed run (driver.py)
@@ -17,8 +22,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 CMD="${1:-}"
-case "$CMD" in fsdiag|functions|run|teardown) ;; *)
-  echo "usage: $0 fsdiag|functions|run SCHEDULE OUT|teardown"; exit 2 ;; esac
+case "$CMD" in fsdiag|hintcap|functions|run|teardown) ;; *)
+  echo "usage: $0 fsdiag|hintcap|functions|run SCHEDULE OUT|teardown"; exit 2 ;; esac
 source ./lambda.conf
 export AWS_REGION="$REGION" AWS_DEFAULT_REGION="$REGION" AWS_PAGER=""
 
@@ -95,6 +100,27 @@ cmd_fsdiag() {
     python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print("  error:", d.get("errorMessage")) if "errorMessage" in d else print("  ok, keys:", sorted(d))' "fsdiag_m$m.json"
   done
   echo "== download fsdiag_m*.json and codesha_$PREFIX.txt (Actions -> Download file)"
+}
+
+cmd_hintcap() {
+  [ "$PREFIX" = hintcap ] || { echo "run with PREFIX=hintcap"; exit 1; }
+  [ -f hintcap.zip ] || { echo "missing hintcap.zip"; exit 1; }
+  ! ls hintcap_*.json >/dev/null 2>&1 || { echo "hintcap_*.json already here: move them away first"; exit 1; }
+  local m s fn
+  for m in $MEMS; do for s in package tmp; do
+    ! aws lambda get-function --function-name "$PREFIX-$s-m$m" >/dev/null 2>&1 ||
+      { echo "!!! $PREFIX-$s-m$m exists: run teardown first, so each invocation is the function's first"; exit 1; }
+  done; done
+  setup hintcap.zip
+  for m in $MEMS; do for s in package tmp; do
+    fn="$PREFIX-$s-m$m"
+    echo "== $fn"
+    upsert "$fn" hintcap.zip hintcap.handler "$m" "Variables={HINTCAP_STORAGE=$s}"
+    check "$fn" hintcap.zip "$m"
+    aws lambda invoke --function-name "$fn" --cli-read-timeout $((TIMEOUT_S + 30)) "hintcap_${s}_m$m.json" >/dev/null
+    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); e=d.get("errorMessage") or d.get("error"); print("  error:", e) if e else print("  ok, invocation", d["invocation"], "controls usable", d["controls"]["usable"])' "hintcap_${s}_m$m.json"
+  done; done
+  echo "== next: PREFIX=hintcap ./deploy.sh teardown"
 }
 
 cmd_functions() {
