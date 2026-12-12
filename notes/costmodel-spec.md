@@ -185,7 +185,15 @@ taken from one configuration. Each is an interval whose ends are the smallest an
 largest calibrated value across the workstation configurations u, b100 and b14,
 for the matching storage and hint form, and the Lambda prediction is the interval
 these imply. The hint cap on Lambda is the value measured there by the residency
-probe (no timing), not the workstation's read_ahead_kb.
+probe (no timing), not the workstation's read_ahead_kb. That probe (HC1, results
+in r2-lambda `results/20261212-1f9096479050-163031abaf6c/`) found no cap up to
+128 pages, the largest size tested, on both squashfs and /tmp.
+
+Window-chunked delivery uses W = 32 pages per hint on both platforms. On Lambda
+this is one squashfs block per hint, it lies inside the measured no-cap range,
+and it keeps every hint inside the calibrated range of c_dispatch (k ≤ 32). A
+Lambda hint longer than the measured no-cap range (128 pages) is refused, not
+predicted with a cap or a partial read.
 
 ## 6. Held-out set and outputs
 
