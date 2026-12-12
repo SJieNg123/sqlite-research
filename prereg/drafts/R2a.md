@@ -32,6 +32,7 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 - pragma：`harness`（`cache_size=0`、`mmap_size`=檔案大小）與 `sqlite_default`（`mmap_size=0`，不設 `cache_size`，同 R1a 的 B 組）。依 PI 決定 A，兩者都報，而且在同一個 batch 裡輪流跑。
 - dispatch：`perpage_madvise`，逐頁 `MADV_WILLNEED`。迴圈用 C 寫（`deployment/lambda/r2/deliver.c`），與工作站的 `prefetch_runner.c` 相同。OpenWhisk 用的是 Python 迴圈，本機實測每頁約 0.8 µs，C 約 0.1 到 0.2 µs，`Dump` 的 4,416 頁會因此多出約 3 ms，所以這裡不沿用。
 - **與 #3 的關係**：依 CLAUDE.md 的決定，「同一個 build、同一個 batch」以平台為單位。Lambda 的計時 batch 依 held-out 順序排在 #3 與 #4 之後，屆時 #3 的 dispatch mode 移植進 R2 handler，與各策略、兩種 baseline 設定在同一個 batch 輪流跑，其中包括在 init 期間由另一個 thread 送 hint 的 mode。R2 的資料取自那個 batch，目前的 build（只有 `perpage_madvise`）不會用來計時。#3 的分析由 #3 自己的 prereg 登記，不在本檔判定範圍。
+- **chunked 送出的區段大小（HC1，2026-12-12）**：移植進來的 #3 dispatch mode 裡，chunked 送出在 Lambda 上每次 128 頁（`chunk_pages` = 128），工作站上每次 32 頁。依據是 `prereg/HC1.md` 的規則與 `results/20261212-1f9096479050-163031abaf6c/`：squashfs 與 /tmp 在 128 MB 和 256 MB 下，一次 `madvise(MADV_WILLNEED)` 涵蓋 128 頁時全部讀進，工作站（xfs、`read_ahead_kb` 128）只讀進前 32 頁。128 頁以上沒有量過。論文描述送法時要寫明兩個平台的差異。
 
 ## 指標
 
