@@ -42,8 +42,8 @@ SHARES = "    return (lo, hi) if isinstance(s, tuple) else (lo,)"
 LAMBDA_CONFIGS = 'LAMBDA_CONFIGS = ("u", "b100", "b14")'
 LAMBDA_RESIDENT = "    resident = frozenset(pages) | frozenset(st.init_pages)\n"
 LAMBDA_CHECK = "    if longest > hint.full_up_to:\n"
-LAMBDA_RANGES = "    ranges = hint_ranges(pages, form, hint.chunk_pages)\n"
-LAMBDA_HINT = "LAMBDA_HINT = LambdaHint(128, 128, "
+LAMBDA_RANGES = "    ranges = hint_ranges(pages, form, WARM_CHUNK_PAGES)\n    longest = max("
+LAMBDA_HINT = "LAMBDA_HINT = LambdaHint(128, "
 LAMBDA_WARM = '"c_warm": lambda config: cal.median.get((key, read_storage, config, 1))'
 LAMBDA_DISPATCH = '"c_dispatch": lambda config: c_dispatch(cal, key, read_storage, config)'
 LAMBDA_VALUES = "            values[config] = cell(config)\n"
@@ -161,12 +161,13 @@ MUTATIONS = {
         (LAMBDA_RESIDENT, LAMBDA_RESIDENT.replace("frozenset(pages)", "hinted_resident(ranges, hint.full_up_to)"))]),
     "squashfs_long_hint_not_refused": (CM, [(LAMBDA_CHECK, LAMBDA_CHECK.replace(":", " and not st.sync_hints:"))]),
     "tmp_long_hint_not_refused": (CM, [(LAMBDA_CHECK, LAMBDA_CHECK.replace(":", " and st.sync_hints:"))]),
-    "lambda_full_up_to_127": (CM, [(LAMBDA_HINT, "LAMBDA_HINT = LambdaHint(127, 128, ")]),
-    "lambda_full_up_to_129": (CM, [(LAMBDA_HINT, "LAMBDA_HINT = LambdaHint(129, 128, ")]),
+    "lambda_full_up_to_127": (CM, [(LAMBDA_HINT, "LAMBDA_HINT = LambdaHint(127, ")]),
+    "lambda_full_up_to_129": (CM, [(LAMBDA_HINT, "LAMBDA_HINT = LambdaHint(129, ")]),
     "lambda_full_up_to_compared_inclusively": (CM, [(LAMBDA_CHECK, LAMBDA_CHECK.replace(">", ">="))]),
-    "lambda_chunk_32": (CM, [(LAMBDA_HINT, "LAMBDA_HINT = LambdaHint(128, 32, ")]),
-    "lambda_chunk_from_the_workstation_constant": (CM, [(LAMBDA_RANGES, LAMBDA_RANGES.replace(
-        "hint.chunk_pages", "WARM_CHUNK_PAGES"))]),
+    "lambda_chunk_128": (CM, [(LAMBDA_RANGES, LAMBDA_RANGES.replace("WARM_CHUNK_PAGES", "128"))]),
+    "lambda_chunk_64": (CM, [(LAMBDA_RANGES, LAMBDA_RANGES.replace("WARM_CHUNK_PAGES", "64"))]),
+    "lambda_chunk_is_the_no_cap_range": (CM, [(LAMBDA_RANGES, LAMBDA_RANGES.replace("WARM_CHUNK_PAGES",
+                                                                                     "hint.full_up_to"))]),
     "lambda_async_win_unchunked": (CM, [(LAMBDA_RANGES, LAMBDA_RANGES.replace(
         "form,", '"bulk" if form == "coalesce" else form,'))]),
     "lambda_refusal_does_not_name_the_source": (CM, [("make their range resident ({hint.source})",

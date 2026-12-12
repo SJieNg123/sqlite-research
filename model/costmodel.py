@@ -9,8 +9,9 @@ Data shapes:
   Calibration  medians keyed (quantity, storage, config, k) and c_fixed keyed (warmer mode, config)
   CONFIGS      CPU configuration -> whether the core is busy or asleep before the first query
   Prediction   dT as a point or as an interval, and why an interval end is None
-  LambdaHint   what one hint call does on Lambda: the longest k that makes its whole range resident,
-               the pages per call of window-chunked delivery, and where both were measured
+  LambdaHint   what one hint call does on Lambda: the longest k measured to make its whole range
+               resident, and where it was measured (window chunks are WARM_CHUNK_PAGES on both
+               platforms, spec section 5)
   parameter    on Lambda, (name, key) with an interval instead of a value: L_miss per event kind
                (given by the caller), c_warm per calibration quantity, c_dispatch per k, c_fixed
                per warmer mode (each over LAMBDA_CONFIGS); dT is a sum of coefficient * parameter
@@ -423,13 +424,12 @@ WORKSTATION_READS = ("mmap", "pread")
 
 class LambdaHint(NamedTuple):
     full_up_to: int
-    chunk_pages: int
     source: str
 
 
-# The residency probe measured hints of up to 128 pages only; a longer hint is not predicted.
-LAMBDA_HINT = LambdaHint(128, 128, "r2-lambda results/20261212-1f9096479050-163031abaf6c/ "
-                                   "(residency probe, no timing; user 2026-12-12)")
+# HC1 measured hints of up to 128 pages only; a longer hint is not predicted (spec section 5).
+LAMBDA_HINT = LambdaHint(128, "r2-lambda results/20261212-1f9096479050-163031abaf6c/ "
+                              "(HC1 residency probe, no timing; user 2026-12-12)")
 
 
 def lambda_storage(storage, read_storage):
@@ -481,9 +481,10 @@ def predict_lambda(cal, paths, pages, arm, storage, read_storage, l_miss, hint, 
     read_storage  mmap or pread: the SQLite read path on Lambda, which picks the workstation
                   calibration cells and, on /tmp, the page rule
     l_miss        event kind -> L_miss on Lambda, a value or an interval (lo, hi)
-    hint          LambdaHint, as the residency probe measured it (LAMBDA_HINT): window-chunked
-                  delivery cuts runs at hint.chunk_pages; a hint call of k <= hint.full_up_to
-                  makes its whole range resident (on squashfs every block its pages lie in)
+    hint          LambdaHint, as the residency probe measured it (LAMBDA_HINT): a hint call of
+                  k <= hint.full_up_to makes its whole range resident (on squashfs every block its
+                  pages lie in); window-chunked delivery cuts runs at WARM_CHUNK_PAGES (W = 32) on
+                  both platforms (spec section 5), so every chunked call stays within k <= 32
     s             1 for a serial plan; (0, 1) for overlap, hybrid and init-lead plans
 
     dT = sum over kinds of K_kind * (L_kind - c_warm_kind) - s * (c_fixed + sum over calls of
@@ -514,7 +515,7 @@ def predict_lambda(cal, paths, pages, arm, storage, read_storage, l_miss, hint, 
         raise ValueError(f"{arm}: delivery by synchronous reads is not modelled on Lambda")
     st = lambda_storage(storage, read_storage)
     l_miss = {kind: _ends(v) for kind, v in l_miss.items()}
-    ranges = hint_ranges(pages, form, hint.chunk_pages)
+    ranges = hint_ranges(pages, form, WARM_CHUNK_PAGES)
     longest = max((k for _, k in ranges), default=0)
     if longest > hint.full_up_to:
         raise NotCalibrated(f"a hint call of k = {longest} pages on Lambda {storage}: only hints of up to "
