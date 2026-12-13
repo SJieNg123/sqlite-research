@@ -287,18 +287,19 @@ def hinted_resident(ranges, cap):
     return frozenset(p for start, k in ranges for p in range(start, start + min(k, cap)))
 
 
-def c_dispatch(cal, k, storage, config):
+def c_dispatch(cal, k, storage, config, quantity="dispatch"):
     """Linear between calibrated k, never extrapolated (spec section 2). None when the storage and
-    configuration have no c_dispatch cell at all."""
-    ks = sorted(x for (q, st, c, x) in cal.median if q == "dispatch" and st == storage and c == config)
+    configuration have no c_dispatch cell at all. quantity: dispatch (posix_fadvise, the workstation's
+    warmer) or dispatch_madv (madvise on a mapping, the Lambda handler; R4-calib amendment 6)."""
+    ks = sorted(x for (q, st, c, x) in cal.median if q == quantity and st == storage and c == config)
     if not ks:
         return None
     if not ks[0] <= k <= ks[-1]:
-        raise NotCalibrated(f"c_dispatch for k = {k} is not calibrated on {storage} in configuration {config} "
-                            f"(calibrated k: {ks})")
+        raise NotCalibrated(f"c_dispatch ({quantity}) for k = {k} is not calibrated on {storage} in configuration "
+                            f"{config} (calibrated k: {ks})")
     hi = next(x for x in ks if x >= k)
     lo = max(x for x in ks if x <= k)
-    a, b = (cal.median["dispatch", storage, config, x] for x in (lo, hi))
+    a, b = (cal.median[quantity, storage, config, x] for x in (lo, hi))
     if a is None or b is None:
         return None
     return a if lo == hi else a + (b - a) * (k - lo) / (hi - lo)
@@ -419,6 +420,12 @@ def predict_dT(cal, paths, pages, arm, storage, config, s=1.0, rule=None):
 
 
 LAMBDA_CONFIGS = ("u", "b100", "b14")
+# The Lambda handler hints with madvise(MADV_WILLNEED) on its PROT_READ, MAP_SHARED mapping
+# (r2-lambda deployment/lambda/r2/deliver.c), so its c_dispatch is the workstation's madvise
+# calibration (R4-calib amendment 6, spec section 5), whatever path SQLite reads through.
+LAMBDA_HINT_CALL = ("dispatch_madv", "mmap")
+CALIBRATION_AMEND6 = ROOT / "results/2026-12-13-053827e-219acba9/calibration.tsv"
+LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND6)
 WORKSTATION_READS = ("mmap", "pread")
 
 
@@ -447,9 +454,10 @@ def lambda_storage(storage, read_storage):
 def lambda_parameter(cal, name, key, read_storage, l_miss):
     """((lo, hi), None) of one parameter on Lambda, or (None, why it has no interval).
 
-    L_miss of an event kind is the caller's interval. c_warm, c_dispatch(k) and c_fixed
-    are [smallest, largest] over LAMBDA_CONFIGS of the workstation value for read_storage (spec
-    section 5); c_dispatch is interpolated within each configuration first. A configuration
+    L_miss of an event kind is the caller's interval. c_warm and c_fixed are [smallest, largest]
+    over LAMBDA_CONFIGS of the workstation value for read_storage, and c_dispatch(k) of the
+    workstation's madvise value (LAMBDA_HINT_CALL) whatever read_storage is (spec section 5);
+    c_dispatch is interpolated within each configuration first. A configuration
     without the cell is named in the reason, and the others never stand in for it. A k beyond the
     calibrated c_dispatch range raises NotCalibrated naming every configuration it is beyond."""
     if name == "L_miss":
@@ -457,7 +465,7 @@ def lambda_parameter(cal, name, key, read_storage, l_miss):
             return None, f"L_miss of a {key} event is not given"
         return l_miss[key], None
     cell = {"c_warm": lambda config: cal.median.get((key, read_storage, config, 1)),
-            "c_dispatch": lambda config: c_dispatch(cal, key, read_storage, config),
+            "c_dispatch": lambda config: c_dispatch(cal, key, LAMBDA_HINT_CALL[1], config, LAMBDA_HINT_CALL[0]),
             "c_fixed": lambda config: cal.c_fixed.get((key, config))}[name]
     values, beyond = {}, []
     for config in LAMBDA_CONFIGS:
@@ -469,7 +477,8 @@ def lambda_parameter(cal, name, key, read_storage, l_miss):
         raise NotCalibrated("; ".join(beyond))
     lacking = [config for config, v in values.items() if v is None]
     if lacking:
-        where = "" if name == "c_fixed" else f" on {read_storage}"
+        where = {"c_fixed": "", "c_dispatch": f" ({LAMBDA_HINT_CALL[0]}) on {LAMBDA_HINT_CALL[1]}"}.get(
+            name, f" on {read_storage}")
         return None, f"{name} {key}{where} is not calibrated in configuration {', '.join(lacking)}"
     return (min(values.values()), max(values.values())), None
 

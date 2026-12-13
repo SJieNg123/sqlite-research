@@ -391,9 +391,12 @@ class SpecModel(unittest.TestCase):
 LAMBDA_ROWS = {  # (quantity, storage, k): value in u, b100, b14, u_w100
     ("warm_page", "pread", 1): (3.0, 2.0, 5.0, 9.0),
     ("warm_hdr", "pread", 1): (1.0, 4.0, 2.0, 0.5),
-    ("dispatch", "pread", 1): (10.0, 12.0, 9.0, 20.0),
-    ("dispatch", "pread", 8): (20.0, 16.0, 30.0, 40.0),
-    ("dispatch", "pread", 128): (100.0, 90.0, 95.0, 300.0),
+    ("dispatch_madv", "mmap", 1): (10.0, 12.0, 9.0, 20.0),
+    ("dispatch_madv", "mmap", 8): (20.0, 16.0, 30.0, 40.0),
+    ("dispatch_madv", "mmap", 128): (100.0, 90.0, 95.0, 300.0),
+    ("dispatch", "pread", 1): (31.0, 33.0, 35.0, 50.0),
+    ("dispatch", "pread", 8): (41.0, 44.0, 47.0, 60.0),
+    ("dispatch", "pread", 128): (151.0, 153.0, 157.0, 170.0),
     ("warm_page", "mmap", 1): (6.0, 8.0, 7.0, 1.0),
     ("warm_hdr", "mmap", 1): (2.5, 1.5, 3.5, 9.5),
     ("dispatch", "mmap", 1): (11.0, 13.0, 14.0, 5.0),
@@ -409,9 +412,13 @@ def lambda_calibration(drop=(), median=(), same_as_u=False):
     """Round workstation values for the Lambda tests. Which of u, b100, b14 holds the smallest and
     the largest value changes from cell to cell, and u_w100 lies outside them, so a bound taken
     from another set of configurations is a different number. The intervals over u, b100, b14:
-      pread  warm_page [2, 5]  warm_hdr [1, 4]      c_dispatch k=1 [9, 12]   k=8 [16, 30]  k=128 [90, 100]
-      mmap   warm_page [6, 8]  warm_hdr [1.5, 3.5]  c_dispatch k=1 [11, 14]  k=8 [21, 25]  k=128 [110, 140]
+      pread  warm_page [2, 5]  warm_hdr [1, 4]
+      mmap   warm_page [6, 8]  warm_hdr [1.5, 3.5]
+      c_dispatch on Lambda (madvise, dispatch_madv on mmap, whatever the read path):
+             k=1 [9, 12]  k=8 [16, 30]  k=128 [90, 100]
       c_fixed  perpage [60, 80]  coalesce [90, 130]
+    The posix_fadvise dispatch cells (pread k=1 [31, 35], k=8 [41, 47], k=128 [151, 157]; mmap
+    k=1 [11, 14], k=8 [21, 25], k=128 [110, 140]) are the workstation's and must not reach Lambda.
     same_as_u gives every configuration the value of u."""
     pick = lambda values, i: values[0] if same_as_u else values[i]
     cells = {(q, st, c, k): pick(vs, i) for (q, st, k), vs in LAMBDA_ROWS.items()
@@ -450,9 +457,9 @@ class LambdaIntervals(unittest.TestCase):
         # M = 2: K = U_sync = 3, so L drops out: dT = -3 w - F - 6 c1.
         self.assertInterval(self.squashfs(M=2), -3 * 5 - 80 - 6 * 12, -3 * 2 - 60 - 6 * 9)
         self.assertInterval(self.squashfs(M=2, l_miss={}), -3 * 5 - 80 - 6 * 12, -3 * 2 - 60 - 6 * 9)
-        # mmap as the read path: its warm_page [6, 8] and c_dispatch [11, 14], the same c_fixed.
+        # mmap as the read path: its warm_page [6, 8]; c_dispatch is madvise's [9, 12] on either path.
         self.assertInterval(self.squashfs(M=1, read_storage="mmap"),
-                            -1000 - 2 * 8 - 80 - 6 * 14, -800 - 2 * 6 - 60 - 6 * 11)
+                            -1000 - 2 * 8 - 80 - 6 * 12, -800 - 2 * 6 - 60 - 6 * 9)
 
     def test_c_dispatch_is_interpolated_in_each_configuration_before_min_and_max(self):
         """async_win issues calls of 1, 2, 1, 1, 1 pages. c_dispatch(2) is 10 + 10/7 in u, 12 + 4/7 in
@@ -510,7 +517,7 @@ class LambdaIntervals(unittest.TestCase):
         l_miss = {"page": (150.0, 250.0), "hdr4": (100.0, 130.0), "hdr1": (40.0, 70.0)}
         at = lambda read_storage: cm.predict_lambda(lambda_calibration(), [[1, 2, 5]], [2], "async", "tmp",
                                                     read_storage, l_miss, cm.LAMBDA_HINT)
-        self.assertInterval(at("mmap"), 100 - 70 - 250 + 6 - 80 - 14, 130 - 40 - 150 + 8 - 60 - 11)
+        self.assertInterval(at("mmap"), 100 - 70 - 250 + 6 - 80 - 12, 130 - 40 - 150 + 8 - 60 - 9)
         self.assertInterval(at("pread"), 100 - 70 - 250 + 2 - 80 - 12, 130 - 40 - 150 + 5 - 60 - 9)
 
     def test_tmp_hint_of_128_pages_makes_its_whole_range_resident(self):
@@ -532,8 +539,7 @@ class LambdaIntervals(unittest.TestCase):
     def test_a_hint_of_129_pages_is_not_predicted_on_either_storage(self):
         """A bulk hint over 1..129 is one call of k = 129. c_dispatch is calibrated up to k = 512
         here, so only the residency limit of the probe refuses it."""
-        k512 = {("dispatch", st, c, 512): 600.0 + i for st in cm.WORKSTATION_READS
-                for i, c in enumerate(LAMBDA_ROW_CONFIGS)}
+        k512 = {("dispatch_madv", "mmap", c, 512): 600.0 + i for i, c in enumerate(LAMBDA_ROW_CONFIGS)}
         cal, l_miss = lambda_calibration(median=k512), {"page": 200.0, "hdr4": 120.0, "block": 900.0}
         at = lambda storage, plan: cm.predict_lambda(cal, [[1, 2, 129]], plan, "async_bulk", storage, "pread",
                                                      l_miss, cm.LAMBDA_HINT)
@@ -578,19 +584,19 @@ class LambdaIntervals(unittest.TestCase):
                          none(("c_warm warm_page on pread is not calibrated in configuration b100",)))
         self.assertEqual(self.squashfs(cal=lambda_calibration(drop=[fixed])),
                          none(("c_fixed perpage is not calibrated in configuration b14",)))
-        no_u = [("dispatch", "pread", "u", k) for k in (1, 8, 128)]
+        no_u = [("dispatch_madv", "mmap", "u", k) for k in (1, 8, 128)]
         self.assertEqual(self.squashfs(cal=lambda_calibration(drop=no_u)),
-                         none(("c_dispatch 1 on pread is not calibrated in configuration u",)))
-        unmeasured = lambda_calibration(median={("dispatch", "pread", "b14", 1): None, warm: None})
+                         none(("c_dispatch 1 (dispatch_madv) on mmap is not calibrated in configuration u",)))
+        unmeasured = lambda_calibration(median={("dispatch_madv", "mmap", "b14", 1): None, warm: None})
         self.assertEqual(self.squashfs(cal=unmeasured, l_miss={}), none((
             "L_miss of a block event is not given",
             "c_warm warm_page on pread is not calibrated in configuration b100",
-            "c_dispatch 1 on pread is not calibrated in configuration b14")))
+            "c_dispatch 1 (dispatch_madv) on mmap is not calibrated in configuration b14")))
         # The same reason at both ends of s is listed once.
         self.assertEqual(self.squashfs(cal=lambda_calibration(drop=[warm]), s=(0.0, 1.0)).missing,
                          ("c_warm warm_page on pread is not calibrated in configuration b100",))
         with self.assertRaises(cm.NotCalibrated):
-            self.squashfs(cal=lambda_calibration(drop=[("dispatch", "pread", "u", 1)]))
+            self.squashfs(cal=lambda_calibration(drop=[("dispatch_madv", "mmap", "u", 1)]))
 
     def test_a_cell_the_prediction_does_not_use_may_be_missing(self):
         unused = [("warm_hdr", "pread", "b100", 1), ("warm_page", "mmap", "u", 1), ("warm_page", "pread", "u_w100", 1),
@@ -617,7 +623,7 @@ class LambdaIntervals(unittest.TestCase):
 
     def test_workstation_calibration_a_has_every_cell_a_lambda_hint_plan_needs(self):
         """Presence of cells only: no Lambda prediction is computed from real data here."""
-        cal = cm.load_calibration(cm.CALIBRATION_A)
+        cal = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
         for read_storage in cm.WORKSTATION_READS:
             for name, key in (("c_warm", "warm_page"), ("c_warm", "warm_hdr"), ("c_dispatch", 1), ("c_dispatch", 32),
                               ("c_fixed", "perpage"), ("c_fixed", "coalesce")):
@@ -630,19 +636,20 @@ class LambdaIntervals(unittest.TestCase):
         """Calibration A has c_dispatch up to k = 32 only. Window chunks are 32 pages, so a 33-page run
         under async_win (calls of 32 and 1) is predicted; the same run as one async_bulk call is not,
         and the refusal names each configuration. No Lambda data: L_miss values are placeholders."""
-        cal, l_miss = cm.load_calibration(cm.CALIBRATION_A), {"page": 200.0, "hdr4": 120.0}
+        cal, l_miss = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS), {"page": 200.0, "hdr4": 120.0}
         win = cm.predict_lambda(cal, [[1, 2, 40]], range(8, 41), "async_win", "tmp", "pread", l_miss, cm.LAMBDA_HINT)
         self.assertIsNotNone(win.interval[0])
         with self.assertRaises(cm.NotCalibrated) as e:
             cm.predict_lambda(cal, [[1, 2, 40]], range(8, 41), "async_bulk", "tmp", "pread", l_miss, cm.LAMBDA_HINT)
         for config in cm.LAMBDA_CONFIGS:
-            self.assertIn(f"k = 33 is not calibrated on pread in configuration {config}", str(e.exception))
+            self.assertIn(f"(dispatch_madv) for k = 33 is not calibrated on mmap in configuration {config}",
+                          str(e.exception))
 
     def test_dump_window_chunked_delivery_is_predictable_on_lambda_with_calibration_a(self):
         """Every v7 Dump (2f_slru) plan, workloads A, B, C, seeds 1-10, under async_win on both Lambda
         storages and both read paths: every call is at most 32 pages and the interval has both ends.
         Plan geometry and calibration A only; L_miss values are placeholders, not Lambda data."""
-        cal = cm.load_calibration(cm.CALIBRATION_A)
+        cal = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
         l_miss = {"page": 200.0, "hdr4": 120.0, "hdr1": 60.0, "block": 900.0}
         db = open(cm.DB, "rb")
         self.addCleanup(db.close)
@@ -660,6 +667,36 @@ class LambdaIntervals(unittest.TestCase):
                         self.assertLessEqual(p.interval[0], p.interval[1])
                         checked += 1
         self.assertEqual(checked, 3 * 10 * 2 * 2)
+
+
+class LambdaHintCall(unittest.TestCase):
+    """Spec section 5 (v11) and R4-calib amendment 6: the Lambda handler hints with madvise, so the
+    Lambda c_dispatch comes from the workstation's madvise calibration, never from posix_fadvise."""
+
+    def test_fake_calibration_lambda_c_dispatch_is_madvise_on_both_read_paths(self):
+        cal = lambda_calibration()
+        for read_storage in cm.WORKSTATION_READS:
+            for k, ends in ((1, (9.0, 12.0)), (8, (16.0, 30.0)), (128, (90.0, 100.0))):
+                self.assertEqual(cm.lambda_parameter(cal, "c_dispatch", k, read_storage, {}), (ends, None))
+        # Without madvise cells the Lambda c_dispatch is not calibrated, even though posix_fadvise is.
+        no_madv = lambda_calibration(drop=[("dispatch_madv", "mmap", c, k) for c in LAMBDA_ROW_CONFIGS
+                                           for k in (1, 8, 128)])
+        self.assertEqual(cm.lambda_parameter(no_madv, "c_dispatch", 1, "pread", {})[0], None)
+
+    def test_real_lambda_c_dispatch_is_amendment_6_min_and_max(self):
+        cal = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
+        for k in (1, 8, 32):
+            madv = [cal.median["dispatch_madv", "mmap", c, k] for c in cm.LAMBDA_CONFIGS]
+            fadv = [cal.median["dispatch", "mmap", c, k] for c in cm.LAMBDA_CONFIGS]
+            self.assertNotEqual((min(madv), max(madv)), (min(fadv), max(fadv)))
+            for read_storage in cm.WORKSTATION_READS:
+                self.assertEqual(cm.lambda_parameter(cal, "c_dispatch", k, read_storage, {}),
+                                 ((min(madv), max(madv)), None))
+
+    def test_workstation_c_dispatch_stays_posix_fadvise(self):
+        cal = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
+        self.assertEqual(cm.c_dispatch(cal, 8, "mmap", "u"), cal.median["dispatch", "mmap", "u", 8])
+        self.assertEqual(cm.load_calibration(*cm.CALIBRATIONS).median, cm.load_calibration(cm.CALIBRATION_A).median)
 
 
 class InSample(unittest.TestCase):

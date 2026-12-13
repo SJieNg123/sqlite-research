@@ -27,8 +27,8 @@ CM, CELLS = "costmodel.py", "rule_change_cells.tsv"
 
 EVENT_COST = "    return cal.median.get((L_MISS[kind], storage, config, 1))"
 WARM = "warm = cal.median.get((C_WARM[cost_kind], storage, config, 1))"
-DISPATCH_KS = 'ks = sorted(x for (q, st, c, x) in cal.median if q == "dispatch" and st == storage and c == config)'
-DISPATCH_AB = 'a, b = (cal.median["dispatch", storage, config, x] for x in (lo, hi))'
+DISPATCH_KS = "if q == quantity and st == storage and c == config)"
+DISPATCH_AB = "a, b = (cal.median[quantity, storage, config, x] for x in (lo, hi))"
 INTERPOLATE = "    return a if lo == hi else a + (b - a) * (k - lo) / (hi - lo)"
 CAP = '    return int(env["read_ahead_kb"]) * 1024 // PAGE'
 HDR_KIND = 'return "hdr1" if 2 in resident else "hdr4"'
@@ -45,7 +45,7 @@ LAMBDA_CHECK = "    if longest > hint.full_up_to:\n"
 LAMBDA_RANGES = "    ranges = hint_ranges(pages, form, WARM_CHUNK_PAGES)\n    longest = max("
 LAMBDA_HINT = "LAMBDA_HINT = LambdaHint(128, "
 LAMBDA_WARM = '"c_warm": lambda config: cal.median.get((key, read_storage, config, 1))'
-LAMBDA_DISPATCH = '"c_dispatch": lambda config: c_dispatch(cal, key, read_storage, config)'
+LAMBDA_DISPATCH = '"c_dispatch": lambda config: c_dispatch(cal, key, LAMBDA_HINT_CALL[1], config, LAMBDA_HINT_CALL[0])'
 LAMBDA_VALUES = "            values[config] = cell(config)\n"
 LAMBDA_LOW, LAMBDA_HIGH = "low += a * ends[a < 0]", "high += a * ends[a > 0]"
 OTHER_READ = '{"mmap": "pread", "pread": "mmap"}[read_storage]'
@@ -120,8 +120,12 @@ MUTATIONS = {
     "squashfs_block_c_warm_from_the_other_read_storage": (CM, [(LAMBDA_WARM, LAMBDA_WARM.replace(
         "read_storage", f'({OTHER_READ} if key == "warm_page" else read_storage)'))]),
     "lambda_c_warm_from_the_other_read_storage": (CM, [(LAMBDA_WARM, LAMBDA_WARM.replace("read_storage", OTHER_READ))]),
-    "lambda_c_dispatch_from_the_other_read_storage": (CM, [(LAMBDA_DISPATCH, LAMBDA_DISPATCH.replace(
-        "read_storage", OTHER_READ))]),
+    "lambda_c_dispatch_from_posix_fadvise": (CM, [('LAMBDA_HINT_CALL = ("dispatch_madv", "mmap")',
+                                                   'LAMBDA_HINT_CALL = ("dispatch", "mmap")')]),
+    "lambda_c_dispatch_posix_fadvise_on_the_read_path": (CM, [(LAMBDA_DISPATCH, LAMBDA_DISPATCH.replace(
+        "LAMBDA_HINT_CALL[1], config, LAMBDA_HINT_CALL[0]", "read_storage, config"))]),
+    "lambda_calibrations_without_amendment_6": (CM, [("LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND6)",
+                                                      "LAMBDA_CALIBRATIONS = (CALIBRATION_A,)")]),
     "s_interval_collapsed_to_s_1": (CM, [(SHARES, "    return (hi,)")]),
     "s_interval_collapsed_to_s_0": (CM, [(SHARES, "    return (lo,)")]),
     "s_interval_collapsed_to_its_midpoint": (CM, [(SHARES, "    return ((lo + hi) / 2,)")]),
