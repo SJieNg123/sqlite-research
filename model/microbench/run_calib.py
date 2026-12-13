@@ -4,6 +4,7 @@
   run_calib.py build              compile calib.c into model/microbench/build/calib
   run_calib.py plan               print the schedule's cell counts and a time estimate; runs nothing
   run_calib.py --design amend5 ...  the same for amendment 5 (prereg/R4-calib-amend5.md)
+  run_calib.py --design amend6 ...  the same for amendment 6 (prereg/R4-calib-amend6.md)
   scripts/bench_lock.sh python3 model/microbench/run_calib.py run
                                   measure; refuses to start unless this process holds the bench lock,
                                   on a dirty tree, with a stale binary, or when the results directory
@@ -86,7 +87,29 @@ AMEND5 = {
     "configs": {"u": {"quota": None, "period": None, "wait_ms": 0, "cpu_max": None}},
     "ra_pages": "read_ahead_kb",
 }
-DESIGNS = {"A": DESIGN, "amend5": AMEND5}
+# Amendment 6 (prereg/R4-calib-amend6.md): c_dispatch of MADV_WILLNEED on a PROT_READ, MAP_SHARED
+# mapping, as the Lambda handler issues its hints; A's k grid, configurations and per-sample procedure.
+AMEND6 = {
+    "cpu": 10,
+    "spin_ms": 10,
+    "seed": 20261213,
+    "rounds": 10,
+    "storages": ["mmap"],
+    "lmiss_per_block": 0,
+    "hdr_kinds": [],
+    "hdr_per_block": 0,
+    "warm_read": True,
+    "warm_kinds": [],
+    "warm_per_block": 0,
+    "dispatch_quantity": "dispatch_madv",
+    "dispatch_per_block": 5,
+    "dispatch_kn": [[1, 4096], [8, 512], [32, 128]],
+    "cfixed_per_block": 0,
+    "cfixed_modes": [],
+    "cfixed_n": [],
+    "configs": {c: DESIGN["configs"][c] for c in ("u", "b100", "b14")},
+}
+DESIGNS = {"A": DESIGN, "amend5": AMEND5, "amend6": AMEND6}
 
 
 def use(name):
@@ -133,7 +156,8 @@ def schedule():
                       for _ in range(DESIGN["hdr_per_block"])]
             block += [(q, st, 1, 1) for q in DESIGN["warm_kinds"] for st in DESIGN["storages"]
                       for _ in range(DESIGN["warm_per_block"])]
-            block += [("dispatch", st, k, n) for st in DESIGN["storages"] for k, n in DESIGN["dispatch_kn"]
+            block += [(DESIGN.get("dispatch_quantity", "dispatch"), st, k, n)
+                      for st in DESIGN["storages"] for k, n in DESIGN["dispatch_kn"]
                       for _ in range(DESIGN["dispatch_per_block"])]
             block += [("cfixed", m, 1, n) for m in DESIGN["cfixed_modes"] for n in DESIGN["cfixed_n"]
                       for _ in range(DESIGN["cfixed_per_block"])]

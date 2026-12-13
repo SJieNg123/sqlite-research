@@ -75,6 +75,8 @@ rng = random.Random(DESIGN["seed"])
 
 
 COLD_KINDS = ("lmiss", "lmiss_hdr4", "lmiss_hdr1")
+DISPATCH_KINDS = ("dispatch", "dispatch_madv")
+DELIVERY_KINDS = DISPATCH_KINDS + ("cfixed",)
 WARM_OF = {"lmiss": "warm_page", "lmiss_hdr4": "warm_hdr", "lmiss_hdr1": "warm_hdr"}
 EXPECTED_COUNT = {"lmiss": lambda r: 32 if r["storage"] == "mmap" else 1,
                   "lmiss_hdr4": lambda r: 4, "lmiss_hdr1": lambda r: 2,
@@ -116,9 +118,9 @@ def invalid_reason(r):
     cap = int(r.get("ra_pages") or 0)
     if cap > 0:
         want = int(r["n"]) * min(int(r["k"]), cap)
-        if r["quantity"] in ("dispatch", "cfixed") and not int(r["delivered"]) == int(r["delivered_head"]) == want:
+        if r["quantity"] in DELIVERY_KINDS and not int(r["delivered"]) == int(r["delivered_head"]) == want:
             return "delivered"
-    elif r["quantity"] in ("dispatch", "cfixed") and int(r["delivered"]) != int(r["n"]) * int(r["k"]):
+    elif r["quantity"] in DELIVERY_KINDS and int(r["delivered"]) != int(r["n"]) * int(r["k"]):
         return "delivered"
     if r["quantity"] == "cfixed" and int(r["list_resident"]) != 0:
         return "list_cold"
@@ -134,7 +136,7 @@ def size(r):
 
 def value_us(r):
     t = int(r["t_ns"]) / 1000
-    return t / int(r["n"]) if r["quantity"] == "dispatch" else t
+    return t / int(r["n"]) if r["quantity"] in DISPATCH_KINDS else t
 
 
 def fit(pts):
@@ -219,7 +221,7 @@ def main():
                for c in ("freq_spin_khz", "freq_pre_khz", "freq_post_khz")]
         idle = statistics.median(float(r["idle_us"]) for r in rs) / 1000
         cps = ""
-        if q == "dispatch":
+        if q in DISPATCH_KINDS:
             per_j = {}
             for r in rs:
                 for item in r["checkpoints"].split(";"):
@@ -317,8 +319,8 @@ def main():
     print("storage\tconfig\ta (us per call)\tb (us per page)")
     for st in DESIGN["storages"]:
         for cfg in sorted(DESIGN["configs"]):
-            pts = [(k, medians[("dispatch", st, cfg, k)]) for k, _ in DESIGN["dispatch_kn"]
-                   if ("dispatch", st, cfg, k) in medians]
+            dq = DESIGN.get("dispatch_quantity", "dispatch")
+            pts = [(k, medians[(dq, st, cfg, k)]) for k, _ in DESIGN["dispatch_kn"] if (dq, st, cfg, k) in medians]
             if len(pts) < 2:
                 print(f"{st}\t{cfg}\t\t")
                 continue

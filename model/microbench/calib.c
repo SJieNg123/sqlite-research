@@ -14,7 +14,9 @@
  *              separate open file, as the warmer does, and waited on. Spec section 3: cold over
  *              page 1 only.
  *   dispatch   n POSIX_FADV_WILLNEED hints of k pages each on a cold file, ascending offsets,
- *              as the warmer issues them. Timed as one loop, with the cumulative time at
+ *              as the warmer issues them. dispatch_madv (amendment 6, storage mmap only): the same
+ *              with MADV_WILLNEED on the sample's PROT_READ, MAP_SHARED mapping, as the Lambda
+ *              handler (deployment/lambda/r2/deliver.c) issues them. Timed as one loop, with the cumulative time at
  *              j = 1, 2, 4, ... and n.
  *   cfixed     the harness's own send path: the warmer binary run on a cold n-page list, in
  *              its perpage or coalesce mode (storage column), with the environment
@@ -375,9 +377,11 @@ int main(int argc, char **argv) {
         int is_hdr = is_hdr1 || !strcmp(quantity, "lmiss_hdr4");
         int is_wpage = !strcmp(quantity, "warm_page"), is_whdr = !strcmp(quantity, "warm_hdr");
         int page_read = is_lmiss || is_wpage, hdr_read = is_hdr || is_whdr;
-        int is_dispatch = !strcmp(quantity, "dispatch"), is_cfixed = !strcmp(quantity, "cfixed");
+        int is_madv = !strcmp(quantity, "dispatch_madv");   /* amendment 6: madvise on the mapping */
+        int is_dispatch = !strcmp(quantity, "dispatch") || is_madv, is_cfixed = !strcmp(quantity, "cfixed");
         if (!(page_read || hdr_read || is_dispatch || is_cfixed)) { fprintf(stderr, "calib: quantity %s\n", quantity); return 2; }
         int is_mmap = !strcmp(storage, "mmap"), coalesce = !strcmp(storage, "coalesce");
+        if (is_madv && !is_mmap) { fprintf(stderr, "calib: dispatch_madv needs storage mmap\n"); return 2; }
 
         uint64_t s = seed;
         long *slots = (is_dispatch || is_cfixed) ? pick_slots(seed, k, n) : NULL;
@@ -452,7 +456,8 @@ int main(int argc, char **argv) {
         } else if (is_dispatch) {
             long next = 1;
             for (long j = 0; j < n; j++) {
-                int e = posix_fadvise(fd, (slots[j] - 1) * PAGE, k * PAGE, POSIX_FADV_WILLNEED);
+                int e = is_madv ? (madvise(map + (slots[j] - 1) * PAGE, (size_t)(k * PAGE), MADV_WILLNEED) ? errno : 0)
+                                : posix_fadvise(fd, (slots[j] - 1) * PAGE, k * PAGE, POSIX_FADV_WILLNEED);
                 if (e && !rc) rc = e;
                 if (j + 1 == next || j + 1 == n) {
                     if (ncp < MAX_CP) { cp[ncp] = now_ns() - t0; cpj[ncp] = j + 1; ncp++; }
