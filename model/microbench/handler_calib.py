@@ -324,9 +324,16 @@ def worker(a):
             out.flush()
 
 
+# pages 13..82 (one run of 70) and 100: chunked at 32 is 32 + 32 + 6 and 1, four calls; the random
+# page sets of the schedule seldom hold adjacent pages, so the merge is checked here
+RUN_PROBE = list(range(13, 83)) + [100]
+
+
 def imports(a):
     h = import_handler(a.handler_dir)
-    print(json.dumps({"sqlite_version": h.sqlite_bridge.libversion(), "env": vars(h.ENV)}, sort_keys=True))
+    calls = {form: h.Hints([(p - 1) * PAGE for p in RUN_PROBE], form, 32).calls for form in ("perpage", "chunked")}
+    print(json.dumps({"sqlite_version": h.sqlite_bridge.libversion(), "env": vars(h.ENV), "run_probe_calls": calls},
+                     sort_keys=True))
 
 
 # --- the scratch code check ---------------------------------------------------------------------
@@ -423,6 +430,10 @@ def _check(a, work, summarize):
         print(f"  exec  {l[:200]}")
     if any("bundle.json" in l for l in lines):
         print("  " + next(l for l in lines if "bundle.json" in l))
+    probe = json.loads(env["handler_import"])["run_probe_calls"]
+    want = {form: expected_calls(RUN_PROBE, form, 32) for form in probe}
+    print(f"\n# handler.Hints on a 70-page run plus one page: calls {probe}, expected {want}")
+    run_probe_ok = probe == want == {"perpage": 71, "chunked": 4}
 
     rng = random.Random(a.seed)
     raw = work / "raw.csv"
@@ -502,7 +513,7 @@ def _check(a, work, summarize):
     (work / "env.txt").write_text(f"config_hash={run_calib.config_hash()}\n")
     print(subprocess.run([sys.executable, "-I", str(HERE / "summarize.py"), str(work)], capture_output=True,
                          text=True, check=True).stdout)
-    if problems or mismatch or writes:
+    if problems or mismatch or writes or not run_probe_ok:
         sys.exit("handler_calib check: FAILED")
     print("handler_calib check: passed")
 
