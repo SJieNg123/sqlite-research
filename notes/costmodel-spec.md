@@ -195,6 +195,25 @@ and it keeps every hint inside the calibrated range of c_dispatch (k ≤ 32). A
 Lambda hint longer than the measured no-cap range (128 pages) is refused, not
 predicted with a cap or a partial read.
 
+The two platforms send hints with different system calls: the workstation uses
+`posix_fadvise(POSIX_FADV_WILLNEED)` on a file descriptor (warmer and harness),
+and Lambda uses `madvise(MADV_WILLNEED)` on a shared read-only mapping (R2
+handler and HC1). c_dispatch for Lambda therefore comes from a workstation
+calibration of `madvise(MADV_WILLNEED)` on a mapping, with the same method, k
+values and CPU configurations as the posix_fadvise calibration, not from the
+posix_fadvise values. Whether the two calls reach the same readahead path in the
+kernel is checked against the kernel source for both kernels (the workstation's
+and Lambda's 5.10), with file and line cited; until then the model makes no use
+of that claim.
+
+c_fixed for Lambda follows the same rule as on the workstation: it is measured on
+the code path that actually delivers, which on Lambda is the R2 handler's
+(`handler.py` loading the plan's page list and calling `deliver.c`), not the
+workstation warmer. It is calibrated on the workstation by running that handler
+code at a pinned commit of r2-lambda, in the configurations u, b100 and b14, and
+the Lambda interval is the min and max across them. Lambda's /tmp is ext4, as
+fsdiag recorded (`results/20261207-ccf5b168b104-56693e0f7336/`).
+
 ## 6. Held-out set and outputs
 
 Held-out configurations are listed in `prereg/R4.md` (to be written):
