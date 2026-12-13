@@ -67,11 +67,18 @@ Common from `vfs_fadvise` (`mm/fadvise.c:180`):
 `:204`), which has no `.fadvise`, so both calls reach `generic_fadvise` and the same readahead on
 squashfs.
 
+## Lambda /tmp
+
+Lambda's `/tmp` is ext4, as fsdiag recorded (`results/20261207-ccf5b168b104-56693e0f7336/`, on the
+r2-lambda line; spec section 5), and there `MADV_WILLNEED` filled only the hinted page. ext4 is a
+regular block filesystem, not shmem or DAX, so `madvise_willneed` takes the `vfs_fadvise` branch above.
+This session did not open that results directory (no Lambda measurement is read before the
+predictions are committed); the filesystem type is cited as the user reported it from fsdiag
+(2026-12-13).
+
 ## Limits
 
 - Upstream only; Amazon's 5.10.255 and Ubuntu's 6.17.0-41 patches were not checked.
-- Lambda's `/tmp` filesystem type was not checked here. If it were tmpfs (shmem), madvise would take
-  the shmem swap-in branch, not readahead, and the two calls would not be equivalent there.
 - Both calls clamp one hint to `max(bdi->io_pages, ra->ra_pages)` pages. That the workstation's
   32-page cap (amendment 5) and HC1's no-cap-up-to-128 on Lambda come from this clamp is a
   hypothesis; neither device's `io_pages` was read.
