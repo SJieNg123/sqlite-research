@@ -5,6 +5,8 @@
   run_calib.py plan               print the schedule's cell counts and a time estimate; runs nothing
   run_calib.py --design amend5 ...  the same for amendment 5 (prereg/R4-calib-amend5.md)
   run_calib.py --design amend6 ...  the same for amendment 6 (prereg/R4-calib-amend6.md)
+  run_calib.py --design amend7 ...  amendment 7 (prereg/R4-calib-amend7.md): build stages the pinned R2 handler
+                                  and run starts handler_calib.py's worker instead of calib
   scripts/bench_lock.sh python3 model/microbench/run_calib.py run
                                   measure; refuses to start unless this process holds the bench lock,
                                   on a dirty tree, with a stale binary, or when the results directory
@@ -109,7 +111,32 @@ AMEND6 = {
     "cfixed_n": [],
     "configs": {c: DESIGN["configs"][c] for c in ("u", "b100", "b14")},
 }
-DESIGNS = {"A": DESIGN, "amend5": AMEND5, "amend6": AMEND6}
+# Amendment 7 (prereg/R4-calib-amend7.md): c_fixed of the Lambda R2 handler's request-path delivery,
+# handler.Hints(...).deliver on a residency.PageMap, run from r2-lambda at handler_commit by
+# handler_calib.py; A's cfixed page sets, N grid, configurations and per-sample procedure.
+AMEND7 = {
+    "cpu": 10,
+    "spin_ms": 10,
+    "seed": 20261214,
+    "rounds": 10,
+    "storages": [],
+    "lmiss_per_block": 0,
+    "hdr_kinds": [],
+    "hdr_per_block": 0,
+    "warm_kinds": [],
+    "warm_per_block": 0,
+    "dispatch_per_block": 0,
+    "dispatch_kn": [],
+    "cfixed_quantity": "cfixed_handler",
+    "cfixed_per_block": 5,
+    "cfixed_modes": ["perpage", "chunked"],
+    "cfixed_n": [1, 4, 16, 64],
+    "chunk_pages": 32,
+    "configs": {c: DESIGN["configs"][c] for c in ("u", "b100", "b14")},
+    "runner": "handler",
+    "handler_commit": "3f7da386ee555948a621c524ec362c133b9d431c",
+}
+DESIGNS = {"A": DESIGN, "amend5": AMEND5, "amend6": AMEND6, "amend7": AMEND7}
 
 
 def use(name):
@@ -159,7 +186,7 @@ def schedule():
             block += [(DESIGN.get("dispatch_quantity", "dispatch"), st, k, n)
                       for st in DESIGN["storages"] for k, n in DESIGN["dispatch_kn"]
                       for _ in range(DESIGN["dispatch_per_block"])]
-            block += [("cfixed", m, 1, n) for m in DESIGN["cfixed_modes"] for n in DESIGN["cfixed_n"]
+            block += [(DESIGN.get("cfixed_quantity", "cfixed"), m, 1, n) for m in DESIGN["cfixed_modes"] for n in DESIGN["cfixed_n"]
                       for _ in range(DESIGN["cfixed_per_block"])]
             rng.shuffle(block)
             rows = []
@@ -170,10 +197,63 @@ def schedule():
     return out
 
 
+class Calib:
+    """calib.c, the runner of designs A, amend5 and amend6. handler_calib.Handler has the same interface."""
+    columns = COLUMNS
+
+    @staticmethod
+    def build():
+        BIN.parent.mkdir(exist_ok=True)
+        subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-o", str(BIN), str(SRC)], check=True)
+        print(f"built {BIN.relative_to(ROOT)}")
+
+    @staticmethod
+    def check():
+        if not BIN.exists() or BIN.stat().st_mtime < SRC.stat().st_mtime:
+            sys.exit("run_calib: build/calib is missing or older than calib.c; run `run_calib.py build` first")
+        warm_env = sorted(k for k in os.environ if k.startswith("WARM_"))
+        if warm_env:
+            sys.exit(f"run_calib: the environment sets {', '.join(warm_env)}; unset them (calib clears them too)")
+        if not WARMER.exists():
+            sys.exit(f"run_calib: {WARMER.relative_to(ROOT)} is missing")
+
+    @staticmethod
+    def env():
+        return {"calib_c_sha256": hashlib.sha256(SRC.read_bytes()).hexdigest(),
+                "calib_bin_sha256": hashlib.sha256(BIN.read_bytes()).hexdigest(),
+                "warmer_c_sha256": hashlib.sha256((WARMER.parent / "warmer.c").read_bytes()).hexdigest(),
+                "warmer_bin_sha256": hashlib.sha256(WARMER.read_bytes()).hexdigest()}
+
+    @staticmethod
+    def command(plan, raw, cfg, r):
+        LISTDIR.mkdir(parents=True, exist_ok=True)
+        cmd = [str(BIN), "--db", str(DB), "--plan", str(plan), "--out", str(raw), "--helper", HELPER,
+               "--warmer", str(WARMER), "--listdir", str(LISTDIR),
+               "--config", cfg, "--round", str(r), "--cpu", str(DESIGN["cpu"]),
+               "--spin-ms", str(DESIGN["spin_ms"]), "--wait-ms", str(DESIGN["configs"][cfg]["wait_ms"])]
+        if DESIGN.get("ra_pages") == "read_ahead_kb":
+            cmd += ["--ra-pages", str(ra_pages())]
+        return cmd
+
+
+def runner():
+    if DESIGN.get("runner") == "handler":
+        sys.path.insert(0, str(HERE))
+        import handler_calib
+        return handler_calib.Handler
+    return Calib
+
+
+def scoped(cmd, c):
+    """cmd inside a transient systemd scope with the configuration's CPU quota, if it has one."""
+    if not c["quota"]:
+        return cmd
+    return ["systemd-run", "--user", "--scope", "--quiet", "-p", f"CPUQuota={c['quota']}",
+            "-p", f"CPUQuotaPeriodSec={c['period']}", "--"] + cmd
+
+
 def cmd_build(_):
-    BIN.parent.mkdir(exist_ok=True)
-    subprocess.run(["cc", "-O2", "-Wall", "-Wextra", "-o", str(BIN), str(SRC)], check=True)
-    print(f"built {BIN.relative_to(ROOT)}")
+    runner().build()
 
 
 def cmd_plan(_):
@@ -181,7 +261,7 @@ def cmd_plan(_):
     cells = {}
     for _, cfg, rows in sched:
         for _, q, st, k, n, _ in rows:
-            size = n if q == "cfixed" else k      # the summarizer's cell axis: N for cfixed, k otherwise
+            size = n if q.startswith("cfixed") else k      # the summarizer's cell axis: N for cfixed, k otherwise
             cells[cfg, q, st, size] = cells.get((cfg, q, st, size), 0) + 1
     print("config\tquantity\tstorage\tk or N\tsamples")
     for key in sorted(cells):
@@ -223,13 +303,7 @@ def preflight():
                  "run under scripts/bench_lock.sh")
     if sh("git", "status", "--porcelain", "--untracked-files=no"):
         sys.exit("run_calib: the working tree has uncommitted changes; commit first so the sha names the code")
-    if not BIN.exists() or BIN.stat().st_mtime < SRC.stat().st_mtime:
-        sys.exit("run_calib: build/calib is missing or older than calib.c; run `run_calib.py build` first")
-    warm_env = sorted(k for k in os.environ if k.startswith("WARM_"))
-    if warm_env:
-        sys.exit(f"run_calib: the environment sets {', '.join(warm_env)}; unset them (calib clears them too)")
-    if not WARMER.exists():
-        sys.exit(f"run_calib: {WARMER.relative_to(ROOT)} is missing")
+    runner().check()
     if not (os.path.exists(HELPER) and os.stat(HELPER).st_mode & 0o4000):
         sys.exit(f"run_calib: {HELPER} is missing or not setuid")
     if shutil.which("systemd-run") is None:
@@ -252,10 +326,7 @@ def env_text(db_sha):
         "git_sha": sh("git", "rev-parse", "HEAD"),
         "config_hash": config_hash(),
         "design": json.dumps(DESIGN, sort_keys=True),
-        "calib_c_sha256": hashlib.sha256(SRC.read_bytes()).hexdigest(),
-        "calib_bin_sha256": hashlib.sha256(BIN.read_bytes()).hexdigest(),
-        "warmer_c_sha256": hashlib.sha256((WARMER.parent / "warmer.c").read_bytes()).hexdigest(),
-        "warmer_bin_sha256": hashlib.sha256(WARMER.read_bytes()).hexdigest(),
+        **runner().env(),
         "freq_source": f"/sys/devices/system/cpu/cpu{cpu}/cpufreq/scaling_cur_freq",
         "db": str(DB.relative_to(ROOT)),
         "db_sha256": db_sha,
@@ -288,12 +359,11 @@ def cmd_run(_):
     out = ROOT / "results" / f"{day}-{sh('git', 'rev-parse', '--short=7', 'HEAD')}-{config_hash()}"
     out.mkdir(parents=True, exist_ok=False)
     (out / "plans").mkdir()
-    LISTDIR.mkdir(parents=True, exist_ok=True)
     (out / "env.txt").write_text(env_text(db_sha))
     fingerprint = fingerprinter(out)
     fingerprint("run_start")
     raw = out / "raw.csv"
-    raw.write_text(",".join(COLUMNS) + "\n")
+    raw.write_text(",".join(runner().columns) + "\n")
     sched = schedule()
     for i, (r, cfg, rows) in enumerate(sched, 1):
         c = DESIGN["configs"][cfg]
@@ -302,20 +372,12 @@ def cmd_run(_):
             w = csv.writer(f)
             w.writerow(["idx", "quantity", "storage", "k", "n", "seed"])
             w.writerows(rows)
-        cmd = [str(BIN), "--db", str(DB), "--plan", str(plan), "--out", str(raw), "--helper", HELPER,
-               "--warmer", str(WARMER), "--listdir", str(LISTDIR),
-               "--config", cfg, "--round", str(r), "--cpu", str(DESIGN["cpu"]),
-               "--spin-ms", str(DESIGN["spin_ms"]), "--wait-ms", str(c["wait_ms"])]
-        if DESIGN.get("ra_pages") == "read_ahead_kb":
-            cmd += ["--ra-pages", str(ra_pages())]
-        if c["quota"]:
-            cmd = ["systemd-run", "--user", "--scope", "--quiet", "-p", f"CPUQuota={c['quota']}",
-                   "-p", f"CPUQuotaPeriodSec={c['period']}", "--"] + cmd
+        cmd = scoped(runner().command(plan, raw, cfg, r), c)
         print(f"[{i}/{len(sched)}] round {r} config {cfg}: {len(rows)} samples", flush=True)
         fingerprint(f"r{r:02d}_{cfg}_start")
         if subprocess.run(cmd).returncode != 0:
             fingerprint(f"r{r:02d}_{cfg}_failed")
-            sys.exit(f"run_calib: calib failed in round {r}, config {cfg}; partial data kept in {out}")
+            sys.exit(f"run_calib: the runner failed in round {r}, config {cfg}; partial data kept in {out}")
         fingerprint(f"r{r:02d}_{cfg}_end")
     fingerprint("run_end")
     with open(out / "env.txt", "a") as f:

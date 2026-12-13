@@ -20,6 +20,8 @@ Validity per sample (an invalid sample is dropped and counted by reason):
   delivered dispatch and cfixed: every hinted page became resident within 2 s
   list_cold cfixed: no page of the page list was resident before the warmer ran
   warmed    cfixed: the warmer reported warmed_pages = n
+  (cfixed_handler, amendment 7: rc is the handler's hint calls minus those the kernel accepted, and
+  delivered applies; list_cold and warmed do not: the handler holds its page list in memory from init)
 
 Values per cell, over valid samples:
   L_miss      median t_ns of lmiss, in us, per (storage, config)
@@ -32,6 +34,10 @@ Values per cell, over valid samples:
               per-call = a + b * k (a: fixed cost of a call, b: cost per page)
   c_fixed     per (warmer mode, config), least squares of the median parse_us + deliver_us at
               each list size N: send(N) = c_fixed + slope * N; c_fixed is the intercept
+  c_fixed_handler  amendment 7: the same fit of the median t_ns of handler.Hints.deliver at each N,
+              per (hint form, config), in its own section so that it never stands in for the
+              warmer's c_fixed when both files are loaded; the handler's chunked form is printed as
+              coalesce, the warmer mode costmodel.ARMS names for window-chunked delivery
   95% CI      cluster bootstrap over rounds (rounds resampled with replacement, samples pooled,
               median), BOOT resamples. A cell meets the precision target when the half-width is
               at most 5% of the median; cells that miss it are reported as they are, with no
@@ -76,7 +82,18 @@ rng = random.Random(DESIGN["seed"])
 
 COLD_KINDS = ("lmiss", "lmiss_hdr4", "lmiss_hdr1")
 DISPATCH_KINDS = ("dispatch", "dispatch_madv")
-DELIVERY_KINDS = DISPATCH_KINDS + ("cfixed",)
+CFIXED_KINDS = ("cfixed", "cfixed_handler")
+DELIVERY_KINDS = DISPATCH_KINDS + CFIXED_KINDS
+# c_fixed section per cfixed quantity: title, descriptive column header(s), each column's value per sample
+CFIXED_SECTION = {
+    "cfixed": ("# c_fixed per (warmer mode, config): send us (parse + deliver) = c_fixed + slope * N over the cell medians",
+               "median parse_us at each N", (lambda r: float(r["w_parse_us"]),)),
+    "cfixed_handler": ("# c_fixed_handler per (warmer mode, config): handler.Hints.deliver us = c_fixed + slope * N "
+                       "over the cell medians; chunked is printed as coalesce",
+                       "median Hints() construction us (init, not timed) at each N\tmedian C loop us at each N",
+                       (lambda r: int(r["hints_ns"]) / 1000, lambda r: (int(r["c_last_ns"]) - int(r["c_first_ns"])) / 1000)),
+}
+MODE_NAME = {"chunked": "coalesce"}
 WARM_OF = {"lmiss": "warm_page", "lmiss_hdr4": "warm_hdr", "lmiss_hdr1": "warm_hdr"}
 EXPECTED_COUNT = {"lmiss": lambda r: 32 if r["storage"] == "mmap" else 1,
                   "lmiss_hdr4": lambda r: 4, "lmiss_hdr1": lambda r: 2,
@@ -131,7 +148,7 @@ def invalid_reason(r):
 
 def size(r):
     """The cell's size axis: k pages per hint for dispatch, list size N for cfixed, else 1."""
-    return int(r["n"]) if r["quantity"] == "cfixed" else int(r["k"])
+    return int(r["n"]) if r["quantity"] in CFIXED_KINDS else int(r["k"])
 
 
 def value_us(r):
@@ -327,18 +344,21 @@ def main():
             a, b = fit(pts)
             print(f"{st}\t{cfg}\t{a:.3f}\t{b:.4f}")
 
+    q = DESIGN.get("cfixed_quantity", "cfixed")
+    title, extra, values = CFIXED_SECTION[q]
     print()
-    print("# c_fixed per (warmer mode, config): send us (parse + deliver) = c_fixed + slope * N over the cell medians")
-    print("mode\tconfig\tc_fixed (us)\tslope (us per page)\tmedian parse_us at each N")
+    print(title)
+    print(f"mode\tconfig\tc_fixed (us)\tslope (us per page)\t{extra}")
     for mode in DESIGN["cfixed_modes"]:
         for cfg in sorted(DESIGN["configs"]):
-            keys = [("cfixed", mode, cfg, n) for n in DESIGN["cfixed_n"] if ("cfixed", mode, cfg, n) in medians]
+            keys = [(q, mode, cfg, n) for n in DESIGN["cfixed_n"] if (q, mode, cfg, n) in medians]
             if len(keys) < 2:
-                print(f"{mode}\t{cfg}\t\t\t")
+                print(f"{MODE_NAME.get(mode, mode)}\t{cfg}\t\t\t" + "\t" * (len(values) - 1))
                 continue
             a, b = fit([(k[3], medians[k]) for k in keys])
-            parse = " ".join(f"{k[3]}:{statistics.median(float(r['w_parse_us']) for r in cells[k]):.2f}" for k in keys)
-            print(f"{mode}\t{cfg}\t{a:.3f}\t{b:.4f}\t{parse}")
+            desc = "\t".join(" ".join(f"{k[3]}:{statistics.median(v(r) for r in cells[k]):.2f}" for k in keys)
+                             for v in values)
+            print(f"{MODE_NAME.get(mode, mode)}\t{cfg}\t{a:.3f}\t{b:.4f}\t{desc}")
 
 
 if __name__ == "__main__":
