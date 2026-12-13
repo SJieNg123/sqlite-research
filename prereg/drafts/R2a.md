@@ -33,6 +33,7 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 - dispatch：`perpage_madvise`，逐頁 `MADV_WILLNEED`。迴圈用 C 寫（`deployment/lambda/r2/deliver.c`），與工作站的 `prefetch_runner.c` 相同。OpenWhisk 用的是 Python 迴圈，本機實測每頁約 0.8 µs，C 約 0.1 到 0.2 µs，`Dump` 的 4,416 頁會因此多出約 3 ms，所以這裡不沿用。
 - **與 #3 的關係**：依 CLAUDE.md 的決定，「同一個 build、同一個 batch」以平台為單位。Lambda 的計時 batch 依 held-out 順序排在 #3 與 #4 之後，屆時 #3 的 dispatch mode 移植進 R2 handler，與各策略、兩種 baseline 設定在同一個 batch 輪流跑，其中包括在 init 期間由另一個 thread 送 hint 的 mode。R2 的資料取自那個 batch，目前的 build（只有 `perpage_madvise`）不會用來計時。#3 的分析由 #3 自己的 prereg 登記，不在本檔判定範圍。
 - **chunked 送出的區段大小**：兩個平台都是 32；Lambda 上 128 頁以內無上限（HC1）。依據是 `prereg/HC1-amend1.md`（32 頁等於一個 squashfs block、兩個平台同一個 plan 定義、落在 #4 已校準的 c_dispatch 範圍內）與 `results/20261212-1f9096479050-163031abaf6c/`。
+- **送 hint 的系統呼叫**：工作站用 `posix_fadvise(POSIX_FADV_WILLNEED)`（r3-overlap 的 `benchmark_harness.c` 的 `plan_issue`，第 2380 行；`warmer.c` 第 177、207、234 行）。Lambda 用 `madvise(MADV_WILLNEED)`，對象是 mmap 的 mapping（`deployment/lambda/r2/deliver.c` 第 11、33、46 行；HC1 也經由第 46 行量測）。c_dispatch 兩個平台分別校準：工作站的值來自 `prereg/R4-calib.md`，Lambda 的值來自 #4 的 amend6（本筆寫下時尚未登記）。論文描述送法時，要寫明兩個平台的系統呼叫。
 
 ## 指標
 
