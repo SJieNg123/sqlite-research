@@ -45,6 +45,10 @@ _measure_plan; points without them keep the path above unchanged.
                        delivers on Lambda is not measured yet
   m     run the first m queries of the trace in this one invocation (R2a's M axis)
   label a free arm name for plan points (not checked against the bundle's labels).
+Init also times three consecutive laps, each in microseconds and None if init was refused before
+finishing it: bundle_read_us (read bundle.json and hash it), bundle_parse_us (parse the bundle
+and the point; the harness pays both for every arm) and hint_build_us (the offsets, their bounds
+check and the Hints objects). hint_build_us is c_init (cost-model spec section 5), descriptive only.
 t0 is the request start, before the helper is woken and before fg's first hint. The fg
 hints, then the m queries, run on the request thread; t_end_us[i] is query i's end minus
 t0, so cum_us = t_end_us[m-1] includes fg delivery and everything between queries. Query
@@ -283,6 +287,12 @@ class Helper:
         self.pm.close()
 
 
+def _lap(t):
+    """(microseconds since t, now): consecutive laps share their boundary clock reading."""
+    now = time.monotonic_ns()
+    return (now - t) / 1000.0, now
+
+
 class Env:
     """Everything initialization prepares. error is set instead of raising, so the
     handler can return a complete failure record."""
@@ -291,16 +301,20 @@ class Env:
         self.invocations = 0
         self.error = None
         self.point = None
-        t0 = time.monotonic_ns()
+        self.bundle_read_us = self.bundle_parse_us = self.hint_build_us = None
+        t0 = lap = time.monotonic_ns()
         rb0 = _read_bytes()
         try:
             with open(os.path.join(TASK_ROOT, "bundle.json"), "rb") as f:
                 raw = f.read()
             self.bundle_sha256 = hashlib.sha256(raw).hexdigest()
+            self.bundle_read_us, lap = _lap(lap)
             bundle = json.loads(raw)
             self.point = parse_point(os.environ["R2_POINT"], bundle)
+            self.bundle_parse_us, lap = _lap(lap)
             w, s, label = self.point["workload"], str(self.point["seed"]), self.point["label"]
             self.first_query = bundle["first_query"][w][s]
+            lap = time.monotonic_ns()
             plan = self.point.get("plan")
             if plan is not None:      # every page the plan hints, for the bounds check below
                 self.offsets = [o for side in ("fg", "bg") if plan[side]
@@ -311,6 +325,10 @@ class Env:
             if any(o % 4096 or not 0 <= o < size for o in self.offsets):
                 raise ValueError("plan offset not a 4 KB page inside the database")
             self.offset_array = (ctypes.c_uint64 * len(self.offsets))(*self.offsets)
+            hint = lambda side: (Hints(plan_offsets(bundle, w, s, plan[side]), plan[side + "_hint"], plan["chunk_pages"])
+                                 if plan and plan[side] else None)
+            self.fg_hints, self.bg_hints = hint("fg"), hint("bg")
+            self.hint_build_us, _ = _lap(lap)
             with open(os.path.join(TASK_ROOT, "MANIFEST.txt"), "rb") as f:
                 self.manifest_sha256 = hashlib.sha256(f.read()).hexdigest()
             self.db_path, self.tmp_cold_probe = prepare_db(self.point, bundle["cold_sentinel_offset"])
@@ -333,9 +351,6 @@ class Env:
         """Hint calls, the helper and the queries of a plan point. With bg_start init the helper
         starts here, after the handle is open, and init returns bg_lead_us after its first hint
         (the time C took just before that hint), not after the thread was woken."""
-        hint = lambda side: (Hints(plan_offsets(bundle, w, s, plan[side]), plan[side + "_hint"], plan["chunk_pages"])
-                             if plan[side] else None)
-        self.fg_hints, self.bg_hints = hint("fg"), hint("bg")
         self.queries = bundle["queries"][w][s][:self.point["m"]]
         self.helper = Helper(self.db_path, self.bg_hints) if self.bg_hints else None
         if self.helper and plan["bg_start"] == "init":
@@ -357,6 +372,8 @@ def lambda_handler(event, context):
     ENV.invocations += 1
     rec = {"point_id_requested": event.get("point_id"), "point": ENV.point,
            "invocation": ENV.invocations, "init_us": ENV.init_us,
+           "bundle_read_us": ENV.bundle_read_us, "bundle_parse_us": ENV.bundle_parse_us,
+           "hint_build_us": ENV.hint_build_us,
            "init_read_bytes": ENV.init_read_bytes, "error": ENV.error,
            "mem_mb": int(context.memory_limit_in_mb) if context else None,
            "log_stream": context.log_stream_name if context else None,
