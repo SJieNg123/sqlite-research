@@ -3,6 +3,9 @@
 Every mutation must make the tests fail. Run from the repo root: python3 -I tests/mutate_r2_handler.py"""
 import shutil, subprocess, sys
 H = "deployment/lambda/r2/handler.py"
+_h = open(H).read()
+_QUERIES = '        self.queries = bundle["queries"][w][s][:self.point["m"]]\n'
+_span = _h[_h.index("            self.hint_build_us, _ = _lap(lap)\n"):_h.index("        self.helper = Helper(")]
 MUT = {
  "e2e drops deliver": ('out["e2e_warm_us"] = None if q_us is None else out["deliver_us"] + q_us', 'out["e2e_warm_us"] = q_us'),
  "deliver_us forced 0": ('out["deliver_us"] = (time.monotonic_ns() - t0) / 1000.0', 'out["deliver_us"] = 0.0'),
@@ -45,6 +48,16 @@ MUT = {
  "plan: negative lead accepted": ('or not _is_int(pl["bg_lead_us"]) or pl["bg_lead_us"] < 0:', 'or not _is_int(pl["bg_lead_us"]):'),
  "plan: bg_start or a lead without bg accepted": ('if pl["bg_start"] is not None or not _is_int(pl["bg_lead_us"]) or pl["bg_lead_us"] != 0:', 'if False:'),
  "plan: non-integer zero lead without bg accepted": ('or not _is_int(pl["bg_lead_us"]) or pl["bg_lead_us"] != 0:', 'or pl["bg_lead_us"] != 0:'),
+ # init laps
+ "laps: Hints built after the build lap": ('            self.fg_hints, self.bg_hints = hint("fg"), hint("bg")\n            self.hint_build_us, _ = _lap(lap)\n', '            self.hint_build_us, _ = _lap(lap)\n            self.fg_hints, self.bg_hints = hint("fg"), hint("bg")\n'),
+ "laps: sha256 outside the read lap": ('            self.bundle_sha256 = hashlib.sha256(raw).hexdigest()\n            self.bundle_read_us, lap = _lap(lap)\n', '            self.bundle_read_us, lap = _lap(lap)\n            self.bundle_sha256 = hashlib.sha256(raw).hexdigest()\n'),
+ "laps: parse_point outside the parse lap": ('            self.point = parse_point(os.environ["R2_POINT"], bundle)\n            self.bundle_parse_us, lap = _lap(lap)\n', '            self.bundle_parse_us, lap = _lap(lap)\n            self.point = parse_point(os.environ["R2_POINT"], bundle)\n'),
+ "laps: hint_build_us recorded as None": ('"hint_build_us": ENV.hint_build_us', '"hint_build_us": None'),
+ "laps: hint_build_us recorded as 0": ('"hint_build_us": ENV.hint_build_us', '"hint_build_us": 0.0'),
+ "laps: bundle_read_us dropped from the record": ('"bundle_read_us": ENV.bundle_read_us, ', ''),
+ "laps: bundle_parse_us dropped from the record": ('"bundle_parse_us": ENV.bundle_parse_us,\n', '\n'),
+ "laps: hint_build_us dropped from the record": ('           "hint_build_us": ENV.hint_build_us,\n', ''),
+ "laps: queries slice inside the build lap": (_span, "            if plan is not None:\n        " + _QUERIES + _span.replace(_QUERIES, "")),
  # deliver.c
  ("C: a chunked hint asks for its first page only", "deliver.c"): ('madvise((char *)mapping + starts[i], lengths[i], MADV_WILLNEED)', 'madvise((char *)mapping + starts[i], 4096, MADV_WILLNEED)'),
 }
