@@ -11,7 +11,7 @@ valid. A delivery the kernel only partly accepts is not valid, and a slow
 bind does not reach first_query_us, which times sqlite3_step alone.
 
 Each point runs in its own interpreter, as each runs in its own environment on
-Lambda. Timing values are not asserted on.
+Lambda. Timing values are not asserted on, except that each init lap holds its own region.
 
 Run: python3 -m unittest tests.test_r2_handler   (from repo root)
 """
@@ -65,11 +65,11 @@ def fs_type(path):
 
 class R2Handler(unittest.TestCase):
     @classmethod
-    def make_task(cls, name, deliver_c=None, bridge_suffix="", oracle_suffix=""):
+    def make_task(cls, name, deliver_c=None, bridge_suffix="", oracle_suffix="", handler_src=None):
         """A Lambda task root: the handler, the OpenWhisk modules, the C delivery loop."""
         task = Path(cls.tmp, name)
         task.mkdir()
-        shutil.copy(R2 / "handler.py", task)
+        (task / "handler.py").write_text(handler_src if handler_src is not None else (R2 / "handler.py").read_text())
         shutil.copy(OW / "residency.py", task)
         (task / "oracle.py").write_text((OW / "oracle.py").read_text() + oracle_suffix)
         (task / "sqlite_bridge.py").write_text((OW / "sqlite_bridge.py").read_text() + bridge_suffix)
@@ -498,6 +498,69 @@ class R2Handler(unittest.TestCase):
                                                   "bundle_sha256": hashlib.sha256(self.raw_bundle).hexdigest()})
                 self.assertIsNotNone(rec["error"])
                 self.assertFalse(rec["measured_valid"])
+
+    # ---- init laps: bundle_read_us, bundle_parse_us, hint_build_us (c_init) ----
+
+    LAPS = ("bundle_read_us", "bundle_parse_us", "hint_build_us")
+
+    def test_init_laps_are_numbers_inside_init_us(self):
+        points = {"legacy": self.point(), "baseline": self.point(label="baseline"),
+                  "perpage fg": self.plan_point("Skel serial-perpage"),
+                  "chunked fg": self.plan_point("Dump serial-chunked"),
+                  "bg request": self.plan_point("Dump overlap"),
+                  "bg init": self.plan_point("Dump init L=2000")}
+        for why, p in points.items():
+            with self.subTest(point=why):
+                rec, = self.run_point(p)
+                self.assertIsNone(rec["error"])
+                laps = [rec[k] for k in self.LAPS]
+                for lap in laps:
+                    self.assertIsInstance(lap, float)
+                    self.assertGreaterEqual(lap, 0)
+                self.assertLessEqual(sum(laps), rec["init_us"])
+
+    def test_each_init_lap_times_only_its_own_region(self):
+        src = (R2 / "handler.py").read_text()
+        nap = "time.sleep(0.2)"
+        cases = {
+            "after the bundle hash": ("self.bundle_sha256 = hashlib.sha256(raw).hexdigest()", "after", "bundle_read_us"),
+            "start of parse_point": ("p = json.loads(raw)", "before", "bundle_parse_us"),
+            "start of Hints": ("self.pages, self.form = len(offsets), form", "before", "hint_build_us"),
+            "offset array": ("self.offset_array = (ctypes.c_uint64 * len(self.offsets))(*self.offsets)", "before", "hint_build_us"),
+            "start of prepare_db": ('src = os.path.join(TASK_ROOT, "test.db")', "before", None),
+            "queries slice": ('self.queries = bundle["queries"][w][s][:self.point["m"]]', "before", None),
+        }
+        for why, (code, where, lap) in cases.items():
+            with self.subTest(sleep=why):
+                self.assertEqual(src.count(code + "\n"), 1, code)
+                start = src.index(code + "\n")
+                line_start = src.rindex("\n", 0, start) + 1
+                indent = src[line_start:start]
+                at = line_start if where == "before" else start + len(code) + 1
+                task = self.make_task("nap_" + why.replace(" ", "_"),
+                                      handler_src=src[:at] + indent + nap + "\n" + src[at:])
+                rec, = self.run_point(self.plan_point("Dump hybrid"), task=task)
+                self.assertIsNone(rec["error"])
+                self.assertGreaterEqual(rec["init_us"], 200000)
+                for k in self.LAPS:
+                    if k == lap:
+                        self.assertGreaterEqual(rec[k], 200000, k)
+                    else:
+                        self.assertLess(rec[k], 200000, k)
+
+    def test_a_point_refused_at_init_still_returns_its_laps(self):
+        b = json.loads(self.raw_bundle)
+        b["plans"]["A"]["1"]["Skel"]["offsets"].append(b["db"]["size"])
+        rec, = self.run_point(self.point(), bundle=b)
+        self.assertIsNotNone(rec["error"])
+        self.assertGreaterEqual(rec["bundle_read_us"], 0)
+        self.assertGreaterEqual(rec["bundle_parse_us"], 0)
+        self.assertIsNone(rec["hint_build_us"])
+        rec, = self.run_point(self.point(), raw_point="not json", request={})
+        self.assertIsNotNone(rec["error"])
+        self.assertGreaterEqual(rec["bundle_read_us"], 0)
+        self.assertIsNone(rec["bundle_parse_us"])
+        self.assertIsNone(rec["hint_build_us"])
 
 
 if __name__ == "__main__":

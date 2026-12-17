@@ -348,7 +348,7 @@ class Env:
         self.init_read_bytes = None if rb0 is None else _read_bytes() - rb0
 
     def _init_plan(self, bundle, plan, w, s):
-        """Hint calls, the helper and the queries of a plan point. With bg_start init the helper
+        """The queries and the helper of a plan point. With bg_start init the helper
         starts here, after the handle is open, and init returns bg_lead_us after its first hint
         (the time C took just before that hint), not after the thread was woken."""
         self.queries = bundle["queries"][w][s][:self.point["m"]]
