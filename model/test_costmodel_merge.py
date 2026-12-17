@@ -403,12 +403,14 @@ LAMBDA_ROWS = {  # (quantity, storage, k): value in u, b100, b14, u_w100
     ("dispatch", "mmap", 8): (25.0, 21.0, 22.0, 50.0),
     ("dispatch", "mmap", 128): (110.0, 140.0, 120.0, 10.0),
 }
-LAMBDA_FIXED = {"perpage": (70.0, 60.0, 80.0, 10.0), "coalesce": (100.0, 130.0, 90.0, 500.0)}
+LAMBDA_FIXED = {"perpage": (70.0, 60.0, 80.0, 10.0), "coalesce": (100.0, 130.0, 90.0, 500.0)}   # R2 handler
+WARMER_FIXED = {"perpage": (300.0, 310.0, 320.0, 330.0), "coalesce": (400.0, 410.0, 420.0, 430.0)}
+LAMBDA_C_INIT = {("Dump", "chunked"): (500.0, 700.0, 900.0, 50.0), ("Skel", "perpage"): (20.0, 30.0, 25.0, 1.0)}
 LAMBDA_ROW_CONFIGS = ("u", "b100", "b14", "u_w100")
 WORKSTATION_CAP = 8
 
 
-def lambda_calibration(drop=(), median=(), same_as_u=False):
+def lambda_calibration(drop=(), median=(), same_as_u=False, c_init_values=()):
     """Round workstation values for the Lambda tests. Which of u, b100, b14 holds the smallest and
     the largest value changes from cell to cell, and u_w100 lies outside them, so a bound taken
     from another set of configurations is a different number. The intervals over u, b100, b14:
@@ -423,11 +425,15 @@ def lambda_calibration(drop=(), median=(), same_as_u=False):
     pick = lambda values, i: values[0] if same_as_u else values[i]
     cells = {(q, st, c, k): pick(vs, i) for (q, st, k), vs in LAMBDA_ROWS.items()
              for i, c in enumerate(LAMBDA_ROW_CONFIGS)}
-    c_fixed = {(m, c): pick(vs, i) for m, vs in LAMBDA_FIXED.items() for i, c in enumerate(LAMBDA_ROW_CONFIGS)}
+    handler = {(m, c): pick(vs, i) for m, vs in LAMBDA_FIXED.items() for i, c in enumerate(LAMBDA_ROW_CONFIGS)}
+    warmer = {(m, c): pick(vs, i) for m, vs in WARMER_FIXED.items() for i, c in enumerate(LAMBDA_ROW_CONFIGS)}
+    c_init = {(label, form, c): pick(vs, i) for (label, form), vs in LAMBDA_C_INIT.items()
+              for i, c in enumerate(LAMBDA_ROW_CONFIGS)}
+    c_init.update(c_init_values)
     cells.update(median)
     for key in drop:
-        del (cells if len(key) == 4 else c_fixed)[key]
-    return cm.Calibration(cells, c_fixed, WORKSTATION_CAP)
+        del (cells if len(key) == 4 else handler)[key]
+    return cm.Calibration(cells, warmer, WORKSTATION_CAP, handler, c_init)
 
 
 class LambdaIntervals(unittest.TestCase):
@@ -583,7 +589,7 @@ class LambdaIntervals(unittest.TestCase):
         self.assertEqual(self.squashfs(cal=lambda_calibration(drop=[warm])),
                          none(("c_warm warm_page on pread is not calibrated in configuration b100",)))
         self.assertEqual(self.squashfs(cal=lambda_calibration(drop=[fixed])),
-                         none(("c_fixed perpage is not calibrated in configuration b14",)))
+                         none(("c_fixed perpage (R2 handler) is not calibrated in configuration b14",)))
         no_u = [("dispatch_madv", "mmap", "u", k) for k in (1, 8, 128)]
         self.assertEqual(self.squashfs(cal=lambda_calibration(drop=no_u)),
                          none(("c_dispatch 1 (dispatch_madv) on mmap is not calibrated in configuration u",)))
@@ -697,6 +703,49 @@ class LambdaHintCall(unittest.TestCase):
         cal = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
         self.assertEqual(cm.c_dispatch(cal, 8, "mmap", "u"), cal.median["dispatch", "mmap", "u", 8])
         self.assertEqual(cm.load_calibration(*cm.CALIBRATIONS).median, cm.load_calibration(cm.CALIBRATION_A).median)
+
+
+class LambdaFixedAndInit(unittest.TestCase):
+    """Spec section 5 (v13, v14) and R4-calib amendment 7: Lambda's c_fixed is the R2 handler's request
+    path from t0, never the warmer's; c_init is descriptive and never enters dT."""
+
+    def test_fake_lambda_c_fixed_is_the_handler_not_the_warmer(self):
+        cal = lambda_calibration()
+        self.assertEqual(cm.lambda_parameter(cal, "c_fixed", "perpage", "pread", {}), ((60.0, 80.0), None))
+        self.assertEqual(cm.lambda_parameter(cal, "c_fixed", "coalesce", "mmap", {}), ((90.0, 130.0), None))
+        no_handler = lambda_calibration(drop=[(m, c) for m in LAMBDA_FIXED for c in LAMBDA_ROW_CONFIGS])
+        self.assertIsNone(cm.lambda_parameter(no_handler, "c_fixed", "perpage", "pread", {})[0])
+
+    def test_real_lambda_c_fixed_is_amendment_7_min_and_max(self):
+        cal = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
+        for mode in ("perpage", "coalesce"):
+            handler = [cal.c_fixed_handler[mode, c] for c in cm.LAMBDA_CONFIGS]
+            warmer = [cal.c_fixed[mode, c] for c in cm.LAMBDA_CONFIGS]
+            self.assertNotEqual((min(handler), max(handler)), (min(warmer), max(warmer)))
+            self.assertEqual(cm.lambda_parameter(cal, "c_fixed", mode, "pread", {}),
+                             ((min(handler), max(handler)), None))
+        self.assertEqual(cm.load_calibration(*cm.CALIBRATIONS).c_fixed, cm.load_calibration(cm.CALIBRATION_A).c_fixed)
+
+    def test_c_init_is_reported_and_never_enters_dT(self):
+        self.assertEqual(cm.lambda_c_init(lambda_calibration(), "Dump", "chunked"), ((500.0, 900.0), None))
+        self.assertIsNotNone(cm.lambda_c_init(lambda_calibration(), "Skel+10", "chunked")[1])
+        huge = {(label, form, c): 1e9 for label in ("Skel", "Dump") for form in ("perpage", "chunked")
+                for c in LAMBDA_ROW_CONFIGS}
+        for storage, l_miss in (("tmp", {"page": 200.0, "hdr4": 120.0}), ("squashfs", {"block": 900.0})):
+            for s in (1.0, (0.0, 1.0)):
+                at = lambda cal: cm.predict_lambda(cal, [[1, 2, 300]], range(1, 301), "async_win", storage, "pread",
+                                                   l_miss, cm.LAMBDA_HINT, s=s)
+                self.assertEqual(at(lambda_calibration()), at(lambda_calibration(c_init_values=huge)))
+                self.assertEqual(at(lambda_calibration()),
+                                 at(lambda_calibration()._replace(c_init=None)))
+
+    def test_real_c_init_section_is_loaded(self):
+        cal = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
+        for label in ("Skel", "Skel+10", "Dump-N", "Dump"):
+            for form in ("perpage", "chunked"):
+                ends, reason = cm.lambda_c_init(cal, label, form)
+                self.assertIsNone(reason, (label, form))
+                self.assertLessEqual(ends[0], ends[1])
 
 
 class InSample(unittest.TestCase):

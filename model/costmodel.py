@@ -200,6 +200,8 @@ class Calibration(NamedTuple):
     median: dict
     c_fixed: dict
     cap: int
+    c_fixed_handler: Optional[dict] = None   # (warmer mode, config) -> us: the R2 handler's request path (amend 7)
+    c_init: Optional[dict] = None            # (label, form, config) -> us: descriptive, never in dT (amend 7)
 
 
 class NotCalibrated(ValueError):
@@ -235,7 +237,7 @@ def load_calibration(*paths):
     calibrated only for configurations busy up to the first query (spec section 3, from probe D);
     in the configurations that sleep first it is not calibrated yet (user decision 2026-12-11,
     pending the PI on configuration b), so those cells are None whatever the file holds."""
-    median, c_fixed = {}, {}
+    median, c_fixed, c_fixed_handler, c_init = {}, {}, {}, {}
     caps = {read_ahead_pages(Path(path).parent) for path in paths}
     if len(caps) != 1:
         raise ValueError(f"calibrations disagree on read_ahead_kb: {caps}")
@@ -245,6 +247,8 @@ def load_calibration(*paths):
             f = line.split("\t")
             if line.startswith("#") or not line.strip():
                 section = ("c_fixed" if line.startswith("# c_fixed per") else
+                           "c_fixed_handler" if line.startswith("# c_fixed_handler per") else
+                           "c_init" if line.startswith("# c_init per") else
                            "main" if line.startswith("# raw.csv") else "other")
             elif section == "main" and f[0] != "quantity":
                 key = f[0], f[1], f[2], int(f[3])
@@ -253,10 +257,14 @@ def load_calibration(*paths):
                 median[key] = float(f[6]) if f[6] not in ("", "n/a") else None
             elif section == "c_fixed" and f[0] != "mode":
                 c_fixed[f[0], f[1]] = float(f[2])
+            elif section == "c_fixed_handler" and f[0] != "mode":
+                c_fixed_handler[f[0], f[1]] = float(f[2]) if f[2] not in ("", "n/a") else None
+            elif section == "c_init" and f[0] != "label":
+                c_init[f[0], f[1], f[2]] = float(f[6]) if len(f) > 6 and f[6] not in ("", "n/a") else None
     for (q, storage, config, k) in list(median):
         if q == L_MISS["hdr1"] and CONFIGS[config] == "sleep":
             median[q, storage, config, k] = None
-    return Calibration(median, c_fixed, caps.pop())
+    return Calibration(median, c_fixed, caps.pop(), c_fixed_handler, c_init)
 
 
 def hint_ranges(pages, form, chunk_pages):
@@ -425,7 +433,8 @@ LAMBDA_CONFIGS = ("u", "b100", "b14")
 # calibration (R4-calib amendment 6, spec section 5), whatever path SQLite reads through.
 LAMBDA_HINT_CALL = ("dispatch_madv", "mmap")
 CALIBRATION_AMEND6 = ROOT / "results/2026-12-13-053827e-219acba9/calibration.tsv"
-LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND6)
+CALIBRATION_AMEND7 = ROOT / "results/2026-12-18-0a4d402-d6786cb9/calibration.tsv"
+LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND6, CALIBRATION_AMEND7)
 WORKSTATION_READS = ("mmap", "pread")
 
 
@@ -454,9 +463,10 @@ def lambda_storage(storage, read_storage):
 def lambda_parameter(cal, name, key, read_storage, l_miss):
     """((lo, hi), None) of one parameter on Lambda, or (None, why it has no interval).
 
-    L_miss of an event kind is the caller's interval. c_warm and c_fixed are [smallest, largest]
-    over LAMBDA_CONFIGS of the workstation value for read_storage, and c_dispatch(k) of the
-    workstation's madvise value (LAMBDA_HINT_CALL) whatever read_storage is (spec section 5);
+    L_miss of an event kind is the caller's interval. c_warm is [smallest, largest] over
+    LAMBDA_CONFIGS of the workstation value for read_storage, c_dispatch(k) of the workstation's
+    madvise value (LAMBDA_HINT_CALL) whatever read_storage is, and c_fixed of the R2 handler's
+    request path from t0 (R4-calib amendment 7), never the warmer's (spec section 5);
     c_dispatch is interpolated within each configuration first. A configuration
     without the cell is named in the reason, and the others never stand in for it. A k beyond the
     calibrated c_dispatch range raises NotCalibrated naming every configuration it is beyond."""
@@ -466,7 +476,7 @@ def lambda_parameter(cal, name, key, read_storage, l_miss):
         return l_miss[key], None
     cell = {"c_warm": lambda config: cal.median.get((key, read_storage, config, 1)),
             "c_dispatch": lambda config: c_dispatch(cal, key, LAMBDA_HINT_CALL[1], config, LAMBDA_HINT_CALL[0]),
-            "c_fixed": lambda config: cal.c_fixed.get((key, config))}[name]
+            "c_fixed": lambda config: (cal.c_fixed_handler or {}).get((key, config))}[name]
     values, beyond = {}, []
     for config in LAMBDA_CONFIGS:
         try:
@@ -477,9 +487,21 @@ def lambda_parameter(cal, name, key, read_storage, l_miss):
         raise NotCalibrated("; ".join(beyond))
     lacking = [config for config, v in values.items() if v is None]
     if lacking:
-        where = {"c_fixed": "", "c_dispatch": f" ({LAMBDA_HINT_CALL[0]}) on {LAMBDA_HINT_CALL[1]}"}.get(
+        where = {"c_fixed": " (R2 handler)", "c_dispatch": f" ({LAMBDA_HINT_CALL[0]}) on {LAMBDA_HINT_CALL[1]}"}.get(
             name, f" on {read_storage}")
         return None, f"{name} {key}{where} is not calibrated in configuration {', '.join(lacking)}"
+    return (min(values.values()), max(values.values())), None
+
+
+def lambda_c_init(cal, label, form):
+    """c_init on Lambda, descriptive only (spec section 5, R4-calib amendment 7): [smallest, largest]
+    over LAMBDA_CONFIGS of the R2 handler's build of the hint list for a plan label and hint form
+    (chunked plans are keyed "chunked"). Reported beside the predictions; predict_lambda never reads
+    it. ((lo, hi), None), or (None, why)."""
+    values = {config: (cal.c_init or {}).get((label, form, config)) for config in LAMBDA_CONFIGS}
+    lacking = [config for config, v in values.items() if v is None]
+    if lacking:
+        return None, f"c_init {label} {form} is not calibrated in configuration {', '.join(lacking)}"
     return (min(values.values()), max(values.values())), None
 
 
