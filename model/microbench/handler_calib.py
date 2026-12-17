@@ -172,7 +172,7 @@ class Handler:
 
     @staticmethod
     def command(plan, raw, cfg, r, db=None, helper=None):
-        design = run_calib.DESIGN
+        design = run_calib.AMEND7   # run_calib runs as __main__, so this module's run_calib.DESIGN is still A
         return [sys.executable, "-I", "-B", __file__, "worker",
                 "--db", str(db or run_calib.DB), "--bundle", str(bundle_path()), "--plan", str(plan), "--out", str(raw),
                 "--helper", str(helper or run_calib.HELPER), "--handler-dir", str(stage_dir()),
