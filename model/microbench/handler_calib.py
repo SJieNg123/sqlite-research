@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""c_fixed of the Lambda R2 handler's request-path delivery (prereg/R4-calib-amend7.md).
+"""c_fixed of the Lambda R2 handler's request-path delivery, and its init-time plan loading c_init
+(prereg/R4-calib-amend7.md).
 
 The handler code is taken from r2-lambda at the commit pinned in run_calib.AMEND7, never from a
 checkout: `build` writes it with `git show` into build/handler-<sha7>/ and compiles libr2deliver.so
-there with build.sh's command.
+there with build.sh's command. It also writes build/bundle-<sha7>/bundle.json with that commit's
+make_bundle.py, run in a detached worktree of the commit (removed afterwards), so the bundle has the
+schema the pinned handler parses; its sha256 is pinned in run_calib.AMEND7.
 
   run_calib.py --design amend7 build | plan | run     stage the handler, print the schedule, measure;
                                                       `run` starts one worker per (round, configuration)
@@ -21,6 +24,14 @@ handler's residency.PageMap (the mapping the handler hints through, made before 
 _measure_plan); reset (MADV_COLD, MADV_PAGEOUT, MADV_DONTNEED on a second mapping, then the
 drop-caches helper); count resident pages; spin; sleep; then t0, fg.deliver(pm.addr, first, last),
 t1; then poll mincore until every hinted page is resident or 2 s pass.
+
+A cinit_handler sample (storage = hint form, k = 1-based index of the plan label in cinit_labels):
+open the DB's PageMap; reset as above (the drop-caches helper drops bundle.json's pages too); count
+bundle.json's resident pages, then the DB's; spin; sleep; then load_plan, which runs the handler's
+plan loading in Env.__init__'s order with a clock between the parts: read bundle.json (read_ns),
+json.loads and parse_point (parse_ns), then the build of the hint list, which alone is c_init (spec
+v14 section 5; t_ns): plan_offsets, the bounds check and the offset array (offsets_ns), and _init_plan's
+Hints (hints_ns). Read and parse are recorded but are harness artefacts, not c_init. No hints are sent.
 """
 import argparse
 import csv
@@ -42,6 +53,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import run_calib  # noqa: E402
 
+MAKE_BUNDLE = "deployment/lambda/r2/make_bundle.py"
+
 PAGE = 4096
 HEAD_PAGES = 12          # calib.c: slots start after the SQLite header area
 DELIVER_TIMEOUT_MS = 2000
@@ -59,6 +72,13 @@ COLUMNS = ["config", "round", "pid", "idx", "quantity", "storage", "k", "n", "se
            "timed_nr_periods", "timed_nr_throttled", "timed_throttled_usec",
            "delivered", "post_file", "deliver_ms", "cpu_max",
            "freq_spin_khz", "freq_pre_khz", "freq_post_khz", "spin_us", "wait_us", "idle_us"]
+CINIT_COLUMNS = ["workload", "wseed", "bundle_resident", "read_ns", "parse_ns", "offsets_ns"]
+COLUMNS += CINIT_COLUMNS
+# columns a quantity leaves empty: cfixed_handler loads no plan, cinit_handler sends no hint
+NOT_APPLICABLE = {"cfixed_handler": set(CINIT_COLUMNS),
+                  "cinit_handler": {"page", "accepted", "c_first_ns", "c_last_ns", "delivered", "post_file",
+                                    "deliver_ms"}}
+WORKLOADS = ("A", "B", "C")
 
 
 def commit():
@@ -67,6 +87,10 @@ def commit():
 
 def stage_dir():
     return HERE / "build" / f"handler-{commit()[:7]}"
+
+
+def bundle_path():
+    return HERE / "build" / f"bundle-{commit()[:7]}" / "bundle.json"
 
 
 def blob(path):
@@ -97,6 +121,17 @@ class Handler:
         print(f"staged {d.relative_to(run_calib.ROOT)} from {commit()}")
         for name in sorted(os.listdir(d)):
             print(f"  {sha256(d / name)}  {name}")
+        b = bundle_path()
+        shutil.rmtree(b.parent, ignore_errors=True)
+        b.parent.mkdir(parents=True)
+        wt = HERE / "build" / f"worktree-{commit()[:7]}"
+        subprocess.run(["git", "worktree", "add", "--detach", str(wt), commit()], cwd=run_calib.ROOT, check=True)
+        try:
+            subprocess.run([sys.executable, "-I", "-B", str(wt / MAKE_BUNDLE), str(b)], check=True)
+        finally:
+            subprocess.run(["git", "worktree", "remove", "--force", str(wt)], cwd=run_calib.ROOT, check=True)
+        print(f"  {sha256(b)}  {b.relative_to(run_calib.ROOT)} ({b.stat().st_size} bytes; "
+              f"run_calib.AMEND7 pins {run_calib.AMEND7['bundle_sha256']})")
 
     @staticmethod
     def check():
@@ -115,6 +150,10 @@ class Handler:
             compile_so(t)
             if sha256(Path(t) / SO) != sha256(d / SO):
                 sys.exit(f"handler_calib: {d / SO} is not what `{' '.join(CC)}` builds from the staged deliver.c")
+        b = bundle_path()
+        if not b.is_file() or sha256(b) != run_calib.AMEND7["bundle_sha256"]:
+            sys.exit(f"handler_calib: {b} is missing or its sha256 is not {run_calib.AMEND7['bundle_sha256']}; "
+                     "run `run_calib.py --design amend7 build`")
 
     @staticmethod
     def env():
@@ -122,6 +161,9 @@ class Handler:
         lines = {"handler_commit": commit(), "handler_dir": str(d.relative_to(run_calib.ROOT))}
         lines.update({f"sha256_{name}": sha256(d / name) for name in sorted(set(SOURCES) | {SO})})
         lines["cc"] = " ".join(CC)
+        b = bundle_path()
+        lines.update({"bundle": str(b.relative_to(run_calib.ROOT)), "bundle_sha256": sha256(b),
+                      "bundle_size": b.stat().st_size})
         lines["gcc"] = subprocess.run(["gcc", "--version"], capture_output=True, text=True).stdout.splitlines()[0]
         lines["python"] = sys.version.split()[0]
         lines["handler_import"] = subprocess.run([sys.executable, "-I", "-B", __file__, "imports", "--handler-dir", str(d)],
@@ -132,7 +174,7 @@ class Handler:
     def command(plan, raw, cfg, r, db=None, helper=None):
         design = run_calib.DESIGN
         return [sys.executable, "-I", "-B", __file__, "worker",
-                "--db", str(db or run_calib.DB), "--plan", str(plan), "--out", str(raw),
+                "--db", str(db or run_calib.DB), "--bundle", str(bundle_path()), "--plan", str(plan), "--out", str(raw),
                 "--helper", str(helper or run_calib.HELPER), "--handler-dir", str(stage_dir()),
                 "--chunk-pages", str(design["chunk_pages"]), "--config", cfg, "--round", str(r),
                 "--cpu", str(design["cpu"]), "--spin-ms", str(design["spin_ms"]),
@@ -261,6 +303,105 @@ def spin(ms):
         pass
 
 
+def file_resident(path):
+    """Resident pages of a file: mincore on a new read-only mapping, which reads nothing."""
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        npages = -(-os.fstat(fd).st_size // PAGE)
+        addr = libc.mmap(None, npages * PAGE, PROT_READ, MAP_SHARED, fd, 0)
+        if addr in (None, ctypes.c_void_p(-1).value):
+            sys.exit(f"handler_calib: mmap: {os.strerror(ctypes.get_errno())}")
+        try:
+            return residency(addr, npages).count(1)
+        finally:
+            libc.munmap(addr, npages * PAGE)
+    finally:
+        os.close(fd)
+
+
+def cinit_point(idx, label, form, seed, chunk_pages):
+    """R2_POINT of a serial plan point: fg = label in the given form, no bg, m = 1. The bundle's
+    workload and seed come from the sample's seed."""
+    return {"point_id": f"amend7-cinit-{idx}", "workload": WORKLOADS[seed % 3], "seed": seed // 3 % 10 + 1,
+            "label": label, "pragmas": "harness", "dispatch": "plan", "storage": "package", "tmp_cold": "none",
+            "plan": {"fg": label, "fg_hint": form, "bg": None, "bg_hint": None, "bg_start": None, "bg_lead_us": 0,
+                     "chunk_pages": chunk_pages},
+            "m": 1}
+
+
+def load_plan(h, bundle, point_json):
+    """The plan loading of Env.__init__ and _init_plan for a serial plan point, in the handler's order:
+    read, parse, then the build of the hint list (c_init). The bundle hash, first_query, the MANIFEST
+    hash, prepare_db, the DB open and the queries slice are skipped. raw and the parsed bundle are
+    freed on return, after the last clock. ((t_a, after read, after parse, after offset array, t_b), fg,
+    the offsets the bounds check saw)."""
+    ta = time.monotonic_ns()
+    with open(bundle, "rb") as f:
+        raw = f.read()
+    t1 = time.monotonic_ns()
+    parsed = json.loads(raw)
+    point = h.parse_point(point_json, parsed)
+    w, s, plan = point["workload"], str(point["seed"]), point["plan"]
+    t2 = time.monotonic_ns()
+    offsets = [o for side in ("fg", "bg") if plan[side] for o in h.plan_offsets(parsed, w, s, plan[side])]
+    size = parsed["db"]["size"]
+    if any(o % 4096 or not 0 <= o < size for o in offsets):
+        raise ValueError("plan offset not a 4 KB page inside the database")
+    offset_array = (ctypes.c_uint64 * len(offsets))(*offsets)
+    t3 = time.monotonic_ns()
+    fg = h.Hints(h.plan_offsets(parsed, w, s, plan["fg"]), plan["fg_hint"], plan["chunk_pages"])
+    tb = time.monotonic_ns()
+    return (ta, t1, t2, t3, tb), fg, offsets
+
+
+def cinit_sample(h, a, row, npages, stat_path, cpu_max, freq_path):
+    """One cinit_handler row, in COLUMNS order. The steps around the timed section are the cfixed ones."""
+    form, k, seed = row["storage"], int(row["k"]), int(row["seed"])
+    p = cinit_point(row["idx"], run_calib.AMEND7["cinit_labels"][k - 1], form, seed, a.chunk_pages)
+    point_json = json.dumps(p)
+    pm = h.residency.PageMap(a.db)
+    reset(pm.fd, npages, a.helper)
+    bundle_resident = file_resident(a.bundle)
+    pre = residency(pm.addr, npages).count(1)
+
+    c0 = cpustat(stat_path)
+    s0, u0 = time.monotonic_ns(), time.thread_time_ns()
+    spin(a.spin_ms)
+    s1 = time.monotonic_ns()
+    f_spin = freq_khz(freq_path)
+    time.sleep(a.wait_ms / 1000)
+    f_pre = freq_khz(freq_path)
+    c1 = cpustat(stat_path)
+    r0 = resource.getrusage(resource.RUSAGE_SELF)
+    u1 = time.thread_time_ns()
+    try:
+        t, fg, offsets = load_plan(h, a.bundle, point_json)
+        rc = 0
+    except Exception as e:   # the handler records it as the environment's error; here the sample fails rc
+        print(f"handler_calib: idx {row['idx']}: {type(e).__name__}: {e}", file=sys.stderr)
+        t, fg, offsets, rc = None, None, None, 1
+    f_post = freq_khz(freq_path)
+    r1 = resource.getrusage(resource.RUSAGE_SELF)
+    c2 = cpustat(stat_path)
+    pm.close()
+
+    v = {"config": a.config, "round": a.round, "pid": os.getpid(), "idx": row["idx"], "quantity": row["quantity"],
+         "storage": form, "k": k, "n": row["n"], "seed": seed, "pre_resident": pre, "rc": rc,
+         "majflt": r1.ru_majflt - r0.ru_majflt, "minflt": r1.ru_minflt - r0.ru_minflt,
+         **{f"wait_{x}": c1[x] - c0[x] for x in ("nr_periods", "nr_throttled", "throttled_usec")},
+         **{f"timed_{x}": c2[x] - c1[x] for x in ("nr_periods", "nr_throttled", "throttled_usec")},
+         "cpu_max": cpu_max, "freq_spin_khz": f_spin, "freq_pre_khz": f_pre, "freq_post_khz": f_post,
+         "spin_us": f"{(s1 - s0) / 1000:.1f}", "workload": p["workload"], "wseed": p["seed"],
+         "bundle_resident": bundle_resident}
+    if t:
+        ta, _, build0, _, tb = t
+        v.update({"t_ns": tb - build0, "calls": fg.calls, "pages": fg.pages,
+                  "calls_expected": expected_calls([o // PAGE + 1 for o in offsets], form, a.chunk_pages),
+                  "wait_us": f"{(ta - s1) / 1000:.1f}", "idle_us": f"{((ta - s0) - (u1 - u0)) / 1000:.1f}",
+                  **dict(zip(("read_ns", "parse_ns", "offsets_ns", "hints_ns"), (y - x for x, y in zip(t, t[1:]))))})
+    return [v.get(c, "") for c in COLUMNS]
+
+
 def worker(a):
     os.sched_setaffinity(0, {a.cpu})
     h = import_handler(a.handler_dir)
@@ -272,6 +413,10 @@ def worker(a):
     with open(a.out, "a", newline="") as out:
         w = csv.writer(out)
         for row in rows:
+            if row["quantity"] == "cinit_handler":
+                w.writerow(cinit_sample(h, a, row, npages, stat_path, cpu_max, freq_path))
+                out.flush()
+                continue
             if row["quantity"] != "cfixed_handler":
                 sys.exit(f"handler_calib: quantity {row['quantity']}")
             form, k, n, seed = row["storage"], int(row["k"]), int(row["n"]), int(row["seed"])
@@ -320,7 +465,8 @@ def worker(a):
                         *(c1[x] - c0[x] for x in ("nr_periods", "nr_throttled", "throttled_usec")),
                         *(c2[x] - c1[x] for x in ("nr_periods", "nr_throttled", "throttled_usec")),
                         delivered, post_file, deliver_ms, cpu_max, f_spin, f_pre, f_post,
-                        f"{(s1 - s0) / 1000:.1f}", f"{(t0 - s1) / 1000:.1f}", f"{((t0 - s0) - (u1 - u0)) / 1000:.1f}"])
+                        f"{(s1 - s0) / 1000:.1f}", f"{(t0 - s1) / 1000:.1f}", f"{((t0 - s0) - (u1 - u0)) / 1000:.1f}",
+                        *[""] * len(CINIT_COLUMNS)])
             out.flush()
 
 
@@ -342,10 +488,13 @@ FAKE_HELPER_C = r"""
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <unistd.h>
-int main(void) {   /* the real helper's sync + drop_caches, for one scratch file only */
-    int fd = open(SCRATCH, O_RDONLY);
+static int drop(const char *path) {
+    int fd = open(path, O_RDONLY);
     if (fd < 0 || fsync(fd) || posix_fadvise(fd, 0, 0, POSIX_FADV_DONTNEED)) return 1;
     return close(fd);
+}
+int main(void) {   /* the real helper's sync + drop_caches, for the scratch file and bundle.json only */
+    return drop(SCRATCH) || drop(BUNDLE);
 }
 """
 PICK_SLOTS_C = r"""
@@ -406,7 +555,8 @@ def _check(a, work, summarize):
     print(f"scratch {scratch}: {npages} pages, {run_calib.sh('findmnt', '-no', 'SOURCE,FSTYPE', '-T', str(scratch))}")
     helper = work / "fake-drop-caches"
     (work / "fake.c").write_text(FAKE_HELPER_C)
-    subprocess.run(["cc", "-O2", f'-DSCRATCH="{scratch}"', "-o", str(helper), str(work / "fake.c")], check=True)
+    subprocess.run(["cc", "-O2", f'-DSCRATCH="{scratch}"', f'-DBUNDLE="{bundle_path()}"', "-o", str(helper),
+                    str(work / "fake.c")], check=True)
 
     print("\n# staged handler (env.txt lines)")
     env = Handler.env()
@@ -443,6 +593,8 @@ def _check(a, work, summarize):
     for cfg in a.configs.split(","):
         rows = [(design["cfixed_quantity"], form, 1, n) for form in design["cfixed_modes"]
                 for n in design["cfixed_n"] for _ in range(a.per_cell)]
+        rows += [(design["cinit_quantity"], form, i, 1) for i in range(1, len(design["cinit_labels"]) + 1)
+                 for form in design["cinit_forms"] for _ in range(a.per_cell)]
         rng.shuffle(rows)
         plans[cfg] = []
         for q, form, k, n in rows:
@@ -466,48 +618,80 @@ def _check(a, work, summarize):
                    check=True)
     test_npages = run_calib.DB.stat().st_size // PAGE
     mismatch = 0
-    for _, _, _, k, n, seed in (r for rs in plans.values() for r in rs):
+    cfixed_plans = [r for rs in plans.values() for r in rs if r[1] == design["cfixed_quantity"]]
+    for _, _, _, k, n, seed in cfixed_plans:
         for np_ in (npages, test_npages):
             c = subprocess.run([str(work / "slots"), str(np_), str(k), str(n), str(seed)], capture_output=True,
                                text=True, check=True).stdout.split()
             mismatch += list(map(int, c)) != pick_slots(seed, k, n, np_)
-    print(f"{sum(len(rs) for rs in plans.values()) * 2} comparisons, {mismatch} differ")
+    print(f"{len(cfixed_plans) * 2} comparisons, {mismatch} differ")
 
     print("\n# per-sample checks")
     rows = list(csv.DictReader(open(raw)))
+    bundle = json.loads(bundle_path().read_bytes())
     problems = []
     for r in rows:
-        empty = [c for c in COLUMNS if r[c] == ""]
+        q = r["quantity"]
+        empty = {c for c in COLUMNS if r[c] == ""}
         why = summarize.invalid_reason(r)
         n = int(r["n"])
-        want_calls = n if r["storage"] == "perpage" else int(r["calls_expected"])
-        for bad, what in ((empty, f"empty columns {empty}"), (why, f"invalid: {why}"),
-                          (int(r["delivered"]) != n, f"delivered {r['delivered']} != N {n}"),
-                          (int(r["calls"]) != want_calls, f"calls {r['calls']} != {want_calls}"),
-                          (int(r["calls"]) != int(r["calls_expected"]), "calls != calls_expected"),
-                          (int(r["accepted"]) != int(r["calls"]), "accepted != calls"),
-                          (int(r["pages"]) != n, "Hints.pages != N"),
-                          (not 0 <= int(r["c_first_ns"]) <= int(r["c_last_ns"]) <= int(r["t_ns"]),
-                           "C clock not inside t0..t1")):
+        checks = [(empty != NOT_APPLICABLE[q], f"empty columns {sorted(empty)}, want {sorted(NOT_APPLICABLE[q])}"),
+                  (why, f"invalid: {why}"),
+                  (int(r["calls"]) != int(r["calls_expected"]), "calls != calls_expected")]
+        if q == design["cfixed_quantity"]:
+            want_calls = n if r["storage"] == "perpage" else int(r["calls_expected"])
+            checks += [(int(r["delivered"]) != n, f"delivered {r['delivered']} != N {n}"),
+                       (int(r["calls"]) != want_calls, f"calls {r['calls']} != {want_calls}"),
+                       (int(r["accepted"]) != int(r["calls"]), "accepted != calls"),
+                       (int(r["pages"]) != n, "Hints.pages != N"),
+                       (not 0 <= int(r["c_first_ns"]) <= int(r["c_last_ns"]) <= int(r["t_ns"]),
+                        "C clock not inside t0..t1")]
+        else:
+            label = design["cinit_labels"][int(r["k"]) - 1]
+            offsets = bundle["plans"][r["workload"]][r["wseed"]][label]["offsets"]
+            pages = [o // PAGE + 1 for o in offsets]
+            want_calls = expected_calls(pages, r["storage"], design["chunk_pages"])
+            checks += [(int(r["bundle_resident"]) != 0, f"bundle_resident {r['bundle_resident']}"),
+                       (int(r["pages"]) != len(offsets), f"Hints.pages {r['pages']} != {len(offsets)} in the bundle"),
+                       (int(r["calls"]) != want_calls, f"calls {r['calls']} != {want_calls} from the bundle"),
+                       (r["storage"] == "perpage" and int(r["calls"]) != len(offsets), "perpage calls != pages"),
+                       (int(r["offsets_ns"]) + int(r["hints_ns"]) != int(r["t_ns"]),
+                        "offsets_ns + hints_ns != t_ns (c_init)")]
+        for bad, what in checks:
             if bad:
-                problems.append(f"idx {r['idx']} {r['config']} {r['storage']} N={n}: {what}")
-    seeded = {"rc": {"rc": "1"}, "cold": {"pre_resident": "1"}, "freq": {"freq_pre_khz": "-1"},
-              "delivered": {"delivered": str(int(rows[0]["n"]) - 1)}}
-    quota = next((r for r in rows if run_calib.DESIGN["configs"][r["config"]]["cpu_max"]), None)
-    for name, change in seeded.items():
-        if summarize.invalid_reason({**rows[0], **change}) != name:
-            problems.append(f"a seeded {name} failure was not caught")
-    if quota and summarize.invalid_reason({**quota, "cpu_max": "max 100000"}) != "cpu_max":
-        problems.append("a seeded cpu_max failure was not caught")
-    print(f"{len(rows)} samples, {len(problems)} problems (seeded failures rc, cold, freq, delivered"
-          f"{', cpu_max' if quota else ''} each caught unless listed)")
+                problems.append(f"idx {r['idx']} {r['config']} {q} {r['storage']} k={r['k']} N={n}: {what}")
+    cf = next(r for r in rows if r["quantity"] == design["cfixed_quantity"])
+    ci = next(r for r in rows if r["quantity"] == design["cinit_quantity"])
+    seeded = [(cf, "rc", {"rc": "1"}), (cf, "cold", {"pre_resident": "1"}), (cf, "freq", {"freq_pre_khz": "-1"}),
+              (cf, "delivered", {"delivered": str(int(cf["n"]) - 1)}),
+              (ci, "rc", {"rc": "1"}), (ci, "cold", {"pre_resident": "1"}), (ci, "cold", {"bundle_resident": "1"}),
+              (ci, "freq", {"freq_post_khz": "-1"})]
+    for base in (cf, ci):
+        quota = next((r for r in rows if r["quantity"] == base["quantity"]
+                      and run_calib.DESIGN["configs"][r["config"]]["cpu_max"]), None)
+        if quota:
+            seeded.append((quota, "cpu_max", {"cpu_max": "max 100000"}))
+    for base, name, change in seeded:
+        if summarize.invalid_reason({**base, **change}) != name:
+            problems.append(f"a seeded {name} failure ({change}) of a {base['quantity']} row was not caught")
+    print(f"{len(rows)} samples, {len(problems)} problems; {len(seeded)} seeded failures "
+          f"({', '.join(b['quantity'] + ':' + n for b, n, _ in seeded)}) each caught unless listed")
     for p in problems:
         print(f"  {p}")
-    print("config\tform\tN\tsamples\tcalls\tdelivered\tt_ns\tC loop ns\thints_ns\tcpu_max\twait_nr_periods\tidle_us")
-    for r in sorted(rows, key=lambda r: (r["config"], r["storage"], int(r["n"]))):
-        print(f"{r['config']}\t{r['storage']}\t{r['n']}\t1\t{r['calls']}\t{r['delivered']}\t{r['t_ns']}\t"
+    print("config\tform\tN\tcalls\tdelivered\tt_ns\tC loop ns\thints_ns\tcpu_max\twait_nr_periods\tidle_us")
+    for r in sorted((r for r in rows if r["quantity"] == design["cfixed_quantity"]),
+                    key=lambda r: (r["config"], r["storage"], int(r["n"]))):
+        print(f"{r['config']}\t{r['storage']}\t{r['n']}\t{r['calls']}\t{r['delivered']}\t{r['t_ns']}\t"
               f"{int(r['c_last_ns']) - int(r['c_first_ns'])}\t{r['hints_ns']}\t{r['cpu_max']}\t"
               f"{r['wait_nr_periods']}\t{r['idle_us']}")
+    print("\nconfig\tlabel\tform\tpoint\tpages\tcalls\tcalls_expected\tbundle_resident\tpre_resident\t"
+          "read_ns\tparse_ns\toffsets_ns\thints_ns\tc_init (t_ns)\tmajflt\ttimed_nr_throttled")
+    for r in sorted((r for r in rows if r["quantity"] == design["cinit_quantity"]),
+                    key=lambda r: (r["config"], int(r["k"]), r["storage"])):
+        print(f"{r['config']}\t{design['cinit_labels'][int(r['k']) - 1]}\t{r['storage']}\t{r['workload']}/{r['wseed']}\t"
+              f"{r['pages']}\t{r['calls']}\t{r['calls_expected']}\t{r['bundle_resident']}\t{r['pre_resident']}\t"
+              f"{r['read_ns']}\t{r['parse_ns']}\t{r['offsets_ns']}\t{r['hints_ns']}\t{r['t_ns']}\t{r['majflt']}\t"
+              f"{r['timed_nr_throttled']}")
 
     print("\n# summarize.py on this scratch directory (scratch data, one round: no CIs)")
     (work / "env.txt").write_text(f"config_hash={run_calib.config_hash()}\n")
@@ -522,7 +706,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("worker")
-    for flag in ("--db", "--plan", "--out", "--helper", "--handler-dir", "--config"):
+    for flag in ("--db", "--bundle", "--plan", "--out", "--helper", "--handler-dir", "--config"):
         p.add_argument(flag, required=True)
     for flag in ("--chunk-pages", "--round", "--cpu", "--spin-ms", "--wait-ms"):
         p.add_argument(flag, type=int, required=True)
