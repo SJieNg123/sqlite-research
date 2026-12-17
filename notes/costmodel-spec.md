@@ -214,6 +214,17 @@ code at a pinned commit of r2-lambda, in the configurations u, b100 and b14, and
 the Lambda interval is the min and max across them. Lambda's /tmp is ext4, as
 fsdiag recorded (`results/20261207-ccf5b168b104-56693e0f7336/`).
 
+The model predicts what the held-out measurement measures. The R2 handler times
+the request from t0, so Lambda's c_fixed covers only the request path from t0 to
+the return of the delivery call. Loading the plan during init (reading and
+parsing the bundle, building the hint list) is not part of c_fixed. It is still a
+cost a cold start pays and the baseline does not, so it is calibrated as a
+separate descriptive value (c_init), reported beside the predictions, and the R2
+handler records it per point with its own timer during init (not from Lambda's
+Init Duration, which also contains the runtime's own startup). The workstation
+warmer reads its page list inside the timed region, so the two platforms draw
+the boundary of the timed region differently; the paper states this.
+
 ## 6. Held-out set and outputs
 
 Held-out configurations are listed in `prereg/R4.md` (to be written):
