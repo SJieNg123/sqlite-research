@@ -45,10 +45,12 @@ _measure_plan; points without them keep the path above unchanged.
                        delivers on Lambda is not measured yet
   m     run the first m queries of the trace in this one invocation (R2a's M axis)
   label a free arm name for plan points (not checked against the bundle's labels).
-Init also times three consecutive laps, each in microseconds and None if init was refused before
-finishing it: bundle_read_us (read bundle.json and hash it), bundle_parse_us (parse the bundle
-and the point; the harness pays both for every arm) and hint_build_us (the offsets, their bounds
-check and the Hints objects). hint_build_us is c_init (cost-model spec section 5), descriptive only.
+Init also times three laps, each in microseconds and None if init was refused before finishing it.
+bundle_read_us is the open and read of bundle.json plus its sha256. bundle_parse_us is json.loads
+of the bundle plus parse_point. hint_build_us is the plan or label offsets, their bounds check,
+offset_array and both Hints objects. The first_query lookup, the /proc/self/io reads, MANIFEST
+hashing, prepare_db, the SQLite handle and the queries slice fall outside all three laps.
+hint_build_us is c_init (cost-model spec section 5), descriptive only.
 t0 is the request start, before the helper is woken and before fg's first hint. The fg
 hints, then the m queries, run on the request thread; t_end_us[i] is query i's end minus
 t0, so cum_us = t_end_us[m-1] includes fg delivery and everything between queries. Query
@@ -302,8 +304,9 @@ class Env:
         self.error = None
         self.point = None
         self.bundle_read_us = self.bundle_parse_us = self.hint_build_us = None
-        t0 = lap = time.monotonic_ns()
+        t0 = time.monotonic_ns()
         rb0 = _read_bytes()
+        lap = time.monotonic_ns()
         try:
             with open(os.path.join(TASK_ROOT, "bundle.json"), "rb") as f:
                 raw = f.read()
