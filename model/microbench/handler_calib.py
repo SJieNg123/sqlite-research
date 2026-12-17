@@ -27,11 +27,11 @@ t1; then poll mincore until every hinted page is resident or 2 s pass.
 
 A cinit_handler sample (storage = hint form, k = 1-based index of the plan label in cinit_labels):
 open the DB's PageMap; reset as above (the drop-caches helper drops bundle.json's pages too); count
-bundle.json's resident pages, then the DB's; spin; sleep; then load_plan, which runs the handler's
-plan loading in Env.__init__'s order with a clock between the parts: read bundle.json (read_ns),
-json.loads and parse_point (parse_ns), then the build of the hint list, which alone is c_init (spec
-v14 section 5; t_ns): plan_offsets, the bounds check and the offset array (offsets_ns), and _init_plan's
-Hints (hints_ns). Read and parse are recorded but are harness artefacts, not c_init. No hints are sent.
+bundle.json's resident pages, then the DB's; read bundle.json (read_ns, cold) and parse it with
+json.loads and parse_point (parse_ns), both harness artefacts recorded but not c_init (spec v14
+section 5); spin; sleep; then the timed build of the hint list, which alone is c_init (t_ns):
+plan_offsets, the bounds check and the offset array (offsets_ns), and _init_plan's Hints (hints_ns).
+No hints are sent.
 """
 import argparse
 import csv
@@ -329,20 +329,26 @@ def cinit_point(idx, label, form, seed, chunk_pages):
             "m": 1}
 
 
-def load_plan(h, bundle, point_json):
-    """The plan loading of Env.__init__ and _init_plan for a serial plan point, in the handler's order:
-    read, parse, then the build of the hint list (c_init). The bundle hash, first_query, the MANIFEST
-    hash, prepare_db, the DB open and the queries slice are skipped. raw and the parsed bundle are
-    freed on return, after the last clock. ((t_a, after read, after parse, after offset array, t_b), fg,
-    the offsets the bounds check saw)."""
+def read_parse(h, bundle, point_json):
+    """The harness part of Env.__init__'s plan loading (spec v14 section 5: not c_init): read
+    bundle.json and parse it with json.loads and parse_point. ((t_a, after read, after parse), the
+    parsed bundle, the point)."""
     ta = time.monotonic_ns()
     with open(bundle, "rb") as f:
         raw = f.read()
     t1 = time.monotonic_ns()
     parsed = json.loads(raw)
     point = h.parse_point(point_json, parsed)
-    w, s, plan = point["workload"], str(point["seed"]), point["plan"]
     t2 = time.monotonic_ns()
+    return (ta, t1, t2), parsed, point
+
+
+def build(h, parsed, point):
+    """c_init: the build of the hint list for a serial plan point, in the handler's order (Env's
+    plan_offsets over fg and bg, the bounds check and the offset array; then _init_plan's Hints).
+    ((t_b0, after the offset array, t_b1), fg, the offsets the bounds check saw)."""
+    w, s, plan = point["workload"], str(point["seed"]), point["plan"]
+    t0 = time.monotonic_ns()
     offsets = [o for side in ("fg", "bg") if plan[side] for o in h.plan_offsets(parsed, w, s, plan[side])]
     size = parsed["db"]["size"]
     if any(o % 4096 or not 0 <= o < size for o in offsets):
@@ -351,11 +357,16 @@ def load_plan(h, bundle, point_json):
     t3 = time.monotonic_ns()
     fg = h.Hints(h.plan_offsets(parsed, w, s, plan["fg"]), plan["fg_hint"], plan["chunk_pages"])
     tb = time.monotonic_ns()
-    return (ta, t1, t2, t3, tb), fg, offsets
+    del offset_array
+    return (t0, t3, tb), fg, offsets
 
 
 def cinit_sample(h, a, row, npages, stat_path, cpu_max, freq_path):
-    """One cinit_handler row, in COLUMNS order. The steps around the timed section are the cfixed ones."""
+    """One cinit_handler row, in COLUMNS order. Read and parse run right after the reset (bundle.json
+    is cold then); the build alone is timed after the spin and the wait, the same CPU state as every
+    other timed section. In the handler the build follows the parse directly; under b14 the parse of
+    the test bundle uses up the quota and would throttle the build, charging a harness artefact to
+    c_init (scratch check, 2026-12-18)."""
     form, k, seed = row["storage"], int(row["k"]), int(row["seed"])
     p = cinit_point(row["idx"], run_calib.AMEND7["cinit_labels"][k - 1], form, seed, a.chunk_pages)
     point_json = json.dumps(p)
@@ -363,6 +374,12 @@ def cinit_sample(h, a, row, npages, stat_path, cpu_max, freq_path):
     reset(pm.fd, npages, a.helper)
     bundle_resident = file_resident(a.bundle)
     pre = residency(pm.addr, npages).count(1)
+    rc, tp, parsed, point, t, fg, offsets = 0, None, None, None, None, None, None
+    try:
+        tp, parsed, point = read_parse(h, a.bundle, point_json)
+    except Exception as e:   # the handler records it as the environment's error; here the sample fails rc
+        print(f"handler_calib: idx {row['idx']}: {type(e).__name__}: {e}", file=sys.stderr)
+        rc = 1
 
     c0 = cpustat(stat_path)
     s0, u0 = time.monotonic_ns(), time.thread_time_ns()
@@ -374,16 +391,17 @@ def cinit_sample(h, a, row, npages, stat_path, cpu_max, freq_path):
     c1 = cpustat(stat_path)
     r0 = resource.getrusage(resource.RUSAGE_SELF)
     u1 = time.thread_time_ns()
-    try:
-        t, fg, offsets = load_plan(h, a.bundle, point_json)
-        rc = 0
-    except Exception as e:   # the handler records it as the environment's error; here the sample fails rc
-        print(f"handler_calib: idx {row['idx']}: {type(e).__name__}: {e}", file=sys.stderr)
-        t, fg, offsets, rc = None, None, None, 1
+    if not rc:
+        try:
+            t, fg, offsets = build(h, parsed, point)
+        except Exception as e:
+            print(f"handler_calib: idx {row['idx']}: {type(e).__name__}: {e}", file=sys.stderr)
+            rc = 1
     f_post = freq_khz(freq_path)
     r1 = resource.getrusage(resource.RUSAGE_SELF)
     c2 = cpustat(stat_path)
     pm.close()
+    del parsed
 
     v = {"config": a.config, "round": a.round, "pid": os.getpid(), "idx": row["idx"], "quantity": row["quantity"],
          "storage": form, "k": k, "n": row["n"], "seed": seed, "pre_resident": pre, "rc": rc,
@@ -393,12 +411,13 @@ def cinit_sample(h, a, row, npages, stat_path, cpu_max, freq_path):
          "cpu_max": cpu_max, "freq_spin_khz": f_spin, "freq_pre_khz": f_pre, "freq_post_khz": f_post,
          "spin_us": f"{(s1 - s0) / 1000:.1f}", "workload": p["workload"], "wseed": p["seed"],
          "bundle_resident": bundle_resident}
+    if tp:
+        v.update({"read_ns": tp[1] - tp[0], "parse_ns": tp[2] - tp[1]})
     if t:
-        ta, _, build0, _, tb = t
-        v.update({"t_ns": tb - build0, "calls": fg.calls, "pages": fg.pages,
+        b0, b1, b2 = t
+        v.update({"t_ns": b2 - b0, "offsets_ns": b1 - b0, "hints_ns": b2 - b1, "calls": fg.calls, "pages": fg.pages,
                   "calls_expected": expected_calls([o // PAGE + 1 for o in offsets], form, a.chunk_pages),
-                  "wait_us": f"{(ta - s1) / 1000:.1f}", "idle_us": f"{((ta - s0) - (u1 - u0)) / 1000:.1f}",
-                  **dict(zip(("read_ns", "parse_ns", "offsets_ns", "hints_ns"), (y - x for x, y in zip(t, t[1:]))))})
+                  "wait_us": f"{(b0 - s1) / 1000:.1f}", "idle_us": f"{((b0 - s0) - (u1 - u0)) / 1000:.1f}"})
     return [v.get(c, "") for c in COLUMNS]
 
 

@@ -1,6 +1,6 @@
 # R4-calib 修訂 7：Lambda R2 handler 送出路徑的 c_fixed，與 init 時建 hint 清單的 c_init
 
-> **草稿，未登記。** 使用者審閱後才 commit 為登記版本；登記之前不在 `test.db` 上執行。
+> **登記版本**（2026-12-18，使用者核准）。使用者的決定：Lambda 的 c_fixed 只算 t0 之後的 request 路徑，因為模型要預測 R2 實際量到的東西，而 R2 handler 從 t0 開始計時；c_init 照規格第十四版 §5 只算建 hint 清單的部分。登記前的最後一處改動：c_init 的讀與 parse 移到空轉之前（見下面「c_init 的時序」），理由是 scratch 檢查發現 b14 下 parse 會用掉 quota 而讓 build 被節流。
 > 修訂 `prereg/R4-calib.md` 與修訂 1 到 6，原檔不修改。寫於 2026-12-14，branch `r4-costmodel-a7`（自 ffd12bd）；2026-12-18 在 branch `r4-costmodel-a7b`（自 82515a5）加入 c_init（規格第十四版 §5，main 的 ecc0f18）。執行前 commit（含判定與有效性規則），經 bench_lock 執行。
 
 ## 為什麼
@@ -18,18 +18,18 @@
 - **形式**（`storage` 欄）：`perpage`（每頁一次 `MADV_WILLNEED`，`r2_deliver_willneed_timed`）與 `chunked`（相鄰頁合併成最多 32 頁一段，每段一次，`r2_deliver_willneed_ranges`；32 是規格 §5 的 W）。
 - **頁集合**：N ∈ {1, 4, 16, 64}，和 A 的 `cfixed` 相同：`calib.c` 的 `pick_slots(seed, k = 1, N)`，第 13 頁以後均勻隨機、互不相同、遞增。`handler_calib.py` 的 Python 版本在程式檢查裡和 `calib.c` 的 C 版本逐一比對過（見下）。所以 chunked 的頁和 A 的 coalesce 一樣，大多不相鄰，`fg.calls` 通常等於 N。
 - **描述用，不進模型**：每個 `cfixed_handler` 樣本建 `Hints` 物件的時間（`hints_ns`；handler 在 init 做，不在 T_P(M) 裡，計時區段之外）；C 迴圈本身的時間（`last - first`）。
-- **量名 `cinit_handler`（描述用，不進 dT）**：handler 在 init 時建 hint 清單的時間，照固定 commit 的 `Env.__init__`（第 294 到 313 行）與 `_init_plan`（第 336 到 338 行）的順序，用 handler 自己的函式。`handler_calib.load_plan` 依序做：
-  1. `t_a`；開檔並讀 `bundle.json` 的 bytes（`read_ns`，不是 c_init）；
+- **量名 `cinit_handler`（描述用，不進 dT）**：handler 在 init 時建 hint 清單的時間，照固定 commit 的 `Env.__init__`（第 294 到 313 行）與 `_init_plan`（第 336 到 338 行）的順序，用 handler 自己的函式。`handler_calib.read_parse` 做第 1、2 步（reset 之後、空轉之前，不是 c_init），`handler_calib.build` 做第 3、4 步（空轉與等待之後計時，就是 c_init）：
+  1. `t_a`；開檔並讀 `bundle.json` 的 bytes（`read_ns`，不是 c_init；bundle 在 reset 後是冷的）；
   2. `json.loads`，`handler.parse_point(R2_POINT, bundle)`，取出 point 的 workload、seed 與 plan（`parse_ns`，不是 c_init；取值是三個 dict 查詢）；
-  3. **c_init 開始**：`[o for side in ("fg", "bg") if plan[side] for o in handler.plan_offsets(bundle, w, s, plan[side])]`，範圍檢查 `any(o % 4096 or not 0 <= o < size ...)`（`size` 是 `bundle["db"]["size"]`），`(ctypes.c_uint64 * n)(*offsets)`（`offsets_ns`）；
+  3. **c_init 開始**（空轉與等待之後）：`[o for side in ("fg", "bg") if plan[side] for o in handler.plan_offsets(bundle, w, s, plan[side])]`，範圍檢查 `any(o % 4096 or not 0 <= o < size ...)`（`size` 是 `bundle["db"]["size"]`），`(ctypes.c_uint64 * n)(*offsets)`（`offsets_ns`）；
   4. `_init_plan` 的 `handler.Hints(handler.plan_offsets(bundle, w, s, plan["fg"]), plan["fg_hint"], plan["chunk_pages"])`（`hints_ns`；handler 在這裡再叫一次 `plan_offsets`，這裡照做）；`t_b`。
   
   樣本的值（`t_ns`）是 c_init = `offsets_ns + hints_ns`，即第 3 步開始到 `t_b`。每一步之間取一次 `time.monotonic_ns()`，所以各部分相加剛好等於對應的總和（同一組時鐘讀數相減）；c_init 裡含一次多出的時鐘讀取。不包含（基準也要付，或不是 plan 的成本）：`bundle.json` 與 `MANIFEST.txt` 的 sha256、`first_query` 查詢、`prepare_db`、開 SQLite、pragma 讀回、為 M 切 `queries`、helper thread（沒有 bg）。handler 裡第 3 步與第 4 步之間隔著 MANIFEST hash、`prepare_db` 與開 DB；這裡兩步連續執行，各自的時間分開記錄。
 - **c_init 的點**：每個樣本一個合法的 plan point R2_POINT：`dispatch` `plan`，`plan = {fg: <標籤>, fg_hint: <形式>, bg: null, bg_hint: null, bg_start: null, bg_lead_us: 0, chunk_pages: 32}`，`m` 1，`label` 為標籤名，`pragmas` `harness`，`storage` `package`、`tmp_cold` `none`（bundle 在 package 裡；storage 只影響 `prepare_db`，不在 c_init 裡），`point_id` `amend7-cinit-<idx>`。標籤是 bundle 的四個真 plan：Skel、Skel+10、Dump-N、Dump（`AMEND7["cinit_labels"]`），形式 perpage 與 chunked（chunk_pages 32）。workload 與 bundle 的 seed 由樣本的 seed（排程以 design seed 抽出的 63 位元值）決定：workload = (A, B, C)[seed % 3]，bundle seed = `seed // 3 % 10 + 1`；每格 50 個樣本大約平均分到 30 個 (workload, seed)，不是精確輪替。raw.csv 記在 `workload`、`wseed` 欄。plan 的頁數依 workload 差很多（例如 Dump 在 A、B 約 4,400 頁，C 約 470 到 480 頁；Dump-N 28 與 14 頁），所以每格的中位數混了三個 workload。
-- **c_init 的欄位**：`storage` 欄是形式，`k` 欄是標籤在 `cinit_labels` 的位置（1 = Skel，2 = Skel+10，3 = Dump-N，4 = Dump），`n` 是 1。`t_ns` = c_init，`read_ns`、`parse_ns`、`offsets_ns`、`hints_ns`，`pages`（`Hints.pages`）、`calls`（`Hints.calls`）、`calls_expected`（`handler_calib.expected_calls` 對同一組 offsets 的獨立計數）、`bundle_resident`、`pre_resident`、`rc`；頻率、`cpu.stat`、`getrusage` 和 cfixed 相同，但 `timed_*`、`majflt`、`minflt` 涵蓋整個 `load_plan`（讀、parse 與 build），不是只有 c_init。`page`、`accepted`、`c_first_ns`、`c_last_ns`、`delivered`、`post_file`、`deliver_ms` 留空（不送 hint）；cfixed 列的 c_init 欄位（`workload`、`wseed`、`bundle_resident`、`read_ns`、`parse_ns`、`offsets_ns`）留空。
+- **c_init 的欄位**：`storage` 欄是形式，`k` 欄是標籤在 `cinit_labels` 的位置（1 = Skel，2 = Skel+10，3 = Dump-N，4 = Dump），`n` 是 1。`t_ns` = c_init，`read_ns`、`parse_ns`、`offsets_ns`、`hints_ns`，`pages`（`Hints.pages`）、`calls`（`Hints.calls`）、`calls_expected`（`handler_calib.expected_calls` 對同一組 offsets 的獨立計數）、`bundle_resident`、`pre_resident`、`rc`；頻率、`cpu.stat`、`getrusage` 和 cfixed 相同，`timed_*`、`majflt`、`minflt` 只涵蓋 build（c_init）。`page`、`accepted`、`c_first_ns`、`c_last_ns`、`delivered`、`post_file`、`deliver_ms` 留空（不送 hint）；cfixed 列的 c_init 欄位（`workload`、`wseed`、`bundle_resident`、`read_ns`、`parse_ns`、`offsets_ns`）留空。
 - **配置**：u、b100、b14，參數和 A 相同（`run_calib.py` 的 `DESIGN`）：CPU 10，空轉 10 ms，b100 與 b14 在 `systemd-run --user --scope` 內，CPUQuota 7%，`CPUQuotaPeriodSec` 100ms 與 10ms（實際的 `cpu.max` 是 `7000 100000` 與 `1000 14285`），wait_ms 0、100、100。
 - **排程**：10 個 round；每個 round 內三種配置依 seed 決定的順序各跑一個 worker process（共 30 個）；每個 process 跑每個 (形式, N) 的 `cfixed_handler` 各 5 個樣本（40 個）與每個 (標籤, 形式) 的 `cinit_handler` 各 5 個樣本（40 個），兩種混在一起打亂（80 個）。`cfixed_handler` 每格 50 個樣本，24 格，1,200 個；`cinit_handler` 每格 (標籤, 形式, 配置) 50 個樣本，24 格，1,200 個；共 2,400 個樣本，48 格。設計在 `model/microbench/run_calib.py` 的 `AMEND7`，seed 20261214，config hash `d6786cb9`。加入 c_init 改變了打亂與 seed 的抽取順序，所以 cfixed 樣本的頁集合和 `e58ef086` 那一版不同（該版沒有登記，沒有執行）。
-- **推估時間**：推估 45 到 55 分鐘（猜測，沒有在 `test.db` 上量過）：修訂 6 用同樣三個配置與真的 drop-caches helper，450 個樣本跑了 8 分 7 秒（每個樣本約 1.08 s，reset 為主）；2,400 個樣本 × 約 1.1 到 1.3 s。c_init 樣本本身在 scratch 檢查裡多花的時間：u 約 5 ms，b14 約 30 到 85 ms（parse 被節流）。
+- **推估時間**：推估 45 到 55 分鐘（猜測，沒有在 `test.db` 上量過）：修訂 6 用同樣三個配置與真的 drop-caches helper，450 個樣本跑了 8 分 7 秒（每個樣本約 1.08 s，reset 為主）；2,400 個樣本 × 約 1.1 到 1.3 s。c_init 樣本的讀與 parse 在空轉之前，b14 下會被節流（scratch 檢查：讀約 1 到 14 ms，parse 約 42 到 64 ms），每個樣本多花的時間在 b14 最多。
 
 ## 每個樣本的步驟（`cfixed_handler` 對應 `calib.c`）
 
@@ -49,9 +49,12 @@
 1. 由 seed 決定 workload 與 bundle seed，寫出 R2_POINT 的 JSON 字串（計時之外；handler 從環境變數讀它）。
 2. 開 DB 的 `residency.PageMap`，reset 和上面第 3 步相同。drop-caches helper 讓 `bundle.json` 也變冷（真的 helper 清整台機器的 page cache；scratch 檢查的假 helper 對 scratch 檔與 `bundle.json` 各做 `fsync` 與 `POSIX_FADV_DONTNEED`）。
 3. 用 mincore（在新的唯讀 mapping 上，不讀檔）數 `bundle.json` 的駐留頁（`bundle_resident`），然後數 DB 的駐留頁（`pre_resident`）。
-4. 讀 `cpu.stat`，空轉 10 ms，讀頻率；睡 wait_ms；讀頻率、`cpu.stat`、`getrusage`。
-5. `load_plan`（上面的四步）。
-6. 讀頻率、`getrusage`、`cpu.stat`；關閉 `PageMap`。不送 hint，不等駐留。
+4. `read_parse`（上面第 1、2 步，記 `read_ns`、`parse_ns`，不計入 c_init）。
+5. 讀 `cpu.stat`，空轉 10 ms，讀頻率；睡 wait_ms；讀頻率、`cpu.stat`、`getrusage`。
+6. `build`（上面第 3、4 步）：c_init。
+7. 讀頻率、`getrusage`、`cpu.stat`；關閉 `PageMap`。不送 hint，不等駐留。
+
+**c_init 的時序**：handler 在 parse 之後立刻 build。這裡把讀與 parse 放在空轉之前，build 在空轉與等待之後單獨計時，所以 c_init 和其他所有計時區段處在同一種 CPU 狀態（空轉 10 ms，再等 wait_ms）。理由：規格第十四版 §5 說讀與 parse 是 harness 的產物、不是 plan 的成本；如果照 handler 的順序，b14（每 14.3 ms 1 ms）下 parse（約 3.5 ms CPU）會用掉 quota，build 在被節流的狀態下開始，c_init 吸收了 harness 產物造成的節流（第一版 scratch 檢查：8 個 b14 Dump 樣本中 7 個在 14 到 28 ms，u 約 0.5 到 1 ms）。改了時序之後的 scratch 檢查，b14 的 Dump c_init 約 1 ms（見最後一節）。代價：build 不再緊接在 parse 之後，parse 留下的 cache 狀態在空轉期間可能改變。
 
 ## 有效性
 
@@ -67,7 +70,7 @@
 
 `cinit_handler` 的有效性：
 
-- `rc`：`load_plan` 沒有丟出例外（`parse_point` 接受這個點，範圍檢查通過）；有例外時 `rc` 記 1，例外印到 stderr。
+- `rc`：`read_parse` 與 `build` 都沒有丟出例外（`parse_point` 接受這個點，範圍檢查通過）；有例外時 `rc` 記 1，例外印到 stderr。
 - `cold`：`bundle_resident` 是 0，而且 DB 的 `pre_resident` 是 0。
 - `cpu_max`、`freq`：和上面相同。
 - `delivered` 不適用（不送 hint）。
@@ -89,9 +92,9 @@
 - 計時區段內 Python 的垃圾回收沒有關閉，和 handler 相同。
 - handler 的 request 在 t0 之前還做了 `cache_hit_miss`、`_read_bytes` 與 `_meminfo`，`bg_start request` 時 t0 之後還會叫醒 helper thread；這些不在本量測的計時區段裡。本修訂只量 fg 的送出。
 - c_init 的讀與 parse 是 harness 的產物（測試 bundle 裝了每個 workload 與 seed，baseline 的點也讀、也 parse），不是 c_init，只照實記錄。
-- c_init 在一個長壽的 worker process 裡重複量：第二個樣本起，Python 的記憶體配置可能重用前一個樣本釋放的空間（前一個 bundle 在 `load_plan` 返回時、t_b 之後釋放）。Lambda 在新的 process 裡只做一次。
+- c_init 在一個長壽的 worker process 裡重複量：第二個樣本起，Python 的記憶體配置可能重用前一個樣本釋放的空間（前一個 bundle 在該樣本的計時區段之後釋放）。Lambda 在新的 process 裡只做一次。
 - 數 `bundle_resident` 要開檔，所以計時區段裡的 `open` 找到的 dentry 與 inode 已在快取裡；只有資料頁是冷的。Lambda 的 bundle 在 squashfs 的 `/var/task`，這裡在 XFS（`/dev/nvme1n1`）。
-- c_init 前面的 parse 用掉 CPU quota。b14（每 14.3 ms 1 ms）下 parse 本身約 3.5 ms CPU，所以 build 常在已被節流的狀態下開始，c_init 會吸收節流的時間（兩次 scratch 檢查的 8 個 b14 Dump 樣本中 7 個在 14 到 28 ms，1 個 0.8 ms；u 約 0.5 到 1 ms）。b100 的 7 ms quota 在 100 ms 等待之後足以涵蓋 parse。Lambda 的 handler 同樣先 parse 再 build，但 Lambda 的 CPU 狀態沒有對應的配置（規格 §5）。`timed_nr_throttled` 涵蓋整個 `load_plan`，不能單獨歸給 c_init。
+- Lambda 的 handler 在 parse 之後立刻 build，這裡中間隔著空轉與等待（見「c_init 的時序」）。所以這裡的 c_init 不含 parse 造成的節流；在 Lambda 上，parse 是否讓 build 變慢，由 R2 handler 自己記錄的 read、parse、build 三段時間回答（規格 §5）。c_init 列的 `timed_*`、`majflt`、`minflt` 只涵蓋 build。
 
 ## 執行
 
@@ -112,10 +115,12 @@ python3 -I model/microbench/summarize.py results/<dir> > results/<dir>/calibrati
 - **載入 handler 沒有副作用**：在 `strace -f -e trace=%file,execve` 下 import，622 個呼叫中沒有任何建立或修改檔案的呼叫。唯一的寫入模式開檔是 `/dev/null`（O_RDWR），來自 `sqlite_bridge` 的 `ctypes.util.find_library("sqlite3")` 執行 `/sbin/ldconfig -p` 的子程序。`Env()` 對 handler 目錄裡的 `bundle.json` 得到 ENOENT，只記下錯誤（`init_read_bytes` 0）。bundle 放在另一個目錄，所以 import 不會載入 plan。
 - **`Hints` 的合併**：pages 13 到 82（連續 70 頁）加第 100 頁，固定 commit 的 `handler.Hints` 給 perpage 71 次、chunked 4 次（32 + 32 + 6 + 1），和檢查自己的計數相同。
 - **選頁**：`handler_calib.pick_slots` 和 `calib.c` 的 `pick_slots` 在 48 個 cfixed plan seed 上、scratch 檔與 `test.db` 兩種頁數下，96 次比對全部相同。
-- **樣本**：u、b100、b14 各一個 worker process（b100、b14 在真的 CPUQuota scope 內），每個 (形式, N) 的 cfixed 與每個 (標籤, 形式) 的 c_init 各 2 個樣本，共 96 個（各 48）。每列有值的欄位剛好是該量適用的欄位（cfixed 列的 6 個 c_init 欄位留空；c_init 列的 7 個送出欄位留空）；96 個全部有效。cfixed：`delivered` = N，`calls`、`accepted`、`Hints.pages` 和以前一樣全對，C 迴圈的時鐘在 t0 與 t1 之間。c_init：48 列的 `bundle_resident` 與 `pre_resident` 都是 0；`offsets_ns + hints_ns` 等於 `t_ns`（每列逐一相等）；`pages` 等於檢查自己從 `bundle.json` 讀到的該 (workload, seed, 標籤) 的 offsets 數，`calls` 等於檢查自己由這些 offsets 算出的呼叫數，perpage 的 `calls` 等於頁數。Dump 兩種形式都有：例如 A/3 的 Dump 4,420 頁 chunked 139 次，B/4 的 Dump 4,431 頁 perpage 4,431 次，C/2 的 Dump 467 頁 chunked 15 次、perpage 467 次，都和獨立計數相同。b100 的 c_init 樣本計時段 0 次節流；b14 的 c_init 樣本有一半在 `load_plan` 期間被節流（parse 用掉 quota）。兩次 scratch 檢查共 8 個 b14 Dump 樣本中，7 個的 c_init 在 14 到 28 ms，1 個 0.8 ms；u 的 Dump 是 0.5 到 1.0 ms。這是上面「不包含的部分」那一條的來源，不是量測結果。
+- **樣本**：u、b100、b14 各一個 worker process（b100、b14 在真的 CPUQuota scope 內），每個 (形式, N) 的 cfixed 與每個 (標籤, 形式) 的 c_init 各 2 個樣本，共 96 個（各 48）。每列有值的欄位剛好是該量適用的欄位（cfixed 列的 6 個 c_init 欄位留空；c_init 列的 7 個送出欄位留空）；96 個全部有效。cfixed：`delivered` = N，`calls`、`accepted`、`Hints.pages` 和以前一樣全對，C 迴圈的時鐘在 t0 與 t1 之間。c_init：48 列的 `bundle_resident` 與 `pre_resident` 都是 0；`offsets_ns + hints_ns` 等於 `t_ns`（每列逐一相等）；`pages` 等於檢查自己從 `bundle.json` 讀到的該 (workload, seed, 標籤) 的 offsets 數，`calls` 等於檢查自己由這些 offsets 算出的呼叫數，perpage 的 `calls` 等於頁數。Dump 兩種形式都有：例如 A/3 的 Dump 4,420 頁 chunked 139 次，B/4 的 Dump 4,431 頁 perpage 4,431 次，C/2 的 Dump 467 頁 chunked 15 次、perpage 467 次，都和獨立計數相同。b100 的 c_init 樣本計時段 0 次節流；b14 的 c_init 樣本有一半在 `load_plan` 期間被節流（parse 用掉 quota）。兩次 scratch 檢查共 8 個 b14 Dump 樣本中，7 個的 c_init 在 14 到 28 ms，1 個 0.8 ms；u 的 Dump 是 0.5 到 1.0 ms。這是第一版時序（build 緊接在 parse 之後）的結果，也是「c_init 的時序」那一段改動的原因，不是量測結果。
 - **有效性規則會擋下錯的樣本**：cfixed 列改 `rc`、`pre_resident`、`freq_pre_khz`、`delivered`，c_init 列改 `rc`、`pre_resident`、`bundle_resident`、`freq_post_khz`，以及兩種量各一個 b 配置樣本把 `cpu_max` 改成 `max 100000`，`summarize.invalid_reason` 分別回傳 `rc`、`cold`、`freq`、`delivered`、`rc`、`cold`、`cold`、`freq`、`cpu_max`、`cpu_max`。c_init 列的 `delivered` 是空字串而 `invalid_reason` 照樣回傳有效，表示它不看 `delivered`。
 - **`summarize.py`**：在 scratch 目錄上跑完全程（第一行標 INCOMPLETE，只有 1 個 round，所以沒有 CI），主表有 24 個 `cfixed_handler` 格與 24 個 `cinit_handler` 格，`# c_fixed_handler per (warmer mode, config)` 段只有 cfixed，`# c_init per (label, form, config)` 段有 24 列，讀與 parse 標成 not c_init。scratch 的數字不是量測，不引用。
 - **其他設計不受影響**：A、修訂 5、修訂 6 的 config hash（`235199cd`、`ea5c186d`、`219acba9`）與 `schedule()` 的輸出和修改前相同；新的 `summarize.py` 在三者的結果目錄（`results/2026-12-11-46e7a4a-235199cd`、`results/2026-12-12-4751e2d-ea5c186d`、`results/2026-12-13-053827e-219acba9`）上的輸出和已 commit 的 `calibration.tsv` 逐位元相同。
 - **沒有做的檢查**：`run` 在 `test.db` 上的拒絕路徑沒有實際執行，因為 `run` 是量測指令；用真的 drop-caches helper 時 `bundle_resident` 是否為 0 只在正式執行時才看得到（有效性規則會把不是 0 的樣本剔除）。
 
 資料沒有保留。
+
+2026-12-18，登記前改了 c_init 的時序（讀與 parse 移到空轉之前，見「c_init 的時序」），之後再經 bench_lock 跑同一個 check（`--configs u,b100,b14 --per-cell 2`），結果：`handler_calib check: passed`，96 個樣本全部有效；c_init 的 Dump（中位數，每格 2 個 scratch 樣本，不是量測）：perpage u 531、b100 404、b14 968 µs，chunked u 554、b100 918、b14 990 µs；b14 不再出現 14 到 28 ms 的值。讀與 parse 在 b14 下仍被節流（parse 約 42 到 64 ms），它們不是 c_init。
