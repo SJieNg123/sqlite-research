@@ -46,6 +46,7 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 **次要指標（只描述，不判定）**：
 - invocation 層級：每一對的 client round trip（`client_rtt_us`）差與 REPORT `Duration` 差，以及主要指標的效果占 baseline 中位 round trip 的比例。這回答「API Gateway 的 overhead 以 ms 計，200 µs 有沒有意義」。
 - REPORT 的 `Init Duration` 分布，給 #3 的提前量 L 當參考。
+- **plan 載入時間（c_init，描述值，不進判定）**：R2 handler 在 init 期間用自己的計時器，記錄每個 point 載入 plan 的時間（讀取 bundle、parse、建 Hints），寫進紀錄。不用 REPORT 的 `Init Duration`，因為它也包含 runtime 本身的啟動時間。這個值對應 #4 規格 §5 的 c_init（main 的 `notes/costmodel-spec.md` v13，commit 210f67c），與預測並列報告，不進判定。現行 handler 的 `init_us` 量的是整個 init（另含資料庫準備、開 SQLite handle、init 模式的 helper 與提前量等待），不是這個值（2026-12-18 查碼）。
 - 機制檢查：`deliver_read_bytes` 與 `query_read_bytes`。它們是 device I/O 的位元組數，不是時間。配合 fsdiag 量到的 block 大小，可以換算 delivery 與 query 各解壓了幾個 block，對照下面的預測。
 
 ## 預測（先於資料寫下，不用任何 Lambda latency）
