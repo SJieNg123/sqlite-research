@@ -5,6 +5,15 @@ import shutil, subprocess, sys
 H = "deployment/lambda/r2/handler.py"
 _h = open(H).read()
 _QUERIES = '        self.queries = bundle["queries"][w][s][:self.point["m"]]\n'
+_RESET = "            lap = time.monotonic_ns()\n"
+_OFFS = "            self.offset_array = (ctypes.c_uint64 * len(self.offsets))(*self.offsets)\n"
+_HB = "            self.hint_build_us, _ = _lap(lap)\n"
+_MAN = ('            with open(os.path.join(TASK_ROOT, "MANIFEST.txt"), "rb") as f:\n'
+        '                self.manifest_sha256 = hashlib.sha256(f.read()).hexdigest()\n')
+_FQ = '            self.first_query = bundle["first_query"][w][s]\n'
+_PARSE_END = '            self.bundle_parse_us, lap = _lap(lap)\n'
+_WSL = '            w, s, label = self.point["workload"], str(self.point["seed"]), self.point["label"]\n'
+_offsets_block = _h[_h.index(_RESET + '            plan = self.point.get("plan")'):_h.index(_OFFS)]
 _span = _h[_h.index("            self.hint_build_us, _ = _lap(lap)\n"):_h.index("        self.helper = Helper(")]
 MUT = {
  "e2e drops deliver": ('out["e2e_warm_us"] = None if q_us is None else out["deliver_us"] + q_us', 'out["e2e_warm_us"] = q_us'),
@@ -57,6 +66,14 @@ MUT = {
  "laps: bundle_read_us dropped from the record": ('"bundle_read_us": ENV.bundle_read_us, ', ''),
  "laps: bundle_parse_us dropped from the record": ('"bundle_parse_us": ENV.bundle_parse_us,\n', '\n'),
  "laps: hint_build_us dropped from the record": ('           "hint_build_us": ENV.hint_build_us,\n', ''),
+ "laps: lap starts before the /proc read": ("        t0 = time.monotonic_ns()\n        rb0 = _read_bytes()\n        lap = time.monotonic_ns()\n", "        t0 = lap = time.monotonic_ns()\n        rb0 = _read_bytes()\n"),
+ "laps: offsets and bounds check outside the build lap": (_offsets_block + _OFFS, _offsets_block.replace(_RESET, "", 1) + _RESET + _OFFS),
+ "laps: MANIFEST hashing inside the build lap": (_HB + _MAN, _MAN + _HB),
+ "laps: first_query lookup inside the build lap": (_FQ + _RESET, _FQ),
+ "laps: first_query lookup inside the parse lap": (_PARSE_END + _WSL + _FQ, _WSL + _FQ + _PARSE_END),
+ "laps: bundle open and read outside the read lap": ("                raw = f.read()\n", "                raw = f.read()\n" + _RESET),
+ "laps: json.loads outside the parse lap": ("            bundle = json.loads(raw)\n", "            bundle = json.loads(raw)\n" + _RESET),
+ "laps: bg Hints built after the build lap": ('            self.fg_hints, self.bg_hints = hint("fg"), hint("bg")\n' + _HB, '            self.fg_hints = hint("fg")\n' + _HB + '            self.bg_hints = hint("bg")\n'),
  "laps: queries slice inside the build lap": (_span, "            if plan is not None:\n        " + _QUERIES + _span.replace(_QUERIES, "")),
  # deliver.c
  ("C: a chunked hint asks for its first page only", "deliver.c"): ('madvise((char *)mapping + starts[i], lengths[i], MADV_WILLNEED)', 'madvise((char *)mapping + starts[i], 4096, MADV_WILLNEED)'),

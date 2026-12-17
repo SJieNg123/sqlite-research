@@ -522,31 +522,41 @@ class R2Handler(unittest.TestCase):
     def test_each_init_lap_times_only_its_own_region(self):
         src = (R2 / "handler.py").read_text()
         nap = "time.sleep(0.2)"
+        hybrid = ("Dump hybrid",)
         cases = {
-            "after the bundle hash": ("self.bundle_sha256 = hashlib.sha256(raw).hexdigest()", "after", "bundle_read_us"),
-            "start of parse_point": ("p = json.loads(raw)", "before", "bundle_parse_us"),
-            "start of Hints": ("self.pages, self.form = len(offsets), form", "before", "hint_build_us"),
-            "offset array": ("self.offset_array = (ctypes.c_uint64 * len(self.offsets))(*self.offsets)", "before", "hint_build_us"),
-            "start of prepare_db": ('src = os.path.join(TASK_ROOT, "test.db")', "before", None),
-            "queries slice": ('self.queries = bundle["queries"][w][s][:self.point["m"]]', "before", None),
+            "top of _read_bytes": ('with open("/proc/self/io") as f:', "before", None, hybrid),
+            "before the bundle open": ('with open(os.path.join(TASK_ROOT, "bundle.json"), "rb") as f:', "before", "bundle_read_us", hybrid),
+            "after the bundle hash": ("self.bundle_sha256 = hashlib.sha256(raw).hexdigest()", "after", "bundle_read_us", hybrid),
+            "before json.loads of the bundle": ("bundle = json.loads(raw)", "before", "bundle_parse_us", hybrid),
+            "start of parse_point": ("p = json.loads(raw)", "before", "bundle_parse_us", hybrid),
+            "after the first_query lookup": ('self.first_query = bundle["first_query"][w][s]', "after", None, hybrid),
+            "start of the offsets": ('plan = self.point.get("plan")', "before", "hint_build_us", hybrid),
+            "bounds check": ("if any(o % 4096 or not 0 <= o < size for o in self.offsets):", "before", "hint_build_us", hybrid),
+            "start of Hints": ("self.pages, self.form = len(offsets), form", "before", "hint_build_us",
+                               ("Dump hybrid", "Skel serial-perpage", "Dump overlap")),
+            "offset array": ("self.offset_array = (ctypes.c_uint64 * len(self.offsets))(*self.offsets)", "before", "hint_build_us", hybrid),
+            "after the MANIFEST hash": ("self.manifest_sha256 = hashlib.sha256(f.read()).hexdigest()", "after", None, hybrid),
+            "start of prepare_db": ('src = os.path.join(TASK_ROOT, "test.db")', "before", None, hybrid),
+            "queries slice": ('self.queries = bundle["queries"][w][s][:self.point["m"]]', "before", None, hybrid),
         }
-        for why, (code, where, lap) in cases.items():
-            with self.subTest(sleep=why):
-                self.assertEqual(src.count(code + "\n"), 1, code)
-                start = src.index(code + "\n")
-                line_start = src.rindex("\n", 0, start) + 1
-                indent = src[line_start:start]
-                at = line_start if where == "before" else start + len(code) + 1
-                task = self.make_task("nap_" + why.replace(" ", "_"),
-                                      handler_src=src[:at] + indent + nap + "\n" + src[at:])
-                rec, = self.run_point(self.plan_point("Dump hybrid"), task=task)
-                self.assertIsNone(rec["error"])
-                self.assertGreaterEqual(rec["init_us"], 200000)
-                for k in self.LAPS:
-                    if k == lap:
-                        self.assertGreaterEqual(rec[k], 200000, k)
-                    else:
-                        self.assertLess(rec[k], 200000, k)
+        for why, (code, where, lap, plans) in cases.items():
+            self.assertEqual(src.count(code + "\n"), 1, code)
+            start = src.index(code + "\n")
+            line_start = src.rindex("\n", 0, start) + 1
+            indent = src[line_start:start]
+            at = line_start if where == "before" else start + len(code) + 1
+            task = self.make_task("nap_" + why.replace(" ", "_"),
+                                  handler_src=src[:at] + indent + nap + "\n" + src[at:])
+            for plan in plans:
+                with self.subTest(sleep=why, plan=plan):
+                    rec, = self.run_point(self.plan_point(plan), task=task)
+                    self.assertIsNone(rec["error"])
+                    self.assertGreaterEqual(rec["init_us"], 200000)
+                    for k in self.LAPS:
+                        if k == lap:
+                            self.assertGreaterEqual(rec[k], 200000, k)
+                        else:
+                            self.assertLess(rec[k], 200000, k)
 
     def test_a_point_refused_at_init_still_returns_its_laps(self):
         b = json.loads(self.raw_bundle)
