@@ -22,6 +22,8 @@ Validity per sample (an invalid sample is dropped and counted by reason):
   warmed    cfixed: the warmer reported warmed_pages = n
   (cfixed_handler, amendment 7: rc is the handler's hint calls minus those the kernel accepted, and
   delivered applies; list_cold and warmed do not: the handler holds its page list in memory from init)
+  (cinit_handler, amendment 7: rc is 1 when the plan loading raised; cold also requires that no page
+  of bundle.json was resident (bundle_resident); delivered does not apply: no hint is sent)
 
 Values per cell, over valid samples:
   L_miss      median t_ns of lmiss, in us, per (storage, config)
@@ -38,6 +40,11 @@ Values per cell, over valid samples:
               per (hint form, config), in its own section so that it never stands in for the
               warmer's c_fixed when both files are loaded; the handler's chunked form is printed as
               coalesce, the warmer mode costmodel.ARMS names for window-chunked delivery
+  c_init      amendment 7, descriptive, never part of dT: median t_ns of cinit_handler, the handler's
+              build of the hint list during init (plan_offsets, bounds check, offset array, Hints), per
+              (plan label, hint form, config); the main table's k is the label's index in cinit_labels.
+              Its own section gives the median of each build part and, labelled as not c_init, of the
+              bundle read and parse, which are harness artefacts (spec v14 section 5)
   95% CI      cluster bootstrap over rounds (rounds resampled with replacement, samples pooled,
               median), BOOT resamples. A cell meets the precision target when the half-width is
               at most 5% of the median; cells that miss it are reported as they are, with no
@@ -115,7 +122,7 @@ def invalid_reason(r):
     cfg = DESIGN["configs"][r["config"]]
     if int(r["rc"]) != 0:
         return "rc"
-    if int(r["pre_resident"]) != 0:
+    if int(r["pre_resident"]) != 0 or (r["quantity"] == "cinit_handler" and int(r["bundle_resident"]) != 0):
         return "cold"
     if cfg["cpu_max"] and r["cpu_max"] != cfg["cpu_max"]:
         return "cpu_max"
@@ -359,6 +366,27 @@ def main():
             desc = "\t".join(" ".join(f"{k[3]}:{statistics.median(v(r) for r in cells[k]):.2f}" for k in keys)
                              for v in values)
             print(f"{MODE_NAME.get(mode, mode)}\t{cfg}\t{a:.3f}\t{b:.4f}\t{desc}")
+
+    if DESIGN.get("cinit_labels"):
+        q = DESIGN["cinit_quantity"]
+        print()
+        print("# c_init per (label, form, config): median us over valid samples; c_init is the build of the hint "
+              "list (plan_offsets + bounds check + offset array, then Hints); read and parse of bundle.json are "
+              "harness artefacts, not c_init")
+        print("label\tform\tconfig\tvalid\tpages median\tcalls median\tc_init median us\t"
+              "build: offsets, bounds check, array median us\tbuild: Hints median us\t"
+              "not c_init: read median us\tnot c_init: parse median us")
+        for i, label in enumerate(DESIGN["cinit_labels"], 1):
+            for form in DESIGN["cinit_forms"]:
+                for cfg in sorted(DESIGN["configs"]):
+                    rs = cells.get((q, form, cfg, i), [])
+                    if not rs:
+                        print(f"{label}\t{form}\t{cfg}\t0" + "\t" * 7)
+                        continue
+                    med = lambda c, scale=1000: statistics.median(int(r[c]) for r in rs) / scale
+                    print(f"{label}\t{form}\t{cfg}\t{len(rs)}\t{med('pages', 1):g}\t{med('calls', 1):g}\t"
+                          f"{med('t_ns'):.3f}\t{med('offsets_ns'):.3f}\t{med('hints_ns'):.3f}\t"
+                          f"{med('read_ns'):.3f}\t{med('parse_ns'):.3f}")
 
 
 if __name__ == "__main__":

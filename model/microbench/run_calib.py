@@ -113,7 +113,9 @@ AMEND6 = {
 }
 # Amendment 7 (prereg/R4-calib-amend7.md): c_fixed of the Lambda R2 handler's request-path delivery,
 # handler.Hints(...).deliver on a residency.PageMap, run from r2-lambda at handler_commit by
-# handler_calib.py; A's cfixed page sets, N grid, configurations and per-sample procedure.
+# handler_calib.py; A's cfixed page sets, N grid, configurations and per-sample procedure. In the same
+# processes, c_init (descriptive): the handler's plan loading during init, from reading bundle.json to
+# the fg Hints, for each bundle plan label (k = its 1-based index in cinit_labels) and hint form.
 AMEND7 = {
     "cpu": 10,
     "spin_ms": 10,
@@ -133,8 +135,13 @@ AMEND7 = {
     "cfixed_n": [1, 4, 16, 64],
     "chunk_pages": 32,
     "configs": {c: DESIGN["configs"][c] for c in ("u", "b100", "b14")},
+    "cinit_quantity": "cinit_handler",
+    "cinit_per_block": 5,
+    "cinit_labels": ["Skel", "Skel+10", "Dump-N", "Dump"],
+    "cinit_forms": ["perpage", "chunked"],
     "runner": "handler",
     "handler_commit": "3f7da386ee555948a621c524ec362c133b9d431c",
+    "bundle_sha256": "cf6457f0169133c380660eaa212b59adf9576694826ac7d65159dd11f61654fd",
 }
 DESIGNS = {"A": DESIGN, "amend5": AMEND5, "amend6": AMEND6, "amend7": AMEND7}
 
@@ -188,6 +195,8 @@ def schedule():
                       for _ in range(DESIGN["dispatch_per_block"])]
             block += [(DESIGN.get("cfixed_quantity", "cfixed"), m, 1, n) for m in DESIGN["cfixed_modes"] for n in DESIGN["cfixed_n"]
                       for _ in range(DESIGN["cfixed_per_block"])]
+            block += [(DESIGN["cinit_quantity"], form, i, 1) for i in range(1, len(DESIGN.get("cinit_labels", [])) + 1)
+                      for form in DESIGN["cinit_forms"] for _ in range(DESIGN["cinit_per_block"])]
             rng.shuffle(block)
             rows = []
             for q, st, k, n in block:
@@ -262,6 +271,7 @@ def cmd_plan(_):
     for _, cfg, rows in sched:
         for _, q, st, k, n, _ in rows:
             size = n if q.startswith("cfixed") else k      # the summarizer's cell axis: N for cfixed, k otherwise
+                                                           # (cinit_handler: the label's index in cinit_labels)
             cells[cfg, q, st, size] = cells.get((cfg, q, st, size), 0) + 1
     print("config\tquantity\tstorage\tk or N\tsamples")
     for key in sorted(cells):
