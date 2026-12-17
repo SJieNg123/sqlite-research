@@ -11,12 +11,12 @@ alternating.
 legacy  A, B, C x seeds 1-2 x the five Table 2 labels x both pragmas (60 points)
 plan    A, B, C x tests.test_r2_handler PLANS x both pragmas, seed 1, m 10 (36 points)
 
-Timing fields (names ending in _us) are not compared. bundle_sha256 and manifest_sha256
+Timing fields (names ending in _us) are not compared when both sides have them. bundle_sha256 and manifest_sha256
 name the package, so they are reported once, not per point. meminfo_before and
 meminfo_after read the host's /proc/meminfo, which other processes move, so they are
 checked for their keys only. Every other key must be
-present on both sides with the same value; a key only one side has must be a timing
-field. Exit status 1 if any point differs.
+present on both sides with the same value. A key only one side has is a difference,
+except a timing field only the new side has. Exit status 1 if any point differs.
 """
 import hashlib
 import json
@@ -85,13 +85,17 @@ def points(kind):
 def diff(old, new):
     out = []
     for k in sorted(set(old) | set(new)):
-        if is_timing(k) or k in IDENTITY:
+        if k in IDENTITY:
             continue
         if k not in old or k not in new:
+            if k not in old and is_timing(k):
+                continue
             out.append(f"{k}: only in {'new' if k in new else 'old'}")
         elif k in HOST:
             if sorted(old[k]) != sorted(new[k]):
                 out.append(f"{k}: keys old {sorted(old[k])} new {sorted(new[k])}")
+        elif is_timing(k):
+            continue
         elif old[k] != new[k]:
             out.append(f"{k}: old {old[k]!r} new {new[k]!r}")
     return out
@@ -108,12 +112,13 @@ def main():
     try:
         old_task, new_task = make_task(wt, tmp / "old"), make_task(ROOT, tmp / "new")
         bad = n = 0
-        only_new, identity = set(), {}
+        only_new, only_old, identity = set(), set(), {}
         for i, p in enumerate(points(kind)):
             sides = [("old", old_task), ("new", new_task)]
             recs = dict((name, run(task, p)) for name, task in (sides if i % 2 == 0 else sides[::-1]))
             n += 1
             only_new |= {k for k in recs["new"] if k not in recs["old"]}
+            only_old |= {k for k in recs["old"] if k not in recs["new"]}
             for k in IDENTITY:
                 identity.setdefault(k, set()).add((recs["old"].get(k), recs["new"].get(k)))
             d = diff(recs["old"], recs["new"])
@@ -122,7 +127,7 @@ def main():
                     d.append(f"{side} record not valid: error={recs[side]['error']!r}")
             bad += bool(d)
             print(("DIFF " if d else "same ") + p["point_id"] + "".join("\n    " + x for x in d))
-        print(f"{n} points, {bad} differ outside timing fields; keys only in new: {sorted(only_new)}")
+        print(f"{n} points, {bad} differ outside timing fields; keys only in new: {sorted(only_new)}; keys only in old: {sorted(only_old)}")
         for k, pairs in identity.items():
             print(f"{k}: " + ("same on both sides" if all(a == b for a, b in pairs) else "differs (package changed)"))
         return 1 if bad else 0
