@@ -217,11 +217,20 @@ fsdiag recorded (`results/20261207-ccf5b168b104-56693e0f7336/`).
 The model predicts what the held-out measurement measures. The R2 handler times
 the request from t0, so Lambda's c_fixed covers only the request path from t0 to
 the return of the delivery call. Loading the plan during init (reading and
-parsing the bundle, building the hint list) is not part of c_fixed. It is still a
+parsing the bundle, building the hint list) is not part of c_fixed. The plan-specific part of it is still a
 cost a cold start pays and the baseline does not, so it is calibrated as a
 separate descriptive value (c_init), reported beside the predictions, and the R2
 handler records it per point with its own timer during init (not from Lambda's
-Init Duration, which also contains the runtime's own startup). The workstation
+Init Duration, which also contains the runtime's own startup).
+
+c_init is only the plan-specific part: building the hint list (the plan's
+offsets, their bounds check, the offset array and the hint objects). Reading the
+bundle, checking its hash and parsing it are not part of c_init: the test bundle
+holds the plans and queries of every workload and seed, and baseline points read
+and parse it too, so that time is an artifact of the harness, not a cost of the
+plan. Slicing the queries for the M axis belongs to the workload, not the plan.
+The handler records all three parts separately (read, parse, build), and only the
+build part is c_init. The workstation
 warmer reads its page list inside the timed region, so the two platforms draw
 the boundary of the timed region differently; the paper states this.
 
