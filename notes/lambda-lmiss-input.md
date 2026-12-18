@@ -21,6 +21,9 @@ first invocation. All values are medians.
 - The paper gives the first-miss median "at every memory size", which covers 256 MB.
 - For 256 MB the paper gives no number for later misses. Figure 20(c) plots them,
   but neither the text nor the caption states a value, so none is copied here.
+- The published probe read the package's squashfs. There is no published L_miss
+  for Lambda's /tmp (ext4); `notes/costmodel-spec.md` §5 (v17) treats it, like the
+  256 MB L_later, as an interval.
 
 ## Where the paper says it
 
