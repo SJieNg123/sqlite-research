@@ -21,10 +21,10 @@
     "sqlite_default": ["--mmap-size", "0", "--cache-size", "-2000"]
   },
   "cpu_configs": {
-    "a":    {"helper_cpu": 11, "quota": null, "period": null, "post_spin_wait_ms": 0, "lead_wait": "spin", "cpu_max": null},
-    "b100": {"helper_cpu": 10, "quota": "7%", "period": "100ms", "post_spin_wait_ms": 100, "lead_wait": "sleep", "cpu_max": "7000 100000"},
-    "b14":  {"helper_cpu": 10, "quota": "7%", "period": "10ms", "post_spin_wait_ms": 100, "lead_wait": "sleep", "cpu_max": "1000 14285"},
-    "u_w200": {"helper_cpu": 10, "quota": null, "period": null, "post_spin_wait_ms": 200, "lead_wait": "sleep", "cpu_max": null}
+    "a":    {"helper_cpu": 11, "quota": null, "period": null, "post_spin_wait_ms": 0, "lead_wait": "spin", "cpu_max": null, "lead_checked": true},
+    "b100": {"helper_cpu": 10, "quota": "7%", "period": "100ms", "post_spin_wait_ms": 100, "lead_wait": "sleep", "cpu_max": "7000 100000", "lead_checked": false},
+    "b14":  {"helper_cpu": 10, "quota": "7%", "period": "10ms", "post_spin_wait_ms": 100, "lead_wait": "sleep", "cpu_max": "1000 14285", "lead_checked": false},
+    "u_w200": {"helper_cpu": 10, "quota": null, "period": null, "post_spin_wait_ms": 200, "lead_wait": "sleep", "cpu_max": null, "lead_checked": false}
   },
   "lead_us_grid": [0, 40, 200, 2000, 5000],
   "lead_tolerance_us": 10,

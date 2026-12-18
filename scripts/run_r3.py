@@ -16,8 +16,10 @@ skipped. The default outdir is results/<date>-<git sha>-<config hash>.
 Each run's validity (R3, 樣本、執行與有效性) goes into index.tsv as valid and void_reasons, and a
 void run is not retried: rc (harness failed), cold (verify_cold_pct is not 0 after the reset),
 hints (planned pages differ from the record, or a hint failed), cpu_max (a quota scope's
-cpu.max differs from the config), lead (L > 0: the helper's first hint is more than
-lead_tolerance_us from t0 - L; L = 0: the wake-up is that far from t0), oracle (rows or bytes
+cpu.max differs from the config), lead (L > 0 in a configuration with lead_checked: the helper's
+first hint is more than lead_tolerance_us from t0 - L; L > 0 in any other configuration: the actual
+lead -helper_start, which the analysis uses, is missing or negative; L = 0 in every configuration:
+the wake-up is more than lead_tolerance_us from t0), oracle (rows or bytes
 of the first timeline_ops queries differ from plans/<w-seed>/oracle.csv, computed from the
 database before any run), timeline (fewer than timeline_ops rows), chunk_pages (an arm with a chunked hint while
 chunk_pages exceeds read_ahead_kb * 1024 / 4096, the most pages one WILLNEED delivers, or while
@@ -172,9 +174,13 @@ def validity(cfg, r, a, plans, rc, read_ahead_kb):
         reasons.append("cpu_max")
     if arm.get("bg"):
         L = int(arm["bg_lead_us"])
-        start, wake = int(get(r"helper_start=(-?\d+)") or 0) / 1000, int(get(r"helper_wake=(-?\d+)") or 0) / 1000
+        start_ns = get(r"helper_start=(-?\d+)")
+        start, wake = int(start_ns or 0) / 1000, int(get(r"helper_wake=(-?\d+)") or 0) / 1000
         lead = f"{-start:.1f}"
-        if abs((-start if L > 0 else -wake) - L) > cfg["lead_tolerance_us"]:
+        if L > 0 and not c["lead_checked"]:
+            if start_ns is None or -start < 0:
+                reasons.append("lead")
+        elif abs((-start if L > 0 else -wake) - L) > cfg["lead_tolerance_us"]:
             reasons.append("lead")
     rows = lambda f: list(csv.DictReader(f.read_text().splitlines())) if f.exists() else []
     tl = rows(a / "timeline.csv")
