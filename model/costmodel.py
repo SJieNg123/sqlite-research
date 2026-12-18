@@ -232,7 +232,7 @@ def read_ahead_pages(results_dir):
     return int(env["read_ahead_kb"]) * 1024 // PAGE
 
 
-def load_calibration(*paths):
+def load_calibration(*paths, c_init_from=None):
     """Medians of one or more calibration.tsv files; None where a cell has no median. L_hdr,1 is
     calibrated only for configurations busy up to the first query (spec section 3, from probe D);
     in the configurations that sleep first it is not calibrated yet (user decision 2026-12-11,
@@ -251,6 +251,8 @@ def load_calibration(*paths):
                            "c_init" if line.startswith("# c_init per") else
                            "main" if line.startswith("# raw.csv") else "other")
             elif section == "main" and f[0] != "quantity":
+                if f[0] == "cinit_handler" and c_init_from is not None and Path(path) != Path(c_init_from):
+                    continue
                 key = f[0], f[1], f[2], int(f[3])
                 if key in median:
                     raise ValueError(f"{path}: {key} is already calibrated by an earlier file")
@@ -259,7 +261,9 @@ def load_calibration(*paths):
                 c_fixed[f[0], f[1]] = float(f[2])
             elif section == "c_fixed_handler" and f[0] != "mode":
                 c_fixed_handler[f[0], f[1]] = float(f[2]) if f[2] not in ("", "n/a") else None
-            elif section == "c_init" and f[0] != "label":
+            elif section == "c_init" and f[0] != "label" and (c_init_from is None or Path(path) == Path(c_init_from)):
+                if (f[0], f[1], f[2]) in c_init:
+                    raise ValueError(f"{path}: c_init {f[:3]} is already given by an earlier file; name one with c_init_from")
                 c_init[f[0], f[1], f[2]] = float(f[6]) if len(f) > 6 and f[6] not in ("", "n/a") else None
     for (q, storage, config, k) in list(median):
         if q == L_MISS["hdr1"] and CONFIGS[config] == "sleep":
@@ -434,7 +438,16 @@ LAMBDA_CONFIGS = ("u", "b100", "b14")
 LAMBDA_HINT_CALL = ("dispatch_madv", "mmap")
 CALIBRATION_AMEND6 = ROOT / "results/2026-12-13-053827e-219acba9/calibration.tsv"
 CALIBRATION_AMEND7 = ROOT / "results/2026-12-18-0a4d402-d6786cb9/calibration.tsv"
-LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND6, CALIBRATION_AMEND7)
+CALIBRATION_AMEND8 = ROOT / "results/2026-12-18-5c9fb41-23daead3/calibration.tsv"
+LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND6, CALIBRATION_AMEND7, CALIBRATION_AMEND8)
+# c_init: amendment 8 (handler 39fcefa, spec v16: offsets once, bounds and integer checks, Hints) replaces
+# amendment 7's (handler 3f7da38, which also built the legacy offset array and computed offsets twice).
+LAMBDA_C_INIT = CALIBRATION_AMEND8
+
+
+def load_lambda_calibration():
+    """Calibration A, amendment 6 (madvise c_dispatch), 7 (handler c_fixed) and 8 (c_init) for Lambda."""
+    return load_calibration(*LAMBDA_CALIBRATIONS, c_init_from=LAMBDA_C_INIT)
 WORKSTATION_READS = ("mmap", "pread")
 
 

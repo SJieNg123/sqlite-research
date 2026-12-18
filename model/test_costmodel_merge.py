@@ -629,7 +629,7 @@ class LambdaIntervals(unittest.TestCase):
 
     def test_workstation_calibration_a_has_every_cell_a_lambda_hint_plan_needs(self):
         """Presence of cells only: no Lambda prediction is computed from real data here."""
-        cal = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
+        cal = cm.load_lambda_calibration()
         for read_storage in cm.WORKSTATION_READS:
             for name, key in (("c_warm", "warm_page"), ("c_warm", "warm_hdr"), ("c_dispatch", 1), ("c_dispatch", 32),
                               ("c_fixed", "perpage"), ("c_fixed", "coalesce")):
@@ -642,7 +642,7 @@ class LambdaIntervals(unittest.TestCase):
         """Calibration A has c_dispatch up to k = 32 only. Window chunks are 32 pages, so a 33-page run
         under async_win (calls of 32 and 1) is predicted; the same run as one async_bulk call is not,
         and the refusal names each configuration. No Lambda data: L_miss values are placeholders."""
-        cal, l_miss = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS), {"page": 200.0, "hdr4": 120.0}
+        cal, l_miss = cm.load_lambda_calibration(), {"page": 200.0, "hdr4": 120.0}
         win = cm.predict_lambda(cal, [[1, 2, 40]], range(8, 41), "async_win", "tmp", "pread", l_miss, cm.LAMBDA_HINT)
         self.assertIsNotNone(win.interval[0])
         with self.assertRaises(cm.NotCalibrated) as e:
@@ -655,7 +655,7 @@ class LambdaIntervals(unittest.TestCase):
         """Every v7 Dump (2f_slru) plan, workloads A, B, C, seeds 1-10, under async_win on both Lambda
         storages and both read paths: every call is at most 32 pages and the interval has both ends.
         Plan geometry and calibration A only; L_miss values are placeholders, not Lambda data."""
-        cal = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
+        cal = cm.load_lambda_calibration()
         l_miss = {"page": 200.0, "hdr4": 120.0, "hdr1": 60.0, "block": 900.0}
         db = open(cm.DB, "rb")
         self.addCleanup(db.close)
@@ -690,7 +690,7 @@ class LambdaHintCall(unittest.TestCase):
         self.assertEqual(cm.lambda_parameter(no_madv, "c_dispatch", 1, "pread", {})[0], None)
 
     def test_real_lambda_c_dispatch_is_amendment_6_min_and_max(self):
-        cal = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
+        cal = cm.load_lambda_calibration()
         for k in (1, 8, 32):
             madv = [cal.median["dispatch_madv", "mmap", c, k] for c in cm.LAMBDA_CONFIGS]
             fadv = [cal.median["dispatch", "mmap", c, k] for c in cm.LAMBDA_CONFIGS]
@@ -700,7 +700,7 @@ class LambdaHintCall(unittest.TestCase):
                                  ((min(madv), max(madv)), None))
 
     def test_workstation_c_dispatch_stays_posix_fadvise(self):
-        cal = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
+        cal = cm.load_lambda_calibration()
         self.assertEqual(cm.c_dispatch(cal, 8, "mmap", "u"), cal.median["dispatch", "mmap", "u", 8])
         self.assertEqual(cm.load_calibration(*cm.CALIBRATIONS).median, cm.load_calibration(cm.CALIBRATION_A).median)
 
@@ -717,7 +717,7 @@ class LambdaFixedAndInit(unittest.TestCase):
         self.assertIsNone(cm.lambda_parameter(no_handler, "c_fixed", "perpage", "pread", {})[0])
 
     def test_real_lambda_c_fixed_is_amendment_7_min_and_max(self):
-        cal = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
+        cal = cm.load_lambda_calibration()
         for mode in ("perpage", "coalesce"):
             handler = [cal.c_fixed_handler[mode, c] for c in cm.LAMBDA_CONFIGS]
             warmer = [cal.c_fixed[mode, c] for c in cm.LAMBDA_CONFIGS]
@@ -739,8 +739,34 @@ class LambdaFixedAndInit(unittest.TestCase):
                 self.assertEqual(at(lambda_calibration()),
                                  at(lambda_calibration()._replace(c_init=None)))
 
+    def test_real_c_init_is_amendment_8_not_amendment_7(self):
+        cal = cm.load_lambda_calibration()
+        new = cm.load_calibration(cm.CALIBRATION_A, cm.CALIBRATION_AMEND8).c_init
+        old = cm.load_calibration(cm.CALIBRATION_A, cm.CALIBRATION_AMEND7).c_init
+        self.assertEqual(cal.c_init, new)
+        self.assertNotEqual(new, old)
+        for label in ("Skel", "Dump"):
+            vals = [new[label, "chunked", c] for c in cm.LAMBDA_CONFIGS]
+            self.assertEqual(cm.lambda_c_init(cal, label, "chunked"), ((min(vals), max(vals)), None))
+        with self.assertRaises(ValueError):
+            cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
+
+    def test_a_c_init_section_given_twice_is_refused_not_overwritten(self):
+        """Only the c_init section of amendment 8, beside amendment 7's whole file: the main tables do not
+        collide, so the refusal comes from the c_init section itself."""
+        text = cm.CALIBRATION_AMEND8.read_text()
+        section = text[text.index("# c_init per"):]
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "env.txt").write_text((cm.CALIBRATION_AMEND8.parent / "env.txt").read_text())
+            only = Path(d) / "calibration.tsv"
+            only.write_text("# raw.csv holds a c_init section only\n\n" + section)
+            with self.assertRaises(ValueError):
+                cm.load_calibration(cm.CALIBRATION_AMEND7, only)
+            self.assertEqual(cm.load_calibration(cm.CALIBRATION_AMEND7, only, c_init_from=only).c_init,
+                             cm.load_lambda_calibration().c_init)
+
     def test_real_c_init_section_is_loaded(self):
-        cal = cm.load_calibration(*cm.LAMBDA_CALIBRATIONS)
+        cal = cm.load_lambda_calibration()
         for label in ("Skel", "Skel+10", "Dump-N", "Dump"):
             for form in ("perpage", "chunked"):
                 ends, reason = cm.lambda_c_init(cal, label, form)

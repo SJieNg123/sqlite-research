@@ -129,12 +129,16 @@ MUTATIONS = {
     "lambda_c_init_added_to_c_fixed": (CM, [('"c_fixed": lambda config: (cal.c_fixed_handler or {}).get((key, config))}',
                                             '"c_fixed": lambda config: (cal.c_fixed_handler or {}).get((key, config)) + '
                                             'sum(v or 0 for (_, _, c), v in (cal.c_init or {}).items() if c == config)}')]),
-    "lambda_calibrations_without_amendment_7": (CM, [("LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND6, CALIBRATION_AMEND7)",
-                                                      "LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND6)")]),
+    "lambda_c_init_from_amendment_7": (CM, [("LAMBDA_C_INIT = CALIBRATION_AMEND8", "LAMBDA_C_INIT = CALIBRATION_AMEND7")]),
+    "c_init_duplicates_silently_overwritten": (CM, [("""                if (f[0], f[1], f[2]) in c_init:
+                    raise ValueError""", """                if False:
+                    raise ValueError""")]),
+    "lambda_calibrations_without_amendment_7": (CM, [("LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND6, CALIBRATION_AMEND7, CALIBRATION_AMEND8)",
+                                                      "LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND6, CALIBRATION_AMEND8)")]),
     "c_init_section_read_as_handler_c_fixed": (CM, [('"c_init" if line.startswith("# c_init per") else',
                                                     '"c_fixed_handler" if line.startswith("# c_init per") else')]),
-    "lambda_calibrations_without_amendment_6": (CM, [("LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND6, CALIBRATION_AMEND7)",
-                                                      "LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND7)")]),
+    "lambda_calibrations_without_amendment_6": (CM, [("LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND6, CALIBRATION_AMEND7, CALIBRATION_AMEND8)",
+                                                      "LAMBDA_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND7, CALIBRATION_AMEND8)")]),
     "s_interval_collapsed_to_s_1": (CM, [(SHARES, "    return (hi,)")]),
     "s_interval_collapsed_to_s_0": (CM, [(SHARES, "    return (lo,)")]),
     "s_interval_collapsed_to_its_midpoint": (CM, [(SHARES, "    return ((lo + hi) / 2,)")]),
