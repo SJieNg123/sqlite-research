@@ -175,7 +175,7 @@ counts as an independent check of it.
 |---|---|---|---|---|---|
 | Workstation | from Section 3 | 0 | microbenchmark | microbenchmark | as registered |
 | Lambda squashfs (R2a) | 128 KiB block | cold blocks touched (H-sync) | published probe values, see below | interval, see below | 128 MB and 256 MB functions |
-| Lambda /tmp (R2b) | 4 KiB page | 0 | published probe values, see below | interval, see below | as above |
+| Lambda /tmp (R2b) | 4 KiB page | 0 | not published; interval, see below | interval, see below | as above |
 
 Lambda L_miss (open item 1, decided: the published probe values are platform
 inputs; source `notes/lambda-lmiss-input.md`). The probe reports, for reads in an
