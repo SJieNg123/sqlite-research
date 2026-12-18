@@ -10,7 +10,8 @@ key an older config lacks taken from the current config.
 A synthetic sweep then covers every configuration and arm of config/r3_dispatch.json,
 with helper_start and helper_wake missing, negative, zero, near and far from t0 - L.
 
-Only an arm with L > 0 in a configuration without lead_checked may be judged differently.
+Only an arm with L > 0 in a configuration without lead_checked may be judged differently, and
+only in one direction: the old code voided it for its lead and the new code does not.
 Every other difference, and any difference in the recorded lead, is a failure. Exit 1 on
 a failure.
 """
@@ -61,7 +62,8 @@ def compare(old, cfg, r, attempt, plans, rc, ra, label, stats):
     stats["n"] += 1
     if a == b:
         return
-    allowed = may_differ(cfg, r) and a[1:] == b[1:] and [x for x in a[0] if x != "lead"] == [x for x in b[0] if x != "lead"]
+    allowed = (may_differ(cfg, r) and a[1:] == b[1:] and "lead" in a[0] and "lead" not in b[0]
+               and [x for x in a[0] if x != "lead"] == [x for x in b[0] if x != "lead"])
     stats["changed" if allowed else "bad"] += 1
     if not allowed:
         print(f"FAIL {label}: old {a} new {b}")

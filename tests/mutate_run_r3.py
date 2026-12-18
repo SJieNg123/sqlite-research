@@ -17,6 +17,12 @@ MUT = {
         (SCRIPT, "if start_ns is None or -start < 0:", "if start_ns is None:"),
     "L = 0 in unchecked configurations takes the actual-lead rule":
         (SCRIPT, 'if L > 0 and not c["lead_checked"]:', 'if not c["lead_checked"]:'),
+    "small leads in unchecked configurations keep the deviation check":
+        (SCRIPT, 'if L > 0 and not c["lead_checked"]:', 'if L > 200 and not c["lead_checked"]:'),
+    "the configuration name decides instead of lead_checked":
+        (SCRIPT, 'if L > 0 and not c["lead_checked"]:', 'if L > 0 and r["config"] != "a":'),
+    "a void run's recorded lead is blanked":
+        (SCRIPT, 'reasons.append("lead")\n        elif', 'reasons.append("lead")\n                lead = ""\n        elif'),
     "config: b100 checks the deviation":
         (CONFIG, '"cpu_max": "7000 100000", "lead_checked": false}', '"cpu_max": "7000 100000", "lead_checked": true}'),
 }
