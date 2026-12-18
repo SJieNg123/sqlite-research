@@ -33,3 +33,15 @@ Goal: answer the 5 points in the T210 review (cos/briefings/2026-11-05-sqlite-pa
 - Decision A's SQLite-default baseline belongs to the final batch. It runs in rotation with the #3 dispatch modes, the init-overlap lead-time sweep and the strategies, never on its own beforehand. The \todo in main.tex §4.2 stays until the final batch has run.
 - Decision B (review #2): the paper goes onto AWS Lambda.
 - "One build, one batch" holds per platform. The Lambda timed batch runs after #3 and #4, in held-out order. Before it runs, the #3 dispatch modes are ported into the R2 handler and rotate in that batch with the strategies and both baseline settings. They include a mode that sends the hints from another thread during init, because R2a's reasoning suggests request-path prefetch does not pay on squashfs.
+
+PI decisions of 2026-12-18:
+
+1. The first contribution is rewritten as a decision rule for when to prefetch on the request path, and the rule is fixed before the final batch runs.
+2. Workloads run 10 instances × 10 repetitions.
+3. The workstation lead-time grid is L ∈ {0, 0.04, 0.2, 2, 5} ms for every plan, hybrid runs only at L = 0, and Lambda's grid is set separately from the send times #4 predicts.
+4. Configuration b (CPUQuota 7%) stays and is compared with a new final-batch control u_w200 (200 ms idle, no quota); b waits for L with a sleep and records the actual lead, the L validity rule applies only to configuration a, and b's predictions are intervals only.
+5. The CPU governor stays powersave, and the finished calibrations are not rerun.
+6. Lambda's L_miss is the probe value the paper has already published (copied in notes/lambda-lmiss-input.md, the only Lambda number the prediction session may read), used as a platform input; what Lambda holds out is dT, the best region and the crossover M*.
+7. The workstation final batch's R3 settings are held out too, as a second tier; the second host's earlier results count only as retrodiction, and whether it runs new conditions depends on the schedule.
+8. Lambda runs both SQLite settings (harness and SQLite default), provided the cost stays within budget.
+9. The cold-read drift since v7 is not investigated, and the paper reports only the final batch's environment.
