@@ -2,7 +2,7 @@
 
 # R2a：AWS Lambda 上，資料留在 deployment package（squashfs）時各 prefetch 策略的 end-to-end 成本
 
-> **草稿，未登記。** 依護欄第 1 條，本檔 commit 之後才能跑。commit 前還有三個前提：(1) `predictions/` 裡 #4 cost model 對 Lambda 的預測已 commit（CLAUDE.md：Lambda 是 #4 的 held-out 平台）；(2) fsdiag 的結果已回來並寫進〈fsdiag 決定的事〉；(3) 標了「待 PI 定」的項目都已決定；(4) #3 的 dispatch mode 已移植進 R2 handler（見〈組別〉）。
+> **草稿，未登記。** 依護欄第 1 條，本檔 commit 之後才能跑。commit 前還有四個前提：(1) `predictions/` 裡 #4 cost model 對 Lambda 的預測已 commit（CLAUDE.md：Lambda 是 #4 的 held-out 平台）；(2) fsdiag 的結果已回來並寫進〈fsdiag 決定的事〉；(3) 標了「待 PI 定」的項目都已決定（2026-12-19 全部決定）；(4) #3 的 dispatch mode 已移植進 R2 handler（見〈組別〉）。
 > 起草：2026-12-05。repo rev `89d7c16`；DB `pipeline/preparation/layout_rewriter/runs/test.db`（sha256 `2504a6b1…`，107,851,776 B）。
 
 ## 要回答的問題（只有這一個）
@@ -40,7 +40,7 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 
 **主要指標**：每一對的相對變化 R = (e2e_warm(策略) − e2e_warm(baseline)) / e2e_warm(baseline)，其中 e2e_warm = `deliver_us` + `first_query_us`（`sqlite3_step` 本身）。計時邊界與 `deployment/openwhisk/PROTOCOL.md` 相同，init 不在其中。
 
-聚合照 PROTOCOL.md §6b 與 CLAUDE.md：先算每一對的 R，同一 seed 內平均 rep，再對 10 個 seed 等權平均。
+聚合照 PROTOCOL.md §6b 與 CLAUDE.md：分析單位是 workload instance（seed）。先算每一對的 R，同一個 instance 內取 3 個 rep 的中位數，再對 10 個 instance 等權平均。
 
 **與 PROTOCOL.md §7 的偏差（事先宣告）**：§7 要求策略與 baseline 在同一個 warm-process session 裡配對，跨 session 的比較只當 sensitivity analysis。R2 的每個點都是一個新環境，所以每一對都跨 session，這是 state 定義的一部分，不是事故。兩臂在同一個函式上、排程上相鄰，順序 AB/BA 平衡。環境之間的差異（例如落在不同主機）進入每一對的變異，由 seed 層級的 bootstrap 吸收。95% CI 用 percentile bootstrap，以 seed 為單位（n=10）重抽 10,000 次。
 
@@ -99,11 +99,11 @@ R2a 只判定方向：每一格是增加、降低，還是落在 margin 內，�
 ## 樣本、執行與有效性
 
 - 排程：`driver.py schedule --seed <登記值> --reps <R>`。每個 (函式, workload, 策略, pragma, rep) 裡，10 個 seed 剛好一半先跑 baseline，一半先跑策略。pair 以 seeded shuffle 排序，兩臂相鄰。整份排程在第一個 invocation 之前存檔。
-- **待 PI 定**：rep 數 R（1 或 3）。R=1 時 R2a 與 R2b 合計 1,920 個 invocation（這是移植 #3 的 mode 之前的格數；移植之後的格數見〈Lambda 計時 batch 的費用估算〉）。我建議 R=3，因為每個點都在不同的環境，甚至不同的主機上。
+- **rep 數 R = 3（已定，2026-12-19）**。分析單位是 workload instance（seed），每個 instance 內取 3 個 rep 的中位數，rep 不是獨立樣本。理由是每個點都在不同的環境，甚至不同的主機上，3 次的中位數比單次穩定。R2a 與 R2b 合計 20,160 個 invocation（見〈Lambda 計時 batch 的費用估算〉）。
 - 有效性（不過就作廢該點與它的整對，並回報作廢率）：driver 每一列的 `valid`。它要求 handler 的 `measured_valid`（`point_id` 與 bundle sha256 相符、`fresh_environment`、oracle 通過、delivery 數等於計畫頁數），REPORT 有 `Init Duration`（cold start 的平台端證據），而且 invoke 沒有重試（driver 的 client 設為不重試，`retry_attempts` 必須是 0）。
 - 身分：`make_bundle.py` 拒絕 sha256 不是 `2504a6b1…` 的 DB，也拒絕和 HEAD 不同的輸入檔。driver 開跑前比對每個函式部署的 `CodeSha256` 與 `r2.zip`，並把它寫進每一列。
 - 序列化：所有量測都在 AWS 上。本機只跑 driver，driver 一次只跑一個點，所以 `scripts/bench_lock.sh` 不適用。driver 執行期間本機不跑其他 benchmark。
-- 有效樣本數是 10（seed），不是 pair 數。
+- 有效樣本數是 10（workload instance），不是 pair 數，也不是 rep 數。
 
 ## Lambda 計時 batch 的費用估算（2026-12-19，推估，不是量測）
 
@@ -143,6 +143,8 @@ R2a 與 R2b 在同一個 Lambda 計時 batch 裡交錯執行，費用一起估�
   - S3 上的 zip；
   - `UpdateFunctionConfiguration`，不收費。
 - 前提：同一個月沒有其他 Lambda 用量。fsdiag 與 HC1 的費用都在免費額度內。
+- R = 3 已定，所以適用的是 R = 3 那一欄。
+- 開跑前要在 AWS 的定價頁確認 ap-southeast-2 的單價，並確認帳號的免費額度。2025-07-15 之後開的帳號，free plan 與 paid plan 的規則可能不同。
 
 ## 判定規則
 
