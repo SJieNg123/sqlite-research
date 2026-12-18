@@ -584,6 +584,22 @@ class R2Handler(unittest.TestCase):
                                    capture_output=True, text=True, check=True)
                 self.assertIn(f"ATTRS None {built}", r.stdout)
 
+    def test_a_float_offset_inside_a_chunked_run_is_refused(self):
+        b = json.loads(self.raw_bundle)
+        dump = b["plans"]["A"]["1"]["Dump"]["offsets"]
+        pages = set(dump)
+        i = next(i for i, o in enumerate(dump) if o - 4096 in pages)
+        dump[i] = float(dump[i])
+        for plan in ("Dump serial-chunked", "Dump overlap", "Skel serial-perpage"):
+            with self.subTest(plan=plan):
+                rec, = self.run_point(self.plan_point(plan), bundle=b)
+                if plan == "Skel serial-perpage":
+                    self.assertIsNone(rec["error"])
+                    continue
+                self.assertEqual(rec["error"], "TypeError: 'float' object cannot be interpreted as an integer")
+                self.assertFalse(rec["measured_valid"])
+                self.assertIsNone(rec["hint_build_us"])
+
     def test_a_point_refused_at_init_still_returns_its_laps(self):
         b = json.loads(self.raw_bundle)
         b["plans"]["A"]["1"]["Skel"]["offsets"].append(b["db"]["size"])

@@ -48,10 +48,10 @@ _measure_plan; points without them keep the path above unchanged.
 Init also times three laps, each in microseconds and None if init was refused before finishing it.
 bundle_read_us is the open and read of bundle.json plus its sha256. bundle_parse_us is json.loads
 of the bundle plus parse_point. hint_build_us is, for a plan point, each set's offsets (computed
-once), their bounds check and both Hints objects; for a legacy point, the label's offsets, their
-bounds check and offset_array, which only legacy delivery reads. The first_query lookup, the
-/proc/self/io reads, MANIFEST hashing, prepare_db, the SQLite handle and the queries slice fall
-outside all three laps. hint_build_us is c_init (cost-model spec section 5), descriptive only.
+once), their bounds and integer checks and both Hints objects; for a legacy point, the label's
+offsets, their bounds check and offset_array, which only legacy delivery reads. The first_query
+lookup, the /proc/self/io reads, MANIFEST hashing, prepare_db, the SQLite handle and the queries
+slice fall outside all three laps. hint_build_us is c_init (cost-model spec section 5), descriptive only.
 t0 is the request start, before the helper is woken and before fg's first hint. The fg
 hints, then the m queries, run on the request thread; t_end_us[i] is query i's end minus
 t0, so cum_us = t_end_us[m-1] includes fg delivery and everything between queries. Query
@@ -62,9 +62,11 @@ woken after t0 and before fg's first hint (or, without fg, before the first quer
 bg_start init its first hint went out at least bg_lead_us before t0. The helper's start and
 end are its first and last hint, timed in C (deliver.c), not the Python thread around them.
 """
+import collections
 import ctypes
 import hashlib
 import json
+import operator
 import os
 import shutil
 import threading
@@ -330,7 +332,9 @@ class Env:
                 raise ValueError("plan offset not a 4 KB page inside the database")
             if plan is None:
                 self.offset_array = (ctypes.c_uint64 * len(self.offsets))(*self.offsets)
-            else:
+            else:      # offsets must be integers; a chunked Hints merges pages and would not notice a float
+                for offsets in sets.values():
+                    collections.deque(map(operator.index, offsets), maxlen=0)
                 hint = lambda side: Hints(sets[side], plan[side + "_hint"], plan["chunk_pages"]) if side in sets else None
                 self.fg_hints, self.bg_hints = hint("fg"), hint("bg")
             self.hint_build_us, _ = _lap(lap)
