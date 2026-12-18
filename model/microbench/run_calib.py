@@ -7,6 +7,8 @@
   run_calib.py --design amend6 ...  the same for amendment 6 (prereg/R4-calib-amend6.md)
   run_calib.py --design amend7 ...  amendment 7 (prereg/R4-calib-amend7.md): build stages the pinned R2 handler
                                   and run starts handler_calib.py's worker instead of calib
+  run_calib.py --design amend8 ...  amendment 8 (prereg/R4-calib-amend8.md): amendment 7's c_init alone, on the
+                                  handler pinned at 39fcefa
   scripts/bench_lock.sh python3 model/microbench/run_calib.py run
                                   measure; refuses to start unless this process holds the bench lock,
                                   on a dirty tree, with a stale binary, or when the results directory
@@ -143,12 +145,55 @@ AMEND7 = {
     "handler_commit": "3f7da386ee555948a621c524ec362c133b9d431c",
     "bundle_sha256": "cf6457f0169133c380660eaa212b59adf9576694826ac7d65159dd11f61654fd",
 }
-DESIGNS = {"A": DESIGN, "amend5": AMEND5, "amend6": AMEND6, "amend7": AMEND7}
+# Amendment 8 (prereg/R4-calib-amend8.md): amendment 7's c_init again, nothing else, with the handler pinned
+# where it times its own init laps. c_init is that handler's hint_build lap (Env.__init__, the lines of
+# handler.py that hint_build_lap pins by sha256); amendment 7's method, configurations and timing order.
+AMEND8 = {
+    "cpu": 10,
+    "spin_ms": 10,
+    "seed": 20261219,
+    "rounds": 10,
+    "storages": [],
+    "lmiss_per_block": 0,
+    "hdr_kinds": [],
+    "hdr_per_block": 0,
+    "warm_kinds": [],
+    "warm_per_block": 0,
+    "dispatch_per_block": 0,
+    "dispatch_kn": [],
+    "cfixed_quantity": None,
+    "cfixed_per_block": 0,
+    "cfixed_modes": [],
+    "cfixed_n": [],
+    "chunk_pages": 32,
+    "configs": {c: DESIGN["configs"][c] for c in ("u", "b100", "b14")},
+    "cinit_quantity": "cinit_handler",
+    "cinit_per_block": 5,
+    "cinit_labels": ["Skel", "Skel+10", "Dump-N", "Dump"],
+    "cinit_forms": ["perpage", "chunked"],
+    "runner": "handler",
+    "handler_commit": "39fcefa9c274c232bb4c3cd256fbe7fef646fac1",
+    "bundle_sha256": "d1d79cb79dd332f00b9f9fe2712c3f72f278a39fade90d702a0d0b05101772cc",
+    "hint_build_lap": {"lines": [323, 340],
+                       "sha256": "96b0b276794ab2581fb033d3a778c3d134134d2c672c02aeb0f932da8daca123"},
+}
+DESIGNS = {"A": DESIGN, "amend5": AMEND5, "amend6": AMEND6, "amend7": AMEND7, "amend8": AMEND8}
+# c_init's build per design: what the summary calls it, and its parts in timing order (raw.csv column,
+# summary header). The parts are consecutive differences of one set of clock readings, so they sum to t_ns.
+CINIT_BUILD = {
+    "amend7": ("plan_offsets + bounds check + offset array, then Hints",
+               (("offsets_ns", "build: offsets, bounds check, array median us"),
+                ("hints_ns", "build: Hints median us"))),
+    "amend8": ("the pinned handler's hint_build lap: each set's offsets once, bounds check, integer check, Hints",
+               (("offsets_ns", "build: offsets median us"), ("bounds_ns", "build: bounds check median us"),
+                ("intcheck_ns", "build: integer check median us"), ("hints_ns", "build: Hints median us"))),
+}
+NAME = "A"
 
 
 def use(name):
-    global DESIGN
-    DESIGN = DESIGNS[name]
+    global DESIGN, NAME
+    DESIGN, NAME = DESIGNS[name], name
 
 
 def design_of(results_dir):
@@ -249,7 +294,7 @@ def runner():
     if DESIGN.get("runner") == "handler":
         sys.path.insert(0, str(HERE))
         import handler_calib
-        return handler_calib.Handler
+        return handler_calib.Handler(NAME)
     return Calib
 
 

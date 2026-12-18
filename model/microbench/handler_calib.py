@@ -1,22 +1,24 @@
 #!/usr/bin/env python3
 """c_fixed of the Lambda R2 handler's request-path delivery, and its init-time plan loading c_init
-(prereg/R4-calib-amend7.md).
+(prereg/R4-calib-amend7.md); c_init alone on a later handler commit (prereg/R4-calib-amend8.md).
 
-The handler code is taken from r2-lambda at the commit pinned in run_calib.AMEND7, never from a
-checkout: `build` writes it with `git show` into build/handler-<sha7>/ and compiles libr2deliver.so
-there with build.sh's command. It also writes build/bundle-<sha7>/bundle.json with that commit's
-make_bundle.py, run in a detached worktree of the commit (removed afterwards), so the bundle has the
-schema the pinned handler parses; its sha256 is pinned in run_calib.AMEND7.
+The handler code is taken from r2-lambda at the commit pinned in the design (run_calib.AMEND7,
+run_calib.AMEND8), never from a checkout: `build` writes it with `git show` into build/handler-<sha7>/
+and compiles libr2deliver.so there with build.sh's command. It also writes build/bundle-<sha7>/bundle.json
+with that commit's make_bundle.py, run in a detached worktree of the commit (removed afterwards), so the
+bundle has the schema the pinned handler parses; its sha256 is pinned in the design.
 
-  run_calib.py --design amend7 build | plan | run     stage the handler, print the schedule, measure;
+  run_calib.py --design amend7|amend8 build | plan | run
+                                                      stage the handler, print the schedule, measure;
                                                       `run` starts one worker per (round, configuration)
-  handler_calib.py worker ...                          one process: the samples of one plan file
-  handler_calib.py imports --handler-dir D             import handler.py as the worker does; print what
+  handler_calib.py worker --design D ...               one process: the samples of one plan file
+  handler_calib.py imports --design D --handler-dir H  import handler.py as the worker does; print what
                                                        its module-level Env() recorded
-  scripts/bench_lock.sh python3 -I model/microbench/handler_calib.py check
+  scripts/bench_lock.sh python3 -I model/microbench/handler_calib.py check [--design amend8]
                                                        code check on a 200 MB random scratch file next to
                                                        the build directory (never test.db), with a fake
-                                                       drop-caches helper; keeps nothing
+                                                       drop-caches helper; keeps nothing (default design:
+                                                       amend7, the command its prereg records)
 
 Per sample, as calib.c does for its quantities: build handler.Hints(offsets, form, chunk_pages) (the
 handler builds it during init: timed on its own, outside the timed section); open the DB with the
@@ -31,13 +33,16 @@ bundle.json's resident pages, then the DB's; read bundle.json (read_ns, cold) an
 json.loads and parse_point (parse_ns), both harness artefacts recorded but not c_init (spec v14
 section 5); spin; sleep; then the timed build of the hint list, which alone is c_init (t_ns):
 plan_offsets, the bounds check and the offset array (offsets_ns), and _init_plan's Hints (hints_ns).
-No hints are sent.
+No hints are sent. Amendment 8 has only cinit_handler samples, taken the same way; its build is the
+handler's own hint_build lap at 39fcefa (build_39fcefa), whose source lines the design pins by sha256.
 """
 import argparse
+import collections
 import csv
 import ctypes
 import hashlib
 import json
+import operator
 import os
 import random
 import re
@@ -47,6 +52,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import traceback
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -74,6 +80,9 @@ COLUMNS = ["config", "round", "pid", "idx", "quantity", "storage", "k", "n", "se
            "freq_spin_khz", "freq_pre_khz", "freq_post_khz", "spin_us", "wait_us", "idle_us"]
 CINIT_COLUMNS = ["workload", "wseed", "bundle_resident", "read_ns", "parse_ns", "offsets_ns"]
 COLUMNS += CINIT_COLUMNS
+# raw.csv columns per design: amendment 8 adds the parts of its longer build (run_calib.CINIT_BUILD)
+COLUMNS_OF = {name: COLUMNS + [c for c, _ in run_calib.CINIT_BUILD[name][1] if c not in COLUMNS]
+              for name in ("amend7", "amend8")}
 # columns a quantity leaves empty: cfixed_handler loads no plan, cinit_handler sends no hint
 NOT_APPLICABLE = {"cfixed_handler": set(CINIT_COLUMNS),
                   "cinit_handler": {"page", "accepted", "c_first_ns", "c_last_ns", "delivered", "post_file",
@@ -81,21 +90,31 @@ NOT_APPLICABLE = {"cfixed_handler": set(CINIT_COLUMNS),
 WORKLOADS = ("A", "B", "C")
 
 
-def commit():
-    return run_calib.AMEND7["handler_commit"]
+def stage_dir(design):
+    return HERE / "build" / f"handler-{design['handler_commit'][:7]}"
 
 
-def stage_dir():
-    return HERE / "build" / f"handler-{commit()[:7]}"
+def bundle_path(design):
+    return HERE / "build" / f"bundle-{design['handler_commit'][:7]}" / "bundle.json"
 
 
-def bundle_path():
-    return HERE / "build" / f"bundle-{commit()[:7]}" / "bundle.json"
-
-
-def blob(path):
-    return subprocess.run(["git", "show", f"{commit()}:{path}"], cwd=run_calib.ROOT, check=True,
+def blob(design, path):
+    return subprocess.run(["git", "show", f"{design['handler_commit']}:{path}"], cwd=run_calib.ROOT, check=True,
                           capture_output=True).stdout
+
+
+def lap_error(handler_py, design):
+    """Why handler_py's hint_build lap is not the source the design pins (and build_39fcefa mirrors), or
+    None. Designs without a pinned lap pass."""
+    pin = design.get("hint_build_lap")
+    if not pin:
+        return None
+    first, last = pin["lines"]
+    lap = b"".join(Path(handler_py).read_bytes().splitlines(keepends=True)[first - 1:last])
+    if hashlib.sha256(lap).hexdigest() != pin["sha256"]:
+        return (f"handler_calib: lines {first}-{last} of {handler_py} (sha256 {hashlib.sha256(lap).hexdigest()[:12]}) "
+                f"are not the hint_build lap the driver mirrors (sha256 {pin['sha256'][:12]})")
+    return None
 
 
 def compile_so(where):
@@ -107,75 +126,86 @@ def sha256(path):
 
 
 class Handler:
-    """The runner of amendment 7, with the interface of run_calib.Calib."""
-    columns = COLUMNS
+    """The runner of amendments 7 and 8 (run_calib.DESIGNS[name]), with the interface of run_calib.Calib."""
 
-    @staticmethod
-    def build():
-        d = stage_dir()
+    def __init__(self, name):
+        self.name, self.design = name, run_calib.DESIGNS[name]
+        self.columns = COLUMNS_OF[name]
+
+    def build(self):
+        design, commit = self.design, self.design["handler_commit"]
+        d = stage_dir(design)
         shutil.rmtree(d, ignore_errors=True)
         d.mkdir(parents=True)
         for name, path in SOURCES.items():
-            (d / name).write_bytes(blob(path))
+            (d / name).write_bytes(blob(design, path))
         compile_so(d)
-        print(f"staged {d.relative_to(run_calib.ROOT)} from {commit()}")
+        print(f"staged {d.relative_to(run_calib.ROOT)} from {commit}")
         for name in sorted(os.listdir(d)):
             print(f"  {sha256(d / name)}  {name}")
-        b = bundle_path()
+        if design.get("hint_build_lap"):
+            print(f"  hint_build lap: {lap_error(d / 'handler.py', design) or 'matches the pinned source'}")
+        b = bundle_path(design)
         shutil.rmtree(b.parent, ignore_errors=True)
         b.parent.mkdir(parents=True)
-        wt = HERE / "build" / f"worktree-{commit()[:7]}"
-        subprocess.run(["git", "worktree", "add", "--detach", str(wt), commit()], cwd=run_calib.ROOT, check=True)
+        wt = HERE / "build" / f"worktree-{commit[:7]}"
+        subprocess.run(["git", "worktree", "add", "--detach", str(wt), commit], cwd=run_calib.ROOT, check=True)
         try:
             subprocess.run([sys.executable, "-I", "-B", str(wt / MAKE_BUNDLE), str(b)], check=True)
         finally:
             subprocess.run(["git", "worktree", "remove", "--force", str(wt)], cwd=run_calib.ROOT, check=True)
         print(f"  {sha256(b)}  {b.relative_to(run_calib.ROOT)} ({b.stat().st_size} bytes; "
-              f"run_calib.AMEND7 pins {run_calib.AMEND7['bundle_sha256']})")
+              f"run_calib.{self.name.upper()} pins {design['bundle_sha256']})")
 
-    @staticmethod
-    def check():
+    def check(self):
         """The staged files are the pinned blobs, nothing else is there (no bundle.json, so the
-        handler's Env() stops at its first open), and the .so is what build.sh's command makes of
-        the staged deliver.c."""
-        d = stage_dir()
+        handler's Env() stops at its first open), the .so is what build.sh's command makes of the
+        staged deliver.c, and handler.py's hint_build lap is the source the driver mirrors."""
+        design = self.design
+        d = stage_dir(design)
         want = set(SOURCES) | {SO}
+        build = f"run `run_calib.py --design {self.name} build`"
         if not d.is_dir() or set(os.listdir(d)) != want:
-            sys.exit(f"handler_calib: {d} must hold exactly {sorted(want)}; run `run_calib.py --design amend7 build`")
+            sys.exit(f"handler_calib: {d} must hold exactly {sorted(want)}; {build}")
         for name, path in SOURCES.items():
-            if (d / name).read_bytes() != blob(path):
-                sys.exit(f"handler_calib: {d / name} differs from {commit()}:{path}")
+            if (d / name).read_bytes() != blob(design, path):
+                sys.exit(f"handler_calib: {d / name} differs from {design['handler_commit']}:{path}")
         with tempfile.TemporaryDirectory() as t:
             shutil.copy(d / "deliver.c", t)
             compile_so(t)
             if sha256(Path(t) / SO) != sha256(d / SO):
                 sys.exit(f"handler_calib: {d / SO} is not what `{' '.join(CC)}` builds from the staged deliver.c")
-        b = bundle_path()
-        if not b.is_file() or sha256(b) != run_calib.AMEND7["bundle_sha256"]:
-            sys.exit(f"handler_calib: {b} is missing or its sha256 is not {run_calib.AMEND7['bundle_sha256']}; "
-                     "run `run_calib.py --design amend7 build`")
+        b = bundle_path(design)
+        if not b.is_file() or sha256(b) != design["bundle_sha256"]:
+            sys.exit(f"handler_calib: {b} is missing or its sha256 is not {design['bundle_sha256']}; {build}")
+        err = lap_error(d / "handler.py", design)
+        if err:
+            sys.exit(err)
 
-    @staticmethod
-    def env():
-        d = stage_dir()
-        lines = {"handler_commit": commit(), "handler_dir": str(d.relative_to(run_calib.ROOT))}
+    def env(self):
+        design = self.design
+        d = stage_dir(design)
+        lines = {"handler_commit": design["handler_commit"], "handler_dir": str(d.relative_to(run_calib.ROOT))}
         lines.update({f"sha256_{name}": sha256(d / name) for name in sorted(set(SOURCES) | {SO})})
         lines["cc"] = " ".join(CC)
-        b = bundle_path()
+        b = bundle_path(design)
         lines.update({"bundle": str(b.relative_to(run_calib.ROOT)), "bundle_sha256": sha256(b),
                       "bundle_size": b.stat().st_size})
+        if design.get("hint_build_lap"):
+            lines["hint_build_lap"] = "handler.py lines {}-{}, sha256 {}".format(
+                *design["hint_build_lap"]["lines"], design["hint_build_lap"]["sha256"])
         lines["gcc"] = subprocess.run(["gcc", "--version"], capture_output=True, text=True).stdout.splitlines()[0]
         lines["python"] = sys.version.split()[0]
-        lines["handler_import"] = subprocess.run([sys.executable, "-I", "-B", __file__, "imports", "--handler-dir", str(d)],
-                                             capture_output=True, text=True, check=True).stdout.strip()
+        lines["handler_import"] = subprocess.run(
+            [sys.executable, "-I", "-B", __file__, "imports", "--design", self.name, "--handler-dir", str(d)],
+            capture_output=True, text=True, check=True).stdout.strip()
         return lines
 
-    @staticmethod
-    def command(plan, raw, cfg, r, db=None, helper=None):
-        design = run_calib.AMEND7   # run_calib runs as __main__, so this module's run_calib.DESIGN is still A
-        return [sys.executable, "-I", "-B", __file__, "worker",
-                "--db", str(db or run_calib.DB), "--bundle", str(bundle_path()), "--plan", str(plan), "--out", str(raw),
-                "--helper", str(helper or run_calib.HELPER), "--handler-dir", str(stage_dir()),
+    def command(self, plan, raw, cfg, r, db=None, helper=None, bundle=None):
+        design = self.design   # run_calib runs as __main__, so this module's run_calib.DESIGN is still A
+        return [sys.executable, "-I", "-B", __file__, "worker", "--design", self.name,
+                "--db", str(db or run_calib.DB), "--bundle", str(bundle or bundle_path(design)), "--plan", str(plan),
+                "--out", str(raw), "--helper", str(helper or run_calib.HELPER), "--handler-dir", str(stage_dir(design)),
                 "--chunk-pages", str(design["chunk_pages"]), "--config", cfg, "--round", str(r),
                 "--cpu", str(design["cpu"]), "--spin-ms", str(design["spin_ms"]),
                 "--wait-ms", str(design["configs"][cfg]["wait_ms"])]
@@ -183,12 +213,22 @@ class Handler:
 
 # --- the pinned handler -------------------------------------------------------------------------
 
-def import_handler(handler_dir):
+# Env() attributes the import leaves besides its init laps; a commit that times its init laps (39fcefa)
+# sets each to None before the first open, which fails here
+ENV_KEYS = {"invocations", "error", "point", "init_us", "init_read_bytes"}
+INIT_LAPS = {"bundle_read_us", "bundle_parse_us", "hint_build_us"}
+
+
+def import_handler(handler_dir, design):
     """handler.py from handler_dir, with LAMBDA_TASK_ROOT there and no bundle.json, so its module-level
-    Env() records the missing bundle and does nothing else. Exits if anything else happened."""
+    Env() records the missing bundle and does nothing else. Exits if anything else happened, or if
+    handler.py's hint_build lap is not the source the design pins."""
     d = Path(handler_dir).resolve()
     if (d / "bundle.json").exists():
         sys.exit(f"handler_calib: {d}/bundle.json exists; Env() would load a plan")
+    err = lap_error(d / "handler.py", design)
+    if err:
+        sys.exit(err)
     sys.dont_write_bytecode = True
     os.environ["LAMBDA_TASK_ROOT"] = str(d)
     os.environ.pop("R2_POINT", None)
@@ -199,8 +239,11 @@ def import_handler(handler_dir):
     for mod in (handler, handler.oracle, handler.residency, handler.sqlite_bridge):
         if Path(mod.__file__).resolve().parent != d:
             sys.exit(f"handler_calib: {mod.__name__} was imported from {mod.__file__}, not {d}")
+    laps = INIT_LAPS if design.get("hint_build_lap") else set()
+    if laps and (handler.collections is not collections or handler.operator is not operator):
+        sys.exit("handler_calib: the handler's collections and operator are not the modules build_39fcefa uses")
     env = vars(handler.ENV)
-    if (set(env) != {"invocations", "error", "point", "init_us", "init_read_bytes"}
+    if (set(env) != ENV_KEYS | laps or any(env[k] is not None for k in laps)
             or not env["error"].startswith("FileNotFoundError") or "bundle.json" not in env["error"]
             or env["point"] is not None or env["invocations"] != 0):
         sys.exit(f"handler_calib: handler's Env() did more than fail on bundle.json: {env}")
@@ -319,10 +362,10 @@ def file_resident(path):
         os.close(fd)
 
 
-def cinit_point(idx, label, form, seed, chunk_pages):
+def cinit_point(name, idx, label, form, seed, chunk_pages):
     """R2_POINT of a serial plan point: fg = label in the given form, no bg, m = 1. The bundle's
     workload and seed come from the sample's seed."""
-    return {"point_id": f"amend7-cinit-{idx}", "workload": WORKLOADS[seed % 3], "seed": seed // 3 % 10 + 1,
+    return {"point_id": f"{name}-cinit-{idx}", "workload": WORKLOADS[seed % 3], "seed": seed // 3 % 10 + 1,
             "label": label, "pragmas": "harness", "dispatch": "plan", "storage": "package", "tmp_cold": "none",
             "plan": {"fg": label, "fg_hint": form, "bg": None, "bg_hint": None, "bg_start": None, "bg_lead_us": 0,
                      "chunk_pages": chunk_pages},
@@ -343,10 +386,10 @@ def read_parse(h, bundle, point_json):
     return (ta, t1, t2), parsed, point
 
 
-def build(h, parsed, point):
-    """c_init: the build of the hint list for a serial plan point, in the handler's order (Env's
-    plan_offsets over fg and bg, the bounds check and the offset array; then _init_plan's Hints).
-    ((t_b0, after the offset array, t_b1), fg, the offsets the bounds check saw)."""
+def build_3f7da38(h, parsed, point):
+    """Amendment 7's c_init: the build of the hint list for a serial plan point, in the handler's order
+    at 3f7da38 (Env's plan_offsets over fg and bg, the bounds check and the offset array; then
+    _init_plan's Hints). ((t_b0, after the offset array, t_b1), fg, the offsets the bounds check saw)."""
     w, s, plan = point["workload"], str(point["seed"]), point["plan"]
     t0 = time.monotonic_ns()
     offsets = [o for side in ("fg", "bg") if plan[side] for o in h.plan_offsets(parsed, w, s, plan[side])]
@@ -361,14 +404,49 @@ def build(h, parsed, point):
     return (t0, t3, tb), fg, offsets
 
 
+def build_39fcefa(h, parsed, point):
+    """Amendment 8's c_init: Env.__init__'s hint_build lap at 39fcefa (handler.py lines 323-340, pinned
+    by sha256 in run_calib.AMEND8) for a plan point, statement for statement and in its order. Left out:
+    the two `plan is None` branches (legacy points). self's attributes are locals; w and s are taken
+    before the lap, as in the handler. A clock read between the parts. ((t_b0, after the offsets, after
+    the bounds check, after the integer check, t_b1), the fg Hints, the fg offsets)."""
+    w, s = point["workload"], str(point["seed"])
+    lap = time.monotonic_ns()
+    plan = point.get("plan")
+    sets = {side: h.plan_offsets(parsed, w, s, plan[side]) for side in ("fg", "bg") if plan[side]}
+    t1 = time.monotonic_ns()
+    size = parsed["db"]["size"]
+    if any(o % 4096 or not 0 <= o < size for offsets in sets.values() for o in offsets):
+        raise ValueError("plan offset not a 4 KB page inside the database")
+    t2 = time.monotonic_ns()
+    for offsets in sets.values():
+        collections.deque(map(operator.index, offsets), maxlen=0)
+    t3 = time.monotonic_ns()
+    hint = lambda side: h.Hints(sets[side], plan[side + "_hint"], plan["chunk_pages"]) if side in sets else None
+    fg_hints, bg_hints = hint("fg"), hint("bg")
+    tb = time.monotonic_ns()
+    return (lap, t1, t2, t3, tb), fg_hints, sets["fg"]
+
+
+BUILD = {"amend7": build_3f7da38, "amend8": build_39fcefa}
+
+
+def failure(idx, e):
+    """The exception of a failed sample and the line that raised it, on stderr."""
+    at = traceback.extract_tb(e.__traceback__)[-1]
+    print(f"handler_calib: idx {idx}: {type(e).__name__}: {e} [at {Path(at.filename).name}:{at.lineno}: {at.line}]",
+          file=sys.stderr)
+
+
 def cinit_sample(h, a, row, npages, stat_path, cpu_max, freq_path):
     """One cinit_handler row, in COLUMNS order. Read and parse run right after the reset (bundle.json
     is cold then); the build alone is timed after the spin and the wait, the same CPU state as every
     other timed section. In the handler the build follows the parse directly; under b14 the parse of
     the test bundle uses up the quota and would throttle the build, charging a harness artefact to
     c_init (scratch check, 2026-12-18)."""
+    design = run_calib.DESIGNS[a.design]
     form, k, seed = row["storage"], int(row["k"]), int(row["seed"])
-    p = cinit_point(row["idx"], run_calib.AMEND7["cinit_labels"][k - 1], form, seed, a.chunk_pages)
+    p = cinit_point(a.design, row["idx"], design["cinit_labels"][k - 1], form, seed, a.chunk_pages)
     point_json = json.dumps(p)
     pm = h.residency.PageMap(a.db)
     reset(pm.fd, npages, a.helper)
@@ -378,7 +456,7 @@ def cinit_sample(h, a, row, npages, stat_path, cpu_max, freq_path):
     try:
         tp, parsed, point = read_parse(h, a.bundle, point_json)
     except Exception as e:   # the handler records it as the environment's error; here the sample fails rc
-        print(f"handler_calib: idx {row['idx']}: {type(e).__name__}: {e}", file=sys.stderr)
+        failure(row["idx"], e)
         rc = 1
 
     c0 = cpustat(stat_path)
@@ -393,9 +471,9 @@ def cinit_sample(h, a, row, npages, stat_path, cpu_max, freq_path):
     u1 = time.thread_time_ns()
     if not rc:
         try:
-            t, fg, offsets = build(h, parsed, point)
+            t, fg, offsets = BUILD[a.design](h, parsed, point)
         except Exception as e:
-            print(f"handler_calib: idx {row['idx']}: {type(e).__name__}: {e}", file=sys.stderr)
+            failure(row["idx"], e)
             rc = 1
     f_post = freq_khz(freq_path)
     r1 = resource.getrusage(resource.RUSAGE_SELF)
@@ -414,16 +492,17 @@ def cinit_sample(h, a, row, npages, stat_path, cpu_max, freq_path):
     if tp:
         v.update({"read_ns": tp[1] - tp[0], "parse_ns": tp[2] - tp[1]})
     if t:
-        b0, b1, b2 = t
-        v.update({"t_ns": b2 - b0, "offsets_ns": b1 - b0, "hints_ns": b2 - b1, "calls": fg.calls, "pages": fg.pages,
+        b0 = t[0]
+        v.update(zip((c for c, _ in run_calib.CINIT_BUILD[a.design][1]), (y - x for x, y in zip(t, t[1:]))))
+        v.update({"t_ns": t[-1] - b0, "calls": fg.calls, "pages": fg.pages,
                   "calls_expected": expected_calls([o // PAGE + 1 for o in offsets], form, a.chunk_pages),
                   "wait_us": f"{(b0 - s1) / 1000:.1f}", "idle_us": f"{((b0 - s0) - (u1 - u0)) / 1000:.1f}"})
-    return [v.get(c, "") for c in COLUMNS]
+    return [v.get(c, "") for c in COLUMNS_OF[a.design]]
 
 
 def worker(a):
     os.sched_setaffinity(0, {a.cpu})
-    h = import_handler(a.handler_dir)
+    h = import_handler(a.handler_dir, run_calib.DESIGNS[a.design])
     npages = os.stat(a.db).st_size // PAGE
     stat_path, cpu_max = cgroup_files()
     freq_path = Path(f"/sys/devices/system/cpu/cpu{a.cpu}/cpufreq/scaling_cur_freq")
@@ -436,7 +515,7 @@ def worker(a):
                 w.writerow(cinit_sample(h, a, row, npages, stat_path, cpu_max, freq_path))
                 out.flush()
                 continue
-            if row["quantity"] != "cfixed_handler":
+            if row["quantity"] != run_calib.DESIGNS[a.design]["cfixed_quantity"]:
                 sys.exit(f"handler_calib: quantity {row['quantity']}")
             form, k, n, seed = row["storage"], int(row["k"]), int(row["n"]), int(row["seed"])
             slots = pick_slots(seed, k, n, npages)
@@ -495,7 +574,7 @@ RUN_PROBE = list(range(13, 83)) + [100]
 
 
 def imports(a):
-    h = import_handler(a.handler_dir)
+    h = import_handler(a.handler_dir, run_calib.DESIGNS[a.design])
     calls = {form: h.Hints([(p - 1) * PAGE for p in RUN_PROBE], form, 32).calls for form in ("perpage", "chunked")}
     print(json.dumps({"sqlite_version": h.sqlite_bridge.libversion(), "env": vars(h.ENV), "run_probe_calls": calls},
                      sort_keys=True))
@@ -548,11 +627,11 @@ def modifies_a_file(line):
 def check(a):
     if os.sched_getaffinity(0) != run_calib.BENCH_CPUS or not run_calib.holds_bench_lock():
         sys.exit("handler_calib check: run it as scripts/bench_lock.sh python3 -I model/microbench/handler_calib.py check")
-    run_calib.use("amend7")
+    run_calib.use(a.design)
     import summarize
     summarize.DESIGN = run_calib.DESIGN
-    Handler.check()
-    work = Path(tempfile.mkdtemp(prefix="amend7-check-", dir=HERE / "build"))
+    Handler(a.design).check()
+    work = Path(tempfile.mkdtemp(prefix=f"{a.design}-check-", dir=HERE / "build"))
     try:
         _check(a, work, summarize)
     finally:
@@ -561,7 +640,17 @@ def check(a):
             print(f"removed {work}")
 
 
+def fake_helper(work, scratch, bundle, name):
+    (work / f"{name}.c").write_text(FAKE_HELPER_C)
+    subprocess.run(["cc", "-O2", f'-DSCRATCH="{scratch}"', f'-DBUNDLE="{bundle}"', "-o", str(work / name),
+                    str(work / f"{name}.c")], check=True)
+    return work / name
+
+
 def _check(a, work, summarize):
+    design, runner = run_calib.DESIGN, Handler(a.design)
+    columns, parts = COLUMNS_OF[a.design], [c for c, _ in run_calib.CINIT_BUILD[a.design][1]]
+    cfixed_q, cinit_q = design["cfixed_quantity"], design["cinit_quantity"]
     scratch = work / "scratch.db"
     with open(scratch, "wb") as f:
         for _ in range(a.mb):
@@ -572,20 +661,18 @@ def _check(a, work, summarize):
         sys.exit("handler_calib check: the scratch file is test.db")
     npages = scratch.stat().st_size // PAGE
     print(f"scratch {scratch}: {npages} pages, {run_calib.sh('findmnt', '-no', 'SOURCE,FSTYPE', '-T', str(scratch))}")
-    helper = work / "fake-drop-caches"
-    (work / "fake.c").write_text(FAKE_HELPER_C)
-    subprocess.run(["cc", "-O2", f'-DSCRATCH="{scratch}"', f'-DBUNDLE="{bundle_path()}"', "-o", str(helper),
-                    str(work / "fake.c")], check=True)
+    helper = fake_helper(work, scratch, bundle_path(design), "fake-drop-caches")
 
     print("\n# staged handler (env.txt lines)")
-    env = Handler.env()
+    env = runner.env()
     for k, v in env.items():
         print(f"{k}={v}")
 
     print("\n# import of handler.py under strace -f: file-creating or -modifying calls, and programs run")
     trace = work / "import.strace"
     subprocess.run(["strace", "-f", "-qq", "-o", str(trace), "-e", "trace=%file,execve",
-                    sys.executable, "-I", "-B", __file__, "imports", "--handler-dir", str(stage_dir())], check=True)
+                    sys.executable, "-I", "-B", __file__, "imports", "--design", a.design,
+                    "--handler-dir", str(stage_dir(design))], check=True)
     lines = trace.read_text().splitlines()
     writes = [l for l in lines if modifies_a_file(l)]
     execs = [l for l in lines if "execve(" in l]
@@ -606,13 +693,12 @@ def _check(a, work, summarize):
 
     rng = random.Random(a.seed)
     raw = work / "raw.csv"
-    raw.write_text(",".join(COLUMNS) + "\n")
-    design = run_calib.DESIGN
+    raw.write_text(",".join(columns) + "\n")
     plans, idx = {}, 0
     for cfg in a.configs.split(","):
-        rows = [(design["cfixed_quantity"], form, 1, n) for form in design["cfixed_modes"]
+        rows = [(cfixed_q, form, 1, n) for form in design["cfixed_modes"]
                 for n in design["cfixed_n"] for _ in range(a.per_cell)]
-        rows += [(design["cinit_quantity"], form, i, 1) for i in range(1, len(design["cinit_labels"]) + 1)
+        rows += [(cinit_q, form, i, 1) for i in range(1, len(design["cinit_labels"]) + 1)
                  for form in design["cinit_forms"] for _ in range(a.per_cell)]
         rng.shuffle(rows)
         plans[cfg] = []
@@ -622,7 +708,7 @@ def _check(a, work, summarize):
         plan = work / f"plan_{cfg}.csv"
         with open(plan, "w", newline="") as f:
             csv.writer(f).writerows([["idx", "quantity", "storage", "k", "n", "seed"]] + plans[cfg])
-        cmd = run_calib.scoped(Handler.command(plan, raw, cfg, 1, db=scratch, helper=helper), design["configs"][cfg])
+        cmd = run_calib.scoped(runner.command(plan, raw, cfg, 1, db=scratch, helper=helper), design["configs"][cfg])
         t = time.monotonic()
         rc = subprocess.run(cmd).returncode
         el = time.monotonic() - t
@@ -631,33 +717,34 @@ def _check(a, work, summarize):
         if rc:
             sys.exit(f"handler_calib check: worker failed in {cfg}")
 
-    print("\n# calib.c's pick_slots against the Python port, every plan seed, on this file and on test.db's size")
-    (work / "slots.c").write_text(PICK_SLOTS_C)
-    subprocess.run(["cc", "-O2", f'-DCALIB="{HERE / "calib.c"}"', "-o", str(work / "slots"), str(work / "slots.c")],
-                   check=True)
-    test_npages = run_calib.DB.stat().st_size // PAGE
     mismatch = 0
-    cfixed_plans = [r for rs in plans.values() for r in rs if r[1] == design["cfixed_quantity"]]
-    for _, _, _, k, n, seed in cfixed_plans:
-        for np_ in (npages, test_npages):
-            c = subprocess.run([str(work / "slots"), str(np_), str(k), str(n), str(seed)], capture_output=True,
-                               text=True, check=True).stdout.split()
-            mismatch += list(map(int, c)) != pick_slots(seed, k, n, np_)
-    print(f"{len(cfixed_plans) * 2} comparisons, {mismatch} differ")
+    cfixed_plans = [r for rs in plans.values() for r in rs if r[1] == cfixed_q]
+    if cfixed_plans:
+        print("\n# calib.c's pick_slots against the Python port, every plan seed, on this file and on test.db's size")
+        (work / "slots.c").write_text(PICK_SLOTS_C)
+        subprocess.run(["cc", "-O2", f'-DCALIB="{HERE / "calib.c"}"', "-o", str(work / "slots"), str(work / "slots.c")],
+                       check=True)
+        test_npages = run_calib.DB.stat().st_size // PAGE
+        for _, _, _, k, n, seed in cfixed_plans:
+            for np_ in (npages, test_npages):
+                c = subprocess.run([str(work / "slots"), str(np_), str(k), str(n), str(seed)], capture_output=True,
+                                   text=True, check=True).stdout.split()
+                mismatch += list(map(int, c)) != pick_slots(seed, k, n, np_)
+        print(f"{len(cfixed_plans) * 2} comparisons, {mismatch} differ")
 
     print("\n# per-sample checks")
     rows = list(csv.DictReader(open(raw)))
-    bundle = json.loads(bundle_path().read_bytes())
+    bundle = json.loads(bundle_path(design).read_bytes())
     problems = []
     for r in rows:
         q = r["quantity"]
-        empty = {c for c in COLUMNS if r[c] == ""}
+        empty = {c for c in columns if r[c] == ""}
         why = summarize.invalid_reason(r)
         n = int(r["n"])
         checks = [(empty != NOT_APPLICABLE[q], f"empty columns {sorted(empty)}, want {sorted(NOT_APPLICABLE[q])}"),
                   (why, f"invalid: {why}"),
                   (int(r["calls"]) != int(r["calls_expected"]), "calls != calls_expected")]
-        if q == design["cfixed_quantity"]:
+        if q == cfixed_q:
             want_calls = n if r["storage"] == "perpage" else int(r["calls_expected"])
             checks += [(int(r["delivered"]) != n, f"delivered {r['delivered']} != N {n}"),
                        (int(r["calls"]) != want_calls, f"calls {r['calls']} != {want_calls}"),
@@ -674,18 +761,19 @@ def _check(a, work, summarize):
                        (int(r["pages"]) != len(offsets), f"Hints.pages {r['pages']} != {len(offsets)} in the bundle"),
                        (int(r["calls"]) != want_calls, f"calls {r['calls']} != {want_calls} from the bundle"),
                        (r["storage"] == "perpage" and int(r["calls"]) != len(offsets), "perpage calls != pages"),
-                       (int(r["offsets_ns"]) + int(r["hints_ns"]) != int(r["t_ns"]),
-                        "offsets_ns + hints_ns != t_ns (c_init)")]
+                       (sum(int(r[c]) for c in parts) != int(r["t_ns"]), f"{' + '.join(parts)} != t_ns (c_init)")]
         for bad, what in checks:
             if bad:
                 problems.append(f"idx {r['idx']} {r['config']} {q} {r['storage']} k={r['k']} N={n}: {what}")
-    cf = next(r for r in rows if r["quantity"] == design["cfixed_quantity"])
-    ci = next(r for r in rows if r["quantity"] == design["cinit_quantity"])
-    seeded = [(cf, "rc", {"rc": "1"}), (cf, "cold", {"pre_resident": "1"}), (cf, "freq", {"freq_pre_khz": "-1"}),
-              (cf, "delivered", {"delivered": str(int(cf["n"]) - 1)}),
-              (ci, "rc", {"rc": "1"}), (ci, "cold", {"pre_resident": "1"}), (ci, "cold", {"bundle_resident": "1"}),
-              (ci, "freq", {"freq_post_khz": "-1"})]
-    for base in (cf, ci):
+    seeded = []
+    cf = next((r for r in rows if r["quantity"] == cfixed_q), None)
+    ci = next(r for r in rows if r["quantity"] == cinit_q)
+    if cf:
+        seeded += [(cf, "rc", {"rc": "1"}), (cf, "cold", {"pre_resident": "1"}), (cf, "freq", {"freq_pre_khz": "-1"}),
+                   (cf, "delivered", {"delivered": str(int(cf["n"]) - 1)})]
+    seeded += [(ci, "rc", {"rc": "1"}), (ci, "cold", {"pre_resident": "1"}), (ci, "cold", {"bundle_resident": "1"}),
+               (ci, "freq", {"freq_post_khz": "-1"})]
+    for base in (b for b in (cf, ci) if b):
         quota = next((r for r in rows if r["quantity"] == base["quantity"]
                       and run_calib.DESIGN["configs"][r["config"]]["cpu_max"]), None)
         if quota:
@@ -697,20 +785,26 @@ def _check(a, work, summarize):
           f"({', '.join(b['quantity'] + ':' + n for b, n, _ in seeded)}) each caught unless listed")
     for p in problems:
         print(f"  {p}")
-    print("config\tform\tN\tcalls\tdelivered\tt_ns\tC loop ns\thints_ns\tcpu_max\twait_nr_periods\tidle_us")
-    for r in sorted((r for r in rows if r["quantity"] == design["cfixed_quantity"]),
-                    key=lambda r: (r["config"], r["storage"], int(r["n"]))):
-        print(f"{r['config']}\t{r['storage']}\t{r['n']}\t{r['calls']}\t{r['delivered']}\t{r['t_ns']}\t"
-              f"{int(r['c_last_ns']) - int(r['c_first_ns'])}\t{r['hints_ns']}\t{r['cpu_max']}\t"
-              f"{r['wait_nr_periods']}\t{r['idle_us']}")
-    print("\nconfig\tlabel\tform\tpoint\tpages\tcalls\tcalls_expected\tbundle_resident\tpre_resident\t"
-          "read_ns\tparse_ns\toffsets_ns\thints_ns\tc_init (t_ns)\tmajflt\ttimed_nr_throttled")
-    for r in sorted((r for r in rows if r["quantity"] == design["cinit_quantity"]),
+    if cf:
+        print("config\tform\tN\tcalls\tdelivered\tt_ns\tC loop ns\thints_ns\tcpu_max\twait_nr_periods\tidle_us")
+        for r in sorted((r for r in rows if r["quantity"] == cfixed_q),
+                        key=lambda r: (r["config"], r["storage"], int(r["n"]))):
+            print(f"{r['config']}\t{r['storage']}\t{r['n']}\t{r['calls']}\t{r['delivered']}\t{r['t_ns']}\t"
+                  f"{int(r['c_last_ns']) - int(r['c_first_ns'])}\t{r['hints_ns']}\t{r['cpu_max']}\t"
+                  f"{r['wait_nr_periods']}\t{r['idle_us']}")
+        print()
+    print("config\tlabel\tform\tpoint\tpages\tcalls\tcalls_expected\tbundle_resident\tpre_resident\t"
+          f"read_ns\tparse_ns\t{chr(9).join(parts)}\tc_init (t_ns)\tmajflt\ttimed_nr_throttled")
+    for r in sorted((r for r in rows if r["quantity"] == cinit_q),
                     key=lambda r: (r["config"], int(r["k"]), r["storage"])):
         print(f"{r['config']}\t{design['cinit_labels'][int(r['k']) - 1]}\t{r['storage']}\t{r['workload']}/{r['wseed']}\t"
               f"{r['pages']}\t{r['calls']}\t{r['calls_expected']}\t{r['bundle_resident']}\t{r['pre_resident']}\t"
-              f"{r['read_ns']}\t{r['parse_ns']}\t{r['offsets_ns']}\t{r['hints_ns']}\t{r['t_ns']}\t{r['majflt']}\t"
+              f"{r['read_ns']}\t{r['parse_ns']}\t{chr(9).join(r[c] for c in parts)}\t{r['t_ns']}\t{r['majflt']}\t"
               f"{r['timed_nr_throttled']}")
+
+    if design.get("hint_build_lap"):
+        problems += lap_refusals(a.design, design, work)
+        problems += float_offsets(a.design, design, runner, work, scratch, rng)
 
     print("\n# summarize.py on this scratch directory (scratch data, one round: no CIs)")
     (work / "env.txt").write_text(f"config_hash={run_calib.config_hash()}\n")
@@ -721,19 +815,87 @@ def _check(a, work, summarize):
     print("handler_calib check: passed")
 
 
+def lap_refusals(name, design, work):
+    """The worker's import refuses handler.py copies whose pinned lines are not the mirrored lap: the
+    integer check replaced by `pass`, and the whole file shifted down one line. Problems, if any."""
+    staged = stage_dir(design)
+    src = (staged / "handler.py").read_bytes()
+    check_line = b"                    collections.deque(map(operator.index, offsets), maxlen=0)\n"
+    variants = {"integer check replaced by pass": src.replace(check_line, b"                    pass\n"),
+                "one line inserted at the top": b"# shifted\n" + src}
+    print("\n# hint_build lap pin: the worker's import of a modified handler.py copy")
+    problems = []
+    for i, (what, text) in enumerate(variants.items()):
+        d = work / f"lap-{i}"
+        shutil.copytree(staged, d)
+        (d / "handler.py").write_bytes(text)
+        r = subprocess.run([sys.executable, "-I", "-B", __file__, "imports", "--design", name, "--handler-dir", str(d)],
+                           capture_output=True, text=True)
+        refused = r.returncode != 0 and "not the hint_build lap" in r.stderr
+        print(f"{what}: changed {text != src}, exit {r.returncode}, {'refused' if refused else 'NOT REFUSED'}: "
+              f"{r.stderr.strip()}")
+        if text == src or not refused:
+            problems.append(f"lap pin: {what} was not refused")
+    return problems
+
+
+def float_offsets(name, design, runner, work, scratch, rng):
+    """A bundle copy where one offset of every label's plan is the same page as a float (8192.0 for 8192),
+    which passes the bounds check; each (label, form) sample on it must fail rc 1 at the integer check
+    inside the timed build, after a parse that succeeded. Problems, if any."""
+    copy = json.loads(bundle_path(design).read_bytes())
+    for seeds in copy["plans"].values():
+        for plans in seeds.values():
+            for label in design["cinit_labels"]:
+                offsets = plans[label]["offsets"]
+                offsets[len(offsets) // 2] = float(offsets[len(offsets) // 2])
+    fb = work / "float" / "bundle.json"
+    fb.parent.mkdir()
+    fb.write_text(json.dumps(copy))
+    helper = fake_helper(work, scratch, fb, "fake-drop-caches-float")
+    plan, raw = work / "plan_float.csv", work / "float.csv"
+    rows = [(9000 + i, design["cinit_quantity"], form, k, 1, rng.getrandbits(63))
+            for i, (k, form) in enumerate((k, f) for k in range(1, len(design["cinit_labels"]) + 1)
+                                          for f in design["cinit_forms"])]
+    with open(plan, "w", newline="") as f:
+        csv.writer(f).writerows([["idx", "quantity", "storage", "k", "n", "seed"]] + rows)
+    raw.write_text(",".join(COLUMNS_OF[name]) + "\n")
+    r = subprocess.run(runner.command(plan, raw, "u", 1, db=scratch, helper=helper, bundle=fb),
+                       capture_output=True, text=True)
+    print(f"\n# a float offset (same page) in every plan of a bundle copy: worker exit {r.returncode}, stderr:")
+    print(r.stderr.rstrip())
+    problems = [] if r.returncode == 0 else [f"float: worker exit {r.returncode}"]
+    print("idx\tlabel\tform\tpoint\trc\tbundle_resident\tread_ns\tparse_ns\tt_ns\traised at")
+    for row in csv.DictReader(open(raw)):
+        err = next((l for l in r.stderr.splitlines() if l.startswith(f"handler_calib: idx {row['idx']}: ")), "")
+        at = err.rpartition("[at ")[2].rstrip("]")
+        print(f"{row['idx']}\t{design['cinit_labels'][int(row['k']) - 1]}\t{row['storage']}\t"
+              f"{row['workload']}/{row['wseed']}\t{row['rc']}\t{row['bundle_resident']}\t{row['read_ns']}\t"
+              f"{row['parse_ns']}\t{row['t_ns'] or '(none)'}\t{at}")
+        if not (row["rc"] == "1" and row["t_ns"] == "" and row["parse_ns"] != "" and row["bundle_resident"] == "0"
+                and "TypeError: 'float' object cannot be interpreted as an integer" in err
+                and at.startswith("handler_calib.py:") and "operator.index" in at):
+            problems.append(f"float: idx {row['idx']} did not fail at the integer check inside the build")
+    if sum(1 for _ in open(raw)) - 1 != len(rows):
+        problems.append("float: a sample is missing")
+    return problems
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("worker")
-    for flag in ("--db", "--bundle", "--plan", "--out", "--helper", "--handler-dir", "--config"):
+    for flag in ("--design", "--db", "--bundle", "--plan", "--out", "--helper", "--handler-dir", "--config"):
         p.add_argument(flag, required=True)
     for flag in ("--chunk-pages", "--round", "--cpu", "--spin-ms", "--wait-ms"):
         p.add_argument(flag, type=int, required=True)
     p.set_defaults(fn=worker)
     p = sub.add_parser("imports")
+    p.add_argument("--design", required=True)
     p.add_argument("--handler-dir", required=True)
     p.set_defaults(fn=imports)
     p = sub.add_parser("check")
+    p.add_argument("--design", choices=("amend7", "amend8"), default="amend7")
     p.add_argument("--configs", default="u,b100")
     p.add_argument("--per-cell", type=int, default=2)
     p.add_argument("--mb", type=int, default=200)

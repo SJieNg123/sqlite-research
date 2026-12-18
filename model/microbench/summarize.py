@@ -44,7 +44,9 @@ Values per cell, over valid samples:
               build of the hint list during init (plan_offsets, bounds check, offset array, Hints), per
               (plan label, hint form, config); the main table's k is the label's index in cinit_labels.
               Its own section gives the median of each build part and, labelled as not c_init, of the
-              bundle read and parse, which are harness artefacts (spec v14 section 5)
+              bundle read and parse, which are harness artefacts (spec v14 section 5). Amendment 8: the
+              same on the handler pinned at 39fcefa, whose build is its hint_build lap (each set's offsets
+              once, bounds check, integer check, Hints; spec v16 section 5); no c_fixed section
   95% CI      cluster bootstrap over rounds (rounds resampled with replacement, samples pooled,
               median), BOOT resamples. A cell meets the precision target when the half-width is
               at most 5% of the median; cells that miss it are reported as they are, with no
@@ -352,41 +354,42 @@ def main():
             print(f"{st}\t{cfg}\t{a:.3f}\t{b:.4f}")
 
     q = DESIGN.get("cfixed_quantity", "cfixed")
-    title, extra, values = CFIXED_SECTION[q]
-    print()
-    print(title)
-    print(f"mode\tconfig\tc_fixed (us)\tslope (us per page)\t{extra}")
-    for mode in DESIGN["cfixed_modes"]:
-        for cfg in sorted(DESIGN["configs"]):
-            keys = [(q, mode, cfg, n) for n in DESIGN["cfixed_n"] if (q, mode, cfg, n) in medians]
-            if len(keys) < 2:
-                print(f"{MODE_NAME.get(mode, mode)}\t{cfg}\t\t\t" + "\t" * (len(values) - 1))
-                continue
-            a, b = fit([(k[3], medians[k]) for k in keys])
-            desc = "\t".join(" ".join(f"{k[3]}:{statistics.median(v(r) for r in cells[k]):.2f}" for k in keys)
-                             for v in values)
-            print(f"{MODE_NAME.get(mode, mode)}\t{cfg}\t{a:.3f}\t{b:.4f}\t{desc}")
+    if q in CFIXED_SECTION:    # amendment 8 measures no c_fixed (cfixed_quantity None)
+        title, extra, values = CFIXED_SECTION[q]
+        print()
+        print(title)
+        print(f"mode\tconfig\tc_fixed (us)\tslope (us per page)\t{extra}")
+        for mode in DESIGN["cfixed_modes"]:
+            for cfg in sorted(DESIGN["configs"]):
+                keys = [(q, mode, cfg, n) for n in DESIGN["cfixed_n"] if (q, mode, cfg, n) in medians]
+                if len(keys) < 2:
+                    print(f"{MODE_NAME.get(mode, mode)}\t{cfg}\t\t\t" + "\t" * (len(values) - 1))
+                    continue
+                a, b = fit([(k[3], medians[k]) for k in keys])
+                desc = "\t".join(" ".join(f"{k[3]}:{statistics.median(v(r) for r in cells[k]):.2f}" for k in keys)
+                                 for v in values)
+                print(f"{MODE_NAME.get(mode, mode)}\t{cfg}\t{a:.3f}\t{b:.4f}\t{desc}")
 
     if DESIGN.get("cinit_labels"):
         q = DESIGN["cinit_quantity"]
+        what, parts = run_calib.CINIT_BUILD[run_calib.NAME]
         print()
-        print("# c_init per (label, form, config): median us over valid samples; c_init is the build of the hint "
-              "list (plan_offsets + bounds check + offset array, then Hints); read and parse of bundle.json are "
-              "harness artefacts, not c_init")
+        print(f"# c_init per (label, form, config): median us over valid samples; c_init is the build of the hint "
+              f"list ({what}); read and parse of bundle.json are harness artefacts, not c_init")
         print("label\tform\tconfig\tvalid\tpages median\tcalls median\tc_init median us\t"
-              "build: offsets, bounds check, array median us\tbuild: Hints median us\t"
-              "not c_init: read median us\tnot c_init: parse median us")
+              + "".join(f"{header}\t" for _, header in parts)
+              + "not c_init: read median us\tnot c_init: parse median us")
         for i, label in enumerate(DESIGN["cinit_labels"], 1):
             for form in DESIGN["cinit_forms"]:
                 for cfg in sorted(DESIGN["configs"]):
                     rs = cells.get((q, form, cfg, i), [])
                     if not rs:
-                        print(f"{label}\t{form}\t{cfg}\t0" + "\t" * 7)
+                        print(f"{label}\t{form}\t{cfg}\t0" + "\t" * (5 + len(parts)))
                         continue
                     med = lambda c, scale=1000: statistics.median(int(r[c]) for r in rs) / scale
                     print(f"{label}\t{form}\t{cfg}\t{len(rs)}\t{med('pages', 1):g}\t{med('calls', 1):g}\t"
-                          f"{med('t_ns'):.3f}\t{med('offsets_ns'):.3f}\t{med('hints_ns'):.3f}\t"
-                          f"{med('read_ns'):.3f}\t{med('parse_ns'):.3f}")
+                          f"{med('t_ns'):.3f}\t" + "".join(f"{med(c):.3f}\t" for c, _ in parts)
+                          + f"{med('read_ns'):.3f}\t{med('parse_ns'):.3f}")
 
 
 if __name__ == "__main__":
