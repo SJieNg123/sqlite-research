@@ -223,8 +223,10 @@ separate descriptive value (c_init), reported beside the predictions, and the R2
 handler records it per point with its own timer during init (not from Lambda's
 Init Duration, which also contains the runtime's own startup).
 
-c_init is only the plan-specific part: building the hint list (the plan's
-offsets, their bounds check, the offset array and the hint objects). Reading the
+c_init is only the plan-specific part, and only the work a plan actually needs:
+computing the plan's offsets once, checking their bounds, and building the hint
+objects. Work the harness does for other reasons is excluded: the offset array
+used only by the legacy path, and any second computation of the same offsets. Reading the
 bundle, checking its hash and parsing it are not part of c_init: the test bundle
 holds the plans and queries of every workload and seed, and baseline points read
 and parse it too, so that time is an artifact of the harness, not a cost of the
