@@ -6,14 +6,16 @@ H = "deployment/lambda/r2/handler.py"
 _h = open(H).read()
 _QUERIES = '        self.queries = bundle["queries"][w][s][:self.point["m"]]\n'
 _RESET = "            lap = time.monotonic_ns()\n"
-_OFFS = "            self.offset_array = (ctypes.c_uint64 * len(self.offsets))(*self.offsets)\n"
+_ARR = "            if plan is None:\n                self.offset_array = (ctypes.c_uint64 * len(self.offsets))(*self.offsets)\n"
+_FGBG = '                self.fg_hints, self.bg_hints = hint("fg"), hint("bg")\n'
+_IFPLAN = "            if plan is not None:\n"
 _HB = "            self.hint_build_us, _ = _lap(lap)\n"
 _MAN = ('            with open(os.path.join(TASK_ROOT, "MANIFEST.txt"), "rb") as f:\n'
         '                self.manifest_sha256 = hashlib.sha256(f.read()).hexdigest()\n')
 _FQ = '            self.first_query = bundle["first_query"][w][s]\n'
 _PARSE_END = '            self.bundle_parse_us, lap = _lap(lap)\n'
 _WSL = '            w, s, label = self.point["workload"], str(self.point["seed"]), self.point["label"]\n'
-_offsets_block = _h[_h.index(_RESET + '            plan = self.point.get("plan")'):_h.index(_OFFS)]
+_offsets_block = _h[_h.index(_RESET + '            plan = self.point.get("plan")'):_h.index(_ARR)]
 _span = _h[_h.index("            self.hint_build_us, _ = _lap(lap)\n"):_h.index("        self.helper = Helper(")]
 MUT = {
  "e2e drops deliver": ('out["e2e_warm_us"] = None if q_us is None else out["deliver_us"] + q_us', 'out["e2e_warm_us"] = q_us'),
@@ -58,7 +60,7 @@ MUT = {
  "plan: bg_start or a lead without bg accepted": ('if pl["bg_start"] is not None or not _is_int(pl["bg_lead_us"]) or pl["bg_lead_us"] != 0:', 'if False:'),
  "plan: non-integer zero lead without bg accepted": ('or not _is_int(pl["bg_lead_us"]) or pl["bg_lead_us"] != 0:', 'or pl["bg_lead_us"] != 0:'),
  # init laps
- "laps: Hints built after the build lap": ('            self.fg_hints, self.bg_hints = hint("fg"), hint("bg")\n            self.hint_build_us, _ = _lap(lap)\n', '            self.hint_build_us, _ = _lap(lap)\n            self.fg_hints, self.bg_hints = hint("fg"), hint("bg")\n'),
+ "laps: Hints built after the build lap": (_FGBG + _HB, _HB + _IFPLAN + _FGBG),
  "laps: sha256 outside the read lap": ('            self.bundle_sha256 = hashlib.sha256(raw).hexdigest()\n            self.bundle_read_us, lap = _lap(lap)\n', '            self.bundle_read_us, lap = _lap(lap)\n            self.bundle_sha256 = hashlib.sha256(raw).hexdigest()\n'),
  "laps: parse_point outside the parse lap": ('            self.point = parse_point(os.environ["R2_POINT"], bundle)\n            self.bundle_parse_us, lap = _lap(lap)\n', '            self.bundle_parse_us, lap = _lap(lap)\n            self.point = parse_point(os.environ["R2_POINT"], bundle)\n'),
  "laps: hint_build_us recorded as None": ('"hint_build_us": ENV.hint_build_us', '"hint_build_us": None'),
@@ -67,14 +69,16 @@ MUT = {
  "laps: bundle_parse_us dropped from the record": ('"bundle_parse_us": ENV.bundle_parse_us,\n', '\n'),
  "laps: hint_build_us dropped from the record": ('           "hint_build_us": ENV.hint_build_us,\n', ''),
  "laps: lap starts before the /proc read": ("        t0 = time.monotonic_ns()\n        rb0 = _read_bytes()\n        lap = time.monotonic_ns()\n", "        t0 = lap = time.monotonic_ns()\n        rb0 = _read_bytes()\n"),
- "laps: offsets and bounds check outside the build lap": (_offsets_block + _OFFS, _offsets_block.replace(_RESET, "", 1) + _RESET + _OFFS),
+ "laps: offsets and bounds check outside the build lap": (_offsets_block + _ARR, _offsets_block.replace(_RESET, "", 1) + _RESET + _ARR),
  "laps: MANIFEST hashing inside the build lap": (_HB + _MAN, _MAN + _HB),
  "laps: first_query lookup inside the build lap": (_FQ + _RESET, _FQ),
  "laps: first_query lookup inside the parse lap": (_PARSE_END + _WSL + _FQ, _WSL + _FQ + _PARSE_END),
  "laps: bundle open and read outside the read lap": ("                raw = f.read()\n", "                raw = f.read()\n" + _RESET),
  "laps: json.loads outside the parse lap": ("            bundle = json.loads(raw)\n", "            bundle = json.loads(raw)\n" + _RESET),
- "laps: bg Hints built after the build lap": ('            self.fg_hints, self.bg_hints = hint("fg"), hint("bg")\n' + _HB, '            self.fg_hints = hint("fg")\n' + _HB + '            self.bg_hints = hint("bg")\n'),
+ "laps: bg Hints built after the build lap": (_FGBG + _HB, '                self.fg_hints = hint("fg")\n' + _HB + _IFPLAN + '                self.bg_hints = hint("bg")\n'),
  "laps: queries slice inside the build lap": (_span, "            if plan is not None:\n        " + _QUERIES + _span.replace(_QUERIES, "")),
+ "laps: plan points build offset_array again": (_ARR + "            else:\n", "            self.offset_array = (ctypes.c_uint64 * sum(map(len, sets.values())))(*[o for offsets in sets.values() for o in offsets])\n" + _IFPLAN),
+ "laps: Hints compute their set's offsets a second time": ("Hints(sets[side], ", "Hints(plan_offsets(bundle, w, s, plan[side]), "),
  # deliver.c
  ("C: a chunked hint asks for its first page only", "deliver.c"): ('madvise((char *)mapping + starts[i], lengths[i], MADV_WILLNEED)', 'madvise((char *)mapping + starts[i], 4096, MADV_WILLNEED)'),
 }

@@ -47,10 +47,11 @@ _measure_plan; points without them keep the path above unchanged.
   label a free arm name for plan points (not checked against the bundle's labels).
 Init also times three laps, each in microseconds and None if init was refused before finishing it.
 bundle_read_us is the open and read of bundle.json plus its sha256. bundle_parse_us is json.loads
-of the bundle plus parse_point. hint_build_us is the plan or label offsets, their bounds check,
-offset_array and both Hints objects. The first_query lookup, the /proc/self/io reads, MANIFEST
-hashing, prepare_db, the SQLite handle and the queries slice fall outside all three laps.
-hint_build_us is c_init (cost-model spec section 5), descriptive only.
+of the bundle plus parse_point. hint_build_us is, for a plan point, each set's offsets (computed
+once), their bounds check and both Hints objects; for a legacy point, the label's offsets, their
+bounds check and offset_array, which only legacy delivery reads. The first_query lookup, the
+/proc/self/io reads, MANIFEST hashing, prepare_db, the SQLite handle and the queries slice fall
+outside all three laps. hint_build_us is c_init (cost-model spec section 5), descriptive only.
 t0 is the request start, before the helper is woken and before fg's first hint. The fg
 hints, then the m queries, run on the request thread; t_end_us[i] is query i's end minus
 t0, so cum_us = t_end_us[m-1] includes fg delivery and everything between queries. Query
@@ -319,18 +320,19 @@ class Env:
             self.first_query = bundle["first_query"][w][s]
             lap = time.monotonic_ns()
             plan = self.point.get("plan")
-            if plan is not None:      # every page the plan hints, for the bounds check below
-                self.offsets = [o for side in ("fg", "bg") if plan[side]
-                                for o in plan_offsets(bundle, w, s, plan[side])]
-            else:
+            if plan is None:
                 self.offsets = [] if label == "baseline" else bundle["plans"][w][s][label]["offsets"]
+                sets = {"legacy": self.offsets}
+            else:      # each set's offsets once, shared by the bounds check and its Hints
+                sets = {side: plan_offsets(bundle, w, s, plan[side]) for side in ("fg", "bg") if plan[side]}
             size = bundle["db"]["size"]
-            if any(o % 4096 or not 0 <= o < size for o in self.offsets):
+            if any(o % 4096 or not 0 <= o < size for offsets in sets.values() for o in offsets):
                 raise ValueError("plan offset not a 4 KB page inside the database")
-            self.offset_array = (ctypes.c_uint64 * len(self.offsets))(*self.offsets)
-            hint = lambda side: (Hints(plan_offsets(bundle, w, s, plan[side]), plan[side + "_hint"], plan["chunk_pages"])
-                                 if plan and plan[side] else None)
-            self.fg_hints, self.bg_hints = hint("fg"), hint("bg")
+            if plan is None:
+                self.offset_array = (ctypes.c_uint64 * len(self.offsets))(*self.offsets)
+            else:
+                hint = lambda side: Hints(sets[side], plan[side + "_hint"], plan["chunk_pages"]) if side in sets else None
+                self.fg_hints, self.bg_hints = hint("fg"), hint("bg")
             self.hint_build_us, _ = _lap(lap)
             with open(os.path.join(TASK_ROOT, "MANIFEST.txt"), "rb") as f:
                 self.manifest_sha256 = hashlib.sha256(f.read()).hexdigest()

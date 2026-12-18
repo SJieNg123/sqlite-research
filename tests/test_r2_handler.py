@@ -530,11 +530,13 @@ class R2Handler(unittest.TestCase):
             "before json.loads of the bundle": ("bundle = json.loads(raw)", "before", "bundle_parse_us", hybrid),
             "start of parse_point": ("p = json.loads(raw)", "before", "bundle_parse_us", hybrid),
             "after the first_query lookup": ('self.first_query = bundle["first_query"][w][s]', "after", None, hybrid),
-            "start of the offsets": ('plan = self.point.get("plan")', "before", "hint_build_us", hybrid),
-            "bounds check": ("if any(o % 4096 or not 0 <= o < size for o in self.offsets):", "before", "hint_build_us", hybrid),
+            "start of the offsets": ('plan = self.point.get("plan")', "before", "hint_build_us", ("Dump hybrid", "legacy")),
+            "bounds check": ("if any(o % 4096 or not 0 <= o < size for offsets in sets.values() for o in offsets):",
+                             "before", "hint_build_us", ("Dump hybrid", "legacy")),
             "start of Hints": ("self.pages, self.form = len(offsets), form", "before", "hint_build_us",
                                ("Dump hybrid", "Skel serial-perpage", "Dump overlap")),
-            "offset array": ("self.offset_array = (ctypes.c_uint64 * len(self.offsets))(*self.offsets)", "before", "hint_build_us", hybrid),
+            "offset array": ("self.offset_array = (ctypes.c_uint64 * len(self.offsets))(*self.offsets)", "before", "hint_build_us",
+                             ("legacy",)),
             "after the MANIFEST hash": ("self.manifest_sha256 = hashlib.sha256(f.read()).hexdigest()", "after", None, hybrid),
             "start of prepare_db": ('src = os.path.join(TASK_ROOT, "test.db")', "before", None, hybrid),
             "queries slice": ('self.queries = bundle["queries"][w][s][:self.point["m"]]', "before", None, hybrid),
@@ -549,7 +551,7 @@ class R2Handler(unittest.TestCase):
                                   handler_src=src[:at] + indent + nap + "\n" + src[at:])
             for plan in plans:
                 with self.subTest(sleep=why, plan=plan):
-                    rec, = self.run_point(self.plan_point(plan), task=task)
+                    rec, = self.run_point(self.point() if plan == "legacy" else self.plan_point(plan), task=task)
                     self.assertIsNone(rec["error"])
                     self.assertGreaterEqual(rec["init_us"], 200000)
                     for k in self.LAPS:
@@ -557,6 +559,30 @@ class R2Handler(unittest.TestCase):
                             self.assertGreaterEqual(rec[k], 200000, k)
                         else:
                             self.assertLess(rec[k], 200000, k)
+
+    def test_a_plan_computes_each_sets_offsets_once(self):
+        src = (R2 / "handler.py").read_text()
+        code = 'plans = bundle["plans"][w][s]\n'
+        self.assertEqual(src.count(code), 1)
+        at = src.index(code)
+        task = self.make_task("nap_plan_offsets", handler_src=src[:at] + "time.sleep(0.2)\n    " + src[at:])
+        for plan, sets in (("Skel serial-perpage", 1), ("Dump overlap", 1), ("Dump hybrid", 2)):
+            with self.subTest(plan=plan):
+                rec, = self.run_point(self.plan_point(plan), task=task)
+                self.assertIsNone(rec["error"])
+                self.assertGreaterEqual(rec["hint_build_us"], 200000 * sets)
+                self.assertLess(rec["hint_build_us"], 200000 * (sets + 1))
+
+    def test_only_legacy_points_build_offset_array(self):
+        inspect = ("import os, sys; sys.path.insert(0, os.getcwd()); import handler; "
+                   "print('ATTRS', handler.ENV.error, hasattr(handler.ENV, 'offset_array'))")
+        for why, p, built in (("legacy", self.point(), True), ("baseline", self.point(label="baseline"), True),
+                              ("plan", self.plan_point("Dump hybrid"), False)):
+            with self.subTest(point=why):
+                env = dict(os.environ, LAMBDA_TASK_ROOT=str(self.task), R2_TMP_DIR=str(self.tmp), R2_POINT=json.dumps(p))
+                r = subprocess.run([sys.executable, "-I", "-c", inspect], cwd=self.task, env=env,
+                                   capture_output=True, text=True, check=True)
+                self.assertIn(f"ATTRS None {built}", r.stdout)
 
     def test_a_point_refused_at_init_still_returns_its_laps(self):
         b = json.loads(self.raw_bundle)
