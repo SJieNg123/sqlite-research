@@ -1,6 +1,6 @@
 # R4-calib 修訂 8：c_init 在 handler 39fcefa 上重量（規格第十六版 §5）
 
-> **草稿，未登記。** 寫於 2026-12-18，branch `r4-costmodel-a8`（自 91cda5e）。登記要等使用者核准；登記前可以改。
+> **登記版本**（2026-12-19，使用者核准：handler 固定在 r2-lambda 39fcefa，只重量 c_init，量法、配置與計時順序和修訂 7 相同，c_fixed 不重量；結果換進 `lambda_c_init`）。寫於 2026-12-18，branch `r4-costmodel-a8`（自 91cda5e）。
 > 修訂 `prereg/R4-calib.md` 與修訂 1 到 7，原檔不修改。執行前 commit（含判定與有效性規則），經 bench_lock 執行。
 
 ## 為什麼
