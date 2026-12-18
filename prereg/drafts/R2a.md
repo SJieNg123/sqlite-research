@@ -29,9 +29,10 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 - workload：A（Scattered-Zipf-100K）、B（Uniform-100K）、C（Tail-Mixed），seed 1 到 10。first query 是各 trace 的第一個 op，oracle digest 在 bundle 裡。
 - **M 軸**（2026-12-09 加入，依 #3 的 prereg `prereg/drafts/R3.md`，branch `r3-overlap`）：M ∈ {1, 10, 100}，定義為同一個 invocation 裡依序執行 trace 的前 M 個 query。主要指標的 e2e_warm 在 M > 1 時改為 `deliver_us` 加前 M 個 query 的總時間。M = 1 就是原本的 first query。
 - 記憶體：128 MB 與 256 MB，各一個函式。
-- pragma：`harness`（`cache_size=0`、`mmap_size`=檔案大小）與 `sqlite_default`（`mmap_size=0`，不設 `cache_size`，同 R1a 的 B 組）。依 PI 決定 A，兩者都報，而且在同一個 batch 裡輪流跑。
+- pragma：`harness`（`cache_size=0`、`mmap_size`=檔案大小）與 `sqlite_default`（`mmap_size=0`，不設 `cache_size`，同 R1a 的 B 組）。依 PI 決定 A，兩者都報，而且在同一個 batch 裡輪流跑。PI 在 2026-12-18 確認 Lambda 上兩種設定都跑，前提是費用在預算內（main 的 CLAUDE.md Decisions 第 8 項）；費用見〈Lambda 計時 batch 的費用估算〉。#4 對兩種設定各寫一份預測。
 - dispatch：`perpage_madvise`，逐頁 `MADV_WILLNEED`。迴圈用 C 寫（`deployment/lambda/r2/deliver.c`），與工作站的 `prefetch_runner.c` 相同。OpenWhisk 用的是 Python 迴圈，本機實測每頁約 0.8 µs，C 約 0.1 到 0.2 µs，`Dump` 的 4,416 頁會因此多出約 3 ms，所以這裡不沿用。
 - **與 #3 的關係**：依 CLAUDE.md 的決定，「同一個 build、同一個 batch」以平台為單位。Lambda 的計時 batch 依 held-out 順序排在 #3 與 #4 之後，屆時 #3 的 dispatch mode 移植進 R2 handler，與各策略、兩種 baseline 設定在同一個 batch 輪流跑，其中包括在 init 期間由另一個 thread 送 hint 的 mode。R2 的資料取自那個 batch，目前的 build（只有 `perpage_madvise`）不會用來計時。#3 的分析由 #3 自己的 prereg 登記，不在本檔判定範圍。
+- **Lambda 的 L 網格**（Decisions 第 3 項）：依 `predictions/` 裡每個 plan 預測的送出時間 t_deliver，取 L ∈ {0, 0.5, 1, 2} × t_deliver。L = 0 是 overlap（request 開始時才送），L > 0 由 init 期間的 helper 送。具體值等 #4 的預測 commit 之後再算，寫進登記版，算法不因任何 Lambda 量測改變。工作站的網格 {0, 0.04, 0.2, 2, 5} ms 不搬到 Lambda，因為 squashfs 上送 hint 要同步解壓，送出時間的尺度不同。分析以 handler 記錄的實際提前量 `lead_actual_us` 為準。
 - **chunked 送出的區段大小**：兩個平台都是 32；Lambda 上 128 頁以內無上限（HC1）。依據是 `prereg/HC1-amend1.md`（32 頁等於一個 squashfs block、兩個平台同一個 plan 定義、落在 #4 已校準的 c_dispatch 範圍內）與 `results/20261212-1f9096479050-163031abaf6c/`。
 - **送 hint 的系統呼叫**：工作站用 `posix_fadvise(POSIX_FADV_WILLNEED)`（r3-overlap 的 `benchmark_harness.c` 的 `plan_issue`，第 2380 行；`warmer.c` 第 177、207、234 行）。Lambda 用 `madvise(MADV_WILLNEED)`，對象是 mmap 的 mapping（`deployment/lambda/r2/deliver.c` 第 11、33、46 行；HC1 也經由第 46 行量測）。c_dispatch 兩個平台分別校準：工作站的值來自 `prereg/R4-calib.md`，Lambda 的值來自 #4 的 amend6（`prereg/R4-calib-amend6.md`，r4-costmodel 的 053827e）。論文描述送法時，要寫明兩個平台的系統呼叫。
 
@@ -98,11 +99,50 @@ R2a 只判定方向：每一格是增加、降低，還是落在 margin 內，�
 ## 樣本、執行與有效性
 
 - 排程：`driver.py schedule --seed <登記值> --reps <R>`。每個 (函式, workload, 策略, pragma, rep) 裡，10 個 seed 剛好一半先跑 baseline，一半先跑策略。pair 以 seeded shuffle 排序，兩臂相鄰。整份排程在第一個 invocation 之前存檔。
-- **待 PI 定**：rep 數 R（1 或 3）。R=1 時 R2a 與 R2b 合計 1,920 個 invocation。我建議 R=3，因為每個點都在不同的環境，甚至不同的主機上。
+- **待 PI 定**：rep 數 R（1 或 3）。R=1 時 R2a 與 R2b 合計 1,920 個 invocation（這是移植 #3 的 mode 之前的格數；移植之後的格數見〈Lambda 計時 batch 的費用估算〉）。我建議 R=3，因為每個點都在不同的環境，甚至不同的主機上。
 - 有效性（不過就作廢該點與它的整對，並回報作廢率）：driver 每一列的 `valid`。它要求 handler 的 `measured_valid`（`point_id` 與 bundle sha256 相符、`fresh_environment`、oracle 通過、delivery 數等於計畫頁數），REPORT 有 `Init Duration`（cold start 的平台端證據），而且 invoke 沒有重試（driver 的 client 設為不重試，`retry_attempts` 必須是 0）。
 - 身分：`make_bundle.py` 拒絕 sha256 不是 `2504a6b1…` 的 DB，也拒絕和 HEAD 不同的輸入檔。driver 開跑前比對每個函式部署的 `CodeSha256` 與 `r2.zip`，並把它寫進每一列。
 - 序列化：所有量測都在 AWS 上。本機只跑 driver，driver 一次只跑一個點，所以 `scripts/bench_lock.sh` 不適用。driver 執行期間本機不跑其他 benchmark。
 - 有效樣本數是 10（seed），不是 pair 數。
+
+## Lambda 計時 batch 的費用估算（2026-12-19，推估，不是量測）
+
+R2a 與 R2b 在同一個 Lambda 計時 batch 裡交錯執行，費用一起估。每個點的實際秒數是 Lambda latency，在 `predictions/` commit 之前不能量也不能讀，所以下面把費用寫成「每點平均計費秒數」的函數，另外給一個由函式設定決定的上限。這個估算沒有用任何 Lambda latency，也沒有用已發表的 probe 值。
+
+**格數的假設。** driver 目前只排 legacy 的策略，plan point 還沒加進排程，所以 arm 清單依設計列出。
+- 每個策略各配一個相鄰的 baseline（`driver.py` 的 `schedule`），共 14 對、28 個點：
+  - 串行 perpage 的 `Skel`、`Skel+10`、`Dump-N`、`Dump`；
+  - `Dump` chunked；
+  - `Dump` hybrid；
+  - `Dump` lead-L 與 `Skel` lead-L，各取 4 個 L（L = 0 的 overlap 加 0.5、1、2 × t_deliver）。
+- 每個點只 invoke 一次，m = 100，M ∈ {1, 10, 100} 都取自同一個 invocation 的 `t_end_us`。若 M 改成分開的點，費用乘以 3。
+- 層：storage 2（package、/tmp）× 記憶體 2（128、256 MB）× workload 3 × seed 10 × pragma 2 = 240 層。
+- 點數：R = 1 是 240 × 28 = 6,720；R = 3 是 20,160。每點一個新 environment，所以每點一次 request、一次 INIT。
+
+**計費規則。**
+- 2025-08-01 起，ZIP 套件加 managed runtime 的 on-demand 函式，INIT 階段也計入 billed duration（AWS Compute Blog）。所以每點的計費秒數是 init 加 invocation。
+- 單價：x86 每 GB-秒 $0.0000166667，每百萬 request $0.20。這是 US East (Ohio) 的單價，ap-southeast-2 的單價開跑前要在 AWS 的定價頁確認。
+- 永久免費額度：每月 1M request、400,000 GB-秒，和帳號的 free plan 或 paid plan 無關。
+- 兩種記憶體各占一半，平均 0.1875 GB。
+
+**費用（USD，未扣免費額度；括號內是扣掉 400,000 GB-秒之後）。**
+
+| 每點平均計費秒數 | R = 1（6,720 點） | R = 3（20,160 點） |
+|---|---|---|
+| 2 s | 0.04（0） | 0.13（0） |
+| 5 s | 0.11（0） | 0.32（0） |
+| 10 s | 0.21（0） | 0.63（0） |
+| 30 s | 0.63（0） | 1.89（0） |
+| 310 s（上限） | 6.51（0） | 19.53（12.86） |
+
+- 上限的 310 s 是 on-demand 的 init 上限 10 s，加上函式 timeout 300 s（`lambda.conf` 的 `TIMEOUT_S`）。每個點都跑滿才會到這個值。
+- 每點平均不超過 317 s（R = 1）或 106 s（R = 3）時，duration 全部落在免費額度內。
+- request 費用：R = 3 時 20,160 次，約 $0.004，也在免費額度內。
+- 其他費用都很小：
+  - CloudWatch Logs 的 REPORT 行，每點約 1 到 2 KB，R = 3 時約 20 到 40 MB；
+  - S3 上的 zip；
+  - `UpdateFunctionConfiguration`，不收費。
+- 前提：同一個月沒有其他 Lambda 用量。fsdiag 與 HC1 的費用都在免費額度內。
 
 ## 判定規則
 
