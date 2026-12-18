@@ -224,8 +224,8 @@ handler records it per point with its own timer during init (not from Lambda's
 Init Duration, which also contains the runtime's own startup).
 
 c_init is only the plan-specific part, and only the work a plan actually needs:
-computing the plan's offsets once, checking their bounds, and building the hint
-objects. Work the harness does for other reasons is excluded: the offset array
+computing the plan's offsets once, checking their bounds (including that each
+offset is an integer), and building the hint objects. Work the harness does for other reasons is excluded: the offset array
 used only by the legacy path, and any second computation of the same offsets. Reading the
 bundle, checking its hash and parsing it are not part of c_init: the test bundle
 holds the plans and queries of every workload and seed, and baseline points read
