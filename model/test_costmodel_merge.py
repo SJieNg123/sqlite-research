@@ -114,7 +114,8 @@ class ColdReadCountsMatchR3(unittest.TestCase):
 
 
 PAGE_STORAGES = ("mmap", "pread")
-FAKE_BASE = {"lmiss": 200.0, "lmiss_hdr4": 120.0, "lmiss_hdr1": 60.0, "warm_page": 2.5, "warm_hdr": 1.5}
+FAKE_BASE = {"lmiss": 200.0, "lmiss_hdr4": 120.0, "lmiss_hdr1": 60.0, "warm_page": 2.5, "warm_hdr": 1.5,
+             "lmiss_hdr1_p1": 66.37, "lmiss_hdr1_p4": 111.83}
 FAKE_DISPATCH = {1: 1.0, 8: 8.0, 32: 20.0, 128: 50.0, 512: 90.0}
 
 
@@ -211,7 +212,8 @@ class SpecModel(unittest.TestCase):
 
     def test_dT_takes_every_value_from_its_own_configuration_storage_and_warmer_mode(self):
         """Path 1, 2, 50 with pages 2, 3, 50 hinted: the baseline pays hdr4 and two page events, the
-        plan pays hdr1. A busy configuration gets the point, a sleeping one the two ends."""
+        plan pays hdr1. A busy configuration gets the point (hdr1 costed with lmiss_hdr1); a sleeping one
+        the two ends, hdr1 costed with amendment 9's page1 and pages1to4 outcomes."""
         cal, path, plan = calibration(), [[1, 2, 50]], [2, 3, 50]
         calls = {"async": (1, 1, 1), "async_win": (2, 1)}
         mode = {"async": "perpage", "async_win": "coalesce"}
@@ -223,28 +225,51 @@ class SpecModel(unittest.TestCase):
                     D = cal.c_fixed[mode[arm], config] + sum(interpolated(cal, k, storage, config) for k in calls[arm])
                     saved = 2 * (v("lmiss") - v("warm_page")) + (v("lmiss_hdr4") - v("warm_hdr"))
                     as_hdr1 = saved - (v("lmiss_hdr1") - v("warm_hdr")) - D
-                    as_hdr4 = saved - (v("lmiss_hdr4") - v("warm_hdr")) - D
+                    as_page1 = saved - (v("lmiss_hdr1_p1") - v("warm_hdr")) - D
+                    as_hdr4 = saved - (v("lmiss_hdr1_p4") - v("warm_hdr")) - D
                     p = cm.predict_dT(cal, path, plan, arm, storage, config, rule="page")
                     if state == "busy":
                         self.assertAlmostEqual(p.point, as_hdr1, msg=(storage, config, arm))
                         self.assertIsNone(p.interval)
                     else:
                         self.assertIsNone(p.point)
-                        self.assertAlmostEqual(p.interval[0], as_hdr1, msg=(storage, config, arm))
+                        self.assertAlmostEqual(p.interval[0], as_page1, msg=(storage, config, arm))
                         self.assertAlmostEqual(p.interval[1], as_hdr4, msg=(storage, config, arm))
                     seen.add(round(as_hdr1, 6))
         self.assertEqual(len(seen), len(PAGE_STORAGES) * len(cm.CONFIGS) * len(calls))
 
     def test_sleep_configuration_never_substitutes_a_missing_cell(self):
-        idle = {("lmiss_hdr1", st, c, 1): None for st in PAGE_STORAGES for c in cm.CONFIGS if c != "u"}
-        cal, path = calibration(median=idle), [[1, 2, 50]]
-        full = calibration()
-        for config in ("u_w100", "u_w200", "b100", "b14"):
-            p = cm.predict_dT(cal, path, [2, 50], "async", "mmap", config, rule="page")
-            self.assertIsNone(p.point)
-            self.assertIsNone(p.interval[0])
-            self.assertAlmostEqual(p.interval[1], cm.predict_dT(full, path, [2, 50], "async", "mmap", config,
-                                                                rule="page").interval[1])
+        """Amendment 9: an outcome with no valid sample in a cell leaves its end None; neither the other
+        outcome nor lmiss_hdr1 (the busy value) stands in. (lmiss_hdr4 is the baseline's own hdr4 event
+        and legitimately enters dT.)"""
+        path, full = [[1, 2, 50]], calibration()
+        at = lambda cal, config: cm.predict_dT(cal, path, [2, 50], "async", "mmap", config, rule="page")
+        sleeping = [c for c, state in cm.CONFIGS.items() if state == "sleep"]
+        for q, end, other in (("lmiss_hdr1_p1", 0, 1), ("lmiss_hdr1_p4", 1, 0)):
+            cal = calibration(median={(q, st, c, 1): None for st in PAGE_STORAGES for c in sleeping})
+            for config in sleeping:
+                p = at(cal, config)
+                self.assertIsNone(p.point)
+                self.assertIsNone(p.interval[end], (q, config))
+                self.assertAlmostEqual(p.interval[other], at(full, config).interval[other])
+        moved = calibration(median={("lmiss_hdr1", st, c, 1): 1e6 for st in PAGE_STORAGES for c in sleeping})
+        for config in sleeping:
+            self.assertEqual(at(moved, config), at(full, config))
+
+    def test_real_sleep_interval_ends_are_amendment_9_outcomes(self):
+        """Calibration A + amendment 9: path 1, 2, 50 with 2 and 50 hinted (the plan pays one hdr1 event),
+        u_w200, b100, b14 on both storages. The difference between the two ends is exactly
+        L(pages1to4) - L(page1) of that cell; u_w100 (not in amendment 9) has neither end."""
+        cal = cm.load_workstation_calibration()
+        for storage in PAGE_STORAGES:
+            for config in ("u_w200", "b100", "b14"):
+                p = cm.predict_dT(cal, [[1, 2, 50]], [2, 50], "async", storage, config, rule="page")
+                p1, p4 = (cal.median[q, storage, config, 1] for q in ("lmiss_hdr1_p1", "lmiss_hdr1_p4"))
+                self.assertIsNone(p.point)
+                self.assertAlmostEqual(p.interval[0] - p.interval[1], p4 - p1, msg=(storage, config))
+            self.assertEqual(cm.predict_dT(cal, [[1, 2, 50]], [2, 50], "async", storage, "u_w100",
+                                           rule="page").interval, (None, None))
+        self.assertEqual(cm.load_calibration(*cm.CALIBRATIONS).median, cm.load_calibration(cm.CALIBRATION_A).median)
 
     def test_s_scales_D_between_its_two_bounds(self):
         cal, path, plan = calibration(), [[1, 2, 50]], [2, 50]
@@ -259,8 +284,8 @@ class SpecModel(unittest.TestCase):
         self.assertGreater(D, 70.0)
         lo, hi = cm.predict_dT(cal, path, plan, "async", "pread", "b14", s=0.0, rule="page").interval
         w = lambda q: cal.median[q, "pread", "b14", 1]
-        self.assertAlmostEqual(lo, 2 * (w("lmiss") - w("warm_page")) + w("lmiss_hdr4") - w("lmiss_hdr1"))
-        self.assertAlmostEqual(hi, 2 * (w("lmiss") - w("warm_page")))
+        self.assertAlmostEqual(lo, 2 * (w("lmiss") - w("warm_page")) + w("lmiss_hdr4") - w("lmiss_hdr1_p1"))
+        self.assertAlmostEqual(hi, 2 * (w("lmiss") - w("warm_page")) + w("lmiss_hdr4") - w("lmiss_hdr1_p4"))
 
     def test_K_sums_the_cold_reads_of_all_M_queries_for_baseline_and_plan(self):
         """Baseline: query 1 pays hdr4, 2, 50; query 2 pays 51; query 3 pays 60, 61. With 2, 50, 61
@@ -347,7 +372,7 @@ class SpecModel(unittest.TestCase):
                 at("mmap", "u", bad)
 
     def test_s_interval_with_a_missing_end_knows_neither_bound(self):
-        idle = {("lmiss_hdr1", "mmap", "b14", 1): None}
+        idle = {("lmiss_hdr1_p1", "mmap", "b14", 1): None}
         at = lambda config: cm.predict_dT(calibration(median=idle), [[1, 2, 50]], [2, 50], "async", "mmap",
                                           config, s=(0.0, 1.0), rule="page")
         self.assertEqual(at("b14"), cm.Prediction(None, (None, None)))

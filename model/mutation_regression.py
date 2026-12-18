@@ -26,7 +26,9 @@ COPIED = ("costmodel.py", "rule_changes.py", "test_costmodel_merge.py", "rule_ch
 CM, CELLS = "costmodel.py", "rule_change_cells.tsv"
 
 EVENT_COST = "    return cal.median.get((L_MISS[kind], storage, config, 1))"
-WARM = "warm = cal.median.get((C_WARM[cost_kind], storage, config, 1))"
+WARM = "warm = cal.median.get((C_WARM[kind], storage, config, 1))"
+WARM_HDR1 = 'warm = cal.median.get((C_WARM["hdr1"], storage, config, 1))'
+SLEEP_L = "l_miss = cal.median.get((HDR1_SLEEP_ENDS[hdr1_as], storage, config, 1))"
 DISPATCH_KS = "if q == quantity and st == storage and c == config)"
 DISPATCH_AB = "a, b = (cal.median[quantity, storage, config, x] for x in (lo, hi))"
 INTERPOLATE = "    return a if lo == hi else a + (b - a) * (k - lo) / (hi - lo)"
@@ -34,7 +36,7 @@ CAP = '    return int(env["read_ahead_kb"]) * 1024 // PAGE'
 HDR_KIND = 'return "hdr1" if 2 in resident else "hdr4"'
 K_BASELINE = "K = event_kinds(cold_reads(rule, STORAGES[storage].init_pages, paths))"
 K_PLAN = "K.subtract(event_kinds(cold_reads(rule, d.resident, paths)))"
-L_MISS_ROW = "l_miss = event_cost(cal, cost_kind, storage, config)"
+L_MISS_ROW = "l_miss = event_cost(cal, kind, storage, config)"
 INSAMPLE_POINT = ("predict_dT(cal, paths[w], pages, arm, INSAMPLE_STORAGE,\n"
                   + " " * 55 + "INSAMPLE_CONFIG).point")
 SYNC = "sync = sync_hint_events(st.rule, pages, st.init_pages) if st.sync_hints else []"
@@ -53,7 +55,7 @@ FIRST_CELL = "hdr1-page-1-only\tr3\t12\t3\tA / Skel\tpredicted(min/med/max)\t306
 
 MUTATIONS = {
     "ignore_s": (CM, [("    total = -s * D\n", "    total = -D\n")]),
-    "c_warm_from_config_u": (CM, [(WARM, WARM.replace("config", '"u"'))]),
+    "c_warm_from_config_u": (CM, [(WARM, WARM.replace("config", '"u"')), (WARM_HDR1, WARM_HDR1.replace("config", '"u"'))]),
     "l_miss_from_config_u": (CM, [(EVENT_COST, EVENT_COST.replace("config", '"u"'))]),
     "l_miss_page_and_hdr4_from_config_u": (CM, [(EVENT_COST, EVENT_COST.replace(
         "config", 'config if kind == "hdr1" else "u"'))]),
@@ -64,7 +66,8 @@ MUTATIONS = {
     "l_miss_from_the_other_storage": (CM, [(EVENT_COST, EVENT_COST.replace(
         "storage", '{"mmap": "pread", "pread": "mmap"}.get(storage, storage)'))]),
     "c_warm_from_the_other_storage": (CM, [(WARM, WARM.replace(
-        "storage", '{"mmap": "pread", "pread": "mmap"}.get(storage, storage)'))]),
+        "storage", '{"mmap": "pread", "pread": "mmap"}.get(storage, storage)')),
+        (WARM_HDR1, WARM_HDR1.replace("storage", '{"mmap": "pread", "pread": "mmap"}.get(storage, storage)'))]),
     "c_dispatch_from_mmap": (CM, [(DISPATCH_AB, DISPATCH_AB.replace("storage", '"mmap"'))]),
     "c_fixed_async_win_as_perpage": (CM, [('"async_win": ("hint", "coalesce", "coalesce")',
                                            '"async_win": ("hint", "coalesce", "perpage")')]),
@@ -90,9 +93,10 @@ MUTATIONS = {
     "plan_events_from_all_hinted_pages": (CM, [(K_PLAN, K_PLAN.replace(
         "d.resident", "d.resident | frozenset(pages)"))]),
     "hint_makes_its_whole_range_resident": (CM, [("range(start, start + min(k, cap))", "range(start, start + k)")]),
-    "sleep_hdr4_end_takes_l_hdr4_from_config_u": (CM, [(L_MISS_ROW, L_MISS_ROW.replace(
-        "config", '"u" if kind == "hdr1" and cost_kind == "hdr4" else config'))]),
-    "sleep_interval_ends_both_hdr1": (CM, [('else ("hdr1", "hdr4")', 'else ("hdr1", "hdr1")')]),
+    "sleep_end_takes_its_l_from_config_u": (CM, [(SLEEP_L, SLEEP_L.replace("config", '"u"'))]),
+    "sleep_end_takes_its_l_from_the_other_storage": (CM, [(SLEEP_L, SLEEP_L.replace(
+        "storage", '{"mmap": "pread", "pread": "mmap"}.get(storage, storage)'))]),
+    "sleep_interval_ends_both_page1": (CM, [('else tuple(HDR1_SLEEP_ENDS)', 'else ("page1", "page1")')]),
     "insample_measured_sign_flipped": (CM, [('= e2e((w, "baseline", "baseline")) - e2e(key)',
                                              '= e2e(key) - e2e((w, "baseline", "baseline"))')]),
     "insample_predictions_scaled": (CM, [(INSAMPLE_POINT, INSAMPLE_POINT + " * 1.9")]),
@@ -129,6 +133,19 @@ MUTATIONS = {
     "lambda_c_init_added_to_c_fixed": (CM, [('"c_fixed": lambda config: (cal.c_fixed_handler or {}).get((key, config))}',
                                             '"c_fixed": lambda config: (cal.c_fixed_handler or {}).get((key, config)) + '
                                             'sum(v or 0 for (_, _, c), v in (cal.c_init or {}).items() if c == config)}')]),
+    "sleep_pages1to4_end_costed_as_lmiss_hdr4": (CM, [('HDR1_SLEEP_ENDS = {"page1": "lmiss_hdr1_p1", "pages1to4": "lmiss_hdr1_p4"}',
+                                                      'HDR1_SLEEP_ENDS = {"page1": "lmiss_hdr1_p1", "pages1to4": "lmiss_hdr4"}')]),
+    "sleep_page1_end_costed_as_busy_lmiss_hdr1": (CM, [('HDR1_SLEEP_ENDS = {"page1": "lmiss_hdr1_p1", "pages1to4": "lmiss_hdr1_p4"}',
+                                                       'HDR1_SLEEP_ENDS = {"page1": "lmiss_hdr1", "pages1to4": "lmiss_hdr1_p4"}')]),
+    "sleep_missing_outcome_filled_by_the_other": (CM, [(
+        "            l_miss = cal.median.get((HDR1_SLEEP_ENDS[hdr1_as], storage, config, 1))\n",
+        "            l_miss = (cal.median.get((HDR1_SLEEP_ENDS[hdr1_as], storage, config, 1))\n"
+        "                      or cal.median.get((\"lmiss_hdr1_p4\", storage, config, 1))\n"
+        "                      or cal.median.get((\"lmiss_hdr1_p1\", storage, config, 1)))\n")]),
+    "sleep_ends_swapped": (CM, [('    headers = ("hdr1",) if CONFIGS[config] == "busy" else tuple(HDR1_SLEEP_ENDS)',
+                                '    headers = ("hdr1",) if CONFIGS[config] == "busy" else tuple(reversed(HDR1_SLEEP_ENDS))')]),
+    "workstation_calibrations_without_amendment_9": (CM, [("WORKSTATION_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND9)",
+                                                          "WORKSTATION_CALIBRATIONS = (CALIBRATION_A,)")]),
     "lambda_c_init_from_amendment_7": (CM, [("LAMBDA_C_INIT = CALIBRATION_AMEND8", "LAMBDA_C_INIT = CALIBRATION_AMEND7")]),
     "c_init_duplicates_silently_overwritten": (CM, [("""                if (f[0], f[1], f[2]) in c_init:
                     raise ValueError""", """                if False:
