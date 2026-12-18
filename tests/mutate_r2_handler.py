@@ -77,7 +77,7 @@ MUT = {
  "laps: json.loads outside the parse lap": ("            bundle = json.loads(raw)\n", "            bundle = json.loads(raw)\n" + _RESET),
  "laps: bg Hints built after the build lap": (_FGBG + _HB, '                self.fg_hints = hint("fg")\n' + _HB + _IFPLAN + '                self.bg_hints = hint("bg")\n'),
  "laps: queries slice inside the build lap": (_span, "            if plan is not None:\n        " + _QUERIES + _span.replace(_QUERIES, "")),
- "laps: plan points build offset_array again": (_ARR + "            else:\n", "            self.offset_array = (ctypes.c_uint64 * sum(map(len, sets.values())))(*[o for offsets in sets.values() for o in offsets])\n" + _IFPLAN),
+ "laps: plan points build offset_array again": (_ARR + "            else:", "            self.offset_array = (ctypes.c_uint64 * sum(map(len, sets.values())))(*[o for offsets in sets.values() for o in offsets])\n" + _IFPLAN.rstrip("\n")),
  "laps: plan offsets not checked for integers": ("collections.deque(map(operator.index, offsets), maxlen=0)", "pass"),
  "laps: Hints compute their set's offsets a second time": ("Hints(sets[side], ", "Hints(plan_offsets(bundle, w, s, plan[side]), "),
  # deliver.c
