@@ -255,6 +255,8 @@ def load_calibration(*paths, c_init_from=None):
                     continue
                 key = f[0], f[1], f[2], int(f[3])
                 if key in median:
+                    if f[6] in ("", "n/a"):      # a row with no valid sample defines no value
+                        continue
                     raise ValueError(f"{path}: {key} is already calibrated by an earlier file")
                 median[key] = float(f[6]) if f[6] not in ("", "n/a") else None
             elif section == "c_fixed" and f[0] != "mode":
@@ -365,6 +367,12 @@ def event_kinds(events_per_query):
     return Counter(e.kind for q in events_per_query for e in q)
 
 
+# Configurations that sleep before the first query: an hdr1 event (page 2 resident) is not one fixed
+# kind (spec section 3). R4-calib amendment 9 measured it there and classified each sample by what
+# it read; each interval end costs the hdr1 events with one outcome's own L. No other value stands in.
+HDR1_SLEEP_ENDS = {"page1": "lmiss_hdr1_p1", "pages1to4": "lmiss_hdr1_p4"}
+
+
 def _dT(cal, K, D, storage, config, hdr1_as, s):
     if D is None:
         return None
@@ -372,9 +380,12 @@ def _dT(cal, K, D, storage, config, hdr1_as, s):
     for kind, n in K.items():
         if n == 0:
             continue
-        cost_kind = hdr1_as if kind == "hdr1" else kind
-        l_miss = event_cost(cal, cost_kind, storage, config)
-        warm = cal.median.get((C_WARM[cost_kind], storage, config, 1))
+        if kind == "hdr1" and hdr1_as in HDR1_SLEEP_ENDS:
+            l_miss = cal.median.get((HDR1_SLEEP_ENDS[hdr1_as], storage, config, 1))
+            warm = cal.median.get((C_WARM["hdr1"], storage, config, 1))
+        else:
+            l_miss = event_cost(cal, kind, storage, config)
+            warm = cal.median.get((C_WARM[kind], storage, config, 1))
         if l_miss is None or warm is None:
             return None
         total += n * (l_miss - warm)
@@ -409,7 +420,8 @@ def predict_dT(cal, paths, pages, arm, storage, config, s=1.0, rule=None):
     workstation storages (mmap, pread).
 
     With s a number: a busy configuration gets a point; a configuration that sleeps before the
-    first query gets the interval (hdr1 events costed as hdr1, as hdr4), in that order, and no
+    first query gets the interval (hdr1 events costed with amendment 9's "page 1 only" outcome, then
+    with its "pages 1 to 4" outcome), in that order, and no
     point (spec section 3). With s an interval (lo, hi), for overlap, hybrid and init-lead plans:
     every configuration gets an interval (smallest, largest) over the ends of s and of the header
     kind, and no point; dT is linear in s, so these ends are exact. If one of those ends has no
@@ -422,7 +434,7 @@ def predict_dT(cal, paths, pages, arm, storage, config, s=1.0, rule=None):
     d = deliver(cal, pages, arm, storage, config)
     K = event_kinds(cold_reads(rule, STORAGES[storage].init_pages, paths))
     K.subtract(event_kinds(cold_reads(rule, d.resident, paths)))
-    headers = ("hdr1",) if CONFIGS[config] == "busy" else ("hdr1", "hdr4")
+    headers = ("hdr1",) if CONFIGS[config] == "busy" else tuple(HDR1_SLEEP_ENDS)
     ends = tuple(_dT(cal, K, d.cost, storage, config, h, share) for share in _shares(s) for h in headers)
     if len(ends) == 1:
         return Prediction(ends[0], None)
@@ -790,6 +802,14 @@ def report_r2():
 INSAMPLE_WORKLOADS = ("A", "B", "C", "C_hit")
 INSAMPLE_STORAGE, INSAMPLE_CONFIG, INSAMPLE_M = "mmap", "u", 1
 CALIBRATIONS = (CALIBRATION_A,)
+CALIBRATION_AMEND9 = ROOT / "results/2026-12-19-57dee0e-e523dd4d/calibration.tsv"
+WORKSTATION_CALIBRATIONS = (CALIBRATION_A, CALIBRATION_AMEND9)
+
+
+def load_workstation_calibration():
+    """Calibration A and amendment 9 (L_hdr,1 by outcome in u_w200, b100, b14). The in-sample report
+    (configuration u) keeps CALIBRATIONS, calibration A alone."""
+    return load_calibration(*WORKSTATION_CALIBRATIONS)
 AMENDMENT_5 = ROOT / "results/2026-12-12-4751e2d-ea5c186d/calibration.tsv"
 BULK_DESCRIBED = ("2f_slru", "async_bulk")
 # Thresholds of the descriptive conclusion, on the share of compared cells whose median error is

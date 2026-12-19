@@ -174,8 +174,29 @@ counts as an independent check of it.
 | Platform | Unit | U_sync | L_miss | c_dispatch | CPU |
 |---|---|---|---|---|---|
 | Workstation | from Section 3 | 0 | microbenchmark | microbenchmark | as registered |
-| Lambda squashfs (R2a) | 128 KiB block | cold blocks touched (H-sync) | **open item 1** | interval, see below | 128 MB and 256 MB functions |
-| Lambda /tmp (R2b) | 4 KiB page | 0 | **open item 1** | interval, see below | as above |
+| Lambda squashfs (R2a) | 128 KiB block | cold blocks touched (H-sync) | published probe values, see below | interval, see below | 128 MB and 256 MB functions |
+| Lambda /tmp (R2b) | 4 KiB page | 0 | not published; interval, see below | interval, see below | as above |
+
+Lambda L_miss (open item 1, decided: the published probe values are platform
+inputs; source `notes/lambda-lmiss-input.md`). The probe reports, for reads in an
+environment's first invocation, a cheap first miss (L_first, 0.9 ms at every
+memory size) and a dearer cost for each later miss (L_later, 19 ms at 128 MB).
+The model maps them per invocation: the first cold block event of an invocation
+costs L_first, and every later one costs L_later, whether a hint or a query
+caused it. For 256 MB, L_later is not published and no unpublished Lambda timing
+may be read. The 256 MB predictions therefore treat L_later as unknown within
+[L_first, L_later at 128 MB], the two published values, on the stated assumption
+that twice the CPU does not make decompression slower. A 256 MB cell whose
+predicted class is the same across that whole range is registered; a cell whose
+class changes within it is registered as "undetermined (model)". R4 states this
+assumption.
+
+The published probe read the package's squashfs, so it gives no L_miss for
+Lambda's /tmp (ext4). For R2b, L_miss is likewise treated as unknown, within
+[the workstation's pread L_miss in configuration u, L_later at 128 MB], with the
+same rule: a cell is registered only where its predicted class does not change
+across that range, otherwise "undetermined (model)". R4 states that this range is
+an assumption, not a measurement.
 
 No workstation configuration is known to match the CPU state of a Lambda
 function: calibration A showed that the quota configurations differ from the

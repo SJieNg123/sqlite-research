@@ -177,7 +177,31 @@ AMEND8 = {
     "hint_build_lap": {"lines": [323, 340],
                        "sha256": "96b0b276794ab2581fb033d3a778c3d134134d2c672c02aeb0f932da8daca123"},
 }
-DESIGNS = {"A": DESIGN, "amend5": AMEND5, "amend6": AMEND6, "amend7": AMEND7, "amend8": AMEND8}
+# Amendment 9 (prereg/R4-calib-amend9.md): L_hdr,1 in the configurations that idle before timing, which
+# A could not calibrate (most samples read pages 1 to 4, failing A's pages rule). A's lmiss_hdr1 method;
+# each valid sample is classified by the pages it read (page 1 only, or pages 1 to 4) instead of being
+# required to read page 1 only.
+AMEND9 = {
+    "cpu": 10,
+    "spin_ms": 10,
+    "seed": 2026121909,
+    "rounds": 10,
+    "storages": ["mmap", "pread"],
+    "lmiss_per_block": 0,
+    "hdr_kinds": ["lmiss_hdr1"],
+    "hdr_per_block": 30,
+    "warm_read": True,
+    "warm_kinds": [],
+    "warm_per_block": 0,
+    "dispatch_per_block": 0,
+    "dispatch_kn": [],
+    "cfixed_per_block": 0,
+    "cfixed_modes": [],
+    "cfixed_n": [],
+    "configs": {c: DESIGN["configs"][c] for c in ("u_w200", "b100", "b14")},
+    "hdr1_by_outcome": True,
+}
+DESIGNS = {"A": DESIGN, "amend5": AMEND5, "amend6": AMEND6, "amend7": AMEND7, "amend8": AMEND8, "amend9": AMEND9}
 # c_init's build per design: what the summary calls it, and its parts in timing order (raw.csv column,
 # summary header). The parts are consecutive differences of one set of clock readings, so they sum to t_ns.
 CINIT_BUILD = {

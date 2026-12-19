@@ -1,0 +1,92 @@
+# raw.csv holds 1800 of the design's 1800 samples: complete
+quantity	storage	config	k or N	valid	invalid (reason:count)	median us	CI lo	CI hi	hw/median	meets 5%	p10	p90	throttled share	window resident median	MHz after spin	MHz before timed	MHz after timed	idle ms	per-call us at checkpoints j
+lmiss_hdr1	mmap	b100	1	0	minflt:8														
+lmiss_hdr1	mmap	b14	1	0	minflt:7														
+lmiss_hdr1	mmap	u_w200	1	0	minflt:6														
+lmiss_hdr1	pread	b100	1	0	minflt:2														
+lmiss_hdr1	pread	b14	1	0	minflt:3														
+lmiss_hdr1	pread	u_w200	1	0	minflt:4														
+lmiss_hdr1_other	mmap	b100	1	12	0	97.924	90.470	102.673	0.062	no	84.719	111.328	0.00		624	624	624	192.1	
+lmiss_hdr1_other	mmap	b14	1	17	0	91.953	84.969	97.663	0.069	no	79.305	102.441	0.00		4350	624	624	112.3	
+lmiss_hdr1_other	mmap	u_w200	1	13	0	95.349	85.792	101.121	0.080	no	81.694	109.654	0.00		4553	624	624	200.1	
+lmiss_hdr1_other	pread	b100	1	2	0	79.660	79.620	79.699	0.000	yes	79.565	79.754	0.00		2131	624	624	192.0	
+lmiss_hdr1_other	pread	b14	1	2	0	77.361	75.262	79.459	0.027	yes	72.324	82.397	0.00		3993	1997	1997	111.8	
+lmiss_hdr1_other	pread	u_w200	1	2	0	77.997	77.897	78.097	0.001	yes	77.757	78.237	0.00		4532	624	624	200.0	
+lmiss_hdr1_p1	mmap	b100	1	23	0	82.014	79.459	84.478	0.031	yes	70.801	91.813	0.00		624	624	624	191.9	
+lmiss_hdr1_p1	mmap	b14	1	19	0	73.358	70.328	82.174	0.081	no	67.316	85.070	0.00		4362	624	624	112.2	
+lmiss_hdr1_p1	mmap	u_w200	1	23	0	84.709	79.099	91.061	0.071	no	72.142	97.393	0.00		4622	624	624	200.1	
+lmiss_hdr1_p1	pread	b100	1	6	0	82.660	81.083	85.110	0.024	yes	78.085	88.144	0.00		1404	2133	2133	191.7	
+lmiss_hdr1_p1	pread	b14	1	12	0	68.915	68.769	73.930	0.037	yes	63.169	75.190	0.00		4361	624	624	112.3	
+lmiss_hdr1_p1	pread	u_w200	1	7	0	74.631	67.112	76.584	0.063	no	66.530	77.077	0.00		4645	3633	3633	200.1	
+lmiss_hdr1_p4	mmap	b100	1	257	0	105.618	105.033	106.470	0.007	yes	102.694	117.266	0.00		624	624	624	192.0	
+lmiss_hdr1_p4	mmap	b14	1	257	0	105.308	105.088	105.609	0.002	yes	102.050	115.339	0.00		4358	624	624	112.3	
+lmiss_hdr1_p4	mmap	u_w200	1	258	0	105.197	104.987	105.368	0.002	yes	102.294	114.862	0.00		4560	624	624	200.1	
+lmiss_hdr1_p4	pread	b100	1	290	0	105.388	104.887	106.180	0.006	yes	95.478	116.447	0.00		624	624	624	192.0	
+lmiss_hdr1_p4	pread	b14	1	283	0	105.388	105.118	105.728	0.003	yes	100.829	113.519	0.00		4357	624	624	112.4	
+lmiss_hdr1_p4	pread	u_w200	1	287	0	105.058	104.817	105.258	0.002	yes	98.635	115.155	0.00		4559	624	624	200.1	
+
+# saving per avoided cold read: L_miss - c_warm, c_warm = first touch of a page already in the cache
+cold kind	storage	config	L_miss median us	c_warm kind	c_warm median us	c_warm CI lo	c_warm CI hi	saved median us	saved CI lo	saved CI hi	rounds used (cold, warm)
+lmiss	mmap	b100		warm_page				no valid cold samples
+lmiss	mmap	b14		warm_page				no valid cold samples
+lmiss	mmap	u_w200		warm_page				no valid cold samples
+lmiss	pread	b100		warm_page				no valid cold samples
+lmiss	pread	b14		warm_page				no valid cold samples
+lmiss	pread	u_w200		warm_page				no valid cold samples
+lmiss_hdr4	mmap	b100		warm_hdr				no valid cold samples
+lmiss_hdr4	mmap	b14		warm_hdr				no valid cold samples
+lmiss_hdr4	mmap	u_w200		warm_hdr				no valid cold samples
+lmiss_hdr4	pread	b100		warm_hdr				no valid cold samples
+lmiss_hdr4	pread	b14		warm_hdr				no valid cold samples
+lmiss_hdr4	pread	u_w200		warm_hdr				no valid cold samples
+lmiss_hdr1	mmap	b100		warm_hdr				no valid cold samples
+lmiss_hdr1	mmap	b14		warm_hdr				no valid cold samples
+lmiss_hdr1	mmap	u_w200		warm_hdr				no valid cold samples
+lmiss_hdr1	pread	b100		warm_hdr				no valid cold samples
+lmiss_hdr1	pread	b14		warm_hdr				no valid cold samples
+lmiss_hdr1	pread	u_w200		warm_hdr				no valid cold samples
+
+# immediate repeat (described only): the same read repeated at once after the cold read
+quantity	storage	config	valid	L_miss median us	repeat median us	CI lo	CI hi	t_ns - repeat median us	CI lo	CI hi
+
+# scaling_cur_freq per configuration over valid samples: count per 500 MHz bin, p10 p50 p90 (MHz)
+config	point	n	p10	p50	p90	bins (lower MHz:count)
+b100	after spin	590	624	624	3625	500:397 2000:7 2500:13 3000:11 3500:153 4000:9
+b100	before timed	590	624	624	3621	500:424 2000:5 2500:9 3000:22 3500:124 4000:6
+b100	after timed	590	624	624	3623	500:387 2000:6 2500:10 3000:26 3500:155 4000:6
+b14	after spin	590	3619	4358	4367	2000:9 2500:3 3000:3 3500:170 4000:404 5000:1
+b14	before timed	590	624	624	3624	500:443 2000:2 2500:6 3000:9 3500:122 4000:8
+b14	after timed	590	624	624	3630	500:398 2000:6 2500:7 3000:12 3500:159 4000:8
+u_w200	after spin	590	4374	4560	5367	4000:119 4500:381 5000:90
+u_w200	before timed	590	624	624	3618	500:479 2000:4 2500:5 3000:13 3500:82 4000:7
+u_w200	after timed	590	624	624	3624	500:420 2000:10 2500:7 3000:17 3500:129 4000:7
+
+# throttle counters per configuration over valid samples
+config	section	n	share nr_throttled>0	total nr_throttled	total throttled_usec	median throttled_usec
+b100	wait	590	1.000	601	55223633	91824
+b100	timed	590	0.000	0	0	0
+b14	wait	590	1.000	653	7803373	12226
+b14	timed	590	0.000	0	0	0
+u_w200	wait	590	0.000	0	0	0
+u_w200	timed	590	0.000	0	0	0
+
+# c_dispatch fit per (storage, config): per-call us = a + b * k over the cell medians
+storage	config	a (us per call)	b (us per page)
+mmap	b100		
+mmap	b14		
+mmap	u_w200		
+pread	b100		
+pread	b14		
+pread	u_w200		
+
+# c_fixed per (warmer mode, config): send us (parse + deliver) = c_fixed + slope * N over the cell medians
+mode	config	c_fixed (us)	slope (us per page)	median parse_us at each N
+
+# L_hdr,1 by outcome (amendment 9): each valid lmiss_hdr1 sample classified by the pages it read; page1 = pages 1-2 resident and 2 in the file, pages1to4 = pages 1-4 and 4, other = anything else (counted, not costed)
+storage	config	valid	page1	pages1to4	other	page1 share	pages1to4 share	page1 median us	page1 CI	pages1to4 median us	pages1to4 CI
+mmap	b100	292	23	257	12	0.079	0.880	82.014	79.459-84.478	105.618	105.033-106.470
+mmap	b14	293	19	257	17	0.065	0.877	73.358	70.328-82.174	105.308	105.088-105.609
+mmap	u_w200	294	23	258	13	0.078	0.878	84.709	79.099-91.061	105.197	104.987-105.368
+pread	b100	298	6	290	2	0.020	0.973	82.660	81.083-85.110	105.388	104.887-106.180
+pread	b14	297	12	283	2	0.040	0.953	68.915	68.769-73.930	105.388	105.118-105.728
+pread	u_w200	296	7	287	2	0.024	0.970	74.631	67.112-76.584	105.058	104.817-105.258

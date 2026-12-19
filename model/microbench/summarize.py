@@ -91,6 +91,16 @@ rng = random.Random(DESIGN["seed"])
 
 COLD_KINDS = ("lmiss", "lmiss_hdr4", "lmiss_hdr1")
 DISPATCH_KINDS = ("dispatch", "dispatch_madv")
+# Amendment 9: what an lmiss_hdr1 sample read, from the pages 1-33 and the file's resident count after it.
+HDR1_OUTCOME_QUANTITY = {"page1": "lmiss_hdr1_p1", "pages1to4": "lmiss_hdr1_p4", "other": "lmiss_hdr1_other"}
+
+
+def hdr1_outcome(r):
+    if r["post_pages"] == "1-2" and int(r["post_file"]) == 2:
+        return "page1"
+    if r["post_pages"] == "1-4" and int(r["post_file"]) == 4:
+        return "pages1to4"
+    return "other"
 CFIXED_KINDS = ("cfixed", "cfixed_handler")
 DELIVERY_KINDS = DISPATCH_KINDS + CFIXED_KINDS
 # c_fixed section per cfixed quantity: title, descriptive column header(s), each column's value per sample
@@ -134,8 +144,10 @@ def invalid_reason(r):
         return "fault"
     if r["quantity"] in EXPECTED_PRIMED and r["primed"] != EXPECTED_PRIMED[r["quantity"]](r):
         return "primed"
-    if r["quantity"] in EXPECTED_PAGES and (r["post_pages"] != EXPECTED_PAGES[r["quantity"]](r)
-                                            or int(r["post_file"]) != EXPECTED_COUNT[r["quantity"]](r)):
+    by_outcome = DESIGN.get("hdr1_by_outcome") and r["quantity"] == "lmiss_hdr1"
+    if r["quantity"] in EXPECTED_PAGES and not by_outcome and (
+            r["post_pages"] != EXPECTED_PAGES[r["quantity"]](r)
+            or int(r["post_file"]) != EXPECTED_COUNT[r["quantity"]](r)):
         return "pages"
     if r["quantity"] in EXPECTED_PAGES and int(r["minflt"]) != EXPECTED_MINFLT.get(r["quantity"], lambda r: 0)(r):
         return "minflt"
@@ -218,6 +230,8 @@ def main():
             bad.setdefault(key, {}).setdefault(why, 0)
             bad[key][why] += 1
         else:
+            if DESIGN.get("hdr1_by_outcome") and r["quantity"] == "lmiss_hdr1":
+                key = (HDR1_OUTCOME_QUANTITY[hdr1_outcome(r)],) + key[1:]
             cells.setdefault(key, []).append(r)
 
     print("quantity\tstorage\tconfig\tk or N\tvalid\tinvalid (reason:count)\tmedian us\tCI lo\tCI hi\t"
@@ -390,6 +404,27 @@ def main():
                     print(f"{label}\t{form}\t{cfg}\t{len(rs)}\t{med('pages', 1):g}\t{med('calls', 1):g}\t"
                           f"{med('t_ns'):.3f}\t" + "".join(f"{med(c):.3f}\t" for c, _ in parts)
                           + f"{med('read_ns'):.3f}\t{med('parse_ns'):.3f}")
+
+    if DESIGN.get("hdr1_by_outcome"):
+        print()
+        print("# L_hdr,1 by outcome (amendment 9): each valid lmiss_hdr1 sample classified by the pages it read; "
+              "page1 = pages 1-2 resident and 2 in the file, pages1to4 = pages 1-4 and 4, other = anything else "
+              "(counted, not costed)")
+        print("storage\tconfig\tvalid\tpage1\tpages1to4\tother\tpage1 share\tpages1to4 share\t"
+              "page1 median us\tpage1 CI\tpages1to4 median us\tpages1to4 CI")
+        for st in DESIGN["storages"]:
+            for cfg in sorted(DESIGN["configs"]):
+                n = {o: len(cells.get((q, st, cfg, 1), [])) for o, q in HDR1_OUTCOME_QUANTITY.items()}
+                total = sum(n.values())
+                cost = []
+                for o in ("page1", "pages1to4"):
+                    key = (HDR1_OUTCOME_QUANTITY[o], st, cfg, 1)
+                    ci = cis.get(key)
+                    cost += [f"{medians[key]:.3f}" if key in medians else "",
+                             f"{ci[0]:.3f}-{ci[1]:.3f}" if ci else ""]
+                share = lambda o: f"{n[o] / total:.3f}" if total else ""
+                print(f"{st}\t{cfg}\t{total}\t{n['page1']}\t{n['pages1to4']}\t{n['other']}\t{share('page1')}\t"
+                      f"{share('pages1to4')}\t" + "\t".join(cost))
 
 
 if __name__ == "__main__":
