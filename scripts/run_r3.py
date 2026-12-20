@@ -311,11 +311,12 @@ def cmd_run(args):
     sys.path.insert(0, str(ROOT / "scripts"))
     from bench_lock_held import require_bench_lock
     require_bench_lock("run_r3.py")
+    cfg, h = load_config()
+    cpu_guard.pin_runner({cfg["cpu"], *(c["helper_cpu"] for c in cfg["cpu_configs"].values())})
     if sh("git", "status", "--porcelain", "--untracked-files=no"):
         sys.exit("run_r3.py: tracked files have uncommitted changes; the git sha must describe the code")
     if not BH.exists():
         sys.exit(f"run_r3.py: {BH} is missing; build it through scripts/bench_lock.sh first")
-    cfg, h = load_config()
     out = Path(args.outdir) if args.outdir else \
         ROOT / "results" / f"{datetime.date.today():%Y%m%d}-{sh('git', 'rev-parse', '--short=12', 'HEAD')}-{h}"
     out.mkdir(parents=True, exist_ok=True)

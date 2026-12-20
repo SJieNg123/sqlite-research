@@ -64,6 +64,13 @@ MUT = {
         (SCRIPT, 'elif index.read_text().split("\\n", 1)[0] + "\\n" != INDEX_HEADER:', "elif False:"),
     "config: b100 checks the deviation":
         (CONFIG, '"cpu_max": "7000 100000", "lead_checked": false}', '"cpu_max": "7000 100000", "lead_checked": true}'),
+    "cmd_run: the runner is not pinned":
+        (SCRIPT, '    cpu_guard.pin_runner({cfg["cpu"], *(c["helper_cpu"] for c in cfg["cpu_configs"].values())})\n', ""),
+    "cmd_run: the pin comes before the lock check":
+        (SCRIPT, '    require_bench_lock("run_r3.py")\n    cfg, h = load_config()\n    cpu_guard.pin_runner({cfg["cpu"], *(c["helper_cpu"] for c in cfg["cpu_configs"].values())})\n',
+         '    cfg, h = load_config()\n    cpu_guard.pin_runner({cfg["cpu"], *(c["helper_cpu"] for c in cfg["cpu_configs"].values())})\n    require_bench_lock("run_r3.py")\n'),
+    "cmd_run: the pin leaves out the helper CPUs":
+        (SCRIPT, 'pin_runner({cfg["cpu"], *(c["helper_cpu"] for c in cfg["cpu_configs"].values())})', 'pin_runner({cfg["cpu"]})'),
 }
 
 

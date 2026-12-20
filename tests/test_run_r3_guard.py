@@ -156,6 +156,30 @@ class RunAttempt(unittest.TestCase):
         self.assertEqual(tuple(header[-len(cpu_guard.GUARD_FIELDS):]), cpu_guard.GUARD_FIELDS)
 
 
+class CmdRunPins(unittest.TestCase):
+    def test_pin_follows_the_lock_check_and_nothing_runs_before_it(self):
+        import bench_lock_held
+        cfg, _h = run_r3.load_config()
+        ev = []
+
+        class Stop(Exception):
+            pass
+
+        def pin(cpus):
+            ev.append(("pin", set(cpus)))
+            raise Stop
+
+        def ran(*a, **k):
+            ev.append("ran")
+            raise AssertionError("ran past the missing pin")
+        with mock.patch.object(bench_lock_held, "require_bench_lock", lambda prog: ev.append("lock")), \
+                mock.patch.object(cpu_guard, "pin_runner", pin), mock.patch.object(run_r3, "sh", ran), \
+                mock.patch.object(Path, "mkdir", ran), self.assertRaises(Stop):
+            run_r3.cmd_run(SimpleNamespace(outdir=None))
+        self.assertEqual(ev, ["lock", ("pin", {cfg["cpu"], *(c["helper_cpu"] for c in cfg["cpu_configs"].values())})])
+        self.assertEqual(ev[1][1], {10, 11})
+
+
 class EnsureIndex(unittest.TestCase):
     def test_an_index_from_an_older_run_r3_stops_the_run(self):
         with tempfile.TemporaryDirectory() as d:
