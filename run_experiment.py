@@ -509,7 +509,8 @@ def system_fingerprint(cpu=-1):
         except OSError:
             _HARNESS_SHA[BH] = "missing"
     return {"host": os.uname().nodename, "kernel": os.uname().release, "microcode": mc,
-            "disk": _db_disk(), "read_ahead_kb": _db_read_ahead_kb(), "harness": _HARNESS_SHA[BH]}
+            "disk": _db_disk(), "read_ahead_kb": _db_read_ahead_kb(), "harness": _HARNESS_SHA[BH],
+            "loadavg": cpu_guard._loadavg(cpu_guard.PROC)}
 
 
 def write_fingerprint(outdir, label, cpu=-1):
@@ -518,6 +519,33 @@ def write_fingerprint(outdir, label, cpu=-1):
     with open(Path(outdir) / "fingerprint.txt", "a") as f:
         f.write(f"{label} {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())} "
                 + " ".join(f"{k}={v}" for k, v in system_fingerprint(cpu).items()) + "\n")
+
+
+def _load_cpu_guard():
+    spec = importlib.util.spec_from_file_location(
+        "cpu_guard", Path(__file__).resolve().parent / "scripts" / "cpu_guard.py")
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules["cpu_guard"] = mod
+    spec.loader.exec_module(mod)
+    return mod
+
+
+cpu_guard = _load_cpu_guard()
+
+
+def _gate_or_void(recdir, what):
+    """Wait until no other user's process is busy on CPUs 8-15 (scripts/cpu_guard.py). Returns
+    the Gate when clear. When the wait runs out, one line goes to <recdir>/foreign_void.tsv and
+    to stderr and the run is void: returns None, like a failed harness run."""
+    g = cpu_guard.gate()
+    if g.clear:
+        return g
+    offs = ";".join(f"{o['pid']}:{o['user']}:{o['comm']}:{o['share']}:{o['cpu']}" for o in g.offenders)
+    Path(recdir).mkdir(parents=True, exist_ok=True)
+    with open(Path(recdir) / "foreign_void.tsv", "a") as f:
+        f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}\tforeign_load\t{g.waited_s}\t{offs}\n")
+    sys.stderr.write(f"  VOID {what}: foreign load on CPUs 8-15 for {g.waited_s}s ({offs})\n")
+    return None
 
 
 def require_bench_lock():
@@ -573,7 +601,11 @@ def _sys_load():
 
 
 def run_one(db, workload, hotset, method, recdir, args, use_drop_caches=True, delivery=None):
-    """One harness invocation for one arm; returns parsed metrics (or None on failure)."""
+    """One harness invocation for one arm; returns parsed metrics (or None on failure, or when
+    the foreign-load gate voids the run). The metrics carry the load record under "guard"."""
+    g = _gate_or_void(recdir, "run_one")
+    if g is None:
+        return None
     deliver = write_deliver_script(recdir, db, hotset, method,
                                    sleep_ms=getattr(args, "deliver_sleep_ms", 0),
                                    delivery=delivery)
@@ -591,6 +623,7 @@ def run_one(db, workload, hotset, method, recdir, args, use_drop_caches=True, de
         if m["first_query_us"] is None:
             sys.stderr.write(f"  WARN no first_query in output:\n{r.stderr[-400:]}\n")
             return None
+        m["guard"] = cpu_guard.record(g)
         return m
     except (subprocess.TimeoutExpired, FileNotFoundError) as e:
         sys.stderr.write(f"  ERROR {e}\n")
@@ -637,6 +670,7 @@ def run_baseline(db, workload, recdir, args, verify_hotset=None):
         if m["first_query_us"] is None:
             sys.stderr.write(f"  WARN no first_query (baseline):\n{r.stderr[-400:]}\n")
             return None
+        m["guard"] = cpu_guard.record(g)
         return m
     except (subprocess.TimeoutExpired, FileNotFoundError) as e:
         sys.stderr.write(f"  ERROR baseline {e}\n")
@@ -1137,7 +1171,8 @@ def cmd_run(args):
     cols = ["workload", "db", "strategy", "arm", "ra_kb", "rep", "warmup",
             "cold_pct", "delivery_pct", "first_query_us", "preproc_us",
             "open_us", "deliver_us", "parse_us", "ranges", "e2e_us", "e2e_warm_us",
-            "avg_us", "majflt", "minflt", "load", "memavail_kb", "ts", "host", "kernel", "microcode", "disk", "read_ahead_kb", "harness"]
+            "avg_us", "majflt", "minflt", "load", "memavail_kb", "ts", "host", "kernel", "microcode", "disk", "read_ahead_kb", "harness",
+            "loadavg", *cpu_guard.GUARD_FIELDS]
     rawf = open(raw_path, "w", newline="")
     rw = csv.DictWriter(rawf, fieldnames=cols)
     rw.writeheader()
@@ -1166,7 +1201,8 @@ def cmd_run(args):
                "e2e_us": _fmt(e2e), "e2e_warm_us": _fmt(e2e_warm), "avg_us": _fmt(m["avg_us"]),
                "majflt": _fmt(m["majflt"]), "minflt": _fmt(m["minflt"]),
                "load": load, "memavail_kb": mem,
-               "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **system_fingerprint(args.cpu)}
+               "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **system_fingerprint(args.cpu),
+               **m["guard"]}
         rw.writerow(row); rawf.flush(); raw_rows.append(row)
         sys.stderr.write(
             f"[rep{rep} {'warm' if warmup=='1' else 'keep'}] {w} {ly} "

@@ -30,6 +30,8 @@ from pathlib import Path
 # Must match CPUS=8-15 in scripts/bench_lock.sh (tests/test_cpu_guard.py checks it).
 CPUS = tuple(range(8, 16))
 PF_KTHREAD = 0x00200000
+GUARD_FIELDS = ("load_before", "load_after", "cpu8_15_util_before", "cpu8_15_util_before_max",
+                "cpu8_15_util_after", "cpu8_15_util_after_max", "foreign_wait_s")
 CLK_TCK = os.sysconf("SC_CLK_TCK")
 PROC = Path("/proc")
 
