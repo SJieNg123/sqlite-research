@@ -71,6 +71,21 @@ A runner that starts a background process (cadence.py, cadence_ycsb.py) must kil
 it outside any span. Python reaps an unwaited Popen at the next Popen, and the dead process's CPU
 time would then jump RUSAGE_CHILDREN inside that span and cancel real load.
 
+Pressure record. Every Sample also holds the PSI of cpu, io and memory (some and full lines,
+avg10 and total in us, from <proc>/pressure/<resource>) and MemAvailable in kB. "Before" is the
+gate's last sample, "after" is the span's end sample, taken after the run's processes have exited
+(so before record()'s own after window). They are columns psi_<resource>_<some|full>_<avg10|total>_
+<before|after> and memavail_kb_<before|after>. They are a record only and never void a run. A load_before void
+has no span, so its after fields are empty, and so are the fields of a resource whose
+/proc/pressure file is missing. After a final batch, a report lists the runs whose memory or io
+total grew between before and after.
+
+Retries. A run voided load_before or load_during is retried, at most MAX_LOAD_RETRIES (3) times, so at
+most 4 attempts; a void for another reason is not. run_one and run_baseline return LOAD_VOID for
+such a void (falsy, unlike None for any other failure). run_passes retries in later passes of
+one invocation; retry_inline retries on the spot (aging, which has no pass structure). log_void
+puts the retry number in the last column of load_void.tsv.
+
 Cost per run: the gate window and record()'s "after" window, 2 * window_s (0.2 s by default),
 plus two /proc scans per gate window (tens of ms each on this host) and one more scan for a
 load_during void.
@@ -84,7 +99,7 @@ import re
 import resource
 import sys
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -95,10 +110,15 @@ SYSFS = Path("/sys/devices/system/cpu")
 CLK_TCK = os.sysconf("SC_CLK_TCK")
 SCHEDSTAT_VERSIONS = (15, 16, 17)
 MEASURES = ("rq", "stat")
+PSI_RESOURCES = ("cpu", "io", "memory")
+PSI_KINDS = ("some", "full")
+PSI_FIELDS = tuple(f"psi_{r}_{k}_{m}_{when}" for m in ("avg10", "total") for r in PSI_RESOURCES
+                   for k in PSI_KINDS for when in ("before", "after"))
 GUARD_FIELDS = ("guard_mode", "affinity_ok", "runner_cpus", "load_before", "load_after",
                 "cpu_util_before", "cpu_util_before_max", "cpu_util_after", "cpu_util_after_max",
                 "window_ms", "res_before_rq_ms", "res_before_stat_ms",
-                "span_ms", "res_during_rq_ms", "res_during_stat_ms", "waited_s", "void_reason")
+                "span_ms", "res_during_rq_ms", "res_during_stat_ms", "waited_s", "void_reason", *PSI_FIELDS, "memavail_kb_before", "memavail_kb_after")
+MAX_LOAD_RETRIES = 3
 VOID_FILE = "load_void.tsv"
 SETTLE_S = 0.001
 
@@ -190,6 +210,38 @@ class Sample:
     stat: dict      # cpu -> (busy ticks, total ticks)
     own_us: int     # utime + stime of this process and its waited-for children
     loadavg: str
+    psi: dict = field(default_factory=dict)   # "cpu_some_avg10" -> "0.00", "cpu_some_total" -> "123", ...
+    memavail_kb: str = ""
+
+
+def _pressure(proc):
+    """The PSI of cpu, io and memory as strings: <resource>_<some|full>_avg10 and _total (us). A
+    resource whose file is missing or unreadable contributes nothing, so its record fields stay
+    empty. /proc/pressure/cpu has a full line on this kernel with total=0, recorded as it is."""
+    out = {}
+    for r in PSI_RESOURCES:
+        try:
+            text = (proc / "pressure" / r).read_text()
+        except OSError:
+            continue
+        for line in text.splitlines():
+            f = line.split()
+            if f and f[0] in PSI_KINDS:
+                kv = dict(x.split("=", 1) for x in f[1:] if "=" in x)
+                for m in ("avg10", "total"):
+                    if m in kv:
+                        out[f"{r}_{f[0]}_{m}"] = kv[m]
+    return out
+
+
+def _memavail_kb(proc):
+    try:
+        for line in (proc / "meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return line.split()[1]
+    except OSError:
+        pass
+    return ""
 
 
 @dataclass(frozen=True)
@@ -315,6 +367,17 @@ class Span:
     res: Residual
     over: bool
     threads: list
+    end: Sample | None = None   # the sample the span ended at, after the run's processes exited
+
+
+def _pressure_fields(s, when):
+    """psi_*_<when> and memavail_kb_<when> of one sample. Only a record, never a reason to void."""
+    f = {f"memavail_kb_{when}": s.memavail_kb}
+    for r in PSI_RESOURCES:
+        for k in PSI_KINDS:
+            for m in ("avg10", "total"):
+                f[f"psi_{r}_{k}_{m}_{when}"] = s.psi.get(f"{r}_{k}_{m}", "")
+    return f
 
 
 class Guard:
@@ -345,7 +408,8 @@ class Guard:
         return Sample(t_ns=self.clock_ns(),
                       rq_ns=_per_cpu(text, self.cpus, lambda f: int(f[7])),
                       stat=_per_cpu((self.proc / "stat").read_text(), self.cpus, _stat_ticks),
-                      own_us=round(own * 1e6), loadavg=_loadavg(self.proc))
+                      own_us=round(own * 1e6), loadavg=_loadavg(self.proc),
+                      psi=_pressure(self.proc), memavail_kb=_memavail_kb(self.proc))
 
     def _window(self):
         a = _scan(self.proc)
@@ -379,10 +443,11 @@ class Guard:
     def span(self, g):
         """Call when the harness and everything the run launched have exited. The residuals run
         from the gate's last sample to now."""
-        res = residual(g.s1, self.sample())
+        end = self.sample()
+        res = residual(g.s1, end)
         over = self.cfg.over(res)
         threads = busy_threads(g.scan, _scan(self.proc), self.cpus, res.T_s, self.root_pid) if over else []
-        return Span(res, over, threads)
+        return Span(res, over, threads, end)
 
     def record(self, g, sp=None):
         """GUARD_FIELDS as strings. "before" is the gate's last window. With sp (the run ran) it
@@ -396,6 +461,7 @@ class Guard:
                  cpu_util_before=f"{mb:.3f}", cpu_util_before_max=f"{xb:.3f}",
                  window_ms=f"{g.res.T_s * 1e3:.1f}", res_before_rq_ms=f"{g.res.rq_ms:.3f}",
                  res_before_stat_ms=f"{g.res.stat_ms:.3f}", waited_s=f"{g.waited_s:.1f}")
+        f.update(_pressure_fields(g.s1, "before"))
         if sp is None:
             f["void_reason"] = "" if g.clear else "load_before"
             return f
@@ -407,6 +473,7 @@ class Guard:
                  span_ms=f"{sp.res.T_s * 1e3:.1f}", res_during_rq_ms=f"{sp.res.rq_ms:.3f}",
                  res_during_stat_ms=f"{sp.res.stat_ms:.3f}",
                  void_reason="load_during" if sp.over else "")
+        f.update(_pressure_fields(sp.end, "after"))
         return f
 
 
@@ -432,29 +499,76 @@ def record(g, sp=None):
     return default().record(g, sp)
 
 
-def log_void(recdir, what, tag, reason, g, sp=None):
+def log_void(recdir, what, tag, reason, g, sp=None, load_retry=0):
     """Append one line to <recdir>/load_void.tsv and to stderr:
-    ts, what, tag, reason, waited_s, residual_rq_ms, residual_stat_ms, explanation threads.
+    ts, what, tag, reason, waited_s, residual_rq_ms, residual_stat_ms, explanation threads,
+    load_retry (0 for the first attempt of a run, 1..MAX_LOAD_RETRIES for a retry).
     The residuals and threads are the span's for load_during, the gate's last window otherwise."""
     res, threads = (sp.res, sp.threads) if sp is not None else (g.res, g.threads)
     Path(recdir).mkdir(parents=True, exist_ok=True)
     ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     with open(Path(recdir) / VOID_FILE, "a") as f:
-        f.write(f"{ts}\t{what}\t{tag}\t{reason}\t{g.waited_s}\t{res.rq_ms:.3f}\t{res.stat_ms:.3f}\t{fmt_threads(threads)}\n")
-    sys.stderr.write(f"  VOID {what} {tag}: {reason}, residual rq {res.rq_ms:.1f} ms stat {res.stat_ms:.1f} ms "
+        f.write(f"{ts}\t{what}\t{tag}\t{reason}\t{g.waited_s}\t{res.rq_ms:.3f}\t{res.stat_ms:.3f}\t{fmt_threads(threads)}\t{load_retry}\n")
+    sys.stderr.write(f"  VOID {what} {tag} (retry {load_retry}): {reason}, residual rq {res.rq_ms:.1f} ms stat {res.stat_ms:.1f} ms "
                      f"over {res.T_s:.3f} s, waited {g.waited_s}s ({fmt_threads(threads)})\n")
 
 
-def guarded(launch, recdir, what, tag=""):
+class _LoadVoid:
+    """What run_one and run_baseline return for a run the load guard voided, as against None for
+    any other failure. Falsy, so `if m` still means "no metrics"; a caller that retries tests
+    `m is LOAD_VOID`."""
+    def __bool__(self):
+        return False
+
+    def __repr__(self):
+        return "LOAD_VOID"
+
+
+LOAD_VOID = _LoadVoid()
+
+
+def run_passes(jobs, run, emit):
+    """Run jobs in order, then retry the ones voided for load in later passes, at most
+    MAX_LOAD_RETRIES retries (MAX_LOAD_RETRIES + 1 attempts in all). run(job, retry) returns
+    metrics, LOAD_VOID or None; emit(job, m, retry) is called when metrics come back, so a
+    retried job's row comes after the rows of the pass it was voided in. A None is a failure of
+    another kind and is not retried. Returns the jobs still void after the last attempt."""
+    pending = list(jobs)
+    for retry in range(MAX_LOAD_RETRIES + 1):
+        voided = []
+        for job in pending:
+            m = run(job, retry)
+            if m is LOAD_VOID:
+                voided.append(job)
+            elif m is not None:
+                emit(job, m, retry)
+        pending = voided
+        if not pending:
+            break
+    return pending
+
+
+def retry_inline(attempt):
+    """attempt(retry) -> metrics, LOAD_VOID or None. Repeat while it returns LOAD_VOID, at most
+    MAX_LOAD_RETRIES retries. Returns (last result, retries used); a result that is still
+    LOAD_VOID is void for good."""
+    for retry in range(MAX_LOAD_RETRIES + 1):
+        m = attempt(retry)
+        if m is not LOAD_VOID:
+            return m, retry
+    return m, MAX_LOAD_RETRIES
+
+
+def guarded(launch, recdir, what, tag="", load_retry=0):
     """gate, launch(), span, record. Returns (launch's result, record). A void run is logged with
     log_void and its record has a void_reason. For load_before launch is not called and the
     result is None. launch must return only when everything it started has exited."""
     g = gate()
     if not g.clear:
-        log_void(recdir, what, tag, "load_before", g)
+        log_void(recdir, what, tag, "load_before", g, load_retry=load_retry)
         return None, record(g)
     out = launch()
     sp = span(g)
     if sp.over:
-        log_void(recdir, what, tag, "load_during", g, sp)
+        log_void(recdir, what, tag, "load_during", g, sp, load_retry)
     return out, record(g, sp)

@@ -74,13 +74,18 @@ def apply_churn(workdb, chunkfile, recdir, cpu=2):
 
 
 def _med_fq(fn, reps):
-    """Run a measurement <reps> times, return median first_query_us (None if all failed)."""
-    vals = []
+    """Run a measurement <reps> times; fn(rep, retry) -> metrics, None or cpu_guard.LOAD_VOID.
+    A rep the load guard voided is retried on the spot, at most cpu_guard.MAX_LOAD_RETRIES times
+    (churn and aging have no pass structure, unlike `run`, which retries in a later pass). A rep
+    still void after that has no value. Returns (median first_query_us, None if all failed;
+    retries used over all reps)."""
+    vals, retries = [], 0
     for rep in range(1, reps + 1):
-        m = fn(rep)
+        m, used = R.cpu_guard.retry_inline(lambda retry: fn(rep, retry))
+        retries += used
         if m and m["first_query_us"] is not None:
             vals.append(m["first_query_us"])
-    return statistics.median(vals) if vals else None
+    return (statistics.median(vals) if vals else None), retries
 
 
 def cmd_churn(args):
@@ -119,9 +124,9 @@ def cmd_churn(args):
             R.build_hotset(R.select_pages(R.resolve_strategy("layers_92"), w, layout, classify), classify, hot_l92)
 
             for ck in range(n_ckpt + 1):
-                base = _med_fq(lambda rep: R.run_baseline(workdb, wl, recdir, _HARNESS_ARGS, verify_hotset=hot_2e, tag=f"churn/{w}/{layout}/ck{ck}/baseline/rep{rep}"), reps)
-                s2e  = _med_fq(lambda rep: R.run_one(workdb, wl, hot_2e,  "fadvise", recdir, _HARNESS_ARGS, tag=f"churn/{w}/{layout}/ck{ck}/2e_K10_static/rep{rep}"), reps)
-                sl92 = _med_fq(lambda rep: R.run_one(workdb, wl, hot_l92, "fadvise", recdir, _HARNESS_ARGS, tag=f"churn/{w}/{layout}/ck{ck}/layers_92_static/rep{rep}"), reps)
+                base, _ = _med_fq(lambda rep, retry: R.run_baseline(workdb, wl, recdir, _HARNESS_ARGS, verify_hotset=hot_2e, load_retry=retry, tag=f"churn/{w}/{layout}/ck{ck}/baseline/rep{rep}"), reps)
+                s2e, _ = _med_fq(lambda rep, retry: R.run_one(workdb, wl, hot_2e,  "fadvise", recdir, _HARNESS_ARGS, load_retry=retry, tag=f"churn/{w}/{layout}/ck{ck}/2e_K10_static/rep{rep}"), reps)
+                sl92, _ = _med_fq(lambda rep, retry: R.run_one(workdb, wl, hot_l92, "fadvise", recdir, _HARNESS_ARGS, load_retry=retry, tag=f"churn/{w}/{layout}/ck{ck}/layers_92_static/rep{rep}"), reps)
                 for strat, v in [("baseline", base), ("2e_K10_static", s2e), ("layers_92_static", sl92)]:
                     if v is not None:
                         evo_rows.append((w, layout, ck, strat, f"{v:.2f}"))
@@ -130,13 +135,13 @@ def cmd_churn(args):
                     apply_churn(workdb, chunks[ck], recdir)
 
             # fig 12: layers_N sweep on the FINAL churned DB (static t=0 layers hotsets)
-            nbase = _med_fq(lambda rep: R.run_baseline(workdb, wl, recdir, _HARNESS_ARGS, verify_hotset=hot_l92, tag=f"churn-nsweep/{w}/{layout}/N0/rep{rep}"), reps)
+            nbase, _ = _med_fq(lambda rep, retry: R.run_baseline(workdb, wl, recdir, _HARNESS_ARGS, verify_hotset=hot_l92, load_retry=retry, tag=f"churn-nsweep/{w}/{layout}/N0/rep{rep}"), reps)
             if nbase is not None:
                 nsweep_rows.append((w, layout, 0, f"{nbase:.2f}"))
             for N in NSWEEP_N:
                 hs = workdir / f"churn_layers_{w}_{layout}_{N}.csv"
                 R.build_hotset(R.select_pages(R.resolve_strategy(f"layers_{N}"), w, layout, classify), classify, hs)
-                v = _med_fq(lambda rep, hs=hs: R.run_one(workdb, wl, hs, "fadvise", recdir, _HARNESS_ARGS, tag=f"churn-nsweep/{w}/{layout}/N{N}/rep{rep}"), reps)
+                v, _ = _med_fq(lambda rep, retry, hs=hs: R.run_one(workdb, wl, hs, "fadvise", recdir, _HARNESS_ARGS, load_retry=retry, tag=f"churn-nsweep/{w}/{layout}/N{N}/rep{rep}"), reps)
                 if v is not None:
                     nsweep_rows.append((w, layout, N, f"{v:.2f}"))
                 sys.stderr.write(f"[churn-nsweep] {w}/{layout} N={N}: {v}\n")
@@ -262,7 +267,7 @@ def cmd_aging(args):
     R.cpu_guard.pin_runner({_AGING_ARGS.cpu})
     workdir.mkdir(parents=True, exist_ok=True)
     R.write_fingerprint(out, "start")
-    evo_rows = []   # (workload, layout, checkpoint, strategy, first_query_us)
+    evo_rows = []   # (workload, layout, checkpoint, strategy, first_query_us, load_retries over the reps)
     for layout in layouts:
         db0 = R.resolve_pointer(R.DBS[layout])
         classify = R.load_classify(layout)
@@ -291,13 +296,14 @@ def cmd_aging(args):
 
             for ck in range(n_ckpt + 1):
                 pk = probes[ck]
-                base = _med_fq(lambda rep, pk=pk: R.run_baseline(workdb, pk, recdir, _AGING_ARGS,
-                                                      verify_hotset=hot_2e, tag=f"aging/{w}/{layout}/ck{ck}/baseline/rep{rep}"), reps)
-                s2e  = _med_fq(lambda rep, pk=pk: R.run_one(workdb, pk, hot_2e,  "fadvise", recdir, _AGING_ARGS, tag=f"aging/{w}/{layout}/ck{ck}/2e_K10_static/rep{rep}"), reps)
-                sl92 = _med_fq(lambda rep, pk=pk: R.run_one(workdb, pk, hot_l92, "fadvise", recdir, _AGING_ARGS, tag=f"aging/{w}/{layout}/ck{ck}/layers_92_static/rep{rep}"), reps)
-                for strat, v in [("baseline", base), ("2e_K10_static", s2e), ("layers_92_static", sl92)]:
+                base, base_retries = _med_fq(lambda rep, retry, pk=pk: R.run_baseline(workdb, pk, recdir, _AGING_ARGS,
+                                                      verify_hotset=hot_2e, load_retry=retry, tag=f"aging/{w}/{layout}/ck{ck}/baseline/rep{rep}"), reps)
+                s2e, s2e_retries = _med_fq(lambda rep, retry, pk=pk: R.run_one(workdb, pk, hot_2e,  "fadvise", recdir, _AGING_ARGS, load_retry=retry, tag=f"aging/{w}/{layout}/ck{ck}/2e_K10_static/rep{rep}"), reps)
+                sl92, sl92_retries = _med_fq(lambda rep, retry, pk=pk: R.run_one(workdb, pk, hot_l92, "fadvise", recdir, _AGING_ARGS, load_retry=retry, tag=f"aging/{w}/{layout}/ck{ck}/layers_92_static/rep{rep}"), reps)
+                for strat, v, n in [("baseline", base, base_retries), ("2e_K10_static", s2e, s2e_retries),
+                                    ("layers_92_static", sl92, sl92_retries)]:
                     if v is not None:
-                        evo_rows.append((w, layout, ck, strat, f"{v:.2f}"))
+                        evo_rows.append((w, layout, ck, strat, f"{v:.2f}", n))
                 sys.stderr.write(f"[aging ckpt {ck}/{n_ckpt}] {w}/{layout}: base={base} 2e={s2e} l92={sl92}\n")
                 if ck < n_ckpt:
                     apply_churn(workdb, chunks[ck], recdir, cpu=AGING_CPU)
@@ -305,7 +311,7 @@ def cmd_aging(args):
     out.mkdir(parents=True, exist_ok=True)
     R.write_fingerprint(out, "end")
     with open(out / "aging_evolution.csv", "w", newline="") as f:
-        wr = csv.writer(f); wr.writerow(["workload", "layout", "checkpoint", "strategy", "first_query_us"])
+        wr = csv.writer(f); wr.writerow(["workload", "layout", "checkpoint", "strategy", "first_query_us", "load_retries"])
         wr.writerows(evo_rows)
     print(f"wrote {out/'aging_evolution.csv'} ({len(evo_rows)} rows)")
     return 0
