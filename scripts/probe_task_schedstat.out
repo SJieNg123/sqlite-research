@@ -1,0 +1,6 @@
+# scripts/probe_task_schedstat.py on this host, 2026-12-20, under scripts/bench_lock.sh
+fields per /proc/<pid>/schedstat line: 3
+child sum_exec_runtime at last sample: 752.8 ms after 1003 ms wall (expected about 500 ms busy + about 250 ms of the duty part by then)
+50 ms steps during the continuous part: [49.5, 50.0, 51.0, 50.0, 50.0, 50.0, 50.0, 50.0, 50.0]
+50 ms steps during the duty part: [29.7, 24.5, 24.2, 24.3, 24.7, 24.6, 24.8, 25.2, 25.1]
+sh parent after its 0.3 s child was reaped: own schedstat +0.1 ms, cutime+cstime +300 ms
