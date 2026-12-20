@@ -11,10 +11,12 @@ undercounted. The pilot found 32 pages for the 26,331-page test.db, the number s
   scripts/bench_lock.sh python3 scripts/check_readahead.py <file> --out <records.jsonl> [--offset N] [--length N]
 
 Prints one JSON line and appends it to --out. Fields: utc, path, size, page_size, offset, length,
-pages_requested, cold_before (pages still resident after DONTNEED; 0 on a disk-backed file system,
-more on tmpfs, which cannot drop pages), readahead_ret, pages_resident_0ms/10ms/100ms/1s,
+pages_requested (the pages the range touches, up to the end of the file), cold_before (pages
+resident after DONTNEED: always 0, since the check refuses a file that does not drop, such as one
+another process maps or one on tmpfs), readahead_ret, pages_resident_0ms/10ms/100ms/1s,
 pages_resident (the 1 s count), read_ahead_kb (of the device holding the file, "" when unknown),
-kernel. Exit 0 unless a system call fails. Never point it at a database that is in use: it drops
+kernel. Exit 0 unless a system call fails, the range is not inside the file, or the file is not cold;
+then no record is written. Never point it at a database that is in use: it drops
 that file's page cache.
 
 It must run under scripts/bench_lock.sh (require_bench_lock) and pins itself with pin_runner.
@@ -60,6 +62,10 @@ def readahead(fd, offset, length):
     return _libc.readahead(fd, offset, length)
 
 
+class NotCold(Exception):
+    """Pages of the file stay resident after DONTNEED, so a count would not be what the call delivered."""
+
+
 def check(path, offset=0, length=None, delays_ms=DELAYS_MS):
     fd = os.open(path, os.O_RDONLY)
     try:
@@ -68,6 +74,10 @@ def check(path, offset=0, length=None, delays_ms=DELAYS_MS):
         npages = (st.st_size + page - 1) // page
         if length is None:
             length = st.st_size - offset
+        if not 0 <= offset < st.st_size or length <= 0:
+            raise ValueError(f"the range offset {offset} length {length} is not inside the {st.st_size}-byte file")
+        end = min(offset + length, st.st_size)
+        requested = (end - 1) // page - offset // page + 1
         addr = _libc.mmap(None, st.st_size, PROT_READ, MAP_SHARED, fd, 0)
         if addr in (None, ctypes.c_void_p(-1).value):
             raise OSError(ctypes.get_errno(), "mmap")
@@ -83,6 +93,9 @@ def check(path, offset=0, length=None, delays_ms=DELAYS_MS):
                 if cold == 0:
                     break
                 time.sleep(0.01)
+            if cold:
+                raise NotCold(f"{cold} pages of {path} stay resident after DONTNEED (another process maps them, "
+                              f"or they cannot be dropped): not cold, no record")
             ret = readahead(fd, offset, length)
             _check(ret, "readahead")
             t0, counts = time.monotonic(), []
@@ -95,7 +108,7 @@ def check(path, offset=0, length=None, delays_ms=DELAYS_MS):
         os.close(fd)
     rec = {"utc": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "path": str(path), "size": st.st_size,
            "page_size": page, "offset": offset, "length": length,
-           "pages_requested": (length + page - 1) // page, "cold_before": cold, "readahead_ret": ret}
+           "pages_requested": requested, "cold_before": cold, "readahead_ret": ret}
     rec.update({f"pages_resident_{d}ms" if d < 1000 else "pages_resident_1s": n for d, n in zip(delays_ms, counts)})
     rec.update(pages_resident=counts[-1], read_ahead_kb=device_read_ahead_kb(st.st_dev), kernel=platform.release())
     return rec
@@ -114,7 +127,7 @@ def main(argv=None):
     pin_runner(set())
     try:
         rec = check(a.file, a.offset, a.length)
-    except OSError as e:
+    except (OSError, ValueError, NotCold) as e:
         sys.exit(f"check_readahead: {e}")
     line = json.dumps(rec)
     print(line)

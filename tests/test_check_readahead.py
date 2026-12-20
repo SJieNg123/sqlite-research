@@ -61,13 +61,51 @@ class CheckReadahead(unittest.TestCase):
         self.assertEqual(seen, [(4096 * 8, 4096 * 16)])
         self.assertEqual((rec["offset"], rec["length"], rec["pages_requested"]), (4096 * 8, 4096 * 16, 16))
 
+    def test_a_file_that_does_not_drop_is_refused_before_the_call(self):
+        import mmap
+        fd = os.open(self.file, os.O_RDONLY)
+        self.addCleanup(os.close, fd)
+        m = mmap.mmap(fd, 0, prot=mmap.PROT_READ)
+        self.addCleanup(m.close)
+        sum(m[i * 4096] for i in range(PAGES // 2))
+        seen = []
+        with mock.patch.object(C, "readahead", lambda fd, off, n: seen.append(off) or 0), self.assertRaises(C.NotCold):
+            C.check(self.file, delays_ms=(0,))
+        self.assertEqual(seen, [])
+
+    def test_pages_requested_counts_every_page_the_range_touches(self):
+        with mock.patch.object(C, "readahead", lambda fd, off, n: 0):
+            for off, n, want in ((4000, 200, 2), (100, 4096, 2), (4096, 4096, 1), (4096 * (PAGES - 2), 10 ** 9, 2)):
+                self.assertEqual(C.check(self.file, offset=off, length=n, delays_ms=(0,))["pages_requested"], want, (off, n))
+
+    def test_a_range_outside_the_file_is_refused(self):
+        seen = []
+        with mock.patch.object(C, "readahead", lambda fd, off, n: seen.append(off) or 0):
+            for off, n in ((-4096, 4096), (PAGES * 4096, 4096), (0, 0), (0, -1)):
+                with self.assertRaises(ValueError, msg=(off, n)):
+                    C.check(self.file, offset=off, length=n, delays_ms=(0,))
+        self.assertEqual(seen, [])
+
+    def test_the_cli_writes_nothing_for_a_file_that_is_not_cold(self):
+        import mmap
+        fd = os.open(self.file, os.O_RDONLY)
+        self.addCleanup(os.close, fd)
+        m = mmap.mmap(fd, 0, prot=mmap.PROT_READ)
+        self.addCleanup(m.close)
+        sum(m[i * 4096] for i in range(PAGES // 2))
+        out = self.dir / "o.jsonl"
+        r = self.run_cli(str(self.file), "--out", str(out))
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("not cold", r.stderr)
+        self.assertFalse(out.exists())
+
     def run_cli(self, *args, lock=True):
         lockf = self.dir / "lock"
         fd = os.open(lockf, os.O_CREAT | os.O_RDWR)
         fcntl.flock(fd, fcntl.LOCK_EX)
         env = dict(os.environ, BENCH_LOCK_FILE=str(lockf))
         r = subprocess.run(["taskset", "-c", "8-15", sys.executable, str(ROOT / "scripts/check_readahead.py"), *args],
-                           env=env, capture_output=True, text=True, pass_fds=(fd,) if lock else (), preexec_fn=(lambda: os.dup2(fd, 9)) if lock else None)
+                           env=env, capture_output=True, text=True, pass_fds=(fd, 9) if lock else (), preexec_fn=(lambda: os.dup2(fd, 9)) if lock else None)
         os.close(fd)
         return r
 

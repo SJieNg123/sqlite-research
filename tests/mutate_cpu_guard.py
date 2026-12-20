@@ -1,7 +1,7 @@
 """Apply each mutation of scripts/cpu_guard.py, config/load_guard.json or a runner's use of the
 guard, run tests.test_cpu_guard, restore. Every mutation must make the tests fail, and the
 tests must pass without one.
-Run from the repo root: python3 -I tests/mutate_cpu_guard.py"""
+Run from the repo root: python3 -I tests/mutate_cpu_guard.py [name-prefix ...]"""
 import os
 import subprocess
 import sys
@@ -412,8 +412,7 @@ MUT = {
     "record: the signal exit code is not 128 + n":
         (GUARD, "return 128 - rc if rc < 0 else rc", "return rc if rc < 0 else rc"),
     "record: the row is dropped":
-        (GUARD, 'rc, _ = guarded(lambda: subprocess.run(cmd).returncode, a.recdir, "record", a.tag, ok=lambda rc: rc == 0)',
-                'rc = subprocess.run(cmd).returncode'),
+        (GUARD, '        guarded(launch, a.recdir, "record", a.tag, ok=lambda rc: rc == 0)', '        launch()'),
     "record: the tag is dropped":
         (GUARD, 'a.recdir, "record", a.tag, ok=', 'a.recdir, "record", ok='),
     "record: a non-zero exit is a valid row":
@@ -423,7 +422,15 @@ MUT = {
     "record: the bench lock is not required":
         (GUARD, '    require("cpu_guard.py record")\n', ""),
     "record: a command that cannot start is not caught":
-        (GUARD, "    except OSError as e:\n        sys.stderr.write(f\"cpu_guard: cannot start", "    except ZeroDivisionError as e:\n        sys.stderr.write(f\"cpu_guard: cannot start"),
+        (GUARD, "        except OSError as e:\n            sys.stderr.write(f\"cpu_guard: cannot start", "        except ZeroDivisionError as e:\n            sys.stderr.write(f\"cpu_guard: cannot start"),
+    "record: the bench lock fd is not passed to the command":
+        (GUARD, "pass_fds=_open_fds(BENCH_LOCK_FD)", "pass_fds=()"),
+    "record: a row that cannot be written turns the run into 127":
+        (GUARD, "            raise\n        sys.stderr.write(f\"cpu_guard: the command ran", "            raise\n        return 127\n        sys.stderr.write(f\"cpu_guard: the command ran"),
+    "record: a guard error after the run is not caught":
+        (GUARD, "    except Exception as e:\n        if not done:", "    except ZeroDivisionError as e:\n        if not done:"),
+    "record: a guard error before the run is swallowed":
+        (GUARD, "        if not done:\n            raise\n", "        if not done:\n            return 1\n"),
     "run_r1: the harness is not wrapped by the guard":
         (R1, '  python3 scripts/cpu_guard.py record --recdir "$a" --tag "$id" --harness-cpu 10 --harness-cpu 12 --harness-cpu 14 -- \\\n    "${cmd[@]}" >', '  "${cmd[@]}" >'),
     "run_r1: the guard row goes to the run directory, not the attempt":
@@ -441,10 +448,13 @@ def tests():
 
 
 def main():
+    only = sys.argv[1:]   # name prefixes: run only the mutations whose name starts with one of them
     if tests().returncode != 0:
         sys.exit("the tests fail without any mutation, so a failure under a mutation would prove nothing")
     missed = 0
     for name, (path, old, new) in MUT.items():
+        if only and not name.startswith(tuple(only)):
+            continue
         orig = open(path).read()
         pairs = old if isinstance(old, list) else [(old, new)]
         mutated = orig

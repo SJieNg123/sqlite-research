@@ -631,9 +631,14 @@ def guarded(launch, recdir, what, tag="", load_retry=0, ok=None):
     return out, rec
 
 
+BENCH_LOCK_FD = 9   # scripts/bench_lock.sh holds the lock on fd 9
+
+
 def record_main(argv, guard=None, pin=None, require=None):
     """The `record` command. guard, pin and require are for tests; by default the guard is built
-    after pinning, in record mode, from the window of config/load_guard.json."""
+    after pinning, in record mode, from the window of config/load_guard.json. Once the command has
+    run, its exit code is what this returns: a guard failure after that (its row cannot be written)
+    is reported on stderr and does not turn the run into a failure."""
     global _default
     args, cmd = (argv[:argv.index("--")], argv[argv.index("--") + 1:]) if "--" in argv else (argv, [])
     ap = argparse.ArgumentParser(prog="cpu_guard.py record", usage="%(prog)s --recdir D --tag T [--harness-cpu N ...] -- command ...")
@@ -649,12 +654,37 @@ def record_main(argv, guard=None, pin=None, require=None):
     require("cpu_guard.py record")
     (pin or pin_runner)(set(a.harness_cpu))
     _default = guard or Guard(dataclasses.replace(load_config(), thresholds=None))
+    done = []
+
+    def launch():
+        try:
+            # fd 9 is the bench lock: the command holds it too, as it did when bash started it.
+            rc = subprocess.run(cmd, pass_fds=_open_fds(BENCH_LOCK_FD)).returncode
+        except OSError as e:
+            sys.stderr.write(f"cpu_guard: cannot start {cmd[0]}: {e}\n")
+            rc = 127
+        done.append(rc)
+        return rc
     try:
-        rc, _ = guarded(lambda: subprocess.run(cmd).returncode, a.recdir, "record", a.tag, ok=lambda rc: rc == 0)
-    except OSError as e:
-        sys.stderr.write(f"cpu_guard: cannot start {cmd[0]}: {e}\n")
-        return 127
+        guarded(launch, a.recdir, "record", a.tag, ok=lambda rc: rc == 0)
+    except Exception as e:
+        if not done:
+            raise
+        sys.stderr.write(f"cpu_guard: the command ran, but its guard row was not written: {e}\n")
+    rc = done[0]
     return 128 - rc if rc < 0 else rc
+
+
+def _open_fds(*fds):
+    """The fds of fds that are open."""
+    out = []
+    for fd in fds:
+        try:
+            os.fstat(fd)
+        except OSError:
+            continue
+        out.append(fd)
+    return tuple(out)
 
 
 if __name__ == "__main__":
