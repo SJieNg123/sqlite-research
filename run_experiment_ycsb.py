@@ -446,6 +446,10 @@ def _sys_load():
     return load, mem
 
 
+def _has_first_query(r):
+    return parse_metrics(r.stderr + "\n" + r.stdout)["first_query_us"] is not None
+
+
 def _harness(cmd):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=300)
 
@@ -466,9 +470,9 @@ def run_one(db, workload, hotset, method, recdir, args, use_drop_caches=True, ta
     if use_drop_caches:
         cmd += ["--drop-caches-script", DROP_CACHES]
     try:
-        r, guard = cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_one", tag, load_retry)
+        r, guard = cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_one", tag, load_retry, ok=_has_first_query)
         if guard["void_reason"]:
-            return cpu_guard.LOAD_VOID
+            return cpu_guard.void_outcome(r, guard)
         m = parse_metrics(r.stderr + "\n" + r.stdout)
         if m["first_query_us"] is None:
             sys.stderr.write(f"  WARN no first_query in output:\n{r.stderr[-400:]}\n")
@@ -500,9 +504,9 @@ def run_baseline(db, workload, recdir, args, verify_hotset=None, tag="", load_re
     if verify_hotset is not None:
         cmd += ["--verify-hotset", str(verify_hotset)]
     try:
-        r, guard = cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_baseline", tag, load_retry)
+        r, guard = cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_baseline", tag, load_retry, ok=_has_first_query)
         if guard["void_reason"]:
-            return cpu_guard.LOAD_VOID
+            return cpu_guard.void_outcome(r, guard)
         m = parse_metrics(r.stderr + "\n" + r.stdout)
         if m["first_query_us"] is None:
             sys.stderr.write(f"  WARN no first_query (baseline):\n{r.stderr[-400:]}\n")
