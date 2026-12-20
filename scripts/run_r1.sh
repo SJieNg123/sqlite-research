@@ -8,6 +8,8 @@
 # stops unless scripts/bench_lock.sh started it, and its runs are plain children under that
 # lock, so no other benchmark starts between two runs. BENCH_LOCK_WAIT=<s> on the
 # bench_lock.sh call waits for the lock instead of failing at once.
+# Each harness call runs inside scripts/cpu_guard.py record, which writes <run>/attempt-N/guard_records.tsv
+# (load, PSI, MemAvailable before and after) and passes the harness exit code through. Record only.
 # Output: results/<date>-<git-sha>-<config-hash>/ with R1a/ and R1b/ run directories,
 # config.txt, env.txt, index.tsv, and DONE when every run has finished.
 # Append-only: nothing in results/ is overwritten or deleted. Re-running resumes:
@@ -130,7 +132,10 @@ for p in "${PLAN[@]}"; do
   cmd=("${wrap[@]}" "$BH" $args --record-dir "$a" --output "$csv")
   printf '%q ' "${cmd[@]}" > "$a/cmd.txt"; echo >> "$a/cmd.txt"
   start=$(date -u +%FT%TZ)
-  "${cmd[@]}" > "$a/stdout.txt" 2> "$a/stderr.txt"; rc=$?
+  # record-only load guard around the harness call (never waits, never voids; R1's macros are counts).
+  # The runner leaves the harness CPUs (10; R1b also 12 and 14) and their SMT siblings alone.
+  python3 scripts/cpu_guard.py record --recdir "$a" --tag "$id" --harness-cpu 10 --harness-cpu 12 --harness-cpu 14 -- \
+    "${cmd[@]}" > "$a/stdout.txt" 2> "$a/stderr.txt"; rc=$?
   end=$(date -u +%FT%TZ)
   for f in "$SHM/$(echo "$id" | tr '/' '_')-$n"*.csv; do
     [ -f "$f" ] && gzip -c "$f" > "$a/$(basename "$f").gz" && rm -f "$f"
