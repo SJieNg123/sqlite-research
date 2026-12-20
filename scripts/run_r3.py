@@ -23,9 +23,11 @@ the wake-up is more than lead_tolerance_us from t0), oracle (rows or bytes
 of the first timeline_ops queries differ from plans/<w-seed>/oracle.csv, computed from the
 database before any run), timeline (fewer than timeline_ops rows), chunk_pages (an arm with a chunked hint while
 chunk_pages exceeds read_ahead_kb * 1024 / 4096, the most pages one WILLNEED delivers, or while
-read_ahead_kb cannot be read), foreign_load (before the run, another user's thread stayed busy on
-CPUs 8-15 for longer than cpu_guard.gate allows; the harness is not run). Each index.tsv row also
-carries the loadavg fingerprint and the load record of scripts/cpu_guard.py (GUARD_FIELDS).
+read_ahead_kb cannot be read), load_before (the measurement CPUs stayed loaded for longer than
+cpu_guard.gate waits; the harness is not run), load_during (they were loaded while the run ran).
+Each index.tsv row also carries the loadavg fingerprint and the load record of scripts/cpu_guard.py
+(GUARD_FIELDS). The two load reasons need registered thresholds in config/load_guard.json; without
+them the record says guard_mode=record and no run is void for load.
 """
 import argparse
 import datetime
@@ -250,11 +252,12 @@ def ensure_index(index):
 
 
 def run_attempt(cfg, out, r, index):
-    """One attempt of run r: the foreign-load gate (scripts/cpu_guard.py), then the harness, then
-    the validity judgement and one index.tsv row. A gate that does not clear voids the attempt
-    without running the harness (reason foreign_load, offenders in foreign_void.txt). A void
+    """One attempt of run r: the load gate (scripts/cpu_guard.py), then the harness, then the
+    load span, the validity judgement and one index.tsv row. A gate that does not clear voids the
+    attempt without running the harness (reason load_before). Load during the run adds the reason
+    load_during to the validity reasons. Both go to load_void.tsv in the attempt directory. A void
     attempt is recorded and not retried; an attempt whose harness failed (rc != 0) is retried by
-    a rerun. Returns (rc, reasons, details), rc 0 for a foreign_load void."""
+    a rerun. Returns (rc, reasons, details), rc 0 for a load_before void."""
     d = out / "runs" / run_id(r)
     n = 1
     while (d / f"attempt-{n}").exists():
@@ -270,8 +273,9 @@ def run_attempt(cfg, out, r, index):
         (a / "cmd.txt").write_text(" ".join(cmd) + "\n")
         with open(a / "stdout.txt", "w") as so, open(a / "stderr.txt", "w") as se:
             rc = subprocess.run(cmd, stdout=so, stderr=se, cwd=ROOT).returncode
+        sp = cpu_guard.span(g)
         end = datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ")
-        guard = cpu_guard.record(g)
+        guard = cpu_guard.record(g, sp)
         for f in SHM.glob(f"{run_id(r)}-{n}*.csv"):
             with open(f) as src, open(a / "ops_head.csv", "w") as dst:
                 for k, line in enumerate(src):
@@ -280,14 +284,18 @@ def run_attempt(cfg, out, r, index):
                     dst.write(line)
             f.unlink()
         reasons, lead, details = validity(cfg, r, a, plan_files(cfg, out, r["w"], r["seed"]), rc, fp["read_ahead_kb"])
+        if sp.over:
+            cpu_guard.log_void(a, "run_r3", run_id(r), "load_during", g, sp)
+            reasons.append("load_during")
+            details.append(f"load during the run: residual rq {sp.res.rq_ms:.1f} ms, stat {sp.res.stat_ms:.1f} ms "
+                           f"over {sp.res.T_s:.3f} s")
     else:
         rc, lead = 0, ""
         end = start
-        offs = ";".join(f"{o['pid']}/{o['tid']}:{o['user']}:{o['comm']}:{o['share']}:{o['cpu']}" for o in g.offenders)
-        (a / "foreign_void.txt").write_text(f"waited_s={g.waited_s} offenders={offs}\n")
-        reasons, details = ["foreign_load"], [f"foreign load on CPUs 8-15 for {g.waited_s}s ({offs})"]
-        guard = {k: "" for k in cpu_guard.GUARD_FIELDS}
-        guard.update(load_before=g.before[1]["loadavg"] if g.before else "", foreign_wait_s=f"{g.waited_s:.1f}")
+        cpu_guard.log_void(a, "run_r3", run_id(r), "load_before", g)
+        guard = cpu_guard.record(g)
+        reasons, details = ["load_before"], [f"load before the run for {g.waited_s}s: residual rq {g.res.rq_ms:.1f} ms, "
+                                             f"stat {g.res.stat_ms:.1f} ms over {g.res.T_s:.3f} s"]
     with open(index, "a") as f:
         f.write("\t".join(map(str, [run_id(r), n, rc, r["w"], r["seed"], r["setting"], r["config"],
                                     r["arm"]["name"], r["rep"], int(r["warmup"]), start, end,
