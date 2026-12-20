@@ -948,9 +948,13 @@ CLAIMS = [(c, REV_REWORD.get(c, t)) for c, t in CLAIMS]
 # ------------------------------------------------------------ artifact paragraph (2026-10-14)
 # TODO L283: the batch name and the code commit it ran on, as the batch README records them.
 def batch_commit(v):
+    """The manifest's build_sha, checked against the commit the batch README names."""
     m = re.search(r"with the batch code of ([0-9a-f]{7,40})", (v.dir / "README.md").read_text())
     assert m, f"{v.dir}/README.md names no batch code commit"
-    return m.group(1)[:7]
+    sha, readme = v.build_sha, m.group(1)
+    assert sha != "unknown" and (readme.startswith(sha) or sha.startswith(readme)), \
+        f"manifest build_sha {sha} of {v.name} disagrees with the README's {readme}"
+    return sha[:7]
 
 
 ARTIFACT_NEW = [
@@ -975,7 +979,7 @@ UNCHANGED += [
 import csv  # noqa: E402
 import json  # noqa: E402
 
-OW_DIR = P.ROOT / "results/ow_native_e2e"
+OW_DIR = P.results_manifest.dir("ow_native")
 
 
 def _ow_json():
@@ -1097,7 +1101,7 @@ def k500_tm(v):
     return str(P.r0(_pages(v, "C", "2e_K500")))
 
 
-GRACE = P.ROOT / "results/grace_check_v7"
+GRACE = P.results_manifest.dir("grace_check")
 
 
 def _grace(ms):

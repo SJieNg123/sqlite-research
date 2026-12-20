@@ -17,13 +17,15 @@ Styled with pub_style.py, the scientific-figure-making (figures4papers) house st
 
 import csv, sys
 from plot_utils import ROOT, save, workload_panel_title
+sys.path.insert(0, str(ROOT / "tools"))
+import results_manifest  # noqa: E402
 import matplotlib.pyplot as plt
 import numpy as np
 
 from pub_style import PALETTE, apply
 apply()
 
-UNIFIED   = ROOT / "results/unified_v7/seed01/summary.csv"
+UNIFIED   = results_manifest.dir("batch") / "seed01/summary.csv"
 ARMS      = ['layers_5', '2d', '2e_K10', '2e_K500', '2f_slru']
 ARM_LABEL = {'layers_5': 'Skel-5', '2d': 'Skel', '2e_K10': 'Skel+10',
              '2e_K500': 'Skel+500', '2f_slru': 'Dump'}

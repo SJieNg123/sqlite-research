@@ -2,8 +2,10 @@
 # Regenerate every batch-derived file of the paper from the raw measurements of one unified
 # batch, then check every number in paper/main.tex against the result.
 #
-#   tools/regenerate_paper.sh [batch]          # default unified_v7
+#   tools/regenerate_paper.sh [name]           # a results/manifest.json entry, default `batch`
 #
+# Every results directory comes from results/manifest.json (tools/results_manifest.py); the
+# paths below are the manifest's current values.
 # What it rebuilds, in order, with the batch's own code:
 #   1. results/<batch>/seedNN/<family>/summary.csv   from raw.csv   (run_experiment.aggregate)
 #   2. results/<batch>/seedNN/{raw,summary}.csv      family merge   (as tools/run_unified_v7.sh)
@@ -25,9 +27,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export EXPERIMENT_ROOT="$(pwd)"     # run_experiment.py also defaults ROOT to its own checkout
-B=${1:-unified_v7}
-D=results/$B
-TAG=${B#unified_}
+B=${1:-batch}
+mf() { python3 tools/results_manifest.py relpath "$1"; }
+D=$(mf "$B")
+OW=$(mf ow_native)
+GRACE=$(mf grace_check)
 FAMILIES="main lp layout top15 whole"
 export SOURCE_DATE_EPOCH=0          # PDF figures carry no build time, so reruns are byte-stable
 
@@ -70,16 +74,16 @@ python3 tools/stats_uncertainty.py --seeds "$D"/seed[0-9][0-9] \
   --out "$D/uncertainty.csv" --md "$D/uncertainty.md" > /dev/null
 
 echo "== 4. matched-budget comparison"
-python3 tools/matched_budget.py "$D" > /dev/null
+python3 tools/matched_budget.py "$B" > /dev/null
 
-echo "== 4b. second-host native run (results/ow_native_e2e) against the workstation"
-aggregate results/ow_native_e2e "seed[0-9][0-9]/raw.csv"
-python3 tools/stats_uncertainty.py --seeds results/ow_native_e2e/seed[0-9][0-9] \
-  --out results/ow_native_e2e/uncertainty.csv --md results/ow_native_e2e/uncertainty.md > /dev/null
+echo "== 4b. second-host native run ($OW) against the workstation"
+aggregate "$OW" "seed[0-9][0-9]/raw.csv"
+python3 tools/stats_uncertainty.py --seeds "$OW"/seed[0-9][0-9] \
+  --out "$OW/uncertainty.csv" --md "$OW/uncertainty.md" > /dev/null
 python3 tools/compare_hosts_e2e.py > /dev/null
 
-echo "== 4c. grace-period check (results/grace_check_v7)"
-aggregate results/grace_check_v7 "sleep*ms/raw.csv"
+echo "== 4c. grace-period check ($GRACE)"
+aggregate "$GRACE" "sleep*ms/raw.csv"
 
 echo "== 5. figures"
 python3 paper/figures/gen_headline.py "$B"
@@ -89,11 +93,11 @@ python3 paper/tables/gen_tables.py "$B"     # Tables matched and ablation, tabul
 python3 paper/figures/gen_portability_scatter.py    # OpenWhisk comparison table, not the batch
 python3 figures/16_ram_pressure_sweep.py && cp figures/out/16_ram_pressure_sweep.png paper/figures/
 python3 figures/20_lambda_residency.py && cp figures/out/20_lambda_residency.png paper/figures/
-python3 -I scripts/r1_paper_macros.py results/20261111-7c78b7f98b29-2efb1e0b0cbe   # R1 macros, registered R1a runs
+python3 -I scripts/r1_paper_macros.py   # R1 macros, registered R1a runs of the manifest's r1
 
-echo "== 6. every number in paper/main.tex against $B"
-python3 tools/paper_refresh.py check "$TAG"
-python3 tools/paper_refresh.py inventory "$TAG" | tail -1
+echo "== 6. every number in paper/main.tex against $D"
+python3 tools/paper_refresh.py check "$B"
+python3 tools/paper_refresh.py inventory "$B" | tail -1
 
 echo "== files that did not reproduce (empty = all reproduced)"
 git status --short -- results figures

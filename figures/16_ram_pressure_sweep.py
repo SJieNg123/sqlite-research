@@ -13,7 +13,7 @@ Data: results/ram_pressure/cap_<tag>/summary.csv (async arm + baseline), seed 1,
 
 Styled with pub_style.py, the scientific-figure-making (figures4papers) house style.
 """
-import csv, os
+import csv, os, sys
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
@@ -26,7 +26,9 @@ F4P_COLORS = {"layers_5": PALETTE["neutral_dark"], "2d": PALETTE["blue_main"],
               "2e_K500": PALETTE["teal"], "2f_slru": PALETTE["red_strong"]}
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-SWEEP = os.path.join(ROOT, "results/ram_pressure")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import results_manifest  # noqa: E402
+SWEEP = str(results_manifest.dir("ram_pressure"))
 WS_MB = 17.3                                  # A/B resident working set
 # cap tag -> (MB for ×WS label, x position). unlimited drawn at the left as the control.
 CAPS = [("unlimited", None), ("16M", 16), ("12M", 12), ("8M", 8), ("6M", 6)]
