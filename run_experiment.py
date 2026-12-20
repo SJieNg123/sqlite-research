@@ -43,6 +43,7 @@ Usage:
   python3 run_experiment.py cadence --workload A --db orig
 """
 import argparse
+import functools
 import csv
 import hashlib
 import importlib.util
@@ -585,14 +586,18 @@ def _sys_load():
     return load, mem
 
 
+def _has_first_query(r):
+    return parse_metrics(r.stderr + "\n" + r.stdout)["first_query_us"] is not None
+
+
 def _harness(cmd):
     return subprocess.run(cmd, capture_output=True, text=True, timeout=300)
 
 
-def run_one(db, workload, hotset, method, recdir, args, use_drop_caches=True, delivery=None, tag=""):
-    """One harness invocation for one arm; returns parsed metrics, or None on failure or when the
-    load guard (scripts/cpu_guard.py) voids the run: load_before (the harness is not run) or
-    load_during. A void goes to <recdir>/load_void.tsv with tag, which names the run. The metrics
+def run_one(db, workload, hotset, method, recdir, args, use_drop_caches=True, delivery=None, tag="", load_retry=0):
+    """One harness invocation for one arm; returns parsed metrics, None on failure, or
+    cpu_guard.LOAD_VOID when the load guard (scripts/cpu_guard.py) voids the run: load_before
+    (the harness is not run) or load_during. A void goes to <recdir>/load_void.tsv with tag, which names the run. The metrics
     carry the load record under "guard"."""
     deliver = write_deliver_script(recdir, db, hotset, method,
                                    sleep_ms=getattr(args, "deliver_sleep_ms", 0),
@@ -606,9 +611,9 @@ def run_one(db, workload, hotset, method, recdir, args, use_drop_caches=True, de
     if use_drop_caches:
         cmd += ["--drop-caches-script", DROP_CACHES]
     try:
-        r, guard = cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_one", tag)
+        r, guard = cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_one", tag, load_retry, ok=_has_first_query)
         if guard["void_reason"]:
-            return None
+            return cpu_guard.void_outcome(r, guard)
         m = parse_metrics(r.stderr + "\n" + r.stdout)
         if m["first_query_us"] is None:
             sys.stderr.write(f"  WARN no first_query in output:\n{r.stderr[-400:]}\n")
@@ -640,7 +645,7 @@ def _discard_records(recdir, args):
             p.unlink(missing_ok=True)
 
 
-def run_baseline(db, workload, recdir, args, verify_hotset=None, tag=""):
+def run_baseline(db, workload, recdir, args, verify_hotset=None, tag="", load_retry=0):
     """No-prefetch cold first-query = the improvement-% denominator.
     Drops caches, runs the workload with NO post-cold-script (nothing warmed).
     preproc=0, e2e=fq. A reference hotset is passed to --verify-hotset so the baseline
@@ -655,9 +660,9 @@ def run_baseline(db, workload, recdir, args, verify_hotset=None, tag=""):
     if verify_hotset is not None:
         cmd += ["--verify-hotset", str(verify_hotset)]
     try:
-        r, guard = cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_baseline", tag)
+        r, guard = cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_baseline", tag, load_retry, ok=_has_first_query)
         if guard["void_reason"]:
-            return None
+            return cpu_guard.void_outcome(r, guard)
         m = parse_metrics(r.stderr + "\n" + r.stdout)
         if m["first_query_us"] is None:
             sys.stderr.write(f"  WARN no first_query (baseline):\n{r.stderr[-400:]}\n")
@@ -675,10 +680,10 @@ RAW_COLS = ["workload", "db", "strategy", "arm", "ra_kb", "rep", "warmup",
             "cold_pct", "delivery_pct", "first_query_us", "preproc_us",
             "open_us", "deliver_us", "parse_us", "ranges", "e2e_us", "e2e_warm_us",
             "avg_us", "majflt", "minflt", "load", "memavail_kb", "ts", "host", "kernel", "microcode", "disk", "read_ahead_kb", "harness",
-            "loadavg", *cpu_guard.GUARD_FIELDS]
+            "loadavg", "load_retry", *cpu_guard.GUARD_FIELDS]
 
 
-def raw_row(m, w, ly, strat, arm, rep, warmup, ra_kb, cpu, preproc_override=None):
+def raw_row(m, w, ly, strat, arm, rep, warmup, ra_kb, cpu, preproc_override=None, load_retry=0):
     """One raw.csv row (RAW_COLS) from run_one's or run_baseline's metrics."""
     preproc = preproc_override if preproc_override is not None else m["preproc_us"]
     fq = m["first_query_us"]
@@ -704,7 +709,7 @@ def raw_row(m, w, ly, strat, arm, rep, warmup, ra_kb, cpu, preproc_override=None
             "majflt": _fmt(m["majflt"]), "minflt": _fmt(m["minflt"]),
             "load": load, "memavail_kb": mem,
             "ts": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), **system_fingerprint(cpu),
-            **m["guard"]}
+            "load_retry": load_retry, **m["guard"]}
 
 
 # ------------------------------------------------------------------------ aggregation
@@ -1202,14 +1207,18 @@ def cmd_run(args):
     rw = csv.DictWriter(rawf, fieldnames=RAW_COLS)
     rw.writeheader()
 
-    def emit(m, w, ly, strat, arm, rep, warmup, preproc_override=None):
-        row = raw_row(m, w, ly, strat, arm, rep, warmup, ra_kb, args.cpu, preproc_override)
+    def emit(m, w, ly, strat, arm, rep, warmup, preproc_override=None, load_retry=0):
+        row = raw_row(m, w, ly, strat, arm, rep, warmup, ra_kb, args.cpu, preproc_override, load_retry)
         rw.writerow(row); rawf.flush(); raw_rows.append(row)
         sys.stderr.write(
             f"[rep{rep} {'warm' if warmup=='1' else 'keep'}] {w} {ly} "
             f"{strat} {arm}: fq={m['first_query_us']} delivery={m['delivery_pct']} cold={m['cold_pct']}\n")
 
-    # rep-major: outer rep, inner cells -> spreads slow machine drift across cells
+    # Jobs in rep-major order (outer rep, inner cells: spreads slow machine drift across cells).
+    # run_passes runs them in that order, then retries the ones the load guard voided in later
+    # passes, so a retried run's row comes after the rows of the pass it was voided in; its
+    # load_retry column says how often it was retried (0 = first attempt).
+    jobs = []
     for rep in range(1, 1 + max_keep + 1):   # rep 1 = warmup (dropped in aggregate)
         warmup = "1" if rep == 1 else "0"
         # baseline (no-prefetch denominator), once per (workload,layout)
@@ -1217,11 +1226,10 @@ def cmd_run(args):
             for w, ly in wl_layouts:
                 recdir = workdir / f"rec_baseline_{w}_{ly}"
                 recdir.mkdir(exist_ok=True)
-                m = run_baseline(DBS[ly], WORKLOADS[w], recdir, args,
-                                 verify_hotset=ref_hotsets.get((w, ly)),
-                                 tag=f"{w}/{ly}/baseline/baseline/rep{rep}")
-                if m is not None:
-                    emit(m, w, ly, "baseline", "baseline", rep, warmup, preproc_override=0.0)
+                jobs.append((functools.partial(run_baseline, DBS[ly], WORKLOADS[w], recdir, args,
+                                               verify_hotset=ref_hotsets.get((w, ly)),
+                                               tag=f"{w}/{ly}/baseline/baseline/rep{rep}"),
+                             (w, ly, "baseline", "baseline", rep, warmup), {"preproc_override": 0.0}))
         for w, ly, s in cells:
             hotset, npg = hotsets[(w, ly, s["name"])]
             db, wl = DBS[ly], WORKLOADS[w]
@@ -1231,12 +1239,14 @@ def cmd_run(args):
                 if rep > 1 + keep:
                     continue
                 method = arm if arm in ("pread", "populate") else "fadvise"
-                m = run_one(db, wl, hotset, method, recdir, args,
-                            delivery=ARM_DELIVERY.get(arm),
-                            tag=f"{w}/{ly}/{s['name']}/{arm}/rep{rep}")
-                if m is None:
-                    continue
-                emit(m, w, ly, s["name"], arm, rep, warmup)
+                jobs.append((functools.partial(run_one, db, wl, hotset, method, recdir, args,
+                                               delivery=ARM_DELIVERY.get(arm),
+                                               tag=f"{w}/{ly}/{s['name']}/{arm}/rep{rep}"),
+                             (w, ly, s["name"], arm, rep, warmup), {}))
+    voided = cpu_guard.run_passes(jobs, lambda job, retry: job[0](load_retry=retry),
+                                  lambda job, m, retry: emit(m, *job[1], load_retry=retry, **job[2]))
+    for job in voided:
+        sys.stderr.write(f"  VOID FOR GOOD after {cpu_guard.MAX_LOAD_RETRIES} retries: {job[1]}\n")
     rawf.close()
 
     aggregate(raw_rows, outdir / "summary.csv", cold_pct_max=args.cold_pct_max)

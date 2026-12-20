@@ -80,11 +80,19 @@ class FakeHost:
         self.threads, self.thread_rate = {}, {}
         self.loadavg, self.loadavgs = "1.50 2.50 3.50", []
         self.version = 17
+        self.psi = self.memavail = None   # {resource: {"some"|"full": (avg10, total)}} and kB; None = no file
         self.sleeps, self.settles = [], 0
         self.on_sleep = None
         self.write()
 
     def write(self):
+        if self.psi is not None:
+            (self.proc / "pressure").mkdir(exist_ok=True)
+            for r, kinds in self.psi.items():
+                (self.proc / "pressure" / r).write_text("".join(
+                    f"{k} avg10={a} avg60=0.00 avg300=0.00 total={t}\n" for k, (a, t) in kinds.items()))
+        if self.memavail is not None:
+            (self.proc / "meminfo").write_text(f"MemTotal: 99 kB\nMemAvailable: {self.memavail} kB\nBuffers: 1 kB\n")
         (self.proc / "loadavg").write_text(self.loadavg + " 2/300 999\n")
         (self.proc / "stat").write_text(
             "cpu 0 0 0 0 0 0 0 0 0 0\n"
@@ -547,7 +555,8 @@ class SpanAndRecord(unittest.TestCase):
             "cpu_util_after": "0.062", "cpu_util_after_max": "1.000",
             "window_ms": "100.0", "res_before_rq_ms": "0.000", "res_before_stat_ms": "0.000",
             "span_ms": "2000.0", "res_during_rq_ms": "0.000", "res_during_stat_ms": "0.000",
-            "waited_s": "0.0", "void_reason": ""})
+            "waited_s": "0.0", "void_reason": "", **dict.fromkeys(G.PSI_FIELDS, ""),
+            "memavail_kb_before": "", "memavail_kb_after": ""})
 
     def test_load_before_is_the_loadavg_at_the_end_of_the_gates_last_window(self):
         h = FakeHost(self)
@@ -759,7 +768,7 @@ class Runners(unittest.TestCase):
                 self.h.rq = {24: 1.0}
                 m, _rec = self.call(site)
                 self.h.rq = {}
-                self.assertIsNone(m)
+                self.assertIs(m, None if "cadence" in site else G.LOAD_VOID)
                 self.assertNotIn("harness", self.events)
                 (line,) = self.void_lines()
                 self.assertEqual(line[2:7], [TAG, "load_before", "596.7", "100.000", "0.000"])
@@ -770,10 +779,10 @@ class Runners(unittest.TestCase):
             with self.subTest(site):
                 self.use(ENFORCE, "foreign")
                 m, _rec = self.call(site)
-                self.assertIsNone(m)
+                self.assertIs(m, None if "cadence" in site else G.LOAD_VOID)
                 self.assertIn("harness", self.events)
                 (line,) = self.void_lines()
-                self.assertEqual(line[2:], [TAG, "load_during", "0.0", f"{self.ms(site):.3f}", f"{self.ms(site):.3f}", ""])
+                self.assertEqual(line[2:], [TAG, "load_during", "0.0", f"{self.ms(site):.3f}", f"{self.ms(site):.3f}", "", "0"])
                 self.assertIn(line[1], ("run_one", "run_baseline", "cadence_probe"))
 
     def test_record_mode_keeps_a_loaded_run_and_records_the_load(self):
@@ -793,7 +802,7 @@ class Runners(unittest.TestCase):
                 self.use(ENFORCE, "own")
                 mod._probe("db", "wl", "hot", self.recdir, 0, tag=TAG)
                 self.assertEqual([e for e in self.events if e in ("harness", "exit")], ["harness", "exit"] * 2)
-                ev = self.events
+                ev = [e for e in self.events if e != "utc"]
                 self.assertEqual(ev[ev.index("harness") - 1], "sample")
                 self.assertNotIn("sample", ev[ev.index("harness"):len(ev) - 3])
 
@@ -850,6 +859,299 @@ class CadenceCsv(unittest.TestCase):
                     self.assertEqual(rows[0][k], f"<{k}>")
 
 
+def psi(some, full, total):
+    return {"some": (some, total), "full": (full, total // 2)}
+
+
+class PressureRecord(unittest.TestCase):
+    def values(self, n):
+        return {"cpu": psi(f"{n}.10", f"{n}.20", n * 1000), "io": psi(f"{n}.30", f"{n}.40", n * 2000),
+                "memory": psi(f"{n}.50", f"{n}.60", n * 3000)}
+
+    def test_before_is_the_gates_last_window_and_after_is_the_span_end_not_the_after_window(self):
+        h = FakeHost(self)
+        h.psi, h.memavail = self.values(1), 111
+        gd = h.guard()
+        g = gd.gate()
+        h.psi, h.memavail = self.values(2), 222
+        h.write()
+        h.sleep(1.0)
+        sp = gd.span(g)
+        h.psi, h.memavail = self.values(3), 333
+        h.write()
+        rec = gd.record(g, sp)
+        self.assertEqual(tuple(rec), G.GUARD_FIELDS)
+        for when, n, kb in (("before", 1, "111"), ("after", 2, "222")):
+            self.assertEqual(rec[f"memavail_kb_{when}"], kb)
+            for r, mult in (("cpu", 1), ("io", 2), ("memory", 3)):
+                self.assertEqual(rec[f"psi_{r}_some_avg10_{when}"], f"{n}.{ {'cpu': 1, 'io': 3, 'memory': 5}[r]}0")
+                self.assertEqual(rec[f"psi_{r}_full_avg10_{when}"], f"{n}.{ {'cpu': 2, 'io': 4, 'memory': 6}[r]}0")
+                self.assertEqual(rec[f"psi_{r}_some_total_{when}"], str(n * 1000 * mult))
+                self.assertEqual(rec[f"psi_{r}_full_total_{when}"], str(n * 1000 * mult // 2))
+
+    def test_every_pressure_field_is_a_guard_field(self):
+        self.assertEqual(len(G.PSI_FIELDS), 3 * 2 * 2 * 2)
+        for f in G.PSI_FIELDS + ("memavail_kb_before", "memavail_kb_after"):
+            self.assertIn(f, G.GUARD_FIELDS)
+
+    def test_a_missing_pressure_directory_gives_empty_fields_and_no_crash(self):
+        h = FakeHost(self)
+        h.memavail = 5
+        gd = h.guard()
+        g = gd.gate()
+        rec = gd.record(g, gd.span(g))
+        self.assertTrue(all(rec[f] == "" for f in G.PSI_FIELDS))
+        self.assertEqual((rec["memavail_kb_before"], rec["memavail_kb_after"]), ("5", "5"))
+
+    def test_a_missing_meminfo_gives_empty_memavail(self):
+        h = FakeHost(self)
+        h.psi = self.values(1)
+        gd = h.guard()
+        g = gd.gate()
+        rec = gd.record(g, gd.span(g))
+        self.assertEqual((rec["memavail_kb_before"], rec["memavail_kb_after"]), ("", ""))
+        self.assertEqual(rec["psi_io_some_avg10_after"], "1.30")
+
+    def test_one_missing_resource_leaves_only_its_own_fields_empty(self):
+        h = FakeHost(self)
+        h.psi = {"cpu": psi("1.00", "0.00", 7), "memory": psi("2.00", "0.00", 8)}
+        gd = h.guard()
+        g = gd.gate()
+        rec = gd.record(g, gd.span(g))
+        self.assertEqual((rec["psi_cpu_some_total_before"], rec["psi_io_some_total_before"],
+                          rec["psi_memory_some_total_after"]), ("7", "", "8"))
+
+    def test_a_load_before_void_has_before_fields_and_empty_after_fields(self):
+        h = FakeHost(self)
+        h.psi, h.memavail = self.values(1), 111
+        h.rq = {9: 1.0}
+        gd = h.guard(dataclasses.replace(ENFORCE, max_wait_s=0))
+        rec = gd.record(gd.gate())
+        self.assertEqual(rec["void_reason"], "load_before")
+        self.assertEqual((rec["psi_memory_some_total_before"], rec["memavail_kb_before"]), ("3000", "111"))
+        self.assertTrue(all(rec[f"{f[:-6]}after"] == "" for f in G.PSI_FIELDS if f.endswith("before")))
+        self.assertEqual(rec["memavail_kb_after"], "")
+
+    def test_pressure_never_voids_a_run(self):
+        h = FakeHost(self)
+        h.psi, h.memavail = {r: psi("99.00", "99.00", 10**12) for r in G.PSI_RESOURCES}, 0
+        gd = h.guard()
+        g = gd.gate()
+        h.psi = {r: psi("99.00", "99.00", 2 * 10**12) for r in G.PSI_RESOURCES}
+        h.write()
+        h.sleep(1.0)
+        sp = gd.span(g)
+        rec = gd.record(g, sp)
+        self.assertEqual((g.clear, sp.over, rec["void_reason"]), (True, False, ""))
+
+    def test_the_real_proc_has_pressure_files_or_empty_fields(self):
+        gd = G.Guard(G.Config(0.01, 5, 600, None))
+        g = gd.gate()
+        rec = gd.record(g, gd.span(g))
+        if Path("/proc/pressure/memory").exists():
+            int(rec["psi_memory_some_total_after"])
+            float(rec["psi_io_full_avg10_before"])
+        int(rec["memavail_kb_after"])
+
+
+class LoadRetries(unittest.TestCase):
+    def passes(self, outcomes):
+        """outcomes: job -> list of results by attempt. Returns (calls, emitted, left)."""
+        calls, emitted = [], []
+
+        def run(job, retry):
+            calls.append((job, retry))
+            return outcomes[job][retry]
+        left = G.run_passes(list(outcomes), run, lambda job, m, retry: emitted.append((job, m, retry)))
+        return calls, emitted, left
+
+    def test_a_job_voided_twice_then_valid_takes_three_attempts_and_is_emitted_with_retry_2(self):
+        calls, emitted, left = self.passes({"a": [G.LOAD_VOID, G.LOAD_VOID, "ok"]})
+        self.assertEqual((calls, emitted, left), ([("a", 0), ("a", 1), ("a", 2)], [("a", "ok", 2)], []))
+
+    def test_a_job_voided_four_times_stops_at_four_attempts_and_is_left_void(self):
+        calls, emitted, left = self.passes({"a": [G.LOAD_VOID] * 4 + ["never"]})
+        self.assertEqual((len(calls), emitted, left), (4, [], ["a"]))
+
+    def test_a_job_valid_on_the_last_allowed_attempt_counts(self):
+        calls, emitted, left = self.passes({"a": [G.LOAD_VOID] * 3 + ["ok"]})
+        self.assertEqual((len(calls), emitted, left), (4, [("a", "ok", 3)], []))
+
+    def test_a_failure_that_is_not_a_load_void_is_not_retried(self):
+        calls, emitted, left = self.passes({"a": [None, "never"]})
+        self.assertEqual((calls, emitted, left), ([("a", 0)], [], []))
+
+    def test_retries_run_in_later_passes_after_every_first_attempt(self):
+        calls, emitted, _ = self.passes({"a": [G.LOAD_VOID, "ok"], "b": ["ok"], "c": [G.LOAD_VOID, G.LOAD_VOID, "ok"]})
+        self.assertEqual(calls, [("a", 0), ("b", 0), ("c", 0), ("a", 1), ("c", 1), ("c", 2)])
+        self.assertEqual([e[0] for e in emitted], ["b", "a", "c"])
+
+    def test_load_void_is_falsy_and_distinct_from_none(self):
+        self.assertFalse(G.LOAD_VOID)
+        self.assertIsNot(G.LOAD_VOID, None)
+
+    def test_inline_retry_stops_at_the_first_valid_attempt(self):
+        seen = []
+
+        def attempt(retry):
+            seen.append(retry)
+            return G.LOAD_VOID if retry < 2 else {"first_query_us": 1.0}
+        self.assertEqual(G.retry_inline(attempt), ({"first_query_us": 1.0}, 2))
+        self.assertEqual(seen, [0, 1, 2])
+
+    def test_inline_retry_gives_up_after_three_retries(self):
+        seen = []
+        m, used = G.retry_inline(lambda retry: seen.append(retry) or G.LOAD_VOID)
+        self.assertEqual((m, used, seen), (G.LOAD_VOID, 3, [0, 1, 2, 3]))
+
+    def test_inline_retry_does_not_retry_a_failure(self):
+        seen = []
+        self.assertEqual(G.retry_inline(lambda retry: seen.append(retry)), (None, 0))
+        self.assertEqual(seen, [0])
+
+    def test_med_fq_retries_a_voided_rep_inline_and_counts_the_retries(self):
+        for mod in (CH, CHY):
+            with self.subTest(mod.__name__):
+                calls = []
+
+                def fn(rep, retry):
+                    calls.append((rep, retry))
+                    return G.LOAD_VOID if (rep == 2 and retry < 2) else {"first_query_us": float(rep * 10)}
+                self.assertEqual(mod._med_fq(fn, 3), (20.0, 2, 3))
+                self.assertEqual(calls, [(1, 0), (2, 0), (2, 1), (2, 2), (3, 0)])
+
+    def test_med_fq_a_rep_void_four_times_has_no_value(self):
+        for mod in (CH, CHY):
+            with self.subTest(mod.__name__):
+                calls = []
+
+                def fn(rep, retry):
+                    calls.append((rep, retry))
+                    return G.LOAD_VOID if rep == 1 else {"first_query_us": 7.0}
+                self.assertEqual(mod._med_fq(fn, 2), (7.0, 3, 1))
+                self.assertEqual(len([c for c in calls if c[0] == 1]), 4)
+
+    def test_med_fq_does_not_retry_a_failure(self):
+        for mod in (CH, CHY):
+            with self.subTest(mod.__name__):
+                calls = []
+                self.assertEqual(mod._med_fq(lambda rep, retry: calls.append(retry), 2), (None, 0, 0))
+                self.assertEqual(calls, [0, 0])
+
+
+class RunnerRetries(unittest.TestCase):
+    """run_one and run_baseline hand the retry number to the void log and tell a load void from a
+    failure, and cmd_run of both runners retries a voided run in a later pass."""
+    ARGS = Runners.ARGS
+
+    def test_a_failure_is_none_and_a_retry_number_reaches_the_void_log(self):
+        for mod in (R, Y):
+            with self.subTest(mod.__name__):
+                d = tempfile.TemporaryDirectory()
+                self.addCleanup(d.cleanup)
+                recdir = Path(d.name)
+                (recdir / "deliver.sh").write_text("")
+                h = FakeHost(self)
+                h.rq = {24: 1.0}
+                gd = h.guard(dataclasses.replace(ENFORCE, max_wait_s=0))
+                with mock.patch.object(G, "_default", gd), \
+                        mock.patch.object(mod, "write_deliver_script", lambda *a, **k: str(recdir / "deliver.sh")):
+                    self.assertIs(mod.run_one("db", "wl", "hot", "fadvise", recdir, self.ARGS, tag="t", load_retry=2), G.LOAD_VOID)
+                    self.assertIs(mod.run_baseline("db", "wl", recdir, self.ARGS, tag="t", load_retry=3), G.LOAD_VOID)
+                lines = [ln.split("\t") for ln in (recdir / G.VOID_FILE).read_text().splitlines()]
+                self.assertEqual([(ln[1], ln[-1]) for ln in lines], [("run_one", "2"), ("run_baseline", "3")])
+
+    def test_a_load_during_void_carries_the_retry_number(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        h = FakeHost(self)
+
+        def launch():
+            h.rq = {9: 1.0}
+            h.sleep(1.0)
+        with mock.patch.object(G, "_default", h.guard()), contextlib.redirect_stderr(io.StringIO()):
+            _out, rec = G.guarded(launch, d.name, "x", "t", 3)
+        self.assertEqual(rec["void_reason"], "load_during")
+        (line,) = [ln.split("\t") for ln in (Path(d.name) / G.VOID_FILE).read_text().splitlines()]
+        self.assertEqual((line[3], line[-1]), ("load_during", "3"))
+
+    def test_a_harness_without_a_first_query_is_none_not_a_load_void(self):
+        for mod in (R, Y):
+            with self.subTest(mod.__name__):
+                d = tempfile.TemporaryDirectory()
+                self.addCleanup(d.cleanup)
+                recdir = Path(d.name)
+                (recdir / "deliver.sh").write_text("")
+                h = FakeHost(self)
+                gd = h.guard(RECORD)
+                with mock.patch.object(G, "_default", gd), \
+                        mock.patch.object(mod, "write_deliver_script", lambda *a, **k: str(recdir / "deliver.sh")), \
+                        mock.patch.object(mod, "parse_metrics", lambda text: {"first_query_us": None}), \
+                        mock.patch.object(mod.subprocess, "run", lambda *a, **k: SimpleNamespace(stderr="", stdout="", returncode=0)):
+                    self.assertIsNone(mod.run_one("db", "wl", "hot", "fadvise", recdir, self.ARGS, tag="t"))
+                    self.assertIsNone(mod.run_baseline("db", "wl", recdir, self.ARGS, tag="t"))
+
+    def cmd_run(self, mod, voids):
+        """cmd_run on one cell with run_one and run_baseline replaced: a tag in voids is a load
+        void for that many attempts. Returns (raw.csv rows, calls [(tag, load_retry)])."""
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        ap = argparse.ArgumentParser()
+        mod.add_run_parser(ap.add_subparsers())
+        args = ap.parse_args(["run", "--workload", next(iter(mod.WORKLOADS)), "--db", next(iter(mod.DBS)),
+                              "--strategy", "2f_slru", "--pread-reps", "1", "--async-reps", "1",
+                              "--baseline-reps", "1", "--no-pin-env", "--outdir", d.name])
+        calls = []
+
+        def attempt(*a, tag, load_retry=0, **k):
+            calls.append((tag, load_retry))
+            if voids.get(tag, 0) > load_retry:
+                return G.LOAD_VOID
+            if "fail" in voids and voids["fail"] == tag:
+                return None
+            return {**{k: 1.0 for k in ("cold_pct", "delivery_pct", "first_query_us", "preproc_us", "open_us",
+                                         "deliver_us", "parse_us", "ranges", "avg_us", "majflt", "minflt")},
+                    "guard": {k: "" for k in G.GUARD_FIELDS}}
+        with mock.patch.multiple(mod, require_bench_lock=lambda: None, load_classify=lambda ly: {},
+                                 select_pages=lambda *a: set(), build_hotset=lambda *a, **k: 0,
+                                 write_fingerprint=lambda *a, **k: None, run_one=attempt, run_baseline=attempt,
+                                 aggregate=lambda *a, **k: None, resolve_pointer=lambda p: p), \
+                mock.patch.object(G, "pin_runner", lambda c: set(c)), \
+                mock.patch.object(mod.subprocess, "run", lambda *a, **k: SimpleNamespace(stderr="", stdout="")), \
+                mock.patch("builtins.print"), contextlib.redirect_stderr(io.StringIO()):
+            mod.cmd_run(args)
+        with open(Path(d.name) / "raw.csv") as f:
+            rows = list(csv.DictReader(f))
+        return [(r["strategy"], r["arm"], r["rep"], r["load_retry"]) for r in rows], calls
+
+    def test_cmd_run_retries_a_voided_run_in_a_later_pass_with_a_load_retry_column(self):
+        for mod in (R, Y):
+            with self.subTest(mod.__name__):
+                tags = lambda arm, rep: f"{next(iter(mod.WORKLOADS))}/{next(iter(mod.DBS))}/2f_slru/{arm}/rep{rep}"
+                rows, calls = self.cmd_run(mod, {tags("async", 1): 2})
+                self.assertEqual(sorted(c[1] for c in calls if c[0] == tags("async", 1)), [0, 1, 2])
+                self.assertEqual(rows[-1], ("2f_slru", "async", "1", "2"))
+                self.assertEqual({r[3] for r in rows[:-1]}, {"0"})
+                self.assertEqual(len(rows), 6)
+
+    def test_cmd_run_stops_after_three_retries(self):
+        for mod in (R, Y):
+            with self.subTest(mod.__name__):
+                tag = f"{next(iter(mod.WORKLOADS))}/{next(iter(mod.DBS))}/baseline/baseline/rep2"
+                rows, calls = self.cmd_run(mod, {tag: 99})
+                self.assertEqual(len([c for c in calls if c[0] == tag]), 4)
+                self.assertNotIn(("baseline", "baseline", "2"), [r[:3] for r in rows])
+                self.assertEqual(len(rows), 5)
+
+    def test_cmd_run_does_not_retry_a_failure(self):
+        for mod in (R, Y):
+            with self.subTest(mod.__name__):
+                tag = f"{next(iter(mod.WORKLOADS))}/{next(iter(mod.DBS))}/2f_slru/pread/rep2"
+                rows, calls = self.cmd_run(mod, {"fail": tag})
+                self.assertEqual([c for c in calls if c[0] == tag], [(tag, 0)])
+                self.assertEqual(len(rows), 5)
+
+
 class WarmerStop(unittest.TestCase):
     def stop(self, mod, wait_raises=False):
         proc = mock.Mock(pid=4242)
@@ -894,6 +1196,227 @@ class WarmerStop(unittest.TestCase):
                     mod.cmd_cadence(args)
                 self.assertEqual(events, [("start", "1"), ("probe",), ("stop", "1"), ("probe",),
                                           ("start", "2"), ("probe",), ("stop", "2")])
+
+
+class LoadVoidRule(unittest.TestCase):
+    def test_a_load_void_is_a_clean_harness_exit_and_only_load_reasons(self):
+        for rc, reasons, want in ((0, ["load_before"], True), (0, ["load_during"], True),
+                                  (0, ["load_before", "load_during"], True),
+                                  (0, [], False), (0, ["cold"], False), (0, ["cold", "load_during"], False),
+                                  (0, ["load_during", "hints"], False), (3, ["load_during"], False),
+                                  (3, ["rc", "load_during"], False)):
+            with self.subTest(rc=rc, reasons=reasons):
+                self.assertIs(G.is_load_void(rc, reasons), want)
+
+    def test_run_one_and_run_baseline_return_none_for_a_load_during_run_whose_harness_failed(self):
+        for mod in (R, Y):
+            with self.subTest(mod.__name__):
+                d = tempfile.TemporaryDirectory()
+                self.addCleanup(d.cleanup)
+                recdir = Path(d.name)
+                (recdir / "deliver.sh").write_text("")
+                h = FakeHost(self)
+
+                def run(cmd, rc=3, **kw):
+                    h.rq = {9: 1.0}
+                    h.sleep(1.0)
+                    h.rq = {}
+                    return SimpleNamespace(stderr="", stdout="", returncode=rc)
+                with mock.patch.object(G, "_default", h.guard()), contextlib.redirect_stderr(io.StringIO()), \
+                        mock.patch.object(mod, "write_deliver_script", lambda *a, **k: str(recdir / "deliver.sh")), \
+                        mock.patch.object(mod, "parse_metrics", harness_metrics), \
+                        mock.patch.object(mod.subprocess, "run", run):
+                    self.assertIsNone(mod.run_one("db", "wl", "hot", "fadvise", recdir, Runners.ARGS, tag="t"))
+                    self.assertIsNone(mod.run_baseline("db", "wl", recdir, Runners.ARGS, tag="t"))
+                    run.__defaults__ = (0,)
+                    self.assertIs(mod.run_one("db", "wl", "hot", "fadvise", recdir, Runners.ARGS, tag="t"), G.LOAD_VOID)
+
+
+def psi_host(test):
+    h = FakeHost(test)
+    h.psi = {r: {"some": ("0.00", 500), "full": ("0.00", 400)} for r in G.PSI_RESOURCES}
+    h.memavail = 123456
+    h.write()
+    return h
+
+
+class GuardRecords(unittest.TestCase):
+    """Every run that launched the harness leaves a row in <recdir>/guard_records.tsv."""
+    ARGS = Runners.ARGS
+    HEAD = ("ts", "what", "tag", "load_retry", "outcome", *G.GUARD_FIELDS)
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.recdir = Path(d.name)
+        self.h = psi_host(self)
+        self.mem_growth = 1000
+        self.foreign = False
+        self.first_query = 5.0
+        self.raises = None
+        for mod in (R, Y):
+            for target, value in (("write_deliver_script", self.deliver), ("parse_metrics", self.parse)):
+                p = mock.patch.object(mod, target, value)
+                p.start()
+                self.addCleanup(p.stop)
+            p = mock.patch.object(mod.subprocess, "run", self.harness)
+            p.start()
+            self.addCleanup(p.stop)
+        p = mock.patch.object(G, "_default", self.h.guard())
+        p.start()
+        self.addCleanup(p.stop)
+        err = contextlib.redirect_stderr(io.StringIO())
+        err.__enter__()
+        self.addCleanup(err.__exit__, None, None, None)
+
+    def deliver(self, recdir, *a, **k):
+        p = Path(recdir) / "deliver.sh"
+        p.write_text("")
+        return str(p)
+
+    def parse(self, text):
+        return {"first_query_us": self.first_query}
+
+    def harness(self, cmd, **kw):
+        self.h.psi["memory"]["some"] = ("0.50", self.h.psi["memory"]["some"][1] + self.mem_growth)
+        if self.foreign:
+            self.h.rq = {10: 1.0}
+        self.h.sleep(1.0)
+        self.h.rq = {}
+        if self.raises:
+            raise self.raises
+        return SimpleNamespace(stderr="", stdout="", returncode=0)
+
+    def total(self):
+        return self.h.psi["memory"]["some"][1]
+
+    def rows(self, recdir=None):
+        p = Path(recdir or self.recdir) / G.RECORDS_FILE
+        if not p.exists():
+            return []
+        with open(p, newline="") as f:
+            lines = [ln.split("\t") for ln in f.read().splitlines()]
+        self.assertEqual(tuple(lines[0]), self.HEAD)
+        self.assertTrue(all(len(ln) == len(self.HEAD) for ln in lines))
+        return [dict(zip(lines[0], ln)) for ln in lines[1:]]
+
+    def test_a_valid_run_leaves_a_row_and_the_header_is_written_once(self):
+        for mod in (R, Y):
+            with self.subTest(mod.__name__):
+                d = tempfile.mkdtemp(dir=self.recdir)
+                t0 = self.total()
+                mod.run_one("db", "wl", "hot", "fadvise", d, self.ARGS, tag="t1", load_retry=2)
+                mod.run_baseline("db", "wl", d, self.ARGS, tag="t2")
+                a, b = self.rows(d)
+                self.assertEqual((a["what"], a["tag"], a["load_retry"], a["outcome"], a["void_reason"]), ("run_one", "t1", "2", "valid", ""))
+                self.assertEqual((b["what"], b["tag"], b["load_retry"], b["outcome"]), ("run_baseline", "t2", "0", "valid"))
+                self.assertEqual((a["psi_memory_some_total_before"], a["psi_memory_some_total_after"]), (str(t0), str(t0 + 1000)))
+                self.assertEqual((a["memavail_kb_before"], a["memavail_kb_after"]), ("123456", "123456"))
+                self.assertEqual((Path(d) / G.RECORDS_FILE).read_text().count("outcome"), 1)
+
+    def test_a_load_during_void_leaves_a_row_with_its_pressure_before_and_after(self):
+        self.foreign = True
+        for mod in (R, Y):
+            with self.subTest(mod.__name__):
+                d = tempfile.mkdtemp(dir=self.recdir)
+                t0 = self.total()
+                self.assertIs(mod.run_one("db", "wl", "hot", "fadvise", d, self.ARGS, tag="t", load_retry=1), G.LOAD_VOID)
+                self.assertIs(mod.run_baseline("db", "wl", d, self.ARGS, tag="t"), G.LOAD_VOID)
+                one, base = self.rows(d)
+                self.assertEqual((one["outcome"], one["void_reason"], one["load_retry"]), ("load_during", "load_during", "1"))
+                self.assertEqual(base["outcome"], "load_during")
+                self.assertEqual((one["psi_memory_some_total_before"], one["psi_memory_some_total_after"]), (str(t0), str(t0 + 1000)))
+                self.assertEqual((base["psi_memory_some_total_before"], base["psi_memory_some_total_after"]), (str(t0 + 1000), str(t0 + 2000)))
+
+    def test_a_load_before_void_launches_nothing_and_has_no_row_only_a_void_line(self):
+        self.h.rq = {24: 1.0}
+        with mock.patch.object(G, "_default", self.h.guard(dataclasses.replace(ENFORCE, max_wait_s=0))):
+            self.assertIs(R.run_one("db", "wl", "hot", "fadvise", self.recdir, self.ARGS, tag="t"), G.LOAD_VOID)
+        self.assertEqual(self.rows(), [])
+        self.assertTrue((self.recdir / G.VOID_FILE).exists())
+
+    def test_a_harness_without_a_first_query_leaves_a_failed_row(self):
+        self.first_query = None
+        for mod in (R, Y):
+            with self.subTest(mod.__name__):
+                d = tempfile.mkdtemp(dir=self.recdir)
+                t0 = self.total()
+                self.assertIsNone(mod.run_one("db", "wl", "hot", "fadvise", d, self.ARGS, tag="t"))
+                self.assertIsNone(mod.run_baseline("db", "wl", d, self.ARGS, tag="t"))
+                self.assertEqual([(r["what"], r["outcome"], r["psi_memory_some_total_after"]) for r in self.rows(d)],
+                                 [("run_one", "failed", str(t0 + 1000)), ("run_baseline", "failed", str(t0 + 2000))])
+
+    def test_a_launch_that_raises_leaves_a_failed_row_and_the_run_is_none(self):
+        self.raises = subprocess.TimeoutExpired("h", 300)
+        for mod in (R, Y):
+            with self.subTest(mod.__name__):
+                d = tempfile.mkdtemp(dir=self.recdir)
+                self.assertIsNone(mod.run_one("db", "wl", "hot", "fadvise", d, self.ARGS, tag="t"))
+                (row,) = self.rows(d)
+                self.assertEqual((row["outcome"], row["tag"]), ("failed", "t"))
+                self.assertNotEqual(row["psi_memory_some_total_after"], "")
+
+    def test_the_raw_csv_columns_are_unchanged_by_the_records_file(self):
+        self.assertEqual(R.RAW_COLS[-len(G.GUARD_FIELDS) - 1:], ["load_retry", *G.GUARD_FIELDS])
+        self.assertNotIn("outcome", R.RAW_COLS + Y.RAW_COLS)
+
+    def aging(self, mod, harness_n_loaded=()):
+        """The real cmd_aging of churn / churn_ycsb, 1 checkpoint (2 probes), 2 reps. Returns
+        (launches, the guard_records rows of the whole output, output dir)."""
+        td = Path(tempfile.mkdtemp(dir=self.recdir))
+        wl = td / "wl.txt"
+        wl.write_text("x\n")
+        launches = []
+        base = self.harness
+
+        def run(cmd, **kw):
+            launches.append(1)
+            self.foreign = len(launches) in harness_n_loaded
+            return base(cmd, **kw)
+        w = sorted(R.WRITE_WORKLOADS)[0]
+        args = SimpleNamespace(workload=w, db="orig", checkpoints=1, reps=2, outdir=str(td / "out"), dry_run=False, seed=1)
+        hot = (td / "h2e.csv", td / "h92.csv")
+        hots = lambda *a: hot if mod is CH else {k: td / f"{k}.csv" for k in
+                                                 ("layers_5_static", "layers_92_static", "2d_static", "2e_K10_static", "2e_K500_static", "2f_slru_static")}
+        with mock.patch.multiple(mod.R, require_bench_lock=lambda: None, write_fingerprint=lambda *a, **k: None,
+                                 resolve_pointer=lambda p: wl, load_classify=lambda ly: {}), \
+                mock.patch.dict(mod.R.WORKLOADS, {w: wl}), mock.patch.object(G, "pin_runner", lambda c: set(c)), \
+                mock.patch.object(mod.R.subprocess, "run", run), \
+                mock.patch.multiple(mod, make_chunks=lambda *a, **k: [wl], apply_churn=lambda *a, **k: None,
+                                    _probe_from_lines=lambda *a: None, _build_t0_hotsets=hots), \
+                mock.patch.object(mod.shutil, "copy2", lambda *a: None):
+            mod.cmd_aging(args)
+        rows = []
+        for p in sorted((td / "out").rglob(G.RECORDS_FILE)):
+            rows += self.rows(p.parent)
+        return len(launches), rows, td / "out"
+
+    def test_aging_leaves_one_row_per_launched_rep_and_keeps_the_voided_attempt(self):
+        for mod in (CH, CHY):
+            with self.subTest(mod.__name__):
+                n, rows, _out = self.aging(mod, harness_n_loaded=(2,))
+                self.assertEqual(len(rows), n)
+                self.assertGreater(n, 12)
+                self.assertEqual([r["outcome"] for r in rows if r["outcome"] != "valid"], ["load_during"])
+                voided = rows.index(next(r for r in rows if r["outcome"] == "load_during"))
+                self.assertEqual((rows[voided]["load_retry"], rows[voided + 1]["load_retry"]), ("0", "1"))
+                self.assertEqual({r["what"] for r in rows}, {"run_one", "run_baseline"})
+                self.assertTrue(all(r["psi_memory_some_total_before"] and r["psi_memory_some_total_after"] for r in rows))
+
+    def test_aging_evolution_has_n_valid_and_a_rep_void_for_good_says_so(self):
+        for mod in (CH, CHY):
+            with self.subTest(mod.__name__):
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    n, rows, outdir = self.aging(mod, harness_n_loaded=(1, 2, 3, 4))
+                self.assertIn("is void for load after 4 attempts", out.getvalue())
+                self.assertIn("aging/", out.getvalue())
+                with open(outdir / "aging_evolution.csv", newline="") as f:
+                    evo = list(csv.DictReader(f))
+                self.assertEqual(list(evo[0]), ["workload", "layout", "checkpoint", "strategy", "first_query_us", "load_retries", "n_valid"])
+                first = evo[0]
+                self.assertEqual((first["strategy"], first["n_valid"], first["load_retries"]), ("baseline", "1", "3"))
+                self.assertEqual({r["n_valid"] for r in evo[1:]}, {"2"})
 
 
 class RealHost(unittest.TestCase):
