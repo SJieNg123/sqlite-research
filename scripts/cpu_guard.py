@@ -1,80 +1,197 @@
-"""Foreign-load guard for the measurement CPUs (8-15), stdlib only.
+"""Load guard for the measurement CPUs, stdlib only.
 
-scripts/bench_lock.sh pins every benchmark to CPUs 8-15, but it cannot keep another user's
-process off them. This module checks for that before a run and records the machine's load
-around it, so a run that shared the CPUs is voided or at least visible afterwards.
+scripts/bench_lock.sh pins every benchmark to the CPUs of its CPUS= line (8-15 here), but it
+cannot keep other work off those cores. A run must not count if anything else loaded them before
+or during it. This module measures that load, waits for it to clear before a run, and voids a run
+that had it.
 
-What counts as an offender (all five must hold, found by foreign()). The unit is a thread, read
-from /proc/<pid>/task/<tid>/stat, because a process's own stat sums the CPU time of all its
-threads but reports only the main thread's last CPU, so a busy worker on 8-15 would hide behind
-a main thread elsewhere:
-  - the thread exists in both of two scans, window_s apart;
-  - its process's owner (st_uid of /proc/<pid>) is not our uid, so our own harness and shells never count;
-  - it is not a kernel thread (flags & PF_KTHREAD), because per-CPU kernel workers run on every
-    core and are not another user's load;
-  - utime + stime grew by at least min_share of the window (default 5% of one CPU), so an idle
-    daemon that woke once does not count. The clock-tick resolution is 1/CLK_TCK, so with the
-    default 0.1 s window one tick (10% of the window) already passes;
-  - its last CPU (the `processor` field) is in CPUS at the second scan, because only a thread
-    that is running on 8-15 can disturb a pinned run. A thread pinned elsewhere is ignored.
+Measurement CPUs. Every logical CPU of the physical cores in the mask: each CPU of the CPUS= line
+plus its SMT siblings from <sysfs>/cpuN/topology/thread_siblings_list. On this host that is 8-15
+and 24-31, 16 CPUs. A task on a sibling shares the core's execution resources with a pinned run,
+so it counts although the mask excludes it.
 
-Cost: gate() adds about window_s per poll and record() one more window_s, so about 2 * window_s
-(0.2 s by default) per run, plus two /proc scans (a few ms each). Neither runs inside a timed
-section: gate() runs before the run's first cache drop or harness launch, record() after it.
+What is measured. The CPU time that something other than this process tree spent on those CPUs
+over an interval, as two residuals in ms:
+
+  residual_rq   = sum over the CPUs of field 7 of /proc/schedstat's cpuN line (run time, ns)
+                  minus our own time
+  residual_stat = sum over the CPUs of /proc/stat busy ticks (total - idle - iowait)
+                  minus our own time
+
+Our own time is utime + stime of getrusage(RUSAGE_SELF) and of RUSAGE_CHILDREN. bench_lock.sh
+uses taskset, so python, drop-caches and the harness all run inside the mask and all of their time
+is in the sums. Every other process counts, our own uid included. A child's time reaches
+RUSAGE_CHILDREN only when it has been waited for, so a process that is still running when the
+interval ends (a background warmer) reads as load.
+
+Why both (scripts/probe_schedstat.out, measured on this host). The schedstat field is exact over
+context switches, so it sees a burst of short-lived processes and a thread that moves between
+CPUs, which a per-thread scan misses. But it is accumulated when a task leaves the CPU, so a task
+that never leaves shows up only in jumps, up to about 190 ms late. /proc/stat sees such a task,
+but only in 10 ms ticks, and many runs are shorter than a tick. Because of the lag a residual can
+be negative. It is recorded as it is and never clamped.
+
+Limits (config/load_guard.json). For an interval of T seconds the limit of a measure is
+a_ms + b_ms_per_s * T. A measure over its limit means load. The thresholds are registered from a
+calibration on a quiet machine. While "thresholds" is null the guard is in record mode: it
+measures and records everything, never waits and never voids, and every record says
+guard_mode=record. With numbers it says guard_mode=enforce.
+
+Before the run, gate() takes one window of window_s. It is clear when both residuals are within
+their limits for that window. Otherwise it polls every poll_s until waiting longer would pass
+max_wait_s, and then the run is void with reason load_before and the harness is not run.
+
+During the run, span() takes a sample when the harness and everything the run launched have
+exited, and computes both residuals from the gate's last sample to that one. If either is over
+its limit for the span's length the run is void with reason load_during. The run happened. It
+does not count.
+
+The per-thread scan of /proc/<pid>/task/<tid>/stat is kept only as an explanation. A void record
+lists the threads of any uid outside our process tree that used CPU time between two scans and
+whose last CPU at either scan is a measurement CPU. The list never decides anything.
+
+Cost per run: the gate window and record()'s "after" window, 2 * window_s (0.2 s by default),
+plus two /proc scans per gate window (tens of ms each on this host) and one more scan for a
+load_during void.
+None of it is inside a timed section of the harness, but the scans after the gate's last sample
+are inside the span, where they are subtracted as our own time.
 """
+import json
 import os
 import pwd
+import re
+import resource
+import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
-# Must match CPUS=8-15 in scripts/bench_lock.sh (tests/test_cpu_guard.py checks it).
-CPUS = tuple(range(8, 16))
-PF_KTHREAD = 0x00200000
-GUARD_FIELDS = ("load_before", "load_after", "cpu8_15_util_before", "cpu8_15_util_before_max",
-                "cpu8_15_util_after", "cpu8_15_util_after_max", "foreign_wait_s")
-CLK_TCK = os.sysconf("SC_CLK_TCK")
+ROOT = Path(__file__).resolve().parent.parent
+BENCH_LOCK = ROOT / "scripts" / "bench_lock.sh"
+CONFIG = ROOT / "config" / "load_guard.json"
 PROC = Path("/proc")
+SYSFS = Path("/sys/devices/system/cpu")
+CLK_TCK = os.sysconf("SC_CLK_TCK")
+SCHEDSTAT_VERSIONS = (15, 16, 17)
+MEASURES = ("rq", "stat")
+GUARD_FIELDS = ("guard_mode", "load_before", "load_after",
+                "cpu_util_before", "cpu_util_before_max", "cpu_util_after", "cpu_util_after_max",
+                "window_ms", "res_before_rq_ms", "res_before_stat_ms",
+                "span_ms", "res_during_rq_ms", "res_during_stat_ms", "waited_s", "void_reason")
+VOID_FILE = "load_void.tsv"
+SETTLE_S = 0.001
+
+
+def _cpu_list(text):
+    """"8-15" or "8,24" -> [8, ..., 15] or [8, 24]."""
+    out = []
+    for part in text.strip().split(","):
+        lo, _, hi = part.partition("-")
+        out.extend(range(int(lo), int(hi or lo) + 1))
+    return out
+
+
+def measurement_cpus(lock_sh=BENCH_LOCK, sysfs=SYSFS):
+    """The CPUs of bench_lock.sh's CPUS= line and their SMT siblings, sorted."""
+    mask = re.search(r"^CPUS=(\S+)$", Path(lock_sh).read_text(), re.M)[1]
+    cpus = set()
+    for n in _cpu_list(mask):
+        siblings = (Path(sysfs) / f"cpu{n}" / "topology" / "thread_siblings_list").read_text()
+        cpus.update(_cpu_list(siblings))
+    return tuple(sorted(cpus))
+
+
+@dataclass(frozen=True)
+class Config:
+    window_s: float
+    poll_s: float
+    max_wait_s: float
+    thresholds: dict | None   # {"rq": (a_ms, b_ms_per_s), "stat": (a_ms, b_ms_per_s)}, None = record mode
+
+    @property
+    def mode(self):
+        return "record" if self.thresholds is None else "enforce"
+
+    def limit(self, measure, T_s):
+        a, b = self.thresholds[measure]
+        return a + b * T_s
+
+    def over(self, res):
+        """True when a residual is over its limit. Never in record mode."""
+        if self.thresholds is None:
+            return False
+        return res.rq_ms > self.limit("rq", res.T_s) or res.stat_ms > self.limit("stat", res.T_s)
+
+
+def load_config(path=CONFIG):
+    d = json.loads(Path(path).read_text())
+    th = d.pop("thresholds")
+    if th is not None:
+        th = {m: (float(th[m]["a_ms"]), float(th[m]["b_ms_per_s"])) for m in MEASURES}
+    return Config(thresholds=th, **{k: float(v) for k, v in d.items()})
+
+
+@dataclass(frozen=True)
+class Sample:
+    t_ns: int
+    rq_ns: dict     # cpu -> run time, ns
+    stat: dict      # cpu -> (busy ticks, total ticks)
+    own_us: int     # utime + stime of this process and its waited-for children
+    loadavg: str
+
+
+@dataclass(frozen=True)
+class Residual:
+    rq_ms: float
+    stat_ms: float
+    T_s: float
+
+
+def residual(s0, s1):
+    own_ms = (s1.own_us - s0.own_us) / 1e3
+    rq = sum(s1.rq_ns[n] - s0.rq_ns[n] for n in s1.rq_ns) / 1e6
+    busy = sum(s1.stat[n][0] - s0.stat[n][0] for n in s1.stat) * 1000 / CLK_TCK
+    return Residual(rq - own_ms, busy - own_ms, (s1.t_ns - s0.t_ns) / 1e9)
+
+
+def util(s0, s1):
+    """(mean, max) busy fraction over the measurement CPUs between two samples."""
+    fr = []
+    for n in s1.stat:
+        (b0, t0), (b1, t1) = s0.stat[n], s1.stat[n]
+        fr.append((b1 - b0) / (t1 - t0) if t1 > t0 else 0.0)
+    return round(sum(fr) / len(fr), 3), round(max(fr), 3)
 
 
 def _loadavg(proc):
     return " ".join((proc / "loadavg").read_text().split()[:3])
 
 
-def snapshot(proc=PROC):
-    """{"loadavg": "1m 5m 15m", "cpu": {n: (busy_ticks, total_ticks)}} for n in CPUS."""
-    cpu = {}
-    for line in (proc / "stat").read_text().splitlines():
-        name, _, rest = line.partition(" ")
-        if name.startswith("cpu") and name[3:].isdigit() and int(name[3:]) in CPUS:
-            f = [int(x) for x in rest.split()[:8]]
-            total = sum(f)
-            cpu[int(name[3:])] = (total - f[3] - f[4], total)
-    return {"loadavg": _loadavg(proc), "cpu": cpu}
+def _per_cpu(text, cpus, parse):
+    out = {}
+    for line in text.splitlines():
+        f = line.split()
+        if f and f[0].startswith("cpu") and f[0][3:].isdigit() and int(f[0][3:]) in cpus:
+            out[int(f[0][3:])] = parse(f)
+    if set(out) != set(cpus):
+        raise RuntimeError(f"cpu_guard: no line for CPUs {sorted(set(cpus) - set(out))}")
+    return out
 
 
-def util(s0, s1):
-    """(mean, max) busy fraction over CPUS between two snapshots, rounded to 3 decimals."""
-    fr = []
-    for n in CPUS:
-        b0, t0 = s0["cpu"][n]
-        b1, t1 = s1["cpu"][n]
-        fr.append((b1 - b0) / (t1 - t0) if t1 > t0 else 0.0)
-    return round(sum(fr) / len(fr), 3), round(max(fr), 3)
+def _stat_ticks(f):
+    v = [int(x) for x in f[1:9]]
+    total = sum(v)
+    return total - v[3] - v[4], total
 
 
-def _owner(piddir):
-    return piddir.stat().st_uid
-
-
-def _scan(proc, owner_of):
-    """{(pid, tid): {uid, comm, flags, ticks, cpu}} for every thread under proc."""
+def _scan(proc):
+    """{(pid, tid): {uid, ppid, comm, ticks, cpu}} for every thread under proc."""
     out = {}
     for d in proc.iterdir():
         if not d.name.isdigit():
             continue
         try:
-            uid = owner_of(d)
+            uid = d.stat().st_uid
             tasks = list((d / "task").iterdir())
         except OSError:
             continue
@@ -85,7 +202,7 @@ def _scan(proc, owner_of):
                 continue
             comm = line[line.index("(") + 1:line.rindex(")")]
             f = line[line.rindex(")") + 2:].split()
-            out[(int(d.name), int(t.name))] = {"uid": uid, "comm": comm, "flags": int(f[6]),
+            out[(int(d.name), int(t.name))] = {"uid": uid, "ppid": int(f[1]), "comm": comm,
                                                "ticks": int(f[11]) + int(f[12]), "cpu": int(f[36])}
     return out
 
@@ -97,55 +214,183 @@ def _user(uid):
         return str(uid)
 
 
-def foreign(window_s, proc=PROC, min_share=0.05, sleep=time.sleep, owner_of=_owner):
-    """(offenders, s0, s1): other users' threads busy on CPUS during the window, with the
-    two snapshots taken alongside the scans. offenders: [{pid, tid, user, comm, share, cpu}]."""
-    me = os.getuid()
-    a, s0 = _scan(proc, owner_of), snapshot(proc)
-    sleep(window_s)
-    b, s1 = _scan(proc, owner_of), snapshot(proc)
-    offenders = []
+def busy_threads(a, b, cpus, T_s, root_pid):
+    """Explanation only: threads present in both scans, outside root_pid's process tree, that used
+    CPU time in between and whose last CPU at either scan is in cpus.
+    [{pid, tid, user, comm, share, cpu}], share = fraction of one CPU over T_s."""
+    ppid = {pid: t["ppid"] for (pid, _tid), t in {**a, **b}.items()}
+
+    def ours(pid):
+        seen = set()
+        while pid in ppid and pid not in seen:
+            if pid == root_pid:
+                return True
+            seen.add(pid)
+            pid = ppid[pid]
+        return pid == root_pid
+
+    out = []
     for (pid, tid), p in b.items():
         q = a.get((pid, tid))
-        if q is None or p["uid"] == me or p["flags"] & PF_KTHREAD or p["cpu"] not in CPUS:
+        if q is None or p["ticks"] <= q["ticks"] or ours(pid):
             continue
-        share = (p["ticks"] - q["ticks"]) / (window_s * CLK_TCK)
-        if share >= min_share:
-            offenders.append({"pid": pid, "tid": tid, "user": _user(p["uid"]), "comm": p["comm"],
-                              "share": round(share, 3), "cpu": p["cpu"]})
-    return offenders, s0, s1
+        if p["cpu"] in cpus or q["cpu"] in cpus:
+            out.append({"pid": pid, "tid": tid, "user": _user(p["uid"]), "comm": p["comm"],
+                        "share": round((p["ticks"] - q["ticks"]) / (T_s * CLK_TCK), 3), "cpu": p["cpu"]})
+    return out
 
 
-@dataclass
+def fmt_threads(threads):
+    return ";".join(f"{o['pid']}/{o['tid']}:{o['user']}:{o['comm']}:{o['share']}:{o['cpu']}" for o in threads)
+
+
+@dataclass(frozen=True)
 class Gate:
     clear: bool
     waited_s: float
-    offenders: list = field(default_factory=list)
-    before: tuple = ()   # (s0, s1) of the last window
+    s0: Sample        # the last window
+    s1: Sample
+    res: Residual
+    threads: list
+    scan: dict        # the thread scan at s1, the base of a load_during explanation
 
 
-def gate(max_wait_s=600, poll_s=5, window_s=0.1, proc=PROC, sleep=time.sleep,
-         clock=time.monotonic, owner_of=_owner):
-    """Poll foreign() until no offender is left (clear=True) or waiting poll_s more would pass
-    max_wait_s (clear=False, with the last offenders). waited_s counts from the end of the
-    first window, so a clear machine reports 0."""
-    off, s0, s1 = foreign(window_s, proc, sleep=sleep, owner_of=owner_of)
-    t0 = clock()
-    while off and clock() - t0 + poll_s <= max_wait_s:
-        sleep(poll_s)
-        off, s0, s1 = foreign(window_s, proc, sleep=sleep, owner_of=owner_of)
-    return Gate(not off, round(clock() - t0, 1), off, (s0, s1))
+@dataclass(frozen=True)
+class Span:
+    res: Residual
+    over: bool
+    threads: list
 
 
-def record(g, proc=PROC, window_s=0.1, sleep=time.sleep):
-    """Flat string fields for one run: the gate's last window as "before", a fresh window of
-    window_s taken now as "after" (the run itself used CPUs 10 and 11, so its own span would
-    read as load)."""
-    s0 = snapshot(proc)
-    sleep(window_s)
-    s1 = snapshot(proc)
-    (mb, xb), (ma, xa) = util(*g.before), util(s0, s1)
-    return {"load_before": g.before[1]["loadavg"], "load_after": s1["loadavg"],
-            "cpu8_15_util_before": f"{mb:.3f}", "cpu8_15_util_before_max": f"{xb:.3f}",
-            "cpu8_15_util_after": f"{ma:.3f}", "cpu8_15_util_after_max": f"{xa:.3f}",
-            "foreign_wait_s": f"{g.waited_s:.1f}"}
+class Guard:
+    def __init__(self, cfg=None, proc=PROC, sysfs=SYSFS, lock_sh=BENCH_LOCK, sleep=time.sleep,
+                 clock_ns=time.monotonic_ns, getrusage=resource.getrusage, root_pid=None):
+        self.cfg = cfg or load_config()
+        self.proc = Path(proc)
+        self.cpus = measurement_cpus(lock_sh, sysfs)
+        self.sleep, self.clock_ns, self.getrusage = sleep, clock_ns, getrusage
+        self.root_pid = os.getpid() if root_pid is None else root_pid
+
+    def sample(self):
+        text = (self.proc / "schedstat").read_text()
+        version = int(text.split(None, 2)[1])
+        if version not in SCHEDSTAT_VERSIONS:
+            raise RuntimeError(f"cpu_guard: /proc/schedstat version {version}, field 7 is known for {SCHEDSTAT_VERSIONS}")
+        own = 0.0
+        for who in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN):
+            ru = self.getrusage(who)
+            own += ru.ru_utime + ru.ru_stime
+        return Sample(t_ns=self.clock_ns(),
+                      rq_ns=_per_cpu(text, self.cpus, lambda f: int(f[7])),
+                      stat=_per_cpu((self.proc / "stat").read_text(), self.cpus, _stat_ticks),
+                      own_us=round(own * 1e6), loadavg=_loadavg(self.proc))
+
+    def _window(self):
+        a = _scan(self.proc)
+        # The scan's CPU time is in getrusage at once but reaches the schedstat field only when
+        # this process leaves the CPU. Leaving it here keeps that time out of the window, where
+        # it read as 38 ms of load in a 100 ms window on this host.
+        self.sleep(SETTLE_S)
+        s0 = self.sample()
+        self.sleep(self.cfg.window_s)
+        s1 = self.sample()
+        b = _scan(self.proc)
+        res = residual(s0, s1)
+        return s0, s1, res, busy_threads(a, b, self.cpus, res.T_s, self.root_pid), b
+
+    def gate(self):
+        """One window; while a residual is over its limit, poll every poll_s until waiting poll_s
+        more would pass max_wait_s (then clear=False). waited_s counts from the end of the first
+        window, so a clear machine reports 0."""
+        cfg = self.cfg
+        w = self._window()
+        t0 = self.clock_ns()
+
+        def waited():
+            return (self.clock_ns() - t0) / 1e9
+        while cfg.over(w[2]) and waited() + cfg.poll_s <= cfg.max_wait_s:
+            self.sleep(cfg.poll_s)
+            w = self._window()
+        s0, s1, res, threads, scan = w
+        return Gate(not cfg.over(res), round(waited(), 1), s0, s1, res, threads, scan)
+
+    def span(self, g):
+        """Call when the harness and everything the run launched have exited. The residuals run
+        from the gate's last sample to now."""
+        res = residual(g.s1, self.sample())
+        over = self.cfg.over(res)
+        threads = busy_threads(g.scan, _scan(self.proc), self.cpus, res.T_s, self.root_pid) if over else []
+        return Span(res, over, threads)
+
+    def record(self, g, sp=None):
+        """GUARD_FIELDS as strings. "before" is the gate's last window. With sp (the run ran) it
+        takes a fresh "after" window of window_s now. Without sp the gate did not clear: the
+        reason is load_before and the span and after fields are empty."""
+        f = dict.fromkeys(GUARD_FIELDS, "")
+        mb, xb = util(g.s0, g.s1)
+        f.update(guard_mode=self.cfg.mode, load_before=g.s1.loadavg,
+                 cpu_util_before=f"{mb:.3f}", cpu_util_before_max=f"{xb:.3f}",
+                 window_ms=f"{g.res.T_s * 1e3:.1f}", res_before_rq_ms=f"{g.res.rq_ms:.3f}",
+                 res_before_stat_ms=f"{g.res.stat_ms:.3f}", waited_s=f"{g.waited_s:.1f}")
+        if sp is None:
+            f["void_reason"] = "load_before"
+            return f
+        a0 = self.sample()
+        self.sleep(self.cfg.window_s)
+        a1 = self.sample()
+        ma, xa = util(a0, a1)
+        f.update(load_after=a1.loadavg, cpu_util_after=f"{ma:.3f}", cpu_util_after_max=f"{xa:.3f}",
+                 span_ms=f"{sp.res.T_s * 1e3:.1f}", res_during_rq_ms=f"{sp.res.rq_ms:.3f}",
+                 res_during_stat_ms=f"{sp.res.stat_ms:.3f}",
+                 void_reason="load_during" if sp.over else "")
+        return f
+
+
+_default = None
+
+
+def default():
+    global _default
+    if _default is None:
+        _default = Guard()
+    return _default
+
+
+def gate():
+    return default().gate()
+
+
+def span(g):
+    return default().span(g)
+
+
+def record(g, sp=None):
+    return default().record(g, sp)
+
+
+def log_void(recdir, what, tag, reason, g, sp=None):
+    """Append one line to <recdir>/load_void.tsv and to stderr:
+    ts, what, tag, reason, waited_s, residual_rq_ms, residual_stat_ms, explanation threads.
+    The residuals and threads are the span's for load_during, the gate's last window otherwise."""
+    res, threads = (sp.res, sp.threads) if sp is not None else (g.res, g.threads)
+    Path(recdir).mkdir(parents=True, exist_ok=True)
+    ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    with open(Path(recdir) / VOID_FILE, "a") as f:
+        f.write(f"{ts}\t{what}\t{tag}\t{reason}\t{g.waited_s}\t{res.rq_ms:.3f}\t{res.stat_ms:.3f}\t{fmt_threads(threads)}\n")
+    sys.stderr.write(f"  VOID {what} {tag}: {reason}, residual rq {res.rq_ms:.1f} ms stat {res.stat_ms:.1f} ms "
+                     f"over {res.T_s:.3f} s, waited {g.waited_s}s ({fmt_threads(threads)})\n")
+
+
+def guarded(launch, recdir, what, tag=""):
+    """gate, launch(), span, record. Returns (launch's result, record). A void run is logged with
+    log_void and its record has a void_reason. For load_before launch is not called and the
+    result is None. launch must return only when everything it started has exited."""
+    g = gate()
+    if not g.clear:
+        log_void(recdir, what, tag, "load_before", g)
+        return None, record(g)
+    out = launch()
+    sp = span(g)
+    if sp.over:
+        log_void(recdir, what, tag, "load_during", g, sp)
+    return out, record(g, sp)

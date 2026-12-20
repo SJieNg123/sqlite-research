@@ -1,0 +1,5 @@
+# scripts/probe_schedstat.py on this host, 2026-12-20, under scripts/bench_lock.sh, CPU 9 (the CPU 25 run gave the same pattern: continuous +1000.1 ms, largest step 186.4 ms, 11/22 zero steps)
+version 17 | cpu9 fields: 9 | kernel 6.17.0-41-generic | CLK_TCK 100
+idle       wall  1109.1 ms | schedstat field 7 +    27.4 ms | /proc/stat busy +   30.0 ms | largest 50 ms step of field 7    18.3 ms | steps with zero increase 3/22
+continuous wall  1105.0 ms | schedstat field 7 +  1000.1 ms | /proc/stat busy + 1000.0 ms | largest 50 ms step of field 7   192.0 ms | steps with zero increase 10/22
+duty       wall  1110.1 ms | schedstat field 7 +   502.6 ms | /proc/stat busy +  490.0 ms | largest 50 ms step of field 7    25.5 ms | steps with zero increase 1/22

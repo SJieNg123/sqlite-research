@@ -66,8 +66,8 @@ def apply_churn(workdb, chunkfile, recdir):
 def _med_fq(fn, reps):
     """Run a measurement <reps> times, return median first_query_us (None if all failed)."""
     vals = []
-    for _ in range(reps):
-        m = fn()
+    for rep in range(1, reps + 1):
+        m = fn(rep)
         if m and m["first_query_us"] is not None:
             vals.append(m["first_query_us"])
     return statistics.median(vals) if vals else None
@@ -108,9 +108,9 @@ def cmd_churn(args):
             R.build_hotset(R.select_pages(R.resolve_strategy("layers_92"), w, layout, classify), classify, hot_l92)
 
             for ck in range(n_ckpt + 1):
-                base = _med_fq(lambda: R.run_baseline(workdb, wl, recdir, _HARNESS_ARGS, verify_hotset=hot_2e), reps)
-                s2e  = _med_fq(lambda: R.run_one(workdb, wl, hot_2e,  "fadvise", recdir, _HARNESS_ARGS), reps)
-                sl92 = _med_fq(lambda: R.run_one(workdb, wl, hot_l92, "fadvise", recdir, _HARNESS_ARGS), reps)
+                base = _med_fq(lambda rep: R.run_baseline(workdb, wl, recdir, _HARNESS_ARGS, verify_hotset=hot_2e, tag=f"churn/{w}/{layout}/ck{ck}/baseline/rep{rep}"), reps)
+                s2e  = _med_fq(lambda rep: R.run_one(workdb, wl, hot_2e,  "fadvise", recdir, _HARNESS_ARGS, tag=f"churn/{w}/{layout}/ck{ck}/2e_K10_static/rep{rep}"), reps)
+                sl92 = _med_fq(lambda rep: R.run_one(workdb, wl, hot_l92, "fadvise", recdir, _HARNESS_ARGS, tag=f"churn/{w}/{layout}/ck{ck}/layers_92_static/rep{rep}"), reps)
                 for strat, v in [("baseline", base), ("2e_K10_static", s2e), ("layers_92_static", sl92)]:
                     if v is not None:
                         evo_rows.append((w, layout, ck, strat, f"{v:.2f}"))
@@ -119,13 +119,13 @@ def cmd_churn(args):
                     apply_churn(workdb, chunks[ck], recdir)
 
             # fig 12: layers_N sweep on the FINAL churned DB (static t=0 layers hotsets)
-            nbase = _med_fq(lambda: R.run_baseline(workdb, wl, recdir, _HARNESS_ARGS, verify_hotset=hot_l92), reps)
+            nbase = _med_fq(lambda rep: R.run_baseline(workdb, wl, recdir, _HARNESS_ARGS, verify_hotset=hot_l92, tag=f"churn-nsweep/{w}/{layout}/N0/rep{rep}"), reps)
             if nbase is not None:
                 nsweep_rows.append((w, layout, 0, f"{nbase:.2f}"))
             for N in NSWEEP_N:
                 hs = workdir / f"churn_layers_{w}_{layout}_{N}.csv"
                 R.build_hotset(R.select_pages(R.resolve_strategy(f"layers_{N}"), w, layout, classify), classify, hs)
-                v = _med_fq(lambda hs=hs: R.run_one(workdb, wl, hs, "fadvise", recdir, _HARNESS_ARGS), reps)
+                v = _med_fq(lambda rep, hs=hs: R.run_one(workdb, wl, hs, "fadvise", recdir, _HARNESS_ARGS, tag=f"churn-nsweep/{w}/{layout}/N{N}/rep{rep}"), reps)
                 if v is not None:
                     nsweep_rows.append((w, layout, N, f"{v:.2f}"))
                 sys.stderr.write(f"[churn-nsweep] {w}/{layout} N={N}: {v}\n")
@@ -307,13 +307,13 @@ def cmd_aging(args):
 
             for ck in range(n_ckpt + 1):
                 pk = probes[ck]
-                base = _med_fq(lambda pk=pk: R.run_baseline(workdb, pk, recdir, _HARNESS_ARGS,
-                                                      verify_hotset=hotsets["2e_K10_static"]), reps)
+                base = _med_fq(lambda rep, pk=pk: R.run_baseline(workdb, pk, recdir, _HARNESS_ARGS,
+                                                      verify_hotset=hotsets["2e_K10_static"], tag=f"aging/{w}/{layout}/ck{ck}/baseline/rep{rep}"), reps)
                 if base is not None:
                     evo_rows.append((w, layout, ck, "baseline", f"{base:.2f}"))
                 measured = {}
                 for strat, hot in hotsets.items():
-                    v = _med_fq(lambda hot=hot, pk=pk: R.run_one(workdb, pk, hot, "fadvise", recdir, _HARNESS_ARGS), reps)
+                    v = _med_fq(lambda rep, hot=hot, pk=pk: R.run_one(workdb, pk, hot, "fadvise", recdir, _HARNESS_ARGS, tag=f"aging/{w}/{layout}/ck{ck}/{strat}/rep{rep}"), reps)
                     measured[strat] = v
                     if v is not None:
                         evo_rows.append((w, layout, ck, strat, f"{v:.2f}"))

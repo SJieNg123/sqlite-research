@@ -56,7 +56,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from run_experiment import cpu_flag, require_bench_lock, system_fingerprint, write_fingerprint
+from run_experiment import cpu_flag, cpu_guard, require_bench_lock, system_fingerprint, write_fingerprint
 
 # ----------------------------------------------------------------------------- config
 # The checkout this file is in; EXPERIMENT_ROOT overrides it. The old default was another
@@ -445,8 +445,15 @@ def _sys_load():
     return load, mem
 
 
-def run_one(db, workload, hotset, method, recdir, args, use_drop_caches=True):
-    """One harness invocation for one arm; returns parsed metrics (or None on failure)."""
+def _harness(cmd):
+    return subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+
+
+def run_one(db, workload, hotset, method, recdir, args, use_drop_caches=True, tag=""):
+    """One harness invocation for one arm; returns parsed metrics, or None on failure or when the
+    load guard (scripts/cpu_guard.py) voids the run: load_before (the harness is not run) or
+    load_during. A void goes to <recdir>/load_void.tsv with tag, which names the run. The metrics
+    carry the load record under "guard"."""
     deliver = write_deliver_script(recdir, db, hotset, method,
                                    sleep_ms=getattr(args, "deliver_sleep_ms", 0))
     cmd = _mem_prefix(args) + [str(BH), "--db", str(db), "--workload", str(workload),
@@ -458,11 +465,14 @@ def run_one(db, workload, hotset, method, recdir, args, use_drop_caches=True):
     if use_drop_caches:
         cmd += ["--drop-caches-script", DROP_CACHES]
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        r, guard = cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_one", tag)
+        if guard["void_reason"]:
+            return None
         m = parse_metrics(r.stderr + "\n" + r.stdout)
         if m["first_query_us"] is None:
             sys.stderr.write(f"  WARN no first_query in output:\n{r.stderr[-400:]}\n")
             return None
+        m["guard"] = guard
         return m
     except (subprocess.TimeoutExpired, FileNotFoundError) as e:
         sys.stderr.write(f"  ERROR {e}\n")
@@ -474,13 +484,13 @@ def run_one(db, workload, hotset, method, recdir, args, use_drop_caches=True):
             pass
 
 
-def run_baseline(db, workload, recdir, args, verify_hotset=None):
+def run_baseline(db, workload, recdir, args, verify_hotset=None, tag=""):
     """No-prefetch cold first-query = the improvement-% denominator.
     Drops caches, runs the workload with NO post-cold-script (nothing warmed).
     preproc=0, e2e=fq. A reference hotset is passed to --verify-hotset so the baseline
     also emits verify_cold_pct -> the SAME cold gate applies to the denominator (otherwise a
     warm baseline silently inflates every strategy's improvement-%); delivery_pct then
-    reports what kernel readahead alone delivered."""
+    reports what kernel readahead alone delivered. Gated and recorded like run_one."""
     cmd = _mem_prefix(args) + [str(BH), "--db", str(db), "--workload", str(workload),
            "--output", str(Path(recdir) / "ops.csv"),
            "--record-dir", str(recdir),
@@ -489,15 +499,48 @@ def run_baseline(db, workload, recdir, args, verify_hotset=None):
     if verify_hotset is not None:
         cmd += ["--verify-hotset", str(verify_hotset)]
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        r, guard = cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_baseline", tag)
+        if guard["void_reason"]:
+            return None
         m = parse_metrics(r.stderr + "\n" + r.stdout)
         if m["first_query_us"] is None:
             sys.stderr.write(f"  WARN no first_query (baseline):\n{r.stderr[-400:]}\n")
             return None
+        m["guard"] = guard
         return m
     except (subprocess.TimeoutExpired, FileNotFoundError) as e:
         sys.stderr.write(f"  ERROR baseline {e}\n")
         return None
+
+
+RAW_COLS = ["workload", "db", "strategy", "arm", "ra_kb", "rep", "warmup",
+            "cold_pct", "delivery_pct", "first_query_us", "preproc_us",
+            "open_us", "deliver_us", "e2e_us", "e2e_warm_us",
+            "avg_us", "majflt", "minflt", "load", "memavail_kb", "host", "kernel", "microcode", "disk", "read_ahead_kb", "harness", "loadavg",
+            *cpu_guard.GUARD_FIELDS]
+
+
+def raw_row(m, w, ly, strat, arm, rep, warmup, ra_kb, cpu, preproc_override=None):
+    """One raw.csv row (RAW_COLS) from run_one's or run_baseline's metrics."""
+    preproc = preproc_override if preproc_override is not None else m["preproc_us"]
+    fq = m["first_query_us"]
+    if preproc_override is not None:           # baseline: no warmer ran
+        open_us, deliver_us = 0.0, 0.0
+    else:                                      # may be None on a pre-instrumentation warmer
+        open_us, deliver_us = m.get("open_us"), m.get("deliver_us")
+    e2e = (preproc + fq) if (preproc is not None and fq is not None) else None
+    # warm-process / integrated model: handle already open -> drop cold open(db),
+    # preproc = deliver only (~ static effective_first_query).
+    e2e_warm = (deliver_us + fq) if (deliver_us is not None and fq is not None) else None
+    load, mem = _sys_load()
+    return {"workload": w, "db": ly, "strategy": strat, "arm": arm,
+            "ra_kb": ra_kb, "rep": rep, "warmup": warmup,
+            "cold_pct": _fmt(m["cold_pct"]), "delivery_pct": _fmt(m["delivery_pct"]),
+            "first_query_us": _fmt(fq), "preproc_us": _fmt(preproc),
+            "open_us": _fmt(open_us), "deliver_us": _fmt(deliver_us),
+            "e2e_us": _fmt(e2e), "e2e_warm_us": _fmt(e2e_warm), "avg_us": _fmt(m["avg_us"]),
+            "majflt": _fmt(m["majflt"]), "minflt": _fmt(m["minflt"]),
+            "load": load, "memavail_kb": mem, **system_fingerprint(cpu), **m["guard"]}
 
 
 # ------------------------------------------------------------------------ aggregation
@@ -944,38 +987,16 @@ def cmd_run(args):
     max_keep = max(args.pread_reps, args.async_reps, baseline_keep)
     raw_rows = []
     raw_path = outdir / "raw.csv"
-    cols = ["workload", "db", "strategy", "arm", "ra_kb", "rep", "warmup",
-            "cold_pct", "delivery_pct", "first_query_us", "preproc_us",
-            "open_us", "deliver_us", "e2e_us", "e2e_warm_us",
-            "avg_us", "majflt", "minflt", "load", "memavail_kb", "host", "kernel", "microcode", "disk", "read_ahead_kb", "harness", "loadavg"]
     rawf = open(raw_path, "w", newline="")
-    rw = csv.DictWriter(rawf, fieldnames=cols)
+    rw = csv.DictWriter(rawf, fieldnames=RAW_COLS)
     rw.writeheader()
 
     def emit(m, w, ly, strat, arm, rep, warmup, preproc_override=None):
-        preproc = preproc_override if preproc_override is not None else m["preproc_us"]
-        fq = m["first_query_us"]
-        if preproc_override is not None:           # baseline: no warmer ran
-            open_us, deliver_us = 0.0, 0.0
-        else:                                      # may be None on a pre-instrumentation warmer
-            open_us, deliver_us = m.get("open_us"), m.get("deliver_us")
-        e2e = (preproc + fq) if (preproc is not None and fq is not None) else None
-        # warm-process / integrated model: handle already open -> drop cold open(db),
-        # preproc = deliver only (~ static effective_first_query).
-        e2e_warm = (deliver_us + fq) if (deliver_us is not None and fq is not None) else None
-        load, mem = _sys_load()
-        row = {"workload": w, "db": ly, "strategy": strat, "arm": arm,
-               "ra_kb": ra_kb, "rep": rep, "warmup": warmup,
-               "cold_pct": _fmt(m["cold_pct"]), "delivery_pct": _fmt(m["delivery_pct"]),
-               "first_query_us": _fmt(fq), "preproc_us": _fmt(preproc),
-               "open_us": _fmt(open_us), "deliver_us": _fmt(deliver_us),
-               "e2e_us": _fmt(e2e), "e2e_warm_us": _fmt(e2e_warm), "avg_us": _fmt(m["avg_us"]),
-               "majflt": _fmt(m["majflt"]), "minflt": _fmt(m["minflt"]),
-               "load": load, "memavail_kb": mem, **system_fingerprint(args.cpu)}
+        row = raw_row(m, w, ly, strat, arm, rep, warmup, ra_kb, args.cpu, preproc_override)
         rw.writerow(row); rawf.flush(); raw_rows.append(row)
         sys.stderr.write(
             f"[rep{rep} {'warm' if warmup=='1' else 'keep'}] {w} {ly} "
-            f"{strat} {arm}: fq={fq} delivery={m['delivery_pct']} cold={m['cold_pct']}\n")
+            f"{strat} {arm}: fq={m['first_query_us']} delivery={m['delivery_pct']} cold={m['cold_pct']}\n")
 
     # rep-major: outer rep, inner cells -> spreads slow machine drift across cells
     for rep in range(1, 1 + max_keep + 1):   # rep 1 = warmup (dropped in aggregate)
@@ -986,7 +1007,8 @@ def cmd_run(args):
                 recdir = workdir / f"rec_baseline_{w}_{ly}"
                 recdir.mkdir(exist_ok=True)
                 m = run_baseline(DBS[ly], WORKLOADS[w], recdir, args,
-                                 verify_hotset=ref_hotsets.get((w, ly)))
+                                 verify_hotset=ref_hotsets.get((w, ly)),
+                                 tag=f"{w}/{ly}/baseline/baseline/rep{rep}")
                 if m is not None:
                     emit(m, w, ly, "baseline", "baseline", rep, warmup, preproc_override=0.0)
         for w, ly, s in cells:
@@ -998,7 +1020,8 @@ def cmd_run(args):
                 if rep > 1 + keep:
                     continue
                 method = "pread" if arm == "pread" else "fadvise"
-                m = run_one(db, wl, hotset, method, recdir, args)
+                m = run_one(db, wl, hotset, method, recdir, args,
+                            tag=f"{w}/{ly}/{s['name']}/{arm}/rep{rep}")
                 if m is None:
                     continue
                 emit(m, w, ly, s["name"], arm, rep, warmup)
