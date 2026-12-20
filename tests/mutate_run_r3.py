@@ -6,6 +6,7 @@ import subprocess
 import sys
 
 SCRIPT = "scripts/run_r3.py"
+GUARD = "scripts/cpu_guard.py"
 CONFIG = "config/r3_dispatch.json"
 MUT = {
     "lead_checked ignored: every configuration checks the deviation":
@@ -57,35 +58,53 @@ MUT = {
     "a load_during void is not logged":
         (SCRIPT, '            cpu_guard.log_void(a, "run_r3", run_id(r), "load_during", g, sp, load_retry)\n', ""),
     "a load_during void is done at once, so it is not retried":
-        (SCRIPT, "(rc == 0 and not is_load_void(rc, reasons))", "(rc == 0)"),
+        (SCRIPT, "if (rc == 0 and not load_void) or (load_void and load_retry + 1 >= MAX_ATTEMPTS):", "if rc == 0:"),
     "a load_before void is done at once, so it is not retried":
-        (SCRIPT, "(rc == 0 and not is_load_void(rc, reasons))", '(rc == 0 and "load_before" not in reasons)'),
+        (SCRIPT, "if (rc == 0 and not load_void) or (load_void and load_retry + 1 >= MAX_ATTEMPTS):",
+                 'if (rc == 0 and "load_before" not in reasons) or (load_void and load_retry + 1 >= MAX_ATTEMPTS):'),
     "no retry passes":
         (SCRIPT, "for retry in range(1, cpu_guard.MAX_LOAD_RETRIES + 1):", "for retry in range(1, 1):"),
     "unlimited retries: no cap and no pass limit":
         (SCRIPT, [("MAX_ATTEMPTS = cpu_guard.MAX_LOAD_RETRIES + 1", "MAX_ATTEMPTS = 99"),
                   ("for retry in range(1, cpu_guard.MAX_LOAD_RETRIES + 1):", "for retry in range(1, 50):")], None),
-    "one retry too many: a 5th attempt":
+    "one retry too many: a 5th load-void attempt":
         (SCRIPT, [("MAX_ATTEMPTS = cpu_guard.MAX_LOAD_RETRIES + 1", "MAX_ATTEMPTS = cpu_guard.MAX_LOAD_RETRIES + 2"),
                   ("for retry in range(1, cpu_guard.MAX_LOAD_RETRIES + 1):", "for retry in range(1, cpu_guard.MAX_LOAD_RETRIES + 2):")], None),
-    "the cap of 4 attempts is not applied":
-        (SCRIPT, "if n >= MAX_ATTEMPTS or (rc == 0", "if (rc == 0"),
-    "a void for another reason is retried":
-        (SCRIPT, 'return rc == 0 and any(x in reasons for x in LOAD_REASONS)', 'return rc == 0 and bool(reasons)'),
-    "a failed harness under load is a load retry":
-        (SCRIPT, 'return rc == 0 and any(x in reasons for x in LOAD_REASONS)', 'return any(x in reasons for x in LOAD_REASONS)'),
-    ".done is set on a retryable void":
-        (SCRIPT, "if n >= MAX_ATTEMPTS or (rc == 0 and not is_load_void(rc, reasons)):", "if True:"),
+    "the 4th completed load void is not done":
+        (SCRIPT, "or (load_void and load_retry + 1 >= MAX_ATTEMPTS):", "or (load_void and load_retry + 1 > MAX_ATTEMPTS):"),
+    "the rc cap is reintroduced: an attempt with n >= 4 is done whatever its outcome":
+        (SCRIPT, "if (rc == 0 and not load_void) or", "if n >= MAX_ATTEMPTS or (rc == 0 and not load_void) or"),
+    "an interrupted attempt counts as a load void":
+        (SCRIPT, "load_retry = sum(is_load_void(rc, why) for _k, rc, why in prior)",
+                 'load_retry = sum(is_load_void(rc, why) for _k, rc, why in prior) + len(list(d.glob("interrupted-*")))'),
+    "an interrupted attempt directory is not set aside":
+        (SCRIPT, "        if k not in completed:\n", "        if False:\n"),
+    "load_retry counts the completed attempts that failed too":
+        (SCRIPT, "load_retry = sum(is_load_void(rc, why) for _k, rc, why in prior)", "load_retry = sum(bool(why) for _k, rc, why in prior)"),
+    "a void for load and another reason is retried (cpu_guard)":
+        (GUARD, "all(x in LOAD_REASONS for x in reasons)", "any(x in LOAD_REASONS for x in reasons)"),
+    "a failed harness under load is a load void (cpu_guard)":
+        (GUARD, "return rc == 0 and bool(reasons) and", "return bool(reasons) and"),
+    "run_r3 has its own load void rule: any load reason":
+        (SCRIPT, "is_load_void = cpu_guard.is_load_void", 'is_load_void = lambda rc, why: rc == 0 and any(x in why for x in ("load_before", "load_during"))'),
     "a retry runs at once instead of in a later pass":
         (SCRIPT, '        if attempt(f"{i}/{len(runs)}", r):\n            pending.append(r)', '        while attempt(f"{i}/{len(runs)}", r):\n            pass'),
     "a run with .done is run again":
-        (SCRIPT, '        if (out / "runs" / run_id(r) / ".done").exists():\n            continue\n        if attempt', '        if attempt'),
+        (SCRIPT, '        if done(r):\n            continue\n        if attempt', '        if attempt'),
+    "the exit code is 0 with runs that have no .done":
+        (SCRIPT, "    return 1 if unfinished else 0", "    return 0"),
+    "the summary does not list runs void for good":
+        (SCRIPT, "        if done(r) and last and is_load_void(last[0][1], last[0][2]):", "        if False:"),
+    "the summary does not list failed runs":
+        (SCRIPT, "        elif not done(r) and last and last[0][1] != 0:", "        elif False:"),
+    "a run valid on the 4th attempt is listed void for good":
+        (SCRIPT, "if done(r) and last and is_load_void(last[0][1], last[0][2]):", "if done(r) and last and len(history[run_id(r)]) >= MAX_ATTEMPTS:"),
     "load_retry is not written to index.tsv":
         (SCRIPT, "fp[\"loadavg\"], load_retry, *(guard", "fp[\"loadavg\"], 0, *(guard"),
     "load_retry does not count the earlier load voids":
-        (SCRIPT, "load_retry = sum((d / f\"attempt-{k}\" / cpu_guard.VOID_FILE).exists() for k in range(1, n))", "load_retry = 0"),
+        (SCRIPT, "load_retry = sum(is_load_void(rc, why) for _k, rc, why in prior)", "load_retry = 0"),
     "load_retry counts every earlier attempt":
-        (SCRIPT, "load_retry = sum((d / f\"attempt-{k}\" / cpu_guard.VOID_FILE).exists() for k in range(1, n))", "load_retry = n - 1"),
+        (SCRIPT, "load_retry = sum(is_load_void(rc, why) for _k, rc, why in prior)", "load_retry = n - 1"),
     "the pressure after fields are blanked in index.tsv":
         (SCRIPT, "*(guard[k] for k in cpu_guard.GUARD_FIELDS)", '*("" if k.endswith("_after") else guard[k] for k in cpu_guard.GUARD_FIELDS)'),
     "the pressure fields are blanked in index.tsv":

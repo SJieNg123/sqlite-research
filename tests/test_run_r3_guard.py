@@ -2,7 +2,7 @@
 
 A gate that does not clear voids the attempt without running the harness: one index.tsv row with
 void_reasons load_before and load_void.tsv in the attempt directory. A load void is retried in
-a later pass of the same invocation, up to 4 attempts in all, and gets no .done before the 4th. A clear gate runs the harness once, takes the span when the harness has exited, takes
+a later pass of the same invocation, up to 4 completed load voids, and gets no .done before the 4th. A clear gate runs the harness once, takes the span when the harness has exited, takes
 end_utc, and only then the record with its after window. Load during the run adds load_during to
 the validity reasons; rc stays the harness's. Each row has exactly the columns of INDEX_HEADER.
 The harness, fingerprint, validity and the guard's measurements are replaced, so nothing here runs
@@ -132,7 +132,7 @@ class RunAttempt(unittest.TestCase):
         row = self.row()
         self.assertEqual((row["start_utc"], row["end_utc"]), ("2026-12-20T01:02:02Z", "2026-12-20T01:02:06Z"))
 
-    def test_load_during_voids_the_run_that_ran_and_a_later_pass_retries_it(self):
+    def test_load_during_voids_the_run_that_ran_and_with_another_reason_is_done_at_once(self):
         self.validity = ["cold"]
         rc, reasons, details = self.attempt(over=True)
         self.assertEqual((rc, reasons, self.events.count("harness")), (0, ["cold", "load_during"], 1))
@@ -140,7 +140,7 @@ class RunAttempt(unittest.TestCase):
         row = self.row()
         self.assertEqual((row["valid"], row["void_reasons"], row["void_reason"], row["rc"]),
                          ("0", "cold,load_during", "load_during", "0"))
-        self.assertFalse((self.attempt_dir().parent / ".done").exists())
+        self.assertTrue((self.attempt_dir().parent / ".done").exists())
         self.assertEqual(self.void_line(), ["run_r3", run_r3.run_id(self.r), "load_during", "0.0", "700.000", "650.000",
                                             "7/8:bob:srb_holdout:0.9:27", "0"])
 
@@ -169,25 +169,65 @@ class RunAttempt(unittest.TestCase):
         self.attempt()
         self.assertTrue((self.attempt_dir().parent / ".done").exists())
 
-    def test_the_fourth_attempt_is_done_even_when_it_is_a_load_void_or_a_failure(self):
-        for kw, rc in (({"clear": False}, 0), ({"over": True}, 0), ({}, 3)):
+    def seed(self, *attempts):
+        """Completed earlier attempts of self.r: (rc, reasons) each, as index.tsv rows and attempt directories."""
+        d = self.out / "runs" / run_r3.run_id(self.r)
+        head = run_r3.INDEX_HEADER.rstrip("\n").split("\t")
+        with open(self.index, "a") as f:
+            for k, (rc, reasons) in enumerate(attempts, 1):
+                (d / f"attempt-{k}").mkdir(parents=True, exist_ok=True)
+                row = dict.fromkeys(head, "")
+                row.update(run=run_r3.run_id(self.r), attempt=k, rc=rc, void_reasons=",".join(reasons))
+                f.write("\t".join(map(str, row.values())) + "\n")
+
+    def test_the_fourth_completed_load_void_is_done_and_a_failure_is_not(self):
+        three = [(0, ["load_during"])] * 3
+        for kw, rc, done in (({"clear": False}, 0, True), ({"over": True}, 0, True), ({}, 3, False)):
             with self.subTest(kw):
                 d = self.out / "runs" / run_r3.run_id(self.r)
-                for k in (1, 2, 3):
-                    (d / f"attempt-{k}").mkdir(parents=True, exist_ok=True)
+                self.seed(*three)
                 self.harness_rc = rc
+                self.validity = ["rc"] if rc else []
                 self.attempt(**kw)
-                self.assertTrue((d / ".done").exists())
+                self.assertEqual((d / ".done").exists(), done)
                 self.assertTrue((d / "attempt-4").exists())
-                (d / ".done").unlink()
+                self.assertEqual(self.index.read_text().splitlines()[-1].split("\t")[-len(cpu_guard.GUARD_FIELDS) - 1], "3")
                 shutil.rmtree(d)
                 self.index.write_text(run_r3.INDEX_HEADER)
+
+    def test_a_third_completed_load_void_is_not_done(self):
+        self.seed((0, ["load_before"]), (0, ["load_during"]))
+        self.attempt(over=True)
+        self.assertFalse((self.attempt_dir().parent / ".done").exists())
+
+    def test_attempt_directories_without_a_row_are_set_aside_and_count_toward_nothing(self):
+        self.seed((0, ["load_during"]))
+        d = self.out / "runs" / run_r3.run_id(self.r)
+        (d / "attempt-2").mkdir()
+        (d / "attempt-2" / "cmd.txt").write_text("x\n")
+        self.attempt(over=True)
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["attempt-1", "attempt-2", "interrupted-2"])
+        self.assertTrue((d / "interrupted-2" / "cmd.txt").exists())
+        self.assertEqual(self.index.read_text().splitlines()[-1].split("\t")[1], "2")
+
+    def test_a_failed_harness_with_load_during_does_not_count_as_a_load_void(self):
+        self.seed((3, ["rc", "load_during"]))
+        self.attempt()
+        row = [dict(zip(run_r3.INDEX_HEADER.split("\t"), ln.split("\t"))) for ln in self.index.read_text().splitlines()[1:]][-1]
+        self.assertEqual(row["load_retry"], "0")
+
+    def test_the_run_r3_rule_is_the_cpu_guard_rule(self):
+        self.assertIs(run_r3.is_load_void, cpu_guard.is_load_void)
+        self.assertFalse(run_r3.is_load_void(0, ["cold", "load_during"]))
+        self.assertFalse(run_r3.is_load_void(3, ["load_during"]))
+        self.assertFalse(run_r3.is_load_void(0, []))
 
 
 class Passes(unittest.TestCase):
     """cmd_run's passes. Each attempt's outcome is scripted in the order the attempts happen: "ok",
-    "load_before", "load_during", "cold" (a void for another reason), "rc" (the harness fails) or "rc_load" (it fails
-    and the machine was loaded)."""
+    "load_before", "load_during", "cold" (a void for another reason), "cold_load" (cold and loaded), "rc" (the
+    harness fails), "rc_load" (it fails and the machine was loaded) or "interrupt" (the invocation is
+    interrupted while the gate waits)."""
 
     def setUp(self):
         d = tempfile.TemporaryDirectory()
@@ -217,25 +257,42 @@ class Passes(unittest.TestCase):
 
     def gate(self):
         self.cur = self.script.pop(0)
+        if self.cur == "interrupt":
+            raise KeyboardInterrupt
         clear = self.cur != "load_before"
         return cpu_guard.Gate(clear, 0.0 if clear else 596.7, None, None, QUIET if clear else LOADED,
                               [] if clear else [THREAD], {})
 
     def span(self, g):
-        return cpu_guard.Span(QUIET, self.cur in ("load_during", "rc_load"), [])
+        return cpu_guard.Span(QUIET, self.cur in ("load_during", "rc_load", "cold_load"), [])
 
     def validity(self, cfg, r, a, plans, rc, ra):
-        return (["rc"] if rc else []) + (["cold"] if self.cur == "cold" else []), "-50.0", []
+        return (["rc"] if rc else []) + (["cold"] if self.cur in ("cold", "cold_load") else []), "-50.0", []
 
     def fake_run(self, cmd, **kw):
         return subprocess.CompletedProcess(cmd, 3 if self.cur in ("rc", "rc_load") else 0)
 
-    def go(self, *script):
+    def go_out(self, *script):
+        """(exit code, stdout) of one invocation of cmd_run on self.out."""
         self.script = list(script)
-        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             rc = run_r3.cmd_run(SimpleNamespace(outdir=str(self.out)))
         self.assertEqual(self.script, [], "the script was not used up")
-        return rc
+        return rc, out.getvalue()
+
+    def go(self, *script):
+        return self.go_out(*script)[0]
+
+    def go_interrupted(self, *script):
+        self.script = list(script)
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()), \
+                self.assertRaises(KeyboardInterrupt):
+            run_r3.cmd_run(SimpleNamespace(outdir=str(self.out)))
+        self.assertEqual(self.script, [], "the script was not used up")
+
+    def run_rows(self, i):
+        return [r for r in self.rows() if r["run"] == run_r3.run_id(self.runs[i])]
 
     def attempts(self, i):
         d = self.out / "runs" / run_r3.run_id(self.runs[i])
@@ -277,39 +334,95 @@ class Passes(unittest.TestCase):
         self.go("cold", "ok")
         self.assertEqual((self.attempts(0), self.attempts(1)), (([1], True), ([1], True)))
 
-    def test_a_load_void_that_is_also_void_for_another_reason_is_retried(self):
-        self.go("load_during", "ok", "cold")
-        self.assertEqual(self.attempts(0), ([1, 2], True))
+    def test_a_load_void_that_is_also_void_for_another_reason_is_not_retried(self):
+        self.assertEqual(self.go("cold_load", "ok"), 0)
+        self.assertEqual(self.attempts(0), ([1], True))
+        self.assertEqual(self.rows()[0]["void_reasons"], "cold,load_during")
 
     def test_a_failed_harness_is_not_retried_in_the_same_invocation_and_a_rerun_tries_it(self):
         self.assertEqual(self.go("rc", "ok"), 1)
         self.assertEqual(self.attempts(0), ([1], False))
         self.assertEqual(self.go("ok"), 0)
         self.assertEqual(self.attempts(0), ([1, 2], True))
-        self.assertEqual([r["rc"] for r in self.rows() if r["run"] == run_r3.run_id(self.runs[0])], ["3", "0"])
-        self.assertEqual([r["load_retry"] for r in self.rows() if r["run"] == run_r3.run_id(self.runs[0])], ["0", "0"])
+        self.assertEqual([r["rc"] for r in self.run_rows(0)], ["3", "0"])
+        self.assertEqual([r["load_retry"] for r in self.run_rows(0)], ["0", "0"])
 
-    def test_a_run_that_failed_four_times_is_not_tried_a_fifth_time(self):
+    def test_a_failed_harness_is_rerun_without_a_limit(self):
+        self.assertEqual(self.go("rc", "ok"), 1)
+        for _ in range(5):
+            self.assertEqual(self.go("rc"), 1)
+        self.assertEqual(self.attempts(0), ([1, 2, 3, 4, 5, 6], False))
+        self.assertEqual(self.go("ok"), 0)
+        self.assertEqual(self.attempts(0), ([1, 2, 3, 4, 5, 6, 7], True))
+        self.assertEqual(self.go(), 0)
+        self.assertEqual(self.attempts(0), ([1, 2, 3, 4, 5, 6, 7], True))
+
+    def test_failures_do_not_use_up_the_load_retries(self):
         self.go("rc", "ok")
-        for _ in range(3):
-            self.go("rc")
-        self.assertEqual(self.attempts(0), ([1, 2, 3, 4], True))
-        self.go()
-        self.assertEqual(self.attempts(0), ([1, 2, 3, 4], True))
+        self.go("rc")
+        self.go("rc")
+        self.go("load_during", "load_during", "load_during", "load_during")
+        self.assertEqual(self.attempts(0), ([1, 2, 3, 4, 5, 6, 7], True))
+        self.assertEqual([r["load_retry"] for r in self.run_rows(0)], ["0", "0", "0", "0", "1", "2", "3"])
 
-    def test_a_load_void_with_a_failed_harness_is_not_a_load_retry(self):
+    def test_a_load_void_with_a_failed_harness_is_an_rc_failure_and_not_a_load_retry(self):
         self.assertEqual(self.go("rc_load", "ok"), 1)
         self.assertEqual(self.attempts(0), ([1], False))
         self.assertEqual(self.rows()[0]["void_reasons"], "rc,load_during")
+        self.assertEqual(self.go("ok"), 0)
+        self.assertEqual([r["load_retry"] for r in self.run_rows(0)], ["0", "0"])
 
-    def test_a_rerun_of_an_interrupted_load_void_counts_the_earlier_attempts(self):
+    def test_an_interrupted_attempt_counts_toward_nothing(self):
+        self.go_interrupted("interrupt")
         d = self.out / "runs" / run_r3.run_id(self.runs[0])
-        (d / "attempt-1").mkdir(parents=True)
-        (d / "attempt-1" / cpu_guard.VOID_FILE).write_text("x\n")
-        self.out.joinpath("index.tsv").write_text(run_r3.INDEX_HEADER)
-        self.go("load_during", "ok", "ok")
-        self.assertEqual(self.attempts(0), ([1, 2, 3], True))
-        self.assertEqual([r["load_retry"] for r in self.rows() if r["run"] == run_r3.run_id(self.runs[0])], ["1", "2"])
+        self.assertTrue((d / "attempt-1").exists())
+        self.assertEqual(self.go("load_during", "ok", "ok"), 0)
+        self.assertEqual(self.attempts(0), ([1, 2], True))
+        self.assertEqual([r["load_retry"] for r in self.run_rows(0)], ["0", "1"])
+        self.assertTrue((d / "interrupted-1").exists())
+
+    def test_an_interrupted_fourth_attempt_is_followed_by_a_real_fourth_load_void_not_a_fifth(self):
+        self.go_interrupted("load_during", "ok", "load_during", "load_during", "interrupt")
+        self.assertEqual(len(self.run_rows(0)), 3)
+        self.assertFalse((self.out / "runs" / run_r3.run_id(self.runs[0]) / ".done").exists())
+        self.assertEqual(self.go("load_during"), 0)
+        self.assertEqual(self.attempts(0), ([1, 2, 3, 4], True))
+        self.assertEqual([r["load_retry"] for r in self.run_rows(0)], ["0", "1", "2", "3"])
+        self.assertEqual(self.go(), 0)
+        self.assertEqual(self.attempts(0), ([1, 2, 3, 4], True))
+
+    def test_three_interruptions_then_a_load_void_is_retried(self):
+        for _ in range(3):
+            self.go_interrupted("interrupt")
+        self.assertEqual(self.go("load_during", "ok", "ok"), 0)
+        self.assertEqual([(r["attempt"], r["load_retry"]) for r in self.run_rows(0)], [("1", "0"), ("2", "1")])
+
+    def test_the_exit_code_is_1_while_a_run_of_the_schedule_has_no_done(self):
+        self.assertEqual(self.go("rc", "ok"), 1)
+        self.assertEqual(self.go("rc"), 1)
+        self.assertEqual(self.go("ok"), 0)
+
+    def test_the_summary_lists_failed_runs_and_runs_void_for_good(self):
+        rid0, rid1 = (run_r3.run_id(r) for r in self.runs)
+        rc, out = self.go_out("rc", "load_before", "load_before", "load_before", "load_before")
+        self.assertEqual(rc, 1)
+        self.assertIn(f"run_r3.py: {rid0} failed (rc=3) at attempt 1 and has no .done", out)
+        self.assertIn(f"run_r3.py: {rid1} is void for load after 4 load-void attempts", out)
+        self.assertNotIn(f"{rid0} is void for load", out)
+        self.assertNotIn(f"{rid1} failed", out)
+        self.assertEqual(self.attempts(1), ([1, 2, 3, 4], True))
+
+    def test_a_run_valid_on_the_fourth_attempt_is_not_listed_void_for_good(self):
+        rc, out = self.go_out("load_during", "ok", "load_during", "load_during", "ok")
+        self.assertEqual(rc, 0)
+        self.assertNotIn("void for load after", out)
+        self.assertEqual(self.attempts(0), ([1, 2, 3, 4], True))
+
+    def test_a_rerun_that_changes_nothing_still_lists_a_run_void_for_good_and_exits_0(self):
+        self.go("load_before", "ok", "load_before", "load_before", "load_before")
+        rc, out = self.go_out()
+        self.assertEqual(rc, 0)
+        self.assertIn(f"{run_r3.run_id(self.runs[0])} is void for load after 4 load-void attempts", out)
 
 
 class CmdRunPins(unittest.TestCase):
