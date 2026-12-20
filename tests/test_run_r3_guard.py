@@ -12,6 +12,7 @@ Run: python3 -m unittest tests.test_run_r3_guard
 import contextlib
 import datetime
 import io
+import re
 import shutil
 import subprocess
 import sys
@@ -380,6 +381,35 @@ class Passes(unittest.TestCase):
         self.assertEqual(self.attempts(0), ([1, 2], True))
         self.assertEqual([r["load_retry"] for r in self.run_rows(0)], ["0", "1"])
         self.assertTrue((d / "interrupted-1").exists())
+
+    def test_every_rename_of_an_interrupted_attempt_is_logged_and_printed(self):
+        self.go_interrupted("interrupt")
+        self.assertFalse((self.out / run_r3.RENAMES_FILE).exists())
+        self.go_interrupted("interrupt")
+        self.go_interrupted("interrupt")
+        rid = run_r3.run_id(self.runs[0])
+        rc, text = self.go_out("ok", "ok")
+        self.assertEqual(rc, 0)
+        lines = [ln.split("\t") for ln in (self.out / run_r3.RENAMES_FILE).read_text().splitlines()]
+        self.assertEqual(lines[0], run_r3.RENAMES_HEADER.split())
+        self.assertEqual([ln[1:] for ln in lines[1:]],
+                         [[rid, "attempt-1", "interrupted-1", "no index.tsv row"],
+                          [rid, "attempt-1", "interrupted-1.2", "no index.tsv row"],
+                          [rid, "attempt-1", "interrupted-1.3", "no index.tsv row"]])
+        self.assertTrue(all(re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", ln[0]) for ln in lines[1:]))
+        self.assertEqual((self.out / run_r3.RENAMES_FILE).read_text().count("utc\t"), 1)
+        self.assertEqual(sorted(p.name for p in (self.out / "runs" / rid).iterdir()),
+                         [".done", "attempt-1", "interrupted-1", "interrupted-1.2", "interrupted-1.3"])
+
+    def test_a_rename_is_printed_when_it_happens(self):
+        self.go_interrupted("interrupt")
+        rc, text = self.go_out("ok", "ok")
+        self.assertIn("RENAMED", text)
+        self.assertIn("attempt-1\tinterrupted-1\tno index.tsv row", text)
+
+    def test_nothing_is_logged_when_nothing_is_renamed(self):
+        self.assertEqual(self.go("load_during", "ok", "ok"), 0)
+        self.assertFalse((self.out / run_r3.RENAMES_FILE).exists())
 
     def test_an_interrupted_fourth_attempt_is_followed_by_a_real_fourth_load_void_not_a_fifth(self):
         self.go_interrupted("load_during", "ok", "load_during", "load_during", "interrupt")

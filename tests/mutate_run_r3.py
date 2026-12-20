@@ -77,6 +77,20 @@ MUT = {
     "an interrupted attempt counts as a load void":
         (SCRIPT, "load_retry = sum(is_load_void(rc, why) for _k, rc, why in prior)",
                  'load_retry = sum(is_load_void(rc, why) for _k, rc, why in prior) + len(list(d.glob("interrupted-*")))'),
+    "a rename is not written to renames.tsv":
+        (SCRIPT, '                f.write(line + "\\n")', "                pass"),
+    "a rename is not printed":
+        (SCRIPT, '            print(f"  RENAMED {line}")', "            pass"),
+    "renames.tsv gets its header on every rename":
+        (SCRIPT, "                if f.tell() == 0:\n                    f.write(RENAMES_HEADER)", "                if True:\n                    f.write(RENAMES_HEADER)"),
+    "the rename log names the new directory as the old one":
+        (SCRIPT, 'd.name, p.name, dst.name,', 'd.name, p.name, p.name,'),
+    "the rename log has no run id":
+        (SCRIPT, 'd.name, p.name, dst.name,', 'p.name, p.name, dst.name,'),
+    "renames.tsv goes to the run directory, not the outdir":
+        (SCRIPT, 'open(Path(out) / RENAMES_FILE, "a")', 'open(Path(d) / RENAMES_FILE, "a")'),
+    "the rename is logged but not done":
+        (SCRIPT, "            p.rename(dst)\n            line =", "            line ="),
     "an interrupted attempt directory is not set aside":
         (SCRIPT, "        if k not in completed:\n", "        if False:\n"),
     "load_retry counts the completed attempts that failed too":

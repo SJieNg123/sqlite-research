@@ -272,9 +272,15 @@ def completed_attempts(index):
     return out
 
 
-def set_aside_interrupted(d, completed):
+RENAMES_FILE = "renames.tsv"
+RENAMES_HEADER = "utc\trun\told_name\tnew_name\treason\n"
+
+
+def set_aside_interrupted(d, completed, out):
     """Rename the attempt directories of run directory d that have no index.tsv row to
-    interrupted-<n>, so that attempt-<n> are exactly the completed attempts."""
+    interrupted-<n>, so that attempt-<n> are exactly the completed attempts. Every rename is
+    appended to <out>/renames.tsv (utc, run, old name, new name, reason; header written once)
+    and printed."""
     for p in sorted(d.glob("attempt-*")):
         k = int(p.name.split("-")[1])
         if k not in completed:
@@ -283,6 +289,13 @@ def set_aside_interrupted(d, completed):
                 i += 1
                 dst = d / f"interrupted-{k}.{i}"
             p.rename(dst)
+            line = "\t".join((datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ"), d.name, p.name, dst.name,
+                              "no index.tsv row"))
+            with open(Path(out) / RENAMES_FILE, "a") as f:
+                if f.tell() == 0:
+                    f.write(RENAMES_HEADER)
+                f.write(line + "\n")
+            print(f"  RENAMED {line}")
 
 
 def ensure_index(index):
@@ -306,7 +319,7 @@ def run_attempt(cfg, out, r, index):
     d = out / "runs" / run_id(r)
     prior = completed_attempts(index).get(run_id(r), [])
     d.mkdir(parents=True, exist_ok=True)
-    set_aside_interrupted(d, {k for k, _rc, _why in prior})
+    set_aside_interrupted(d, {k for k, _rc, _why in prior}, out)
     n = max((k for k, _rc, _why in prior), default=0) + 1
     a = d / f"attempt-{n}"
     load_retry = sum(is_load_void(rc, why) for _k, rc, why in prior)
