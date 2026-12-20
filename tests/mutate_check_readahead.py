@@ -22,6 +22,16 @@ MUT = {
         (S, "_check(ret, \"readahead\")", "pass"),
     "the 1 s count is not taken":
         (S, "for d in delays_ms:\n                time.sleep", "for d in delays_ms[:1]:\n                time.sleep"),
+    "a file that does not drop is measured":
+        (S, "            if cold:\n                raise NotCold", "            if False:\n                raise NotCold"),
+    "pages_requested ignores where the range starts":
+        (S, "requested = (end - 1) // page - offset // page + 1", "requested = (end - offset + page - 1) // page"),
+    "pages_requested is not cut at the end of the file":
+        (S, "end = min(offset + length, st.st_size)", "end = offset + length"),
+    "a negative offset is accepted":
+        (S, "if not 0 <= offset < st.st_size or length <= 0:", "if not offset < st.st_size or length <= 0:"),
+    "an empty range is accepted":
+        (S, "if not 0 <= offset < st.st_size or length <= 0:", "if not 0 <= offset < st.st_size or length < 0:"),
 }
 
 

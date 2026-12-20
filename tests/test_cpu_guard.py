@@ -1443,7 +1443,7 @@ class RecordCommand(unittest.TestCase):
         err.__enter__()
         self.addCleanup(err.__exit__, None, None, None)
 
-    def run_cmd(self, cmd):
+    def run_cmd(self, cmd, **kw):
         self.cmds.append(cmd)
         if self.raises:
             raise self.raises
@@ -1491,6 +1491,39 @@ class RecordCommand(unittest.TestCase):
         self.raises = FileNotFoundError("nope")
         self.assertEqual(self.main(), 127)
         self.assertEqual(self.rows()[0]["outcome"], "failed")
+
+    def test_a_row_that_cannot_be_written_keeps_the_commands_exit_code(self):
+        (self.recdir / G.RECORDS_FILE).mkdir()
+        for rc in (0, 7):
+            self.rc = rc
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(self.main(), rc)
+            self.assertIn("the command ran, but its guard row was not written", err.getvalue())
+            self.assertNotIn("cannot start", err.getvalue())
+        self.assertEqual(len(self.cmds), 2)
+
+    def test_a_guard_error_before_the_command_runs_is_not_hidden(self):
+        (self.recdir / G.RECORDS_FILE).mkdir()
+        with mock.patch.object(G, "gate", side_effect=RuntimeError("proc")), self.assertRaises(RuntimeError):
+            self.main()
+        self.assertEqual(self.cmds, [])
+
+    def test_the_command_inherits_the_bench_lock_fd(self):
+        saved = G._open_fds(G.BENCH_LOCK_FD)
+        if saved:
+            keep = os.dup(G.BENCH_LOCK_FD)
+            self.addCleanup(os.close, keep)
+            self.addCleanup(os.dup2, keep, G.BENCH_LOCK_FD)
+        else:
+            self.addCleanup(lambda: G._open_fds(G.BENCH_LOCK_FD) and os.close(G.BENCH_LOCK_FD))
+        r, w = os.pipe()
+        self.addCleanup(os.close, r)
+        os.dup2(w, G.BENCH_LOCK_FD)
+        os.close(w)
+        with mock.patch.object(G, "subprocess", subprocess):
+            self.assertEqual(self.main(cmd=("sh", "-c", "echo held >&9")), 0)
+        os.close(G.BENCH_LOCK_FD)
+        self.assertEqual(os.read(r, 100), b"held\n")
 
     def test_rows_append_and_the_header_is_written_once(self):
         self.main()
