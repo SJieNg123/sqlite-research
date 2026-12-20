@@ -29,16 +29,20 @@ Each index.tsv row also carries the loadavg fingerprint and the load record of s
 (GUARD_FIELDS). The two load reasons need registered thresholds in config/load_guard.json; without
 them the record says guard_mode=record and no run is void for load.
 
-Retries. A run whose attempt was void for load_before or load_during (and whose harness exited 0) is
-retried in a later pass of the same invocation: after the first pass over every run, up to
-MAX_LOAD_RETRIES (3) more passes over the runs still pending, so a run has at most MAX_ATTEMPTS (4)
-attempts, attempt-1..attempt-4. Its .done is set when an attempt is not a load void, and when the
-4th attempt is made, whatever its outcome; a load void below 4 gets no .done, so a later pass or a
-rerun of the same outdir retries it. A void for any other reason is not retried, and a harness that
-failed (rc != 0) keeps its old rule (no .done, a rerun retries it) within the cap of 4 attempts.
-index.tsv has one row per attempt; load_retry is the number of earlier attempts of the run that were
-void for load (0 for the first attempt, 1..3 for a retry), and the same number ends each line of
-load_void.tsv.
+Retries. A load void is an attempt whose harness exited 0 and whose void reasons are all
+load_before or load_during (cpu_guard.is_load_void); a void for load plus another reason, or with a
+failed harness, is not one. A run with a load void is retried in a later pass of the same invocation:
+after the first pass over every run, up to MAX_LOAD_RETRIES (3) more passes over the runs still
+pending. Only completed attempts, those with a row in index.tsv, are counted. .done is set when an
+attempt finishes with rc 0 and is not a load void, and when the 4th completed load void finishes
+(void for good, listed at the end of the invocation), so a run has at most 4 load-void attempts. A
+harness that failed (rc != 0) keeps its old rule: no .done, and every rerun of the outdir tries it
+again, with no cap; the end of the invocation lists those runs and the exit code is 1 while any run
+of the schedule has no .done. An attempt directory with no index.tsv row (interrupted) counts toward
+nothing and is renamed interrupted-<n> before the next attempt, so attempt-<n> are the completed
+attempts. index.tsv has one row per completed attempt; load_retry is the number of earlier completed
+load-void attempts of the run (0 for the first attempt, 1..3 for a retry), and the same number ends
+each line of load_void.tsv.
 """
 import argparse
 import datetime
@@ -250,13 +254,35 @@ def sh(*cmd):
 INDEX_HEADER = "\t".join(["run", "attempt", "rc", "w", "seed", "setting", "config", "arm", "rep", "warmup",
                           "start_utc", "end_utc", "valid", "void_reasons", "lead_actual_us", "host", "kernel",
                           "microcode", "disk", "read_ahead_kb", "harness", "loadavg", "load_retry", *cpu_guard.GUARD_FIELDS]) + "\n"
-MAX_ATTEMPTS = cpu_guard.MAX_LOAD_RETRIES + 1
-LOAD_REASONS = ("load_before", "load_during")
+MAX_ATTEMPTS = cpu_guard.MAX_LOAD_RETRIES + 1   # completed load-void attempts of a run
+is_load_void = cpu_guard.is_load_void
 
 
-def is_load_void(rc, reasons):
-    """An attempt void for load whose harness did not fail: the kind that is retried."""
-    return rc == 0 and any(x in reasons for x in LOAD_REASONS)
+def completed_attempts(index):
+    """{run: [(attempt, rc, void reasons)]} of the rows of index.tsv, in file order. A line cut
+    short by a crash is not a completed attempt."""
+    lines = index.read_text().splitlines()
+    head = lines[0].split("\t")
+    out = {}
+    for ln in lines[1:]:
+        f = ln.split("\t")
+        if len(f) == len(head):
+            row = dict(zip(head, f))
+            out.setdefault(row["run"], []).append((int(row["attempt"]), int(row["rc"]), [x for x in row["void_reasons"].split(",") if x]))
+    return out
+
+
+def set_aside_interrupted(d, completed):
+    """Rename the attempt directories of run directory d that have no index.tsv row to
+    interrupted-<n>, so that attempt-<n> are exactly the completed attempts."""
+    for p in sorted(d.glob("attempt-*")):
+        k = int(p.name.split("-")[1])
+        if k not in completed:
+            dst, i = d / f"interrupted-{k}", 1
+            while dst.exists():
+                i += 1
+                dst = d / f"interrupted-{k}.{i}"
+            p.rename(dst)
 
 
 def ensure_index(index):
@@ -274,15 +300,16 @@ def run_attempt(cfg, out, r, index):
     load span, the validity judgement and one index.tsv row. A gate that does not clear voids the
     attempt without running the harness (reason load_before). Load during the run adds the reason
     load_during to the validity reasons. Both go to load_void.tsv in the attempt directory, with the
-    retry number. A load void is retried by a later pass or rerun until the 4th attempt (module
-    docstring), any other void is not, and an attempt whose harness failed (rc != 0) is retried by
-    a rerun, also up to the 4th. Returns (rc, reasons, details), rc 0 for a load_before void."""
+    retry number. A load void is retried by a later pass or rerun until the 4th completed load void
+    (module docstring), any other void is not, and an attempt whose harness failed (rc != 0) is
+    retried by a rerun without a cap. Returns (rc, reasons, details), rc 0 for a load_before void."""
     d = out / "runs" / run_id(r)
-    n = 1
-    while (d / f"attempt-{n}").exists():
-        n += 1
+    prior = completed_attempts(index).get(run_id(r), [])
+    d.mkdir(parents=True, exist_ok=True)
+    set_aside_interrupted(d, {k for k, _rc, _why in prior})
+    n = max((k for k, _rc, _why in prior), default=0) + 1
     a = d / f"attempt-{n}"
-    load_retry = sum((d / f"attempt-{k}" / cpu_guard.VOID_FILE).exists() for k in range(1, n))
+    load_retry = sum(is_load_void(rc, why) for _k, rc, why in prior)
     a.mkdir(parents=True)
     g = cpu_guard.gate()
     fp = fingerprint(cfg["cpu"])              # before the run: the read_ahead_kb it runs with
@@ -322,7 +349,8 @@ def run_attempt(cfg, out, r, index):
                                     int(not reasons), ",".join(reasons), lead,
                                     fp["host"], fp["kernel"], fp["microcode"], fp["disk"], fp["read_ahead_kb"],
                                     fp["harness"], fp["loadavg"], load_retry, *(guard[k] for k in cpu_guard.GUARD_FIELDS)])) + "\n")
-    if n >= MAX_ATTEMPTS or (rc == 0 and not is_load_void(rc, reasons)):
+    load_void = is_load_void(rc, reasons)
+    if (rc == 0 and not load_void) or (load_void and load_retry + 1 >= MAX_ATTEMPTS):
         (d / ".done").touch()        # a void run is recorded, not retried (R3: report the void rate), except for load
     return rc, reasons, details
 
@@ -355,7 +383,9 @@ def cmd_run(args):
     SHM.mkdir(exist_ok=True)
     fails = 0
     pending = []        # runs whose latest attempt was a load void and has no .done
-    for_good = []       # runs whose 4th attempt was a load void too
+
+    def done(r):
+        return (out / "runs" / run_id(r) / ".done").exists()
 
     def attempt(label, r):
         nonlocal fails
@@ -364,23 +394,24 @@ def cmd_run(args):
             fails += 1
         print(f"[{label}] {run_id(r)} rc={rc} {'valid' if not reasons else 'void:' + ','.join(reasons)}"
               + "".join(f" ({d})" for d in details), flush=True)
-        if not is_load_void(rc, reasons):
-            return False
-        if (out / "runs" / run_id(r) / ".done").exists():
-            for_good.append(run_id(r))
-            return False
-        return True
+        return is_load_void(rc, reasons) and not done(r)
     for i, r in enumerate(runs, 1):
-        if (out / "runs" / run_id(r) / ".done").exists():
+        if done(r):
             continue
         if attempt(f"{i}/{len(runs)}", r):
             pending.append(r)
     for retry in range(1, cpu_guard.MAX_LOAD_RETRIES + 1):
         pending = [r for r in pending if attempt(f"retry {retry}", r)]
-    for rid in for_good:
-        print(f"run_r3.py: {rid} is void for load after {MAX_ATTEMPTS} attempts", flush=True)
-    print(f"run_r3.py: {len(runs)} runs, {fails} failed this pass; output {out}")
-    return 1 if fails else 0
+    history = completed_attempts(index)
+    unfinished = [r for r in runs if not done(r)]
+    for r in runs:
+        last = history.get(run_id(r), [])[-1:]
+        if done(r) and last and is_load_void(last[0][1], last[0][2]):
+            print(f"run_r3.py: {run_id(r)} is void for load after {MAX_ATTEMPTS} load-void attempts", flush=True)
+        elif not done(r) and last and last[0][1] != 0:
+            print(f"run_r3.py: {run_id(r)} failed (rc={last[0][1]}) at attempt {last[0][0]} and has no .done; a rerun tries it again", flush=True)
+    print(f"run_r3.py: {len(runs)} runs, {fails} failed this pass, {len(unfinished)} without .done; output {out}")
+    return 1 if unfinished else 0
 
 
 def main():
