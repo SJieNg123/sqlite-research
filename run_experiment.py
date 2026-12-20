@@ -656,7 +656,10 @@ def run_baseline(db, workload, recdir, args, verify_hotset=None):
     preproc=0, e2e=fq. A reference hotset is passed to --verify-hotset so the baseline
     also emits verify_cold_pct -> the SAME cold gate applies to the denominator (otherwise a
     warm baseline silently inflates every strategy's improvement-%); delivery_pct then
-    reports what kernel readahead alone delivered."""
+    reports what kernel readahead alone delivered. Gated and recorded like run_one."""
+    g = _gate_or_void(recdir, "run_baseline")
+    if g is None:
+        return None
     cmd = _mem_prefix(args) + [str(BH), "--db", str(db), "--workload", str(workload),
            "--output", str(Path(recdir) / "ops.csv"),
            "--record-dir", str(recdir),
