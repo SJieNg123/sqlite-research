@@ -847,6 +847,7 @@ def regen_hotsets(args):
         print(f"  {FREEZE_PATH}. Re-run with --yes during the announced window.")
         return 0
     require_bench_lock()
+    cpu_guard.pin_runner({args.cpu})
 
     # sanity: tools present
     for tool in (BH, RESIDENCY_CHECKER, GEN_HOTLEAVES):
@@ -1077,6 +1078,7 @@ def cmd_run(args):
 
     if not args.dry_run:
         require_bench_lock()
+        cpu_guard.pin_runner({args.cpu})
     outdir = Path(args.outdir)
     workdir = outdir / "work"
     if not args.dry_run:

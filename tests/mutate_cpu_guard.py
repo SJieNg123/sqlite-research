@@ -12,6 +12,8 @@ RUN = "run_experiment.py"
 YCSB = "run_experiment_ycsb.py"
 CAD = "cadence.py"
 CADY = "cadence_ycsb.py"
+CH = "churn.py"
+CHY = "churn_ycsb.py"
 
 VOID_ONE = ('if guard["void_reason"]:\n            return None\n        m = parse_metrics(r.stderr + "\\n" + r.stdout)\n'
             '        if m["first_query_us"] is None:\n            sys.stderr.write(f"  WARN no first_query in output')
@@ -228,6 +230,42 @@ MUT = {
         (CAD, "                if m is None:\n                    continue\n", "                m = m or {'first_query_us': 0.0, 'delivery_pct': None}\n"),
     "ycsb cadence: a void probe gets a row":
         (CADY, "                if m is None:\n                    continue\n", "                m = m or {'first_query_us': 0.0, 'delivery_pct': None}\n"),
+    "pin_runner: the SMT siblings of the harness CPUs are not excluded":
+        (GUARD, "target = (set(affinity(0)) & measured) - drop", "target = (set(affinity(0)) & measured) - (drop & harness)"),
+    "pin_runner: the harness CPUs are not excluded":
+        (GUARD, "target = (set(affinity(0)) & measured) - drop", "target = (set(affinity(0)) & measured) - (drop - harness)"),
+    "pin_runner: the target is not limited to the measurement CPUs":
+        (GUARD, "target = (set(affinity(0)) & measured) - drop", "target = set(affinity(0)) - drop"),
+    "pin_runner: an empty target is accepted":
+        (GUARD, "    if not target:\n        sys.exit(f\"cpu_guard: no CPU", "    if False:\n        sys.exit(f\"cpu_guard: no CPU"),
+    "pin_runner: the target is not applied":
+        (GUARD, "    setaffinity(0, target)\n    return target", "    return target"),
+    "the record does not carry runner_cpus":
+        (GUARD, "runner_cpus=_cpu_ranges(self.affinity(0))", 'runner_cpus=""'),
+    "run_experiment run: the runner is not pinned":
+        (RUN, "        require_bench_lock()\n        cpu_guard.pin_runner({args.cpu})\n", "        require_bench_lock()\n"),
+    "run_experiment regen: the runner is not pinned":
+        (RUN, "        return 0\n    require_bench_lock()\n    cpu_guard.pin_runner({args.cpu})\n", "        return 0\n    require_bench_lock()\n"),
+    "ycsb run: the runner is not pinned":
+        (YCSB, "        require_bench_lock()\n        cpu_guard.pin_runner({args.cpu})\n", "        require_bench_lock()\n"),
+    "ycsb regen: the runner is not pinned":
+        (YCSB, "        return 0\n    require_bench_lock()\n    cpu_guard.pin_runner({args.cpu})\n", "        return 0\n    require_bench_lock()\n"),
+    "cadence: the runner is not pinned":
+        (CAD, "    R.cpu_guard.pin_runner({_HARNESS_ARGS.cpu})\n", ""),
+    "ycsb cadence: the runner is not pinned":
+        (CADY, "    R.cpu_guard.pin_runner({_HARNESS_ARGS.cpu})\n", ""),
+    "churn: the runner is not pinned":
+        (CH, "    R.cpu_guard.pin_runner({_HARNESS_ARGS.cpu})\n", ""),
+    "aging: the runner is not pinned":
+        (CH, "    R.cpu_guard.pin_runner({_AGING_ARGS.cpu})\n", ""),
+    "ycsb churn: the runner is not pinned":
+        (CHY, "    R.cpu_guard.pin_runner({_HARNESS_ARGS.cpu})\n    workdir.mkdir(parents=True, exist_ok=True)\n    R.write_fingerprint(out, \"start\")\n    chunks",
+         "    workdir.mkdir(parents=True, exist_ok=True)\n    R.write_fingerprint(out, \"start\")\n    chunks"),
+    "ycsb aging: the runner is not pinned":
+        (CHY, "    R.cpu_guard.pin_runner({_HARNESS_ARGS.cpu})\n    workdir.mkdir(parents=True, exist_ok=True)\n    R.write_fingerprint(out, \"start\")\n    evo_rows",
+         "    workdir.mkdir(parents=True, exist_ok=True)\n    R.write_fingerprint(out, \"start\")\n    evo_rows"),
+    "run_experiment run: the pin comes before the lock check":
+        (RUN, "        require_bench_lock()\n        cpu_guard.pin_runner({args.cpu})\n", "        cpu_guard.pin_runner({args.cpu})\n        require_bench_lock()\n"),
 }
 
 

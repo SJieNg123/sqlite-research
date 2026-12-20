@@ -8,6 +8,8 @@ Not reached: the tag strings that cmd_run, cmd_churn and cmd_aging build (those 
 databases).
 Run: python3 -m unittest tests.test_cpu_guard
 """
+import argparse
+import contextlib
 import csv
 import dataclasses
 import io
@@ -29,6 +31,8 @@ import run_experiment as R  # noqa: E402
 import run_experiment_ycsb as Y  # noqa: E402
 import cadence as C  # noqa: E402
 import cadence_ycsb as CY  # noqa: E402
+import churn as CH  # noqa: E402
+import churn_ycsb as CHY  # noqa: E402
 
 G = R.cpu_guard
 TCK = G.CLK_TCK
@@ -376,6 +380,102 @@ class Affinity(unittest.TestCase):
             self.assertEqual(gd.record(g, gd.span(g))["affinity_ok"], want)
 
 
+class PinRunner(unittest.TestCase):
+    """pin_runner keeps the runner on the measurement CPUs but off the harness's cores."""
+
+    def pin(self, harness, affinity=set(range(8, 16)), siblings=None):
+        h = FakeHost(self, **({"siblings": siblings} if siblings else {}))
+        set_to = []
+        got = G.pin_runner(harness, affinity=lambda pid: affinity, setaffinity=lambda pid, cpus: set_to.append(set(cpus)),
+                           lock_sh=h.lock, sysfs=h.sysfs)
+        self.assertEqual(set_to, [got])
+        return got
+
+    def test_the_target_is_the_mask_minus_the_harness_cpus_and_their_siblings(self):
+        self.assertEqual(self.pin({10, 11}), {8, 9, 12, 13, 14, 15})
+
+    def test_siblings_outside_the_current_affinity_do_not_matter(self):
+        self.assertEqual(self.pin({10, 11}, affinity={8, 10, 11, 12}), {8, 12})
+
+    def test_the_target_stays_inside_the_measurement_cpus(self):
+        self.assertEqual(self.pin({10}, affinity=set(range(0, 32))), set(MEASURED) - {10, 26})
+
+    def test_a_negative_harness_cpu_is_ignored(self):
+        self.assertEqual(self.pin({-1}), set(range(8, 16)))
+        self.assertEqual(self.pin({-1, 10}), set(range(8, 16)) - {10})
+
+    def test_a_harness_cpu_outside_the_mask_changes_nothing(self):
+        self.assertEqual(self.pin({2}), set(range(8, 16)))
+
+    def test_an_empty_target_exits_and_does_not_pin(self):
+        h = FakeHost(self)
+        set_to = []
+        with self.assertRaisesRegex(SystemExit, "no CPU is left"):
+            G.pin_runner(set(range(8, 16)), affinity=lambda pid: set(range(8, 16)),
+                         setaffinity=lambda pid, cpus: set_to.append(cpus), lock_sh=h.lock, sysfs=h.sysfs)
+        self.assertEqual(set_to, [])
+
+    def test_the_record_has_the_runner_cpus_read_from_the_affinity(self):
+        h = FakeHost(self)
+        self.assertIn("runner_cpus", G.GUARD_FIELDS)
+        for aff, want in ((set(range(8, 16)), "8-15"), ({8, 9, 12, 13, 14, 15}, "8-9,12-15"), ({8, 24, 25, 31}, "8,24-25,31")):
+            gd = h.guard(RECORD, affinity=lambda pid, a=aff: a)
+            g = gd.gate()
+            self.assertEqual(gd.record(g)["runner_cpus"], want)
+            self.assertEqual(gd.record(g, gd.span(g))["runner_cpus"], want)
+
+
+class RunnersPin(unittest.TestCase):
+    """Each runner command pins right after the bench-lock check and before anything launches."""
+
+    class Stop(Exception):
+        pass
+
+    @staticmethod
+    def parse(run, ch, cad, argv):
+        ap = argparse.ArgumentParser()
+        sub = ap.add_subparsers(dest="cmd")
+        run.add_run_parser(sub)
+        ch.add_parser(sub)
+        ch.add_aging_parser(sub)
+        cad.add_parser(sub)
+        return ap.parse_args(argv)
+
+    SITES = (
+        ("run_experiment run", (R, CH, C), ["run"], {2}),
+        ("run_experiment regen", (R, CH, C), ["run", "--regen-hotsets", "--yes"], {2}),
+        ("run_experiment churn", (R, CH, C), ["churn"], {2}),
+        ("run_experiment aging", (R, CH, C), ["aging"], {10}),
+        ("run_experiment cadence", (R, CH, C), ["cadence"], {2}),
+        ("ycsb run", (Y, CHY, CY), ["run"], {2}),
+        ("ycsb regen", (Y, CHY, CY), ["run", "--regen-hotsets", "--yes"], {2}),
+        ("ycsb churn", (Y, CHY, CY), ["churn", "--workload", "YC"], {2}),
+        ("ycsb aging", (Y, CHY, CY), ["aging"], {2}),
+        ("ycsb cadence", (Y, CHY, CY), ["cadence", "--workload", "YC"], {2}),
+    )
+
+    def test_pin_follows_the_lock_check_and_nothing_launches_before_it(self):
+        for name, (run, ch, cad), argv, cpus in self.SITES:
+            with self.subTest(name):
+                args = self.parse(run, ch, cad, argv)
+                ev = []
+
+                def pin(c):
+                    ev.append(("pin", set(c)))
+                    raise self.Stop
+
+                def launched(*a, **k):
+                    ev.append("launch")
+                    raise AssertionError("launched before the pin")
+                with mock.patch.object(R, "require_bench_lock", lambda: ev.append("lock")), \
+                        mock.patch.object(Y, "require_bench_lock", lambda: ev.append("lock")), \
+                        mock.patch.object(G, "pin_runner", pin), mock.patch.object(R.subprocess, "run", launched), \
+                        mock.patch.object(R.subprocess, "Popen", launched), contextlib.redirect_stdout(io.StringIO()):
+                    with self.assertRaises(self.Stop):
+                        args.func(args)
+                self.assertEqual(ev, ["lock", ("pin", cpus)])
+
+
 class SpanAndRecord(unittest.TestCase):
     def test_a_record_without_a_span_on_a_clear_gate_has_no_void_reason(self):
         h = FakeHost(self)
@@ -439,7 +539,8 @@ class SpanAndRecord(unittest.TestCase):
         self.assertEqual(tuple(rec), G.GUARD_FIELDS)
         self.assertTrue(all(isinstance(v, str) for v in rec.values()))
         self.assertEqual(rec, {
-            "guard_mode": "enforce", "affinity_ok": "1", "load_before": "2.00 2.00 2.00", "load_after": "4.00 4.00 4.00",
+            "guard_mode": "enforce", "affinity_ok": "1", "runner_cpus": "8-15",
+            "load_before": "2.00 2.00 2.00", "load_after": "4.00 4.00 4.00",
             "cpu_util_before": "0.000", "cpu_util_before_max": "0.000",
             "cpu_util_after": "0.062", "cpu_util_after_max": "1.000",
             "window_ms": "100.0", "res_before_rq_ms": "0.000", "res_before_stat_ms": "0.000",
@@ -737,6 +838,7 @@ class CadenceCsv(unittest.TestCase):
                 with mock.patch.multiple(Rm, require_bench_lock=lambda: None, write_fingerprint=lambda *a, **k: None,
                                          load_classify=lambda ly: {}, select_pages=lambda *a: set(),
                                          build_hotset=lambda *a, **k: 0, resolve_pointer=lambda p: p), \
+                        mock.patch.object(G, "pin_runner", lambda c: set(c)), \
                         mock.patch.object(mod, "_probe", lambda *a, **k: next(probes)), \
                         mock.patch("builtins.print"):
                     mod.cmd_cadence(args)
@@ -780,8 +882,10 @@ class WarmerStop(unittest.TestCase):
                 with mock.patch.multiple(Rm, require_bench_lock=lambda: None, write_fingerprint=lambda *a, **k: None,
                                          load_classify=lambda ly: {}, select_pages=lambda *a: set(),
                                          build_hotset=lambda *a, **k: 0, resolve_pointer=lambda p: p), \
+                        mock.patch.object(G, "pin_runner", lambda c: set(c)), \
                         mock.patch.object(mod, "_start_bg_warmer", lambda db, hs, cad: events.append(("start", cad)) or cad), \
                         mock.patch.object(mod, "_stop_warmer", lambda proc: events.append(("stop", proc))), \
+                        mock.patch.object(G, "pin_runner", lambda c: set(c)), \
                         mock.patch.object(mod, "_probe", lambda *a, **k: events.append(("probe",)) or (None, {})), \
                         mock.patch.object(mod.time, "sleep", lambda s: None), \
                         mock.patch("builtins.print"):

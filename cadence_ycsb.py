@@ -97,6 +97,7 @@ def cmd_cadence(args):
         return 0
 
     R.require_bench_lock()
+    R.cpu_guard.pin_runner({_HARNESS_ARGS.cpu})
     work.mkdir(parents=True, exist_ok=True)
     R.write_fingerprint(out, "start")
     classify = R.load_classify(layout)
