@@ -68,7 +68,8 @@ def _probe(db, wl, hotset, recdir, gap, tag=""):
     Returns (metrics, load record). The load guard (scripts/cpu_guard.py) gates before the drop
     and spans the drop, the gap and the harness. The metrics are None when the guard voids the
     probe: load_before (nothing runs) or load_during. The background warmer is not a waited-for
-    child, so the CPU time it uses during the span reads as load."""
+    child, so the CPU time it uses during the span reads as load. A probe records and can void, but
+    does not retry: cadence is not in the final batch, so a void probe has no row and stays lost."""
     cmd = [str(R.BH), "--db", str(db), "--workload", str(wl),
            "--output", str(recdir / "ops.csv"), "--record-dir", str(recdir),
            "--cold-advice", "none", "--verify-hotset", str(hotset)] + R._harness_hardening(_HARNESS_ARGS)

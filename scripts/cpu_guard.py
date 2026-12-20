@@ -81,10 +81,19 @@ has no span, so its after fields are empty, and so are the fields of a resource 
 total grew between before and after.
 
 Retries. A run voided load_before or load_during is retried, at most MAX_LOAD_RETRIES (3) times, so at
-most 4 attempts; a void for another reason is not. run_one and run_baseline return LOAD_VOID for
-such a void (falsy, unlike None for any other failure). run_passes retries in later passes of
+most 4 attempts; a void for another reason is not. What a load void is: is_load_void(rc, reasons),
+a harness that exited 0 and a non-empty list of void reasons that are all load reasons. A void for
+load plus another reason, or with a failed harness, is not retried. run_one and run_baseline return
+LOAD_VOID for such a void (falsy, unlike None for any other failure). run_passes retries in later passes of
 one invocation; retry_inline retries on the spot (aging, which has no pass structure). log_void
 puts the retry number in the last column of load_void.tsv.
+
+guard_records.tsv. guarded() appends one row to <recdir>/guard_records.tsv for every run that
+launched the harness, whatever its outcome (valid, load_during, or failed: the launch raised or the
+caller's ok() said the output is unusable): ts, what, tag, load_retry, outcome, then every
+GUARD_FIELDS value, header written once. So the pressure record of a voided or failed run is not
+lost with the metrics a runner drops. A load_before void launches nothing and stays in
+load_void.tsv only. raw.csv and index.tsv keep their columns.
 
 Cost per run: the gate window and record()'s "after" window, 2 * window_s (0.2 s by default),
 plus two /proc scans per gate window (tens of ms each on this host) and one more scan for a
@@ -120,6 +129,8 @@ GUARD_FIELDS = ("guard_mode", "affinity_ok", "runner_cpus", "load_before", "load
                 "span_ms", "res_during_rq_ms", "res_during_stat_ms", "waited_s", "void_reason", *PSI_FIELDS, "memavail_kb_before", "memavail_kb_after")
 MAX_LOAD_RETRIES = 3
 VOID_FILE = "load_void.tsv"
+RECORDS_FILE = "guard_records.tsv"
+LOAD_REASONS = ("load_before", "load_during")
 SETTLE_S = 0.001
 
 
@@ -513,6 +524,19 @@ def log_void(recdir, what, tag, reason, g, sp=None, load_retry=0):
                      f"over {res.T_s:.3f} s, waited {g.waited_s}s ({fmt_threads(threads)})\n")
 
 
+def is_load_void(rc, reasons):
+    """The kind of void that is retried: the harness exited 0 and every one of the void reasons
+    (at least one) is a load reason."""
+    return rc == 0 and bool(reasons) and all(x in LOAD_REASONS for x in reasons)
+
+
+def void_outcome(r, guard):
+    """LOAD_VOID or None for a run whose guard record has a void_reason. r is the harness result
+    (None when load_before kept it from running). A harness that exited non-zero is a failure,
+    not a load void."""
+    return LOAD_VOID if is_load_void(getattr(r, "returncode", 0), [guard["void_reason"]]) else None
+
+
 class _LoadVoid:
     """What run_one and run_baseline return for a run the load guard voided, as against None for
     any other failure. Falsy, so `if m` still means "no metrics"; a caller that retries tests
@@ -559,16 +583,38 @@ def retry_inline(attempt):
     return m, MAX_LOAD_RETRIES
 
 
-def guarded(launch, recdir, what, tag="", load_retry=0):
+def _append_record(recdir, what, tag, load_retry, outcome, rec):
+    path = Path(recdir) / RECORDS_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    head = ("ts", "what", "tag", "load_retry", "outcome", *GUARD_FIELDS)
+    ts = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    row = (ts, what, tag, load_retry, outcome, *(rec[k] for k in GUARD_FIELDS))
+    with open(path, "a") as f:
+        if f.tell() == 0:
+            f.write("\t".join(head) + "\n")
+        f.write("\t".join(str(x) for x in row) + "\n")
+
+
+def guarded(launch, recdir, what, tag="", load_retry=0, ok=None):
     """gate, launch(), span, record. Returns (launch's result, record). A void run is logged with
     log_void and its record has a void_reason. For load_before launch is not called and the
-    result is None. launch must return only when everything it started has exited."""
+    result is None. launch must return only when everything it started has exited. Every launch
+    leaves a row in <recdir>/guard_records.tsv: outcome load_during for a void, failed when launch
+    raised (the exception is re-raised) or ok(result) is false, valid otherwise. ok is the
+    caller's test that the harness output is usable."""
     g = gate()
     if not g.clear:
         log_void(recdir, what, tag, "load_before", g, load_retry=load_retry)
         return None, record(g)
-    out = launch()
+    try:
+        out = launch()
+    except BaseException:
+        _append_record(recdir, what, tag, load_retry, "failed", record(g, span(g)))
+        raise
     sp = span(g)
     if sp.over:
         log_void(recdir, what, tag, "load_during", g, sp, load_retry)
-    return out, record(g, sp)
+    rec = record(g, sp)
+    outcome = "load_during" if sp.over else "failed" if ok is not None and not ok(out) else "valid"
+    _append_record(recdir, what, tag, load_retry, outcome, rec)
+    return out, rec

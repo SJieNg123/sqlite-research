@@ -15,9 +15,9 @@ CADY = "cadence_ycsb.py"
 CH = "churn.py"
 CHY = "churn_ycsb.py"
 
-VOID_ONE = ('if guard["void_reason"]:\n            return cpu_guard.LOAD_VOID\n        m = parse_metrics(r.stderr + "\\n" + r.stdout)\n'
+VOID_ONE = ('if guard["void_reason"]:\n            return cpu_guard.void_outcome(r, guard)\n        m = parse_metrics(r.stderr + "\\n" + r.stdout)\n'
             '        if m["first_query_us"] is None:\n            sys.stderr.write(f"  WARN no first_query in output')
-VOID_BASE = ('if guard["void_reason"]:\n            return cpu_guard.LOAD_VOID\n        m = parse_metrics(r.stderr + "\\n" + r.stdout)\n'
+VOID_BASE = ('if guard["void_reason"]:\n            return cpu_guard.void_outcome(r, guard)\n        m = parse_metrics(r.stderr + "\\n" + r.stdout)\n'
              '        if m["first_query_us"] is None:\n            sys.stderr.write(f"  WARN no first_query (baseline)')
 ATTACH_ONE = 'm["guard"] = guard\n        return m\n    except (subprocess.TimeoutExpired, FileNotFoundError) as e:\n        sys.stderr.write(f"  ERROR {e}'
 ATTACH_BASE = 'm["guard"] = guard\n        return m\n    except (subprocess.TimeoutExpired, FileNotFoundError) as e:\n        sys.stderr.write(f"  ERROR baseline'
@@ -91,7 +91,7 @@ MUT = {
     "span never voids":
         (GUARD, "over = self.cfg.over(res)\n        threads", "over = False\n        threads"),
     "span is taken before the harness runs":
-        (GUARD, "    out = launch()\n    sp = span(g)\n", "    sp = span(g)\n    out = launch()\n"),
+        (GUARD, [("    try:\n        out = launch()\n", "    sp = span(g)\n    try:\n        out = launch()\n"), ("    sp = span(g)\n    if sp.over:", "    if sp.over:")], None),
     "the harness runs although the gate did not clear":
         (GUARD, "    if not g.clear:\n        log_void", "    if False:\n        log_void"),
     "a load_before void is not logged":
@@ -234,13 +234,13 @@ MUT = {
     "retry: guarded does not pass the retry to a load_during void":
         (GUARD, 'log_void(recdir, what, tag, "load_during", g, sp, load_retry)', 'log_void(recdir, what, tag, "load_during", g, sp)'),
     "retry: run_one returns None for a load void":
-        (RUN, VOID_ONE, VOID_ONE.replace("return cpu_guard.LOAD_VOID", "return None")),
+        (RUN, VOID_ONE, VOID_ONE.replace("return cpu_guard.void_outcome(r, guard)", "return None")),
     "retry: run_baseline returns None for a load void":
-        (RUN, VOID_BASE, VOID_BASE.replace("return cpu_guard.LOAD_VOID", "return None")),
+        (RUN, VOID_BASE, VOID_BASE.replace("return cpu_guard.void_outcome(r, guard)", "return None")),
     "retry: ycsb run_one returns None for a load void":
-        (YCSB, VOID_ONE, VOID_ONE.replace("return cpu_guard.LOAD_VOID", "return None")),
+        (YCSB, VOID_ONE, VOID_ONE.replace("return cpu_guard.void_outcome(r, guard)", "return None")),
     "retry: ycsb run_baseline returns None for a load void":
-        (YCSB, VOID_BASE, VOID_BASE.replace("return cpu_guard.LOAD_VOID", "return None")),
+        (YCSB, VOID_BASE, VOID_BASE.replace("return cpu_guard.void_outcome(r, guard)", "return None")),
     "retry: run_one returns LOAD_VOID for a failure":
         (RUN, 'sys.stderr.write(f"  WARN no first_query in output:\\n{r.stderr[-400:]}\\n")\n            return None', 'sys.stderr.write(f"  WARN no first_query in output:\\n{r.stderr[-400:]}\\n")\n            return cpu_guard.LOAD_VOID'),
     "retry: ycsb run_baseline returns LOAD_VOID for a failure":
@@ -274,13 +274,13 @@ MUT = {
     "retry: ycsb churn does not count the retries":
         (CHY, "        retries += used\n", ""),
     "run_one is not guarded":
-        (RUN, 'cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_one", tag, load_retry)', '_harness(cmd), dict.fromkeys(cpu_guard.GUARD_FIELDS, "")'),
+        (RUN, 'cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_one", tag, load_retry, ok=_has_first_query)', '_harness(cmd), dict.fromkeys(cpu_guard.GUARD_FIELDS, "")'),
     "run_baseline is not guarded":
-        (RUN, 'cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_baseline", tag, load_retry)', '_harness(cmd), dict.fromkeys(cpu_guard.GUARD_FIELDS, "")'),
+        (RUN, 'cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_baseline", tag, load_retry, ok=_has_first_query)', '_harness(cmd), dict.fromkeys(cpu_guard.GUARD_FIELDS, "")'),
     "ycsb run_one is not guarded":
-        (YCSB, 'cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_one", tag, load_retry)', '_harness(cmd), dict.fromkeys(cpu_guard.GUARD_FIELDS, "")'),
+        (YCSB, 'cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_one", tag, load_retry, ok=_has_first_query)', '_harness(cmd), dict.fromkeys(cpu_guard.GUARD_FIELDS, "")'),
     "ycsb run_baseline is not guarded":
-        (YCSB, 'cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_baseline", tag, load_retry)', '_harness(cmd), dict.fromkeys(cpu_guard.GUARD_FIELDS, "")'),
+        (YCSB, 'cpu_guard.guarded(lambda: _harness(cmd), recdir, "run_baseline", tag, load_retry, ok=_has_first_query)', '_harness(cmd), dict.fromkeys(cpu_guard.GUARD_FIELDS, "")'),
     "cadence probe is not guarded":
         (CAD, 'R.cpu_guard.guarded(launch, recdir, "cadence_probe", tag)', 'launch(), dict.fromkeys(R.cpu_guard.GUARD_FIELDS, "")'),
     "ycsb cadence probe is not guarded":
@@ -290,13 +290,13 @@ MUT = {
     "ycsb cadence probe: the cache drop runs before the gate":
         (CADY, "    def launch():\n        subprocess.run([R.DROP_CACHES], check=True, timeout=120)\n", "    subprocess.run([R.DROP_CACHES], check=True, timeout=120)\n\n    def launch():\n"),
     "run_one drops the tag":
-        (RUN, 'recdir, "run_one", tag, load_retry)', 'recdir, "run_one", load_retry=load_retry)'),
+        (RUN, 'recdir, "run_one", tag, load_retry, ok=', 'recdir, "run_one", load_retry=load_retry, ok='),
     "run_baseline drops the tag":
-        (RUN, 'recdir, "run_baseline", tag, load_retry)', 'recdir, "run_baseline", load_retry=load_retry)'),
+        (RUN, 'recdir, "run_baseline", tag, load_retry, ok=', 'recdir, "run_baseline", load_retry=load_retry, ok='),
     "ycsb run_one drops the tag":
-        (YCSB, 'recdir, "run_one", tag, load_retry)', 'recdir, "run_one", load_retry=load_retry)'),
+        (YCSB, 'recdir, "run_one", tag, load_retry, ok=', 'recdir, "run_one", load_retry=load_retry, ok='),
     "ycsb run_baseline drops the tag":
-        (YCSB, 'recdir, "run_baseline", tag, load_retry)', 'recdir, "run_baseline", load_retry=load_retry)'),
+        (YCSB, 'recdir, "run_baseline", tag, load_retry, ok=', 'recdir, "run_baseline", load_retry=load_retry, ok='),
     "cadence probe drops the tag":
         (CAD, 'recdir, "cadence_probe", tag)', 'recdir, "cadence_probe")'),
     "ycsb cadence probe drops the tag":
@@ -329,6 +329,45 @@ MUT = {
         (CAD, "                if m is None:\n                    continue\n", "                m = m or {'first_query_us': 0.0, 'delivery_pct': None}\n"),
     "ycsb cadence: a void probe gets a row":
         (CADY, "                if m is None:\n                    continue\n", "                m = m or {'first_query_us': 0.0, 'delivery_pct': None}\n"),
+    "churn_ycsb aging: the run_one lambda lacks the retry parameter":
+        (CHY, "lambda rep, retry, hot=hot, pk=pk: R.run_one", "lambda rep, hot=hot, pk=pk: R.run_one"),
+    "a load void with another reason is retried":
+        (GUARD, "all(x in LOAD_REASONS for x in reasons)", "any(x in LOAD_REASONS for x in reasons)"),
+    "a load void with a failed harness is retried":
+        (GUARD, "return rc == 0 and bool(reasons) and", "return bool(reasons) and"),
+    "no reason is a load void":
+        (GUARD, "return rc == 0 and bool(reasons) and", "return rc == 0 and"),
+    "every void_outcome is a load void whatever the harness exit":
+        (GUARD, 'return LOAD_VOID if is_load_void(getattr(r, "returncode", 0), [guard["void_reason"]]) else None', "return LOAD_VOID"),
+    "guard_records: no row for a load_during void":
+        (GUARD, "    _append_record(recdir, what, tag, load_retry, outcome, rec)\n    return out, rec",
+                "    if outcome != \"load_during\":\n        _append_record(recdir, what, tag, load_retry, outcome, rec)\n    return out, rec"),
+    "guard_records: no row for a launch that raised":
+        (GUARD, '        _append_record(recdir, what, tag, load_retry, "failed", record(g, span(g)))\n        raise', "        raise"),
+    "guard_records: an unusable harness output is a valid row":
+        (GUARD, 'else "failed" if ok is not None and not ok(out) else "valid"', 'else "valid"'),
+    "guard_records: run_one does not pass the output check":
+        (RUN, '"run_one", tag, load_retry, ok=_has_first_query)', '"run_one", tag, load_retry)'),
+    "ycsb guard_records: run_baseline does not pass the output check":
+        (YCSB, '"run_baseline", tag, load_retry, ok=_has_first_query)', '"run_baseline", tag, load_retry)'),
+    "guard_records: aging's baseline runs leave no row":
+        (GUARD, "    _append_record(recdir, what, tag, load_retry, outcome, rec)\n    return out, rec",
+                "    if what != \"run_baseline\":\n        _append_record(recdir, what, tag, load_retry, outcome, rec)\n    return out, rec"),
+    "guard_records: a retried run leaves no row":
+        (GUARD, "    _append_record(recdir, what, tag, load_retry, outcome, rec)\n    return out, rec",
+                "    if not load_retry:\n        _append_record(recdir, what, tag, load_retry, outcome, rec)\n    return out, rec"),
+    "guard_records: the header is written for every row":
+        (GUARD, "        if f.tell() == 0:", "        if True:"),
+    "guard_records: outcome and load_retry are swapped":
+        (GUARD, "row = (ts, what, tag, load_retry, outcome,", "row = (ts, what, tag, outcome, load_retry,"),
+    "aging: n_valid is not written":
+        (CH, 'evo_rows.append((w, layout, ck, strat, f"{v:.2f}", n, nv))', 'evo_rows.append((w, layout, ck, strat, f"{v:.2f}", n, ""))'),
+    "ycsb aging: n_valid counts the void rep":
+        (CHY, "    return (statistics.median(vals) if vals else None), retries, len(vals)", "    return (statistics.median(vals) if vals else None), retries, reps"),
+    "aging: a rep void for good says nothing":
+        (CH, "        if m is R.cpu_guard.LOAD_VOID:\n            print(", "        if False:\n            print("),
+    "ycsb aging: a rep void for good says nothing":
+        (CHY, "        if m is R.cpu_guard.LOAD_VOID:\n            print(", "        if False:\n            print("),
     "pin_runner: the SMT siblings of the harness CPUs are not excluded":
         (GUARD, "target = (set(affinity(0)) & measured) - drop", "target = (set(affinity(0)) & measured) - (drop & harness)"),
     "pin_runner: the harness CPUs are not excluded":
@@ -379,9 +418,13 @@ def main():
     missed = 0
     for name, (path, old, new) in MUT.items():
         orig = open(path).read()
-        assert orig.count(old) == 1, (name, old, orig.count(old))
+        pairs = old if isinstance(old, list) else [(old, new)]
+        mutated = orig
+        for o, n in pairs:
+            assert mutated.count(o) == 1, (name, o, mutated.count(o))
+            mutated = mutated.replace(o, n)
         try:
-            open(path, "w").write(orig.replace(old, new))
+            open(path, "w").write(mutated)
             r = tests()
         finally:
             open(path, "w").write(orig)
