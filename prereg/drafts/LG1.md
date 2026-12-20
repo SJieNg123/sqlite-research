@@ -75,25 +75,26 @@ This list traces the results main.tex reads now back to the runners that produce
 | 9 | `run_r3.py run` | R3's crossover figures and judgements (new) | run_attempt |
 | 10 | `run_experiment_ycsb.py` (native head-to-head: YCa, YCu, YCh01) | the workstation column (R_ws) of §7.6 `tab:portability` and `fig:portability` | run_one / run_baseline |
 
-Not on the list, to be decided:
-- R1 (`scripts/run_r1.sh`) calls the harness directly, without the guard, and feeds the `\ROne*` macros of §2.1 and §4.2.
-- `tools/pilot_whole_file_delivery.c` feeds one number, in §3 L206.
-- R_ws also cites older directories: `chit_headtohead`, `ablation_comp_v2`, `c_hit_v2`, `learned_10fold`, `seeds` and `unified_v2`.
+Also in the final batch, but **not** in this calibration (PI decisions of 2026-12-21):
+- **R1** (`scripts/run_r1.sh`) reruns on the final build. Its macros (`paper/tables/r1_macros.tex`) are counts and settings, which CPU load does not affect, so the guard only records for it: it never voids or waits. If a final-batch macro differs from the current value, that is reported before the paper changes.
+- **The readahead(2) mechanism check** replaces the §3 L206 pilot (`tools/pilot_whole_file_delivery.c`). It makes one call and counts with mincore how many pages arrived. Record only.
 
-If they go into the final batch, R1 first gets the guard and then joins this calibration. cadence, cadence_ycsb, churn and churn_ycsb are not in the paper, not in the final batch and not in this calibration.
+R_ws may no longer cite older directories (`chit_headtohead`, `ablation_comp_v2`, `c_hit_v2`, `learned_10fold`, `seeds`, `unified_v2`). Every cell of `tab:portability` and `fig:portability` is mapped to a final-batch runner and arm (mapping in progress). Cells that no runner can produce are reported, not changed.
+
+cadence, cadence_ycsb, churn and churn_ycsb are not in the paper, not in the final batch and not in this calibration.
 
 ## Calibration runs (all through `scripts/bench_lock.sh`, in record mode)
 
 | item | runner | content | estimated time |
 |---|---|---|---|
 | C1 | run_r3 | 4 CPU configurations × 16 arms × 2 settings × 3 workloads × seeds 1–10 × (1 warmup + 2 reps) = 11,520 runs | 5.4 h |
-| C2 | run_r3 smoke | `--configs b100,b14,u_w200 --arms "Dump lead L=0us,Skel lead L=0us,Dump hybrid"`, full grid = 5,940 runs | 3.2 h |
+| C2 | run_r3 smoke | `--configs b100,b14,u_w200 --arms "Dump lead L=0us,Skel lead L=0us,Dump hybrid" --seeds 1,2` = 3 configurations × 3 arms × 2 settings × 3 workloads × 2 seeds × 11 = 1,188 runs | 0.6 h |
 | C3 | run_r3 (guardrail 4, below) | 4 configurations × 2 settings × 3 workloads × 4 arms × seeds 1–10 × 5 reps × old and new runner = 9,600 runs; the new runner's 4,800 go into the halves by rep parity | 4.1 h |
 | C4 | run_experiment `run` | family A seeds 1–2, family C seed 1, families B and D seeds 1–2, family E seeds 1–10, grace check ×3, RAM pressure ×5; about 8,700 runs | 1.8 h |
 | C5 | run_experiment `aging` | seeds 1–2, about 1,320 runs | 0.2 h |
 | C6 | run_experiment_ycsb | native head-to-head YCa, all seeds, about 2,550 runs | 0.7 h |
 | C7 | positive controls | P1–P4 | 0.3 h |
-| | | **total** | **about 15.7 h** |
+| | | **total** | **about 13.1 h** |
 
 How the times were estimated (an estimate, not a measurement):
 - **run_r3.**
@@ -107,7 +108,7 @@ How the times were estimated (an estimate, not a measurement):
 
 The total is longer than one night, so it splits into two quiet periods under the rule above:
 - period 1 runs C1, C4, C5, C6 and C7 (about 8.4 h);
-- period 2 runs C2 and C3 (about 7.3 h).
+- period 2 runs C2 and C3 (about 4.8 h).
 
 The positive controls (C7) can run only after the thresholds exist. If the two periods' data have not been merged by the end of period 1, C7 moves to the end of period 2.
 
@@ -161,7 +162,7 @@ Every load is started by a harmless script and lasts under 10 s. CPUs tested: CP
 
 ## The smoke run (in the same quiet period)
 
-- It is the run_r3 smoke above: b100, b14 and u_w200 × Dump lead L=0us, Skel lead L=0us and Dump hybrid. It runs after the final predictions 17927e6.
+- It is the run_r3 smoke above: b100, b14 and u_w200 × Dump lead L=0us, Skel lead L=0us and Dump hybrid, seeds 1–2. It runs after the final predictions 17927e6.
 - The report gives only these, per configuration and arm: valid and void counts, void reasons, and the wake-up delay after t0 (µs). For u_w200 it also gives the actual idle time and cpu.max, which should show no quota.
 - No latency or dT is reported. The interrupted smoke directory from before 17927e6 is not used.
 
@@ -187,13 +188,16 @@ Every load is started by a harmless script and lasts under 10 s. CPUs tested: CP
 - **Retries.** Every runner in the final batch that can void gets them: run_r3, run_experiment's run and aging, and run_experiment_ycsb.
   - A load void is retried in a later pass of the same batch, the same way R3 reruns runs. aging has no pass structure, so it retries inside the same rep, right after the gate clears.
   - Each run gets at most 3 retries. Only completed load-void attempts count toward that limit. The 4th completed load-void attempt makes the run void for good.
-  - An interrupted attempt (one that never wrote its record) does not count.
+  - An interrupted attempt (one that never wrote its record) does not count. run_r3 renames its directory from `attempt-<n>` to `interrupted-<n>` (nothing is deleted), and every rename is written to `<outdir>/renames.tsv`: time, run, old name, new name, reason.
   - A run whose harness failed (rc ≠ 0) keeps the old behaviour. It does not count toward the load limit, and a manual rerun tries it again, with no cap.
   - The record has a `load_retry` column: the number of earlier completed load-void attempts.
   - At the end of each invocation, the runner lists the runs that are void for good for load and the runs that are still unfinished (their harness failed). If any run in the schedule is unfinished, the invocation exits non-zero.
   - aging's output gives the number of valid reps behind each value (`n_valid`), so "void for good" can be told apart from "valid on the 4th attempt".
 - **Not covered.** cadence and cadence_ycsb are not in the final batch. They record and can void, but they do not retry.
-- **Report:** the void rate per (setting, CPU configuration, arm), for load voids (before and after retries) and for all voids.
+- **Report:** per (setting, CPU configuration, arm):
+  - the void rate for load voids (before and after retries) and for all voids;
+  - the number of attempts with rc ≠ 0 (harness failures), and of runs still unfinished at the end;
+  - the number of interrupted attempts (from `renames.tsv`).
 - **Arms too far apart (fixed in advance):** within a (setting, CPU configuration), an arm whose load-void rate (before retries) is more than 2× the rate across all arms of that cell **and** more than 1 percentage point above it. Then that (setting, CPU configuration) gives no judgement in R3. It is reported as is and goes to the PI.
 
 ## Pressure record (recorded only, never voids)
