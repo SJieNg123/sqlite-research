@@ -18,16 +18,18 @@ Three panels, one per finding:
 
 Styled with pub_style.py, the scientific-figure-making (figures4papers) house style.
 """
-import csv, json, math, statistics as st
+import csv, json, math, statistics as st, sys
 from datetime import datetime
 from plot_utils import ROOT, save
+sys.path.insert(0, str(ROOT / "tools"))
+import results_manifest  # noqa: E402
 import matplotlib.pyplot as plt
 import numpy as np
 
 from pub_style import PALETTE, apply
 apply()
 
-CSV = ROOT / "results/lambda/b2/residency_20260930T021827Z.csv"
+CSV = results_manifest.dir("lambda_b2") / "residency_20260930T021827Z.csv"
 BATCH_START = datetime(2026, 9, 29, 12, 36)   # the full deploy; earlier rows are the smoke test
 MEMS = [128, 256, 512, 1024]
 IDLES = [1, 5, 10, 15, 30, 60]

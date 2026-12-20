@@ -5,17 +5,18 @@ Each claim in tools/paper_refresh_claims.py is a snippet of main.tex whose numbe
 as «expressions» over a batch. The tool renders a claim against a batch and compares the
 result with the manuscript, character for character:
 
-  validate <old>   every claim rendered from <old> must occur exactly once in main.tex, so
+  validate [old]   every claim rendered from <old> must occur exactly once in main.tex, so
                    each expression is proven to reproduce the number it stands for
   apply <old> <new>
                    replace each <old> rendering with the <new> one (the only edit made)
-  check <new>      every claim rendered from <new> must occur exactly once
+  check [new]      every claim rendered from <new> must occur exactly once
   residual <old> <new>
                    after apply: no <old> rendering that changed, and no STALE literal, remains
   diff <old> <new> show what apply would change and which entries need new wording
-  inventory <tag>  every numeric token in the body is inside an entry or a declared UNCHANGED span
+  inventory [name] every numeric token in the body is inside an entry or a declared UNCHANGED span
 
-Batches are tags of results/unified_<tag>. Standard library only.
+A batch is a name in results/manifest.json (default `batch`, the batch the paper cites).
+Its directory is results/unified_<tag>. Standard library only.
 """
 import csv
 import glob
@@ -26,16 +27,21 @@ from decimal import Decimal, ROUND_HALF_UP
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import results_manifest  # noqa: E402
+
 TEX = ROOT / "paper/main.tex"
 
 
 # ----------------------------------------------------------------------------- data
 class Batch:
-    """Read-only view of one unified batch (results/unified_<tag>)."""
+    """Read-only view of one unified batch, named by its results/manifest.json entry."""
 
-    def __init__(self, tag):
-        self.tag = tag
-        self.dir = ROOT / f"results/unified_{tag}"
+    def __init__(self, name="batch"):
+        self.name = name
+        self.dir = results_manifest.dir(name)
+        self.tag = self.dir.name.removeprefix("unified_")
+        self.build_sha = results_manifest.build_sha(name)
         self.unc = {}
         with open(self.dir / "uncertainty.csv") as f:
             for r in csv.DictReader(f):
@@ -48,7 +54,7 @@ class Batch:
                     self.seed[(s, r["workload"], r["db"], r["strategy"], r["arm"])] = r
         self.seeds = sorted({k[0] for k in self.seed})
         self.mbud = {}
-        mb = ROOT / f"results/matched_budget/unified_{tag}.csv"
+        mb = results_manifest.dir("matched_budget") / f"{self.dir.name}.csv"
         if mb.exists():
             with open(mb) as f:
                 for r in csv.DictReader(f):
@@ -196,35 +202,35 @@ def try_render(template, batch):
         return None, f"{type(e).__name__}: {e}"
 
 
-def cmd_validate(tag):
-    """Every CLAIM rendered from <tag>, and every STALE literal, occurs exactly once."""
-    pc, b, tex, bad = claims_module(), Batch(tag), TEX.read_text(), 0
+def cmd_validate(name):
+    """Every CLAIM rendered from <name>, and every STALE literal, occurs exactly once."""
+    pc, b, tex, bad = claims_module(), Batch(name), TEX.read_text(), 0
     for cid, tpl in pc.CLAIMS:
         s, err = try_render(tpl, b)
         n = tex.count(s) if s is not None else 0
         if err or n != 1:
             bad += 1
-            print(f"FAIL {cid}: {err or f'rendered from {tag} occurs {n}x'}\n     {(s or tpl)[:200]}")
+            print(f"FAIL {cid}: {err or f'rendered from {b.tag} occurs {n}x'}\n     {(s or tpl)[:200]}")
     for cid, old, _tpl in pc.STALE:
         if tex.count(old) != 1:
             bad += 1
             print(f"FAIL stale {cid}: literal occurs {tex.count(old)}x\n     {old[:200]}")
     print(f"{len(pc.CLAIMS) + len(pc.STALE) - bad}/{len(pc.CLAIMS) + len(pc.STALE)} entries "
-          f"reproduce from unified_{tag}")
+          f"reproduce from {b.dir.name}")
     return bad
 
 
-def cmd_check(tag):
-    """After apply: every CLAIM and STALE template rendered from <tag> occurs exactly once."""
-    pc, b, tex, bad = claims_module(), Batch(tag), TEX.read_text(), 0
+def cmd_check(name):
+    """After apply: every CLAIM and STALE template rendered from <name> occurs exactly once."""
+    pc, b, tex, bad = claims_module(), Batch(name), TEX.read_text(), 0
     for cid, tpl in pc.CLAIMS + [(c, t) for c, _o, t in pc.STALE]:
         s, err = try_render(tpl, b)
         n = tex.count(s) if s is not None else 0
         if err or n != 1:
             bad += 1
-            print(f"FAIL {cid}: {err or f'rendered from {tag} occurs {n}x'}\n     {(s or tpl)[:200]}")
+            print(f"FAIL {cid}: {err or f'rendered from {b.tag} occurs {n}x'}\n     {(s or tpl)[:200]}")
     total = len(pc.CLAIMS) + len(pc.STALE)
-    print(f"{total - bad}/{total} entries match unified_{tag}")
+    print(f"{total - bad}/{total} entries match {b.dir.name}")
     return bad
 
 
@@ -319,10 +325,10 @@ def cmd_apply(old, new):
 TOKEN = re.compile(r"\d[\d{},.]*\d|\d")
 
 
-def cmd_inventory(tag):
+def cmd_inventory(name):
     """Every numeric token in the body is inside a CLAIM/STALE span or inside a span that
     UNCHANGED declares (line regex, span regex, reason)."""
-    pc, b, tex = claims_module(), Batch(tag), TEX.read_text()
+    pc, b, tex = claims_module(), Batch(name), TEX.read_text()
     spans = []
     for cid, tpl in pc.CLAIMS + [(c, t) for c, _o, t in pc.STALE]:
         s, _ = try_render(tpl, b)
@@ -361,25 +367,26 @@ def cmd_inventory(tag):
 
 
 def main():
-    if len(sys.argv) < 3:
+    if len(sys.argv) < 2:
         sys.exit(__doc__)
     cmd, args = sys.argv[1], sys.argv[2:]
+    one = args[0] if args else "batch"
     if cmd == "validate":
-        sys.exit(1 if cmd_validate(args[0]) else 0)
+        sys.exit(1 if cmd_validate(one) else 0)
     if cmd == "check":
-        sys.exit(1 if cmd_check(args[0]) else 0)
-    if cmd == "diff":
-        cmd_diff(args[0], args[1])
-        return
-    if cmd == "apply":
-        cmd_apply(args[0], args[1])
-        return
-    if cmd == "residual":
-        sys.exit(1 if cmd_residual(args[0], args[1]) else 0)
-    if cmd == "labels":
-        sys.exit(1 if cmd_labels(args[0]) else 0)
+        sys.exit(1 if cmd_check(one) else 0)
     if cmd == "inventory":
-        sys.exit(1 if cmd_inventory(args[0]) else 0)
+        sys.exit(1 if cmd_inventory(one) else 0)
+    if cmd == "labels" and args:
+        sys.exit(1 if cmd_labels(args[0]) else 0)
+    if cmd in ("diff", "apply", "residual") and len(args) == 2:
+        if cmd == "diff":
+            cmd_diff(*args)
+        elif cmd == "apply":
+            cmd_apply(*args)
+        else:
+            sys.exit(1 if cmd_residual(*args) else 0)
+        return
     sys.exit(__doc__)
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Does the end-to-end ranking of the workstation hold on the OpenWhisk host? (TODO L453 (1))
 
-Compares results/unified_v7 (workstation) with results/ow_native_e2e (the native run on the
+Compares the manifest's `batch` (workstation) with `ow_native` (the native run on the
 second host) on the four strategies both ran: Skel, Skel+10, Dump-14, Dump, on A, B, C, under
 per-page and window-chunked delivery.
 
@@ -14,7 +14,7 @@ stats_uncertainty's own functions, so they are the values behind uncertainty.csv
 Absolute latency never crosses hosts: the host ratios below are ratios of medians on the
 same host's own cells.
 
-  tools/compare_hosts_e2e.py      writes results/ow_native_e2e/host_comparison.{csv,json,md}
+  tools/compare_hosts_e2e.py      writes host_comparison.{csv,json,md} into the manifest's `ow_native` dir
 """
 import csv
 import itertools
@@ -25,10 +25,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "tools"))
+import results_manifest  # noqa: E402
 import stats_uncertainty as su  # noqa: E402
 
-HOSTS = {"workstation": ROOT / "results/unified_v7", "second_host": ROOT / "results/ow_native_e2e"}
-OUT = ROOT / "results/ow_native_e2e"
+HOSTS = {"workstation": results_manifest.dir("batch"), "second_host": results_manifest.dir("ow_native")}
+OUT = results_manifest.dir("ow_native")
 WORKLOADS = ("A", "B", "C")
 ARMS = ("async", "async_win")
 SETS = {"2d": "Skel", "2e_K10": "Skel+10", "2f_top14": "Dump-14", "2f_slru": "Dump"}
@@ -107,7 +108,7 @@ def main():
            "dispatch_ratio": {k: round(v, 4) for k, v in disp.items()}}
     (OUT / "host_comparison.json").write_text(json.dumps(out, indent=1) + "\n")
 
-    md = ["# Workstation (unified_v7) against the second host (ow_native_e2e)", "",
+    md = [f"# Workstation ({HOSTS['workstation'].name}) against the second host ({HOSTS['second_host'].name})", "",
           "Pairs of Skel, Skel+10, Dump-14, Dump per workload (A, B, C) and delivery (per-page, "
           "window-chunked). A pair is ordered on a host when the bootstrap CI of its paired "
           "difference excludes 0. Written by tools/compare_hosts_e2e.py.", "",

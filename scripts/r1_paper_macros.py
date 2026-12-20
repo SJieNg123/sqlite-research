@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Generate paper/tables/r1_macros.tex from the registered R1a runs.
 
-Reads results/<R1 dir>/R1a only (configuration B, the SQLite default setting,
+Reads R1a under the manifest's `r1` directory only (configuration B, the SQLite default setting,
 N = 1000, the registered N) and writes LaTeX macros, so main.tex carries no
 hand-typed R1 number. Descriptive leaf numbers are not a registered decision.
 
-Usage: python3 -I scripts/r1_paper_macros.py results/20261111-7c78b7f98b29-2efb1e0b0cbe
+Usage: python3 -I scripts/r1_paper_macros.py
 """
 import glob
 import importlib.util
@@ -18,6 +18,8 @@ N = 1000
 PAPER_NAME = {"A": "Zipf", "B": "Uniform", "C": "Tail"}  # Scattered-Zipf-100K, Uniform-100K, Tail-Mixed
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "paper/tables/r1_macros.tex")
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import results_manifest  # noqa: E402
 
 
 def frozen_sim():
@@ -56,7 +58,7 @@ def runs(res, w):
 
 
 def main():
-    res = sys.argv[1]
+    res = str(results_manifest.dir("r1"))
     sim, tree = frozen_sim()
     macros = {"ROneWarmupOps": thousands(N), "ROnePagerPages": str(sim.CAPACITIES[0])}
     total_inst = total_runs = miss_inst = evicted_inst = 0

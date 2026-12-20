@@ -31,13 +31,15 @@ Styled with pub_style.py, the scientific-figure-making (figures4papers) house st
 """
 import csv, sys
 from plot_utils import ROOT, save, workload_panel_title
+sys.path.insert(0, str(ROOT / "tools"))
+import results_manifest  # noqa: E402
 import matplotlib.pyplot as plt
 import numpy as np
 
 from pub_style import apply
 apply()
 
-UNIFIED = ROOT / "results/unified_v7/seed01/summary.csv"
+UNIFIED = results_manifest.dir("batch") / "seed01/summary.csv"
 
 # Aligned with Figure 13's strategy set (plus the baseline reference bar).
 ARMS      = ['baseline', 'layers_5', '2d', '2e_K10', '2e_K500', '2f_slru']
@@ -91,7 +93,7 @@ fig, axes = plt.subplots(1, 3, figsize=(17, 6.2), sharey=False)
 x = np.arange(len(ARMS))
 W = 0.38                      # paired-bar width
 
-print("Figure 14 - plotted cells (unified_v7 seed01, async vs async_win):")
+print(f"Figure 14 - plotted cells ({UNIFIED.parent.parent.name} seed01, async vs async_win):")
 for ax, wl in zip(axes, WORKLOADS):
     baseline = get(wl, 'baseline')[0]
     tops = []

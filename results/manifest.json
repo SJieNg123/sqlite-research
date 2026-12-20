@@ -1,0 +1,42 @@
+{
+  "batch": {
+    "dir": "results/unified_v7",
+    "build_sha": "24e9496",
+    "note": "README: 'with the batch code of 24e9496'; batch.log names HEAD a78aa8a, a local commit that added only the tools/matched_budget.py change"
+  },
+  "matched_budget": {
+    "dir": "results/matched_budget",
+    "build_sha": "unknown",
+    "note": "derived from the batch by tools/matched_budget.py; one <batch dir name>.csv per batch; PREREG committed at a6b943c"
+  },
+  "grace_check": {
+    "dir": "results/grace_check_v7",
+    "build_sha": "unknown",
+    "note": "README: run_experiment.py and pipeline/engine unchanged since 24e9496; the commit the run itself was made at is not recorded"
+  },
+  "ram_pressure": {
+    "dir": "results/ram_pressure",
+    "build_sha": "unknown",
+    "note": "the directory records no commit (env.txt has kernel and load only)"
+  },
+  "ow_native": {
+    "dir": "results/ow_native_e2e",
+    "build_sha": "dee4cd1",
+    "note": "README: tools/run_ow_native_e2e.sh at HEAD dee4cd1; batch.log also holds the failed first attempt at 2b076ae"
+  },
+  "lambda_b2": {
+    "dir": "results/lambda/b2",
+    "build_sha": "ec2893d",
+    "note": "README: deployment/lambda/ at ec2893d, the code the functions ran"
+  },
+  "aging": {
+    "dir": "results/aging_v2",
+    "build_sha": "unknown",
+    "note": "driver.log and the seed directories record no commit; read only by the legacy tools/gen_claim_manifest.py, which is not migrated"
+  },
+  "r1": {
+    "dir": "results/20261111-7c78b7f98b29-2efb1e0b0cbe",
+    "build_sha": "7c78b7f98b29f360d1ec96ec3c915f3772e7c190",
+    "note": "config.txt (written at start). DONE records git feb6ef6d1ddf8a81f84770157e9f876679a1b3c6, the HEAD when the run completed"
+  }
+}
