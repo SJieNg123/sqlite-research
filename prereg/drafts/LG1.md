@@ -46,6 +46,8 @@ For cadence and cadence_ycsb, the span also subtracts the background warmer's ti
 | cadence, cadence_ycsb | [to be filled before registration: the default cadences, warmer on, ≥ 400 probes per cadence] | every cadence |
 | churn / aging | [to be filled before registration: ≥ 400 runs per arm] | run_one / run_baseline through churn |
 
+> 待決定：cadence、cadence_ycsb、churn、churn_ycsb 的 harness CPU 寫死在 2（`_Args.cpu = 2`），在 bench_lock 的 8–15 遮罩下 `cpu_flag(2)` 直接結束，目前根本跑不起來（aging 已改成 CPU 10）。它們若要進 final batch，先改成 CPU 10 並過護欄第 4 條，再納入本校準；若不進 final batch，就從本校準的表格刪掉。
+
 - **Minimum sample counts:** for each (runner, CPU configuration, setting), the calibration half must have at least 200 gate windows and at least 200 spans. For each arm, both the calibration half and the validation half must have at least 200 runs.
 - **Split into halves:**
   - run_r3 and the smoke run: odd reps (and odd-numbered warmups) form the calibration half, even ones the validation half;
