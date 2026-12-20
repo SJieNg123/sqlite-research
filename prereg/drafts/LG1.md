@@ -73,7 +73,7 @@ This list traces the results main.tex reads now back to the runners that produce
 | 7 | `run`, RAM pressure, 5 invocations (`--mem-limit none/16M/12M/8M/6M`), seed 1 | §7.2 `fig:ram` | run_one / run_baseline, harness inside `systemd-run --user --scope` |
 | 8 | `run_experiment.py aging` (`churn.py`), seeds 1–10 | §7.4 Hotspot Drift (L401) | run_one / run_baseline |
 | 9 | `run_r3.py run` | R3's crossover figures and judgements (new) | run_attempt |
-| 10 | `run_experiment_ycsb.py` (native head-to-head: YCa, YCu, YCh01) | the workstation column (R_ws) of §7.6 `tab:portability` and `fig:portability` | run_one / run_baseline |
+| 10 | `run_experiment_ycsb.py` (native head-to-head: YC, YCu, YCh01) | the workstation column (R_ws) of §7.6 `tab:portability` and `fig:portability` | run_one / run_baseline |
 
 Also in the final batch, but **not** in this calibration (PI decisions of 2026-12-21):
 - **R1** (`scripts/run_r1.sh`) reruns on the final build. Its macros (`paper/tables/r1_macros.tex`) are counts and settings, which CPU load does not affect, so the guard only records for it: it never voids or waits. If a final-batch macro differs from the current value, that is reported before the paper changes.
@@ -92,7 +92,7 @@ cadence, cadence_ycsb, churn and churn_ycsb are not in the paper, not in the fin
 | C3 | run_r3 (guardrail 4, below) | 4 configurations × 2 settings × 3 workloads × 4 arms × seeds 1–10 × 5 reps × old and new runner = 9,600 runs; the new runner's 4,800 go into the halves by rep parity | 4.1 h |
 | C4 | run_experiment `run` | family A seeds 1–2, family C seed 1, families B and D seeds 1–2, family E seeds 1–10, grace check ×3, RAM pressure ×5; about 8,700 runs | 1.8 h |
 | C5 | run_experiment `aging` | seeds 1–2, about 1,320 runs | 0.2 h |
-| C6 | run_experiment_ycsb | native head-to-head YCa, all seeds, about 2,550 runs | 0.7 h |
+| C6 | run_experiment_ycsb | native head-to-head YC (one of the three workloads; YCSB's arms are pooled across workloads), all seeds, about 2,550 runs | 0.7 h |
 | C7 | positive controls | P1–P4 | 0.3 h |
 | | | **total** | **about 13.1 h** |
 

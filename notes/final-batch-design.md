@@ -18,7 +18,7 @@ Status: design for the user's review, 2026-12-21. Nothing here is implemented ye
 | 7 | RAM pressure, 5 invocations | seed 1 only |
 | 8 | `run_experiment.py aging` | yes, seeds 1–10 |
 | 9 | `run_r3.py run` | yes (`--seeds`) |
-| 10 | `run_experiment_ycsb.py`, native head-to-head YCa, YCu and YCh01 | yes, seeds 1–10 |
+| 10 | `run_experiment_ycsb.py`, native head-to-head YC, YCu and YCh01 | yes, seeds 1–10 |
 | R1 | `scripts/run_r1.sh` | yes (`$SEEDS`), plus three seed-free sensitivity cells |
 | L206 | `scripts/check_readahead.py` (mechanism check) | no |
 
@@ -60,6 +60,31 @@ Why the seed block:
 - **Per-seed selection.** Add a seed filter where a runner lacks one. run_r1.sh has `$SEEDS`; the YCSB head-to-head script loops seeds itself.
 - **Generators read the results manifest** (in progress, branch `manifest`). The batch writes its directories into the manifest, with build sha.
 - **R_ws cells.** Each one must map to a runner and arm of this batch. Cells no runner can produce are listed separately.
+
+## R_ws (the portability table and figure): what the final batch can produce
+
+Traced 2026-12-21, read-only. All 55 current cells reproduce from today's chain.
+
+- **Producible: 51 of the 55 workstation cells.**
+  - YC, YCu and YCh01 × 10 strategies come from the YCSB native head-to-head (`run_experiment_ycsb.py`, arms async and baseline).
+  - Tail-Mixed (C) × 12 strategies and Tail-Hit (C_hit) × 9 strategies come from family A (arms async and baseline).
+  - For C × 2e_K500, the aggregation changes from one old batch (n = 1) to a 10-seed median.
+- **Not producible: 4 cells.** C × 2e_K40, C × 2e_K92, C_hit × 2e_K40 and C_hit × 2e_K92. No final-batch invocation includes K40 or K92.
+  - For C_hit, the per-seed hotsets exist (10/10).
+  - For C, only the master hotsets exist, and the old values used the pre-tie-break-fix selection.
+  - Reported to the user, not changed.
+- **The chain needs changes before it can read the final batch.**
+  - `deployment/openwhisk/analysis/compare_effectiveness.py` `ws_source_spec` hard-codes the old directories.
+  - `build_revised_freeze.py` refuses to run unless the historical CSV's SHA256 equals `d7cc7673…`, and its tests pin that SHA and the counts 41/41 and 46/55.
+  - The table in main.tex (L422–428) is typed by hand and exempted from the number check. That conflicts with CLAUDE.md's rule that main.tex numbers come only from generated macros.
+  - The figure, the caption, and L272 and L411 also depend on R_ws.
+- **The native head-to-head scripts.** `tools/native_headtohead.sh` and `native_headtohead_multi.sh`:
+  - `cd` to the missing `/home/u03/…`;
+  - pass no `--cpu` (default 2);
+  - do not hold the bench lock, which `run_experiment_ycsb.py` now requires;
+  - rely on a trace shim with SEED=None (master hotsets).
+  
+  The entry script must reproduce that protocol.
 
 ## Duration (an estimate, not a measurement; same method as LG1)
 
