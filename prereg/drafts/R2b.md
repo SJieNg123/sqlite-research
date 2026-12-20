@@ -25,7 +25,7 @@ DONTNEED 是 R2b-cold 的主要清冷方式，因為 /tmp 沒有「開新環境�
 
 與 R2a 相同：同樣的策略、workload、seed、記憶體、pragma、dispatch、排程方式、有效性條件、主要指標 R、bootstrap 方法與 |R| < 0.10 的判定表。函式是 `r2-tmp-m128` 與 `r2-tmp-m256`，和 R2a 的函式在同一份排程裡交錯執行。
 
-兩種 SQLite 設定（`harness`、`sqlite_default`）都跑，依 PI 2026-12-18 的決定（main 的 CLAUDE.md Decisions 第 8 項），前提是費用在預算內。L 網格與 R2a 相同：依 `predictions/` 裡每個 plan 預測的送出時間 t_deliver，取 L ∈ {0, 0.5, 1, 2} × t_deliver，預測 commit 之後再算出具體值（Decisions 第 3 項）。/tmp 上的送出時間與 squashfs 不同，t_deliver 取 #4 對 /tmp 的預測。費用和 R2a 一起估，見 R2a 的〈Lambda 計時 batch 的費用估算〉。
+兩種 SQLite 設定（`harness`、`sqlite_default`）都跑，依 PI 2026-12-18 的決定（main 的 CLAUDE.md Decisions 第 8 項），前提是費用在預算內。L 網格與 R2a 相同，用規則 B（R2a〈組別〉的 Lambda L 網格）：t_deliver 取 #4 對 /tmp 的預測（17927e6），/tmp 的 hi/lo 是 4.9 到 9.6，所以每個 lead plan 都取兩端，L ∈ {0} ∪ {0.5, 1, 2} × lo ∪ {0.5, 1, 2} × hi，具體值見 `prereg/design/r2_lead_grid.out` 的 B 欄（Decisions 第 3 項）。費用和 R2a 一起估，見 R2a 的〈Lambda 計時 batch 的費用估算〉。
 
 額外的有效性條件：每個點的 init 必須在 Lambda 的 init 限制內完成，REPORT 必須有 `Init Duration`。複製 103 MB 若在 128 MB 超出 init 限制，該記憶體大小的 R2b 作廢並回報，不改設計重跑。
 

@@ -32,7 +32,7 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 - pragma：`harness`（`cache_size=0`、`mmap_size`=檔案大小）與 `sqlite_default`（`mmap_size=0`，不設 `cache_size`，同 R1a 的 B 組）。依 PI 決定 A，兩者都報，而且在同一個 batch 裡輪流跑。PI 在 2026-12-18 確認 Lambda 上兩種設定都跑，前提是費用在預算內（main 的 CLAUDE.md Decisions 第 8 項）；費用見〈Lambda 計時 batch 的費用估算〉。#4 對兩種設定各寫一份預測。
 - dispatch：`perpage_madvise`，逐頁 `MADV_WILLNEED`。迴圈用 C 寫（`deployment/lambda/r2/deliver.c`），與工作站的 `prefetch_runner.c` 相同。OpenWhisk 用的是 Python 迴圈，本機實測每頁約 0.8 µs，C 約 0.1 到 0.2 µs，`Dump` 的 4,416 頁會因此多出約 3 ms，所以這裡不沿用。
 - **與 #3 的關係**：依 CLAUDE.md 的決定，「同一個 build、同一個 batch」以平台為單位。Lambda 的計時 batch 依 held-out 順序排在 #3 與 #4 之後，屆時 #3 的 dispatch mode 移植進 R2 handler，與各策略、兩種 baseline 設定在同一個 batch 輪流跑，其中包括在 init 期間由另一個 thread 送 hint 的 mode。R2 的資料取自那個 batch，目前的 build（只有 `perpage_madvise`）不會用來計時。#3 的分析由 #3 自己的 prereg 登記，不在本檔判定範圍。
-- **Lambda 的 L 網格**（Decisions 第 3 項）：依 `predictions/` 裡每個 plan 預測的送出時間 t_deliver，取 L ∈ {0, 0.5, 1, 2} × t_deliver。L = 0 是 overlap（request 開始時才送），L > 0 由 init 期間的 helper 送。具體值等 #4 的預測 commit 之後再算，寫進登記版，算法不因任何 Lambda 量測改變。工作站的網格 {0, 0.04, 0.2, 2, 5} ms 不搬到 Lambda，因為 squashfs 上送 hint 要同步解壓，送出時間的尺度不同。分析以 handler 記錄的實際提前量 `lead_actual_us` 為準。
+- **Lambda 的 L 網格**（Decisions 第 3 項；2026-12-20 選定規則 B）：`predictions/` 裡每個 plan 預測的送出時間 t_deliver 是區間 [lo, hi]（r4-predictions 的 17927e6，`predictions/summary.txt` 的 t_deliver 一節）。hi/lo < 2 時只取 hi，L ∈ {0, 0.5, 1, 2} × hi；否則兩端合併，L ∈ {0} ∪ {0.5, 1, 2} × lo ∪ {0.5, 1, 2} × hi，每個 plan 最多 7 個 L。理由：只用一端時，{0.5, 1, 2} × hi 要同時有一點低於送出時間的下界、一點高於上界，條件是 0.5 × hi < lo，也就是 hi/lo < 2；區間更寬時，任何單一端都可能讓網格整個落在轉折的同一側。依 17927e6，128 MB squashfs 除了 C 的 `Skel`，hi/lo 都在 1.01 到 1.09，只取 hi；128 MB 的 C `Skel`、256 MB squashfs 與 /tmp 的 hi/lo 是 4.9 到 21，取兩端。具體值是 `prereg/design/r2_lead_grid.out` 的 B 欄（63532e8），登記時照抄，算法不因任何 Lambda 量測改變。L = 0 是 overlap（request 開始時才送），L > 0 由 init 期間的 helper 送。最大的 L 是 5.29 s（squashfs 的 `Dump`，2 × hi），低於 on-demand 的 init 上限 10 s。工作站的網格 {0, 0.04, 0.2, 2, 5} ms 不搬到 Lambda，因為 squashfs 上送 hint 要同步解壓，送出時間的尺度不同。分析以 handler 記錄的實際提前量 `lead_actual_us` 為準。
 - **chunked 送出的區段大小**：兩個平台都是 32；Lambda 上 128 頁以內無上限（HC1）。依據是 `prereg/HC1-amend1.md`（32 頁等於一個 squashfs block、兩個平台同一個 plan 定義、落在 #4 已校準的 c_dispatch 範圍內）與 `results/20261212-1f9096479050-163031abaf6c/`。
 - **送 hint 的系統呼叫**：工作站用 `posix_fadvise(POSIX_FADV_WILLNEED)`（r3-overlap 的 `benchmark_harness.c` 的 `plan_issue`，第 2380 行；`warmer.c` 第 177、207、234 行）。Lambda 用 `madvise(MADV_WILLNEED)`，對象是 mmap 的 mapping（`deployment/lambda/r2/deliver.c` 第 11、33、46 行；HC1 也經由第 46 行量測）。c_dispatch 兩個平台分別校準：工作站的值來自 `prereg/R4-calib.md`，Lambda 的值來自 #4 的 amend6（`prereg/R4-calib-amend6.md`，r4-costmodel 的 053827e）。論文描述送法時，要寫明兩個平台的系統呼叫。
 
@@ -144,6 +144,7 @@ R2a 與 R2b 在同一個 Lambda 計時 batch 裡交錯執行，費用一起估�
   - `UpdateFunctionConfiguration`，不收費。
 - 前提：同一個月沒有其他 Lambda 用量。fsdiag 與 HC1 的費用都在免費額度內。
 - R = 3 已定，所以適用的是 R = 3 那一欄。
+- 上表是規則 B 之前的格數。規則 B 讓 lead-L 的 arm 多出 57 個 L 值（`prereg/design/r2_lead_grid.out`），每個 L 值多一對點，R = 3 時共約 27,000 點（+34%）。照同樣的單價，每點平均 10 s 約 $0.84、30 s 約 $2.53、上限 310 s 約 $26.16（扣掉免費額度後約 $19.49）；每點平均不超過 79 s 時 duration 全部落在免費額度內。
 - 開跑前要在 AWS 的定價頁確認 ap-southeast-2 的單價，並確認帳號的免費額度。2025-07-15 之後開的帳號，free plan 與 paid plan 的規則可能不同。
 
 ## 判定規則
