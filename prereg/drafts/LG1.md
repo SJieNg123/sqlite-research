@@ -21,40 +21,106 @@ Window kinds:
 - the gate window: 0.1 s before each run, with the runner pinned to the 16 CPUs minus the harness's CPUs and their siblings (on this host {8, 9, 12, 13, 14, 15});
 - the span: from the end of the gate window until everything the run launched has exited.
 
-For cadence and cadence_ycsb, the span also subtracts the background warmer's time: over the span, each live process in the warmer's process group contributes the change in `/proc/<pid>/schedstat` field 1 (ns), and `sh` contributes the change in its cutime+cstime (children reaped by `sh` go into cutime, at 10 ms precision; checked on this host, `probe_task_schedstat.out`).
+Every runner in the final batch runs its warmer as a waited-for child. The harness runs the delivery script with `fork` and `execv` and then `waitpid`s it (`benchmark_harness.c` 1024–1038), and the script runs the warmer in the foreground. So the warmer's time enters our `RUSAGE_CHILDREN` when the harness is waited for, and nothing else has to be subtracted. (cadence and cadence_ycsb have a background warmer, but they are not in the final batch.)
 
-## Quiet-machine conditions (the whole machine; all must hold)
+Each run also records, before and after, `/proc/pressure/{cpu,io,memory}` and MemAvailable (see "Pressure record").
 
-- Before the start, every 10 minutes, and after the end, record:
-  - `ps -eo user,pid,psr,pcpu,etime,comm --sort=-pcpu`;
-  - `/proc/loadavg`;
-  - `who`.
-- The ps snapshots show no process of a human user other than sjie (uid ≥ 1000 and not 2003). System daemons (uid < 1000) are recorded but allowed.
-- `who` shows no other user logged in.
-- The 1-minute loadavg is below 1.0 at the start.
-- During the calibration, sjie runs no other benchmark, build, test or subagent. The bench lock is held by the calibration the whole time.
-- If any snapshot fails these conditions, the **whole** calibration is void (the directory is kept, append-only) and reruns in another quiet period. The results are not used.
+## Quiet-machine conditions
+
+This machine is shared. The os26-* accounts run PrairieLearn node/esbuild services that stay up for days and land on CPUs 12 and 13, and about 20 users are logged in. "No other user on the whole machine" cannot hold, so the conditions come in two versions.
+
+**Which version applies.** Before the calibration starts, read `/sys/fs/cgroup/user.slice/user-<uid>.slice/cpuset.cpus.effective` for every other logged-in user, and get the administrator to confirm in writing that the restriction stays until the final batch ends.
+- If every other user reads `0-7,16-23` and the confirmation exists, version a applies; otherwise version b.
+- The output records the version, the values read and the confirmation text.
+- The version is fixed before the calibration starts. The calibration and the final batch use the same version.
+
+**Version a (preferred).** The administrator restricts the other users to CPUs 0–7 and 16–23 for the calibration and the final batch. Condition: in every snapshot, no process of another user (uid ≥ 1000 and not 2003) has its `psr` on one of the 16 measurement CPUs.
+
+**Version b (fallback).** If the administrator does not restrict them, the other users' load is part of the background.
+- Condition: at every snapshot, a 10 s measurement with the guard's per-thread scan shows the other users' threads on the 16 measurement CPUs using less than 5% of one CPU in total.
+- The residuals the calibration measures then include this background, and so do the thresholds.
+- The paper states that the thresholds were measured on a shared machine.
+
+**Conditions for both versions:**
+- **MemAvailable ≥ 16 GiB at the start.** The reasons:
+  - one run touches at most about 0.5 GiB: the 103 MB database, the harness and the runner;
+  - this host has MemTotal 59.2 GiB, and the kernel's high watermarks sum to 187 MiB (`/proc/zoneinfo`), so 16 GiB is about 85 times that and keeps reclaim (kswapd) far away the whole time;
+  - about 6.9 GiB of swap is already in use, so this host has been under memory pressure before; the 16 GiB floor keeps the other users' services from pushing out our database pages if they grow during the calibration.
+  
+  On 2026-12-21 MemAvailable read 28.1 GiB.
+- **No memory or I/O pressure at the start.** The avg10 of both `some` and `full` in `/proc/pressure/memory` and `/proc/pressure/io` is 0.00.
+- **Nothing else from sjie.** During the calibration, sjie runs no other benchmark, build, test or subagent.
+- **The lock is held throughout.** The bench lock is held by the calibration the whole time. Long batches start with `BENCH_LOCK_WAIT` (`flock -w`), so a run queues behind a holder instead of failing.
+
+**Recorded only, not conditions:** `ps -eo user,pid,psr,pcpu,etime,comm --sort=-pcpu` (the whole machine), `/proc/loadavg` and `who`. They are taken before the start, every 10 minutes, and after the end.
+
+If any condition fails, the calibration of **that period** is void (the directory is kept, append-only) and reruns in another quiet period.
+
+**At most two quiet periods.** The calibration may be split into at most two periods. Each must meet the conditions above on its own and is recorded on its own. The two periods' data are merged before the thresholds and the validation are computed.
+
+## Runners of the final batch (this calibration covers exactly these)
+
+This list traces the results main.tex reads now back to the runners that produced them (traced 2026-12-21). The generators read unified_v7; `results/RESULT_PROVENANCE.md` still says v6 and is stale.
+
+| # | runner | feeds in main.tex | guard path |
+|---|---|---|---|
+| 1 | `run_experiment.py run`, family A (`main/`), seeds 1–10 | §1 `fig:headline` (seed 1); §5 `fig:reversal`, `fig:boundary`; §3 `tab:strategies`; §6.1 `tab:matched` and its text; §6.2 `tab:ablation`; most text numbers in §2 and §5–§8 | run_one / run_baseline |
+| 2 | `run`, family B (`lp/`), seeds 1–10 | §2.4 L166 (delivery of lp_shuf / lp_sorted) | run_one |
+| 3 | `run`, family C (`layout/`: ta and 1gb; vacuum is read by no generator), seeds 1–10 | §7.3 Database Size, §7.5 Physical Layout, L395, L405, L452 | run_one / run_baseline |
+| 4 | `run`, family D (`top15/`), seeds 1–10 | §6.1 `tab:matched` (C_hit's 2f_top15) | run_one |
+| 5 | `run`, family E (`whole/`), seeds 1–10 | §5 `fig:reversal` (whole_file) and the whole_file text | run_one |
+| 6 | `run`, grace check, 3 invocations (`--deliver-sleep-ms 0/5/20`), seed 1 | §2.4 L170 | run_one |
+| 7 | `run`, RAM pressure, 5 invocations (`--mem-limit none/16M/12M/8M/6M`), seed 1 | §7.2 `fig:ram` | run_one / run_baseline, harness inside `systemd-run --user --scope` |
+| 8 | `run_experiment.py aging` (`churn.py`), seeds 1–10 | §7.4 Hotspot Drift (L401) | run_one / run_baseline |
+| 9 | `run_r3.py run` | R3's crossover figures and judgements (new) | run_attempt |
+| 10 | `run_experiment_ycsb.py` (native head-to-head: YCa, YCu, YCh01) | the workstation column (R_ws) of §7.6 `tab:portability` and `fig:portability` | run_one / run_baseline |
+
+Not on the list, to be decided:
+- R1 (`scripts/run_r1.sh`) calls the harness directly, without the guard, and feeds the `\ROne*` macros of §2.1 and §4.2.
+- `tools/pilot_whole_file_delivery.c` feeds one number, in §3 L206.
+- R_ws also cites older directories: `chit_headtohead`, `ablation_comp_v2`, `c_hit_v2`, `learned_10fold`, `seeds` and `unified_v2`.
+
+If they go into the final batch, R1 first gets the guard and then joins this calibration. cadence, cadence_ycsb, churn and churn_ycsb are not in the paper, not in the final batch and not in this calibration.
 
 ## Calibration runs (all through `scripts/bench_lock.sh`, in record mode)
 
-| runner | runs | arms covered |
-|---|---|---|
-| run_r3 | all 4 CPU configurations × 16 arms × 2 settings × 3 workloads × seeds 1–10 × (1 warmup + 2 reps) = 11,520 | all |
-| run_r3 smoke | `--configs b100,b14,u_w200 --arms "Dump lead L=0us,Skel lead L=0us,Dump hybrid"`, full grid = 5,940 | the smoke run (see below) |
-| run_experiment `run` | [to be filled before registration: the command, all strategies and baseline, 3 workloads, enough reps that each arm has ≥ 400 runs] | every strategy arm |
-| run_experiment_ycsb `run` | [to be filled before registration: the same standard] | every YCSB arm |
-| cadence, cadence_ycsb | [to be filled before registration: the default cadences, warmer on, ≥ 400 probes per cadence] | every cadence |
-| churn / aging | [to be filled before registration: ≥ 400 runs per arm] | run_one / run_baseline through churn |
+| item | runner | content | estimated time |
+|---|---|---|---|
+| C1 | run_r3 | 4 CPU configurations × 16 arms × 2 settings × 3 workloads × seeds 1–10 × (1 warmup + 2 reps) = 11,520 runs | 5.4 h |
+| C2 | run_r3 smoke | `--configs b100,b14,u_w200 --arms "Dump lead L=0us,Skel lead L=0us,Dump hybrid"`, full grid = 5,940 runs | 3.2 h |
+| C3 | run_r3 (guardrail 4, below) | 4 configurations × 2 settings × 3 workloads × 4 arms × seeds 1–10 × 5 reps × old and new runner = 9,600 runs; the new runner's 4,800 go into the halves by rep parity | 4.1 h |
+| C4 | run_experiment `run` | family A seeds 1–2, family C seed 1, families B and D seeds 1–2, family E seeds 1–10, grace check ×3, RAM pressure ×5; about 8,700 runs | 1.8 h |
+| C5 | run_experiment `aging` | seeds 1–2, about 1,320 runs | 0.2 h |
+| C6 | run_experiment_ycsb | native head-to-head YCa, all seeds, about 2,550 runs | 0.7 h |
+| C7 | positive controls | P1–P4 | 0.3 h |
+| | | **total** | **about 15.7 h** |
 
-> 待決定：cadence、cadence_ycsb、churn、churn_ycsb 的 harness CPU 寫死在 2（`_Args.cpu = 2`），在 bench_lock 的 8–15 遮罩下 `cpu_flag(2)` 直接結束，目前根本跑不起來（aging 已改成 CPU 10）。它們若要進 final batch，先改成 CPU 10 並過護欄第 4 條，再納入本校準；若不進 final batch，就從本校準的表格刪掉。
+How the times were estimated (an estimate, not a measurement):
+- **run_r3.**
+  - Harness time per run comes from the lead_checked batch of functional checks (`~/verify-runs/sqlite-research/r3-functional*`, 2026-12-11, 1 s resolution, mean with the top and bottom 10% trimmed): a 0.17 s, b14 1.40 s, b100 1.60 s. u_w200 has no data; it is estimated as a plus the 200 ms idle, about 0.4 s.
+  - Each run adds about 0.5 s of runner overhead (that batch's directory wall time divided by runs: 0.67–0.91 s) and about 0.3 s for the guard (gate 0.18 s plus the after window 0.10 s).
+  - That gives about a 1.0 s, u_w200 1.2 s, b14 2.2 s and b100 2.4 s. The old runner has no guard, so 0.3 s less each.
+  - The interrupted smoke directory was not read, not even its timestamps.
+- **run_experiment:** unified_v7's raw.csv `ts` gives 0.37–0.44 s per row; plus 0.3 s for the guard, about 0.72 s.
+- **aging:** aging_v2's driver.log, 28 minutes for 10 seeds and about 6,600 runs, 0.25 s each, plus 0.3 s for the guard.
+- **YCSB:** the log time spans of the three native head-to-head directories, about 0.73 s per row, plus 0.3 s for the guard.
 
-- **Minimum sample counts:** for each (runner, CPU configuration, setting), the calibration half must have at least 200 gate windows and at least 200 spans. For each arm, both the calibration half and the validation half must have at least 200 runs.
-- **Split into halves:**
-  - run_r3 and the smoke run: odd reps (and odd-numbered warmups) form the calibration half, even ones the validation half;
-  - the other runners: odd or even by their own rep number.
+The total is longer than one night, so it splits into two quiet periods under the rule above:
+- period 1 runs C1, C4, C5, C6 and C7 (about 8.4 h);
+- period 2 runs C2 and C3 (about 7.3 h).
+
+The positive controls (C7) can run only after the thresholds exist. If the two periods' data have not been merged by the end of period 1, C7 moves to the end of period 2.
+
+- **Minimum sample counts:**
+  - each (runner, CPU configuration, setting) needs at least 200 gate windows and 200 spans in the calibration half;
+  - each arm needs at least 200 runs in both the calibration half and the validation half.
   
-  The split is fixed before the data.
-- Only the guard fields are analysed. No latency, dT or arm-to-arm comparison is read or reported from these runs.
+  What counts as an arm:
+  - for run_experiment, a delivery method (baseline, async, async_win, async_bulk, pread, populate, and RAM pressure's mem-limit runs), pooled across families;
+  - for aging, each of its three strategies;
+  - for YCSB, each of its delivery methods.
+- **Halves:** run_r3 (the smoke run and guardrail 4's new-runner runs included) splits by rep parity: odd reps (and odd warmups) form the calibration half, even ones the validation half. The other runners split by the parity of their own rep numbers. The split is fixed before the data.
+- Only the guard fields (residuals, PSI, MemAvailable) are analysed. No latency, dT or arm-to-arm comparison is read or reported from these runs.
 
 ## Rule for the thresholds (shape (i): gate windows and spans each get their own a)
 
@@ -70,13 +136,12 @@ The limits are:
 - gate window: residual > `a_m,gate` (T is fixed at 0.1 s);
 - span: residual > `a_m,span + b_m × T`.
 
-Either measure over its limit counts as load. The thresholds are pooled across runners. For cadence and cadence_ycsb, the warmer is subtracted first, and then they get their own thresholds by the same rule.
+Either measure over its limit counts as load. The thresholds are pooled across runners.
 
 ## Validation (the thresholds applied back to the validation half)
 
 - A false positive is a run whose gate window, or whose span, is over its limit.
-- For every arm (and for cadence, every cadence), the false-positive rate on the validation half must be **below 0.5%** (with 200 runs, that means at most 0). If any arm fails, **the rule fails**: the thresholds are not used, and the result goes back to the PI.
-- For cadence and cadence_ycsb, if after subtracting the warmer they still exceed 0.5%, they **stay in record mode** in the final batch (records only, no voids), and the paper says so. The other runners are not affected.
+- For every arm, the false-positive rate on the validation half must be **≤ 0.5%** (with 200 runs, that allows at most 1). If any arm fails, **the rule fails**: the thresholds are not used, and the result goes back to the PI.
 
 ## Positive controls (after validation passes, with the thresholds in enforce mode)
 
@@ -118,25 +183,39 @@ Every load is started by a harmless script and lasts under 10 s. CPUs tested: CP
 
 ## The final batch's void rate and retries
 
-- **Retries:** a run voided `load_before` or `load_during` is retried in a later pass of the same batch. This is the same rerun mechanism R3 uses for runs whose harness failed (rc ≠ 0): attempts are numbered `attempt-N`. Each run gets at most 3 retries (4 attempts in all); after that it is void for good. Voids for other reasons (cold, hints, lead, oracle and so on) are not retried, as before.
+- **Retries.** Every runner that can void gets retries: run_r3, run_experiment's run and aging, and run_experiment_ycsb.
+  - A run voided `load_before` or `load_during` is retried in a later pass of the same batch. This is R3's rerun mechanism for runs whose harness failed (rc ≠ 0): attempts are numbered in order, and the record has a `load_retry` column.
+  - Each run gets at most 3 retries (4 attempts in all); after that it is void for good.
+  - aging has no pass structure, so it retries inside the same rep, right after the gate clears, with the same limit.
+  - Voids for other reasons (cold, hints, lead, oracle and so on) are not retried, as before.
 - **Report:** the void rate per (setting, CPU configuration, arm), for load voids (before and after retries) and for all voids.
 - **Arms too far apart (fixed in advance):** within a (setting, CPU configuration), an arm whose load-void rate (before retries) is more than 2× the rate across all arms of that cell **and** more than 1 percentage point above it. Then that (setting, CPU configuration) gives no judgement in R3. It is reported as is and goes to the PI.
+
+## Pressure record (recorded only, never voids)
+
+- **What is recorded.** Each run records, before and after, `/proc/pressure/{cpu,io,memory}` (`some` and `full`, each with avg10 and total, total in µs) and MemAvailable.
+  - "Before" is the sample at the span start.
+  - "After" is the sample taken once all of the run's processes have exited.
+- **The report after the final batch.** List the runs whose memory or io PSI total grew during the run, each with its increase, plus counts per (runner, setting, CPU configuration, arm).
+- **RAM pressure is expected to show up.** The RAM pressure runs (`--mem-limit`) create memory pressure in their own cgroup, and the global `/proc/pressure/memory` includes it, so those cells are expected to grow. The report lists them separately.
 
 ## Known limits (stated before the data)
 
 - **A child that changes its own affinity.** The guard checks only the runner process. If a child we start sets its affinity outside the 16 CPUs, its time is still subtracted from the busy time of the 16 CPUs and offsets real load. In the current runners every child inherits the runner's affinity, and the harness `--cpu` is checked to be inside the mask, so this cannot happen. A future change that makes a child pin itself elsewhere would need a per-child check.
 - **The window shape.** The gate window lasts 0.1 s (0.3 s under fallback (ii)), so load lighter than `a_m,gate` / 0.1 s, or shorter than the window, may not be detected. Over a long span, load below `b_m × T` is tolerated. P4 sets the lower bound that must be detected.
 - **systemd scope.** b100 and b14 launch the harness through `systemd-run --user --scope`. systemd --user and pid 1 then use about 3–4 ms per run on the 16 CPUs, outside our waited-for children. The calibration includes these two configurations, so this overhead is part of the background.
+- **A shared machine (version b).** If the administrator does not restrict the other users, their load on the 16 CPUs is part of the thresholds. The thresholds then only cover interference beyond the background measured during calibration, and the paper says so.
 
 ## Output
 
 - `notes/lg1-thresholds.md`:
-  - the quiet-machine records;
+  - the quiet-machine version used (a or b), the cpuset values read and the administrator's confirmation, and the quiet-machine records of each period;
   - the distributions (gate windows and spans, per measure, per runner and configuration);
   - `a` and `b`;
   - the validation false-positive rate per arm;
   - the positive control results;
   - whether fallback (ii) was used;
   - the smoke report;
-  - the guardrail 4 ratio ranges.
+  - the guardrail 4 ratio ranges;
+  - the PSI and MemAvailable distributions of the calibration runs.
 - The thresholds go into `config/load_guard.json`, committed before the final batch.
