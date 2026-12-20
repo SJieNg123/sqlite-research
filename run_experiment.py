@@ -540,7 +540,7 @@ def _gate_or_void(recdir, what):
     g = cpu_guard.gate()
     if g.clear:
         return g
-    offs = ";".join(f"{o['pid']}:{o['user']}:{o['comm']}:{o['share']}:{o['cpu']}" for o in g.offenders)
+    offs = ";".join(f"{o['pid']}/{o['tid']}:{o['user']}:{o['comm']}:{o['share']}:{o['cpu']}" for o in g.offenders)
     Path(recdir).mkdir(parents=True, exist_ok=True)
     with open(Path(recdir) / "foreign_void.tsv", "a") as f:
         f.write(f"{time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime())}\tforeign_load\t{g.waited_s}\t{offs}\n")

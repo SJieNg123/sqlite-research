@@ -39,12 +39,14 @@ def stat_line(pid, comm, cpu, utime, flags=0):
 
 
 class FakeProc:
-    """pid -> (uid, comm, cpu, utime, flags); sleep() advances utime by `busy[pid]` ticks."""
+    """pid -> (uid, comm, cpu, utime, flags) for each process's main thread (tid = pid), and
+    threads: tid -> (pid, cpu, utime) for extra worker threads. Each thread gets
+    /proc/<pid>/task/<tid>/stat. sleep() advances utime by `busy[id]` ticks (a pid or a tid)."""
 
-    def __init__(self, procs, busy):
+    def __init__(self, procs, busy, threads=None):
         self.dir = tempfile.TemporaryDirectory()
         self.root = Path(self.dir.name)
-        self.procs, self.busy = dict(procs), busy
+        self.procs, self.busy, self.threads = dict(procs), busy, dict(threads or {})
         self.cpu_stat = {n: (100, 0, 100, 800, 0, 0, 0, 0) for n in range(32)}
         (self.root / "loadavg").write_text("1.50 2.50 3.50 2/300 999\n")
         self.write()
@@ -56,11 +58,21 @@ class FakeProc:
             d = self.root / str(pid)
             d.mkdir(exist_ok=True)
             (d / "stat").write_text(stat_line(pid, comm, cpu, ut, fl))
+            (d / "task" / str(pid)).mkdir(parents=True, exist_ok=True)
+            (d / "task" / str(pid) / "stat").write_text(stat_line(pid, comm, cpu, ut, fl))
+        for tid, (pid, cpu, ut) in self.threads.items():
+            uid, comm, _cpu, _ut, fl = self.procs[pid]
+            (self.root / str(pid) / "task" / str(tid)).mkdir(parents=True, exist_ok=True)
+            (self.root / str(pid) / "task" / str(tid) / "stat").write_text(stat_line(tid, comm, cpu, ut, fl))
 
     def sleep(self, _s):
-        for pid, dt in self.busy.items():
-            u = self.procs[pid]
-            self.procs[pid] = (u[0], u[1], u[2], u[3] + dt, u[4])
+        for i, dt in self.busy.items():
+            if i in self.threads:
+                pid, cpu, ut = self.threads[i]
+                self.threads[i] = (pid, cpu, ut + dt)
+            else:
+                u = self.procs[i]
+                self.procs[i] = (u[0], u[1], u[2], u[3] + dt, u[4])
         self.write()
 
     def owner(self, d):
@@ -75,8 +87,8 @@ def names(offenders):
 
 
 class Foreign(unittest.TestCase):
-    def tree(self, procs, busy):
-        t = FakeProc(procs, busy)
+    def tree(self, procs, busy, threads=None):
+        t = FakeProc(procs, busy, threads)
         self.addCleanup(t.dir.cleanup)
         return t
 
@@ -106,6 +118,13 @@ class Foreign(unittest.TestCase):
         off, _, _ = self.busy_tree().foreign()
         o = next(o for o in off if o["pid"] == 15)
         self.assertEqual((o["comm"], o["cpu"]), ("we ird) (name", 10))
+
+    def test_a_busy_worker_thread_on_the_measurement_cpus_is_an_offender_whatever_its_main_thread(self):
+        t = self.tree({50: (OTHER, "srb", 3, 0, 0)}, {51: 8}, threads={51: (50, 9, 0), 52: (50, 4, 0)})
+        off, _, _ = t.foreign()
+        self.assertEqual([(o["pid"], o["tid"], o["cpu"]) for o in off], [(50, 51, 9)])
+        t2 = self.tree({60: (OTHER, "srb", 9, 0, 0)}, {61: 8}, threads={61: (60, 4, 0)})
+        self.assertEqual(t2.foreign()[0], [])
 
     def test_share_just_under_the_threshold_is_not_an_offender(self):
         t = self.tree({20: (OTHER, "x", 9, 0, 0)}, {20: 1})
@@ -227,7 +246,7 @@ class BenchLock(unittest.TestCase):
 
 
 def failing_gate():
-    off = [{"pid": 7, "user": "bob", "comm": "srb_holdout", "share": 0.9, "cpu": 12}]
+    off = [{"pid": 7, "tid": 8, "user": "bob", "comm": "srb_holdout", "share": 0.9, "cpu": 12}]
     return G.Gate(False, 600.0, off, ())
 
 
@@ -256,7 +275,7 @@ class RunnerGate(unittest.TestCase):
         lines = (self.recdir / "foreign_void.tsv").read_text().splitlines()
         self.assertEqual(len(lines), 2)
         ts, reason, waited, offs = lines[0].split("\t")
-        self.assertEqual((reason, waited, offs), ("foreign_load", "600.0", "7:bob:srb_holdout:0.9:12"))
+        self.assertEqual((reason, waited, offs), ("foreign_load", "600.0", "7/8:bob:srb_holdout:0.9:12"))
         self.assertRegex(ts, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
 
     def test_clear_gate_runs_and_attaches_the_guard_fields(self):

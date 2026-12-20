@@ -7,6 +7,8 @@ import sys
 GUARD = "scripts/cpu_guard.py"
 RUN = "run_experiment.py"
 MUT = {
+    "only the process-level stat is scanned (a worker thread hides behind its main thread)":
+        (GUARD, 'tasks = list((d / "task").iterdir())', 'tasks = [d]'),
     "uid filter dropped":
         (GUARD, 'p["uid"] == me or ', ""),
     "kernel-thread filter dropped":

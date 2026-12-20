@@ -4,18 +4,19 @@ scripts/bench_lock.sh pins every benchmark to CPUs 8-15, but it cannot keep anot
 process off them. This module checks for that before a run and records the machine's load
 around it, so a run that shared the CPUs is voided or at least visible afterwards.
 
-What counts as an offender (all five must hold, found by foreign()):
-  - the process exists in both of two /proc/<pid>/stat scans, window_s apart;
-  - its owner (st_uid of /proc/<pid>) is not our uid, so our own harness and shells never count;
+What counts as an offender (all five must hold, found by foreign()). The unit is a thread, read
+from /proc/<pid>/task/<tid>/stat, because a process's own stat sums the CPU time of all its
+threads but reports only the main thread's last CPU, so a busy worker on 8-15 would hide behind
+a main thread elsewhere:
+  - the thread exists in both of two scans, window_s apart;
+  - its process's owner (st_uid of /proc/<pid>) is not our uid, so our own harness and shells never count;
   - it is not a kernel thread (flags & PF_KTHREAD), because per-CPU kernel workers run on every
     core and are not another user's load;
   - utime + stime grew by at least min_share of the window (default 5% of one CPU), so an idle
     daemon that woke once does not count. The clock-tick resolution is 1/CLK_TCK, so with the
     default 0.1 s window one tick (10% of the window) already passes;
-  - its last CPU (the `processor` field) is in CPUS at the second scan, because only a process
-    that is running on 8-15 can disturb a pinned run. A process pinned elsewhere is ignored.
-Known limit: /proc/<pid>/stat describes the process's main thread for the last-CPU field, so a
-multi-threaded process whose main thread sits outside CPUS while a worker runs on CPUS is missed.
+  - its last CPU (the `processor` field) is in CPUS at the second scan, because only a thread
+    that is running on 8-15 can disturb a pinned run. A thread pinned elsewhere is ignored.
 
 Cost: gate() adds about window_s per poll and record() one more window_s, so about 2 * window_s
 (0.2 s by default) per run, plus two /proc scans (a few ms each). Neither runs inside a timed
@@ -67,19 +68,25 @@ def _owner(piddir):
 
 
 def _scan(proc, owner_of):
+    """{(pid, tid): {uid, comm, flags, ticks, cpu}} for every thread under proc."""
     out = {}
     for d in proc.iterdir():
         if not d.name.isdigit():
             continue
         try:
-            line = (d / "stat").read_text()
             uid = owner_of(d)
+            tasks = list((d / "task").iterdir())
         except OSError:
             continue
-        comm = line[line.index("(") + 1:line.rindex(")")]
-        f = line[line.rindex(")") + 2:].split()
-        out[int(d.name)] = {"uid": uid, "comm": comm, "flags": int(f[6]),
-                            "ticks": int(f[11]) + int(f[12]), "cpu": int(f[36])}
+        for t in tasks:
+            try:
+                line = (t / "stat").read_text()
+            except OSError:
+                continue
+            comm = line[line.index("(") + 1:line.rindex(")")]
+            f = line[line.rindex(")") + 2:].split()
+            out[(int(d.name), int(t.name))] = {"uid": uid, "comm": comm, "flags": int(f[6]),
+                                               "ticks": int(f[11]) + int(f[12]), "cpu": int(f[36])}
     return out
 
 
@@ -91,20 +98,20 @@ def _user(uid):
 
 
 def foreign(window_s, proc=PROC, min_share=0.05, sleep=time.sleep, owner_of=_owner):
-    """(offenders, s0, s1): other users' processes busy on CPUS during the window, with the
-    two snapshots taken alongside the scans. offenders: [{pid, user, comm, share, cpu}]."""
+    """(offenders, s0, s1): other users' threads busy on CPUS during the window, with the
+    two snapshots taken alongside the scans. offenders: [{pid, tid, user, comm, share, cpu}]."""
     me = os.getuid()
     a, s0 = _scan(proc, owner_of), snapshot(proc)
     sleep(window_s)
     b, s1 = _scan(proc, owner_of), snapshot(proc)
     offenders = []
-    for pid, p in b.items():
-        q = a.get(pid)
+    for (pid, tid), p in b.items():
+        q = a.get((pid, tid))
         if q is None or p["uid"] == me or p["flags"] & PF_KTHREAD or p["cpu"] not in CPUS:
             continue
         share = (p["ticks"] - q["ticks"]) / (window_s * CLK_TCK)
         if share >= min_share:
-            offenders.append({"pid": pid, "user": _user(p["uid"]), "comm": p["comm"],
+            offenders.append({"pid": pid, "tid": tid, "user": _user(p["uid"]), "comm": p["comm"],
                               "share": round(share, 3), "cpu": p["cpu"]})
     return offenders, s0, s1
 
