@@ -46,9 +46,21 @@ exited, and computes both residuals from the gate's last sample to that one. If 
 its limit for the span's length the run is void with reason load_during. The run happened. It
 does not count.
 
+Affinity. Our own time is subtracted from a sum over the measurement CPUs only, so a process of
+ours that ran elsewhere would cancel foreign load there. In enforce mode Guard() therefore exits,
+saying to run under scripts/bench_lock.sh, when os.sched_getaffinity(0) is not a subset of the
+measurement CPUs. In record mode it does not exit and every record has affinity_ok = 1 or 0.
+
 The per-thread scan of /proc/<pid>/task/<tid>/stat is kept only as an explanation. A void record
-lists the threads of any uid outside our process tree that used CPU time between two scans and
-whose last CPU at either scan is a measurement CPU. The list never decides anything.
+lists the threads of any uid that used CPU time between two scans and whose last CPU at either
+scan is a measurement CPU. A thread in our own process tree (an unwaited descendant, which still
+counts as load) is listed with user "own". The list never decides anything. The files are read as
+bytes and decoded with errors="replace": the kernel cuts a thread name at 15 bytes, which can be
+mid-character.
+
+A runner that starts a background process (cadence.py, cadence_ycsb.py) must kill it and wait for
+it outside any span. Python reaps an unwaited Popen at the next Popen, and the dead process's CPU
+time would then jump RUSAGE_CHILDREN inside that span and cancel real load.
 
 Cost per run: the gate window and record()'s "after" window, 2 * window_s (0.2 s by default),
 plus two /proc scans per gate window (tens of ms each on this host) and one more scan for a
@@ -74,7 +86,7 @@ SYSFS = Path("/sys/devices/system/cpu")
 CLK_TCK = os.sysconf("SC_CLK_TCK")
 SCHEDSTAT_VERSIONS = (15, 16, 17)
 MEASURES = ("rq", "stat")
-GUARD_FIELDS = ("guard_mode", "load_before", "load_after",
+GUARD_FIELDS = ("guard_mode", "affinity_ok", "load_before", "load_after",
                 "cpu_util_before", "cpu_util_before_max", "cpu_util_after", "cpu_util_after_max",
                 "window_ms", "res_before_rq_ms", "res_before_stat_ms",
                 "span_ms", "res_during_rq_ms", "res_during_stat_ms", "waited_s", "void_reason")
@@ -185,7 +197,9 @@ def _stat_ticks(f):
 
 
 def _scan(proc):
-    """{(pid, tid): {uid, ppid, comm, ticks, cpu}} for every thread under proc."""
+    """{(pid, tid): {uid, ppid, comm, ticks, cpu}} for every thread under proc. comm is set by the
+    process and the kernel cuts it at 15 bytes, which can be mid-character, so the file is decoded
+    with errors="replace"."""
     out = {}
     for d in proc.iterdir():
         if not d.name.isdigit():
@@ -197,7 +211,7 @@ def _scan(proc):
             continue
         for t in tasks:
             try:
-                line = (t / "stat").read_text()
+                line = (t / "stat").read_bytes().decode("utf-8", "replace")
             except OSError:
                 continue
             comm = line[line.index("(") + 1:line.rindex(")")]
@@ -215,8 +229,9 @@ def _user(uid):
 
 
 def busy_threads(a, b, cpus, T_s, root_pid):
-    """Explanation only: threads present in both scans, outside root_pid's process tree, that used
-    CPU time in between and whose last CPU at either scan is in cpus.
+    """Explanation only: threads present in both scans that used CPU time in between and whose last
+    CPU at either scan is in cpus. A thread in root_pid's process tree is listed with user "own":
+    an unwaited descendant of ours still counts as load, and the void record should name it.
     [{pid, tid, user, comm, share, cpu}], share = fraction of one CPU over T_s."""
     ppid = {pid: t["ppid"] for (pid, _tid), t in {**a, **b}.items()}
 
@@ -232,10 +247,10 @@ def busy_threads(a, b, cpus, T_s, root_pid):
     out = []
     for (pid, tid), p in b.items():
         q = a.get((pid, tid))
-        if q is None or p["ticks"] <= q["ticks"] or ours(pid):
+        if q is None or p["ticks"] <= q["ticks"]:
             continue
         if p["cpu"] in cpus or q["cpu"] in cpus:
-            out.append({"pid": pid, "tid": tid, "user": _user(p["uid"]), "comm": p["comm"],
+            out.append({"pid": pid, "tid": tid, "user": "own" if ours(pid) else _user(p["uid"]), "comm": p["comm"],
                         "share": round((p["ticks"] - q["ticks"]) / (T_s * CLK_TCK), 3), "cpu": p["cpu"]})
     return out
 
@@ -264,12 +279,18 @@ class Span:
 
 class Guard:
     def __init__(self, cfg=None, proc=PROC, sysfs=SYSFS, lock_sh=BENCH_LOCK, sleep=time.sleep,
-                 clock_ns=time.monotonic_ns, getrusage=resource.getrusage, root_pid=None):
+                 clock_ns=time.monotonic_ns, getrusage=resource.getrusage, root_pid=None,
+                 affinity=os.sched_getaffinity):
         self.cfg = cfg or load_config()
         self.proc = Path(proc)
         self.cpus = measurement_cpus(lock_sh, sysfs)
         self.sleep, self.clock_ns, self.getrusage = sleep, clock_ns, getrusage
         self.root_pid = os.getpid() if root_pid is None else root_pid
+        self.affinity_ok = set(affinity(0)) <= set(self.cpus)
+        if self.cfg.mode == "enforce" and not self.affinity_ok:
+            sys.exit(f"cpu_guard: this process may run on CPUs {sorted(set(affinity(0)) - set(self.cpus))} "
+                     f"outside the measurement CPUs {list(self.cpus)}; our own time there would be "
+                     f"subtracted from load on the measurement CPUs. Run under scripts/bench_lock.sh.")
 
     def sample(self):
         text = (self.proc / "schedstat").read_text()
@@ -324,16 +345,17 @@ class Guard:
 
     def record(self, g, sp=None):
         """GUARD_FIELDS as strings. "before" is the gate's last window. With sp (the run ran) it
-        takes a fresh "after" window of window_s now. Without sp the gate did not clear: the
-        reason is load_before and the span and after fields are empty."""
+        takes a fresh "after" window of window_s now. Without sp there is no span and no after
+        window. void_reason is load_before when the gate did not clear, load_during when the span
+        is over, and empty otherwise."""
         f = dict.fromkeys(GUARD_FIELDS, "")
         mb, xb = util(g.s0, g.s1)
-        f.update(guard_mode=self.cfg.mode, load_before=g.s1.loadavg,
+        f.update(guard_mode=self.cfg.mode, affinity_ok="1" if self.affinity_ok else "0", load_before=g.s1.loadavg,
                  cpu_util_before=f"{mb:.3f}", cpu_util_before_max=f"{xb:.3f}",
                  window_ms=f"{g.res.T_s * 1e3:.1f}", res_before_rq_ms=f"{g.res.rq_ms:.3f}",
                  res_before_stat_ms=f"{g.res.stat_ms:.3f}", waited_s=f"{g.waited_s:.1f}")
         if sp is None:
-            f["void_reason"] = "load_before"
+            f["void_reason"] = "" if g.clear else "load_before"
             return f
         a0 = self.sample()
         self.sleep(self.cfg.window_s)

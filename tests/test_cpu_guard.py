@@ -12,7 +12,10 @@ import csv
 import dataclasses
 import io
 import json
+import os
 import resource
+import signal
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -42,13 +45,15 @@ def thread_stat(tid, comm, ppid, cpu, ticks):
     f[1] = str(ppid)
     f[11] = str(ticks)
     f[36] = str(cpu)
-    return f"{tid} ({comm}) " + " ".join(f)
+    comm = comm if isinstance(comm, bytes) else comm.encode()
+    return f"{tid} (".encode() + comm + b") " + " ".join(f).encode()
 
 
 class FakeHost:
     """32 CPUs, CPU n and n+16 are siblings. Rates are CPU-seconds per second of sleep():
     rq[cpu] and stat[cpu] feed /proc/schedstat field 7 and /proc/stat user ticks, iowait[cpu] the
-    iowait ticks, own = (self utime, self stime, children utime, children stime) feeds getrusage.
+    iowait ticks, nice/irq/softirq/steal/guest the other /proc/stat columns (guest is also in user
+    on a real kernel, so a test that sets it sets stat too), own = (self utime, self stime, children utime, children stime) feeds getrusage.
     threads: (pid, tid) -> [ppid, comm, cpu, ticks]; thread_rate: (pid, tid) -> ticks per sleep."""
 
     def __init__(self, test, siblings=lambda n: (n % 16, n % 16 + 16)):
@@ -64,9 +69,10 @@ class FakeHost:
                 ",".join(map(str, siblings(n))) + "\n")
         self.now_ns = 10**12
         self.rq_ns = {n: 10**9 for n in range(32)}
-        self.ticks = {n: [100, 0, 100, 800, 0, 0, 0, 0] for n in range(32)}
+        self.ticks = {n: [100, 0, 100, 800, 0, 0, 0, 0, 0, 0] for n in range(32)}
         self.rusage = [0.0, 0.0, 0.0, 0.0]
         self.rq, self.stat, self.iowait, self.own = {}, {}, {}, (0, 0, 0, 0)
+        self.nice, self.irq, self.softirq, self.steal, self.guest = {}, {}, {}, {}, {}
         self.threads, self.thread_rate = {}, {}
         self.loadavg, self.loadavgs = "1.50 2.50 3.50", []
         self.version = 17
@@ -78,7 +84,7 @@ class FakeHost:
         (self.proc / "loadavg").write_text(self.loadavg + " 2/300 999\n")
         (self.proc / "stat").write_text(
             "cpu 0 0 0 0 0 0 0 0 0 0\n"
-            + "".join(f"cpu{n} " + " ".join(str(round(x)) for x in v) + " 0 0\n" for n, v in self.ticks.items())
+            + "".join(f"cpu{n} " + " ".join(str(round(x)) for x in v) + "\n" for n, v in self.ticks.items())
             + "intr 0\n")
         (self.proc / "schedstat").write_text(
             f"version {self.version}\ntimestamp 1\n"
@@ -86,7 +92,7 @@ class FakeHost:
         for (pid, tid), (ppid, comm, cpu, ticks) in self.threads.items():
             d = self.proc / str(pid) / "task" / str(tid)
             d.mkdir(parents=True, exist_ok=True)
-            (d / "stat").write_text(thread_stat(tid, comm, ppid, cpu, ticks))
+            (d / "stat").write_bytes(thread_stat(tid, comm, ppid, cpu, ticks))
 
     def sleep(self, s):
         if s == G.SETTLE_S:
@@ -96,9 +102,14 @@ class FakeHost:
         self.now_ns += round(s * 1e9)
         for n in range(32):
             busy, io = self.stat.get(n, 0), self.iowait.get(n, 0)
+            others = {1: self.nice, 5: self.irq, 6: self.softirq, 7: self.steal}
+            extra = sum(d.get(n, 0) for d in others.values())
             self.ticks[n][0] += s * TCK * busy
             self.ticks[n][4] += s * TCK * io
-            self.ticks[n][3] += s * TCK * (1 - busy - io)
+            for col, d in others.items():
+                self.ticks[n][col] += s * TCK * d.get(n, 0)
+            self.ticks[n][8] += s * TCK * self.guest.get(n, 0)
+            self.ticks[n][3] += s * TCK * (1 - busy - io - extra)
             self.rq_ns[n] += s * 1e9 * self.rq.get(n, 0)
         for i, rate in enumerate(self.own):
             self.rusage[i] += s * rate
@@ -114,9 +125,10 @@ class FakeHost:
         i = {resource.RUSAGE_SELF: 0, resource.RUSAGE_CHILDREN: 2}[who]
         return SimpleNamespace(ru_utime=self.rusage[i], ru_stime=self.rusage[i + 1])
 
-    def guard(self, cfg=ENFORCE):
+    def guard(self, cfg=ENFORCE, affinity=lambda pid: set(range(8, 16))):
         return G.Guard(cfg, proc=self.proc, sysfs=self.sysfs, lock_sh=self.lock, sleep=self.sleep,
-                       clock_ns=lambda: self.now_ns, getrusage=self.getrusage, root_pid=ROOT_PID)
+                       clock_ns=lambda: self.now_ns, getrusage=self.getrusage, root_pid=ROOT_PID,
+                       affinity=affinity)
 
     def window(self, cfg=ENFORCE):
         g = self.guard(cfg)
@@ -197,6 +209,23 @@ class Residuals(unittest.TestCase):
         gd = h.guard()
         rec = gd.record(gd.gate(), None)
         self.assertEqual((rec["res_before_rq_ms"], rec["res_before_stat_ms"]), ("-0.500", "-0.500"))
+
+    def test_nice_irq_softirq_and_steal_are_busy(self):
+        for col in ("nice", "irq", "softirq", "steal"):
+            with self.subTest(col):
+                h = FakeHost(self)
+                getattr(h, col)[9] = 0.5
+                g = h.guard()
+                s0 = g.sample()
+                h.sleep(1.0)
+                s1 = g.sample()
+                self.assertEqual(round(G.residual(s0, s1).stat_ms, 6), 500.0)
+                self.assertEqual(G.util(s0, s1), (round(0.5 / 16, 3), 0.5))
+
+    def test_guest_time_is_not_counted_twice(self):
+        h = FakeHost(self)
+        h.stat, h.guest = {9: 0.5}, {9: 0.5}
+        self.assertEqual(round(h.window().stat_ms, 6), 500.0)
 
     def test_util_is_mean_and_max_over_the_measurement_cpus(self):
         h = FakeHost(self)
@@ -308,6 +337,13 @@ class Gating(unittest.TestCase):
         self.assertGreater(g.waited_s, 590)
         self.assertEqual(h.guard().record(g)["void_reason"], "load_before")
 
+    def test_gate_polls_when_the_wait_just_fits_the_limit(self):
+        h = FakeHost(self)
+        h.rq = {9: 1.0}
+        cfg = G.Config(0.25, 0.5, 1.25, ENFORCE.thresholds)
+        g = h.guard(cfg).gate()
+        self.assertEqual((g.clear, h.sleeps.count(0.5), g.waited_s), (False, 2, 1.5))
+
     def test_record_mode_never_waits_and_never_voids(self):
         h = FakeHost(self)
         h.rq, h.stat = {9: 1.0, 24: 1.0}, {9: 1.0, 24: 1.0}
@@ -323,7 +359,33 @@ class Gating(unittest.TestCase):
                          ("200.000", "4000.000", "4000.000"))
 
 
+class Affinity(unittest.TestCase):
+    def test_enforce_mode_exits_when_the_process_may_run_off_the_measurement_cpus(self):
+        h = FakeHost(self)
+        with self.assertRaisesRegex(SystemExit, "bench_lock.sh"):
+            h.guard(ENFORCE, affinity=lambda pid: set(range(0, 16)))
+        self.assertTrue(h.guard(ENFORCE, affinity=lambda pid: {8, 24, 31}).affinity_ok)
+
+    def test_record_mode_records_affinity_ok_and_does_not_exit(self):
+        h = FakeHost(self)
+        for aff, want in ((set(range(8, 16)), "1"), (set(range(32)), "0")):
+            gd = h.guard(RECORD, affinity=lambda pid, a=aff: a)
+            self.assertEqual(gd.record(gd.gate())["affinity_ok"], want)
+            gd = h.guard(RECORD, affinity=lambda pid, a=aff: a)
+            g = gd.gate()
+            self.assertEqual(gd.record(g, gd.span(g))["affinity_ok"], want)
+
+
 class SpanAndRecord(unittest.TestCase):
+    def test_a_record_without_a_span_on_a_clear_gate_has_no_void_reason(self):
+        h = FakeHost(self)
+        gd = h.guard()
+        g = gd.gate()
+        self.assertTrue(g.clear)
+        rec = gd.record(g)
+        self.assertEqual((rec["void_reason"], rec["span_ms"], rec["load_after"]), ("", "", ""))
+
+
     def test_load_during_the_span_voids(self):
         h = FakeHost(self)
         gd = h.guard()
@@ -377,7 +439,7 @@ class SpanAndRecord(unittest.TestCase):
         self.assertEqual(tuple(rec), G.GUARD_FIELDS)
         self.assertTrue(all(isinstance(v, str) for v in rec.values()))
         self.assertEqual(rec, {
-            "guard_mode": "enforce", "load_before": "2.00 2.00 2.00", "load_after": "4.00 4.00 4.00",
+            "guard_mode": "enforce", "affinity_ok": "1", "load_before": "2.00 2.00 2.00", "load_after": "4.00 4.00 4.00",
             "cpu_util_before": "0.000", "cpu_util_before_max": "0.000",
             "cpu_util_after": "0.062", "cpu_util_after_max": "1.000",
             "window_ms": "100.0", "res_before_rq_ms": "0.000", "res_before_stat_ms": "0.000",
@@ -437,18 +499,41 @@ class Explanation(unittest.TestCase):
         h.write()
         return h
 
-    def test_busy_threads_on_the_measurement_cpus_outside_our_tree_are_listed(self):
+    def test_busy_threads_on_the_measurement_cpus_are_listed_and_our_own_are_marked(self):
         g = self.host().guard(RECORD).gate()
         self.assertEqual(sorted((t["pid"], t["tid"], t["comm"], t["cpu"], t["share"]) for t in g.threads),
                          [(50, 51, "srb) (worker", 9, 0.5), (60, 60, "on_sibling", 27, 0.5),
-                          (90, 90, "moved_away", 5, 0.5)])
-        self.assertTrue(all(isinstance(t["user"], str) for t in g.threads))
+                          (90, 90, "moved_away", 5, 0.5), (1000, 1000, "python3", 10, 0.5),
+                          (1001, 1001, "harness", 10, 0.5), (1002, 1002, "drop-caches", 11, 0.5)])
+        self.assertEqual({t["pid"] for t in g.threads if t["user"] == "own"}, {1000, 1001, 1002})
+        self.assertTrue(all(t["user"] != "own" for t in g.threads if t["pid"] not in (1000, 1001, 1002)))
+
+    def test_a_load_during_caused_by_our_own_detached_process_names_it(self):
+        h = self.host()
+        gd = h.guard()
+        g = gd.gate()
+        h.rq = {9: 1.0}
+        h.sleep(1.0)
+        sp = gd.span(g)
+        self.assertTrue(sp.over)
+        self.assertIn("1001/1001:own:harness:0.05:10", G.fmt_threads(sp.threads))
+
+    def test_a_thread_name_cut_in_the_middle_of_a_character_does_not_crash_the_scan(self):
+        h = self.host()
+        cut = "é".encode() * 7 + "é".encode()[:1]
+        self.assertEqual(len(cut), 15)
+        h.threads[(55, 55)] = [1, cut, 9, 0]
+        h.thread_rate[(55, 55)] = 5
+        h.write()
+        g = h.guard(RECORD).gate()
+        t = next(t for t in g.threads if t["pid"] == 55)
+        self.assertEqual(t["comm"], "é" * 7 + "\ufffd")
 
     def test_the_threads_never_decide(self):
         h = self.host()
         g = h.guard().gate()
         self.assertTrue(g.clear)
-        self.assertEqual(len(g.threads), 3)
+        self.assertEqual(len(g.threads), 6)
         h2 = FakeHost(self)
         h2.rq = {9: 1.0}
         g2 = h2.guard(dataclasses.replace(ENFORCE, max_wait_s=0)).gate()
@@ -461,7 +546,7 @@ class Explanation(unittest.TestCase):
         h.rq = {9: 1.0}
         h.sleep(1.0)
         sp = gd.span(g)
-        self.assertEqual(sorted(t["tid"] for t in sp.threads), [51, 60])
+        self.assertEqual(sorted(t["tid"] for t in sp.threads if t["user"] != "own"), [51, 60])
         self.assertEqual(G.fmt_threads([t for t in sp.threads if t["tid"] == 51]),
                          f"50/51:{G._user(h.proc.stat().st_uid)}:srb) (worker:0.05:9")
 
@@ -659,6 +744,50 @@ class CadenceCsv(unittest.TestCase):
                 self.assertEqual([(r["round"], r["first_q_us"]) for r in rows], [("0", "7.00"), ("2", "9.00")])
                 for k in G.GUARD_FIELDS:
                     self.assertEqual(rows[0][k], f"<{k}>")
+
+
+class WarmerStop(unittest.TestCase):
+    def stop(self, mod, wait_raises=False):
+        proc = mock.Mock(pid=4242)
+        proc.wait.side_effect = [subprocess.TimeoutExpired("sh", 10), 0] if wait_raises else [0]
+        with mock.patch.object(os, "getpgid", lambda pid: pid + 1), mock.patch.object(os, "killpg") as kp:
+            mod._stop_warmer(proc)
+        return proc, kp
+
+    def test_the_killed_warmer_is_waited_for_outside_the_span(self):
+        for mod in (C, CY):
+            with self.subTest(mod.__name__):
+                proc, kp = self.stop(mod)
+                kp.assert_called_once_with(4243, signal.SIGTERM)
+                self.assertEqual(proc.wait.call_count, 1)
+
+    def test_a_warmer_that_ignores_sigterm_is_killed_and_waited_for(self):
+        for mod in (C, CY):
+            with self.subTest(mod.__name__):
+                proc, kp = self.stop(mod, wait_raises=True)
+                self.assertEqual([c.args[1] for c in kp.call_args_list], [signal.SIGTERM, signal.SIGKILL])
+                self.assertEqual(proc.wait.call_count, 2)
+
+    def test_cmd_cadence_stops_every_cadence_warmer_after_its_probes(self):
+        for mod in (C, CY):
+            with self.subTest(mod.__name__):
+                d = tempfile.TemporaryDirectory()
+                self.addCleanup(d.cleanup)
+                Rm = mod.R
+                events = []
+                args = SimpleNamespace(workload=next(iter(Rm.WORKLOADS)), db=next(iter(Rm.DBS)), cadences="1,never,2",
+                                       rounds=1, gap=0, outdir=d.name, dry_run=False)
+                with mock.patch.multiple(Rm, require_bench_lock=lambda: None, write_fingerprint=lambda *a, **k: None,
+                                         load_classify=lambda ly: {}, select_pages=lambda *a: set(),
+                                         build_hotset=lambda *a, **k: 0, resolve_pointer=lambda p: p), \
+                        mock.patch.object(mod, "_start_bg_warmer", lambda db, hs, cad: events.append(("start", cad)) or cad), \
+                        mock.patch.object(mod, "_stop_warmer", lambda proc: events.append(("stop", proc))), \
+                        mock.patch.object(mod, "_probe", lambda *a, **k: events.append(("probe",)) or (None, {})), \
+                        mock.patch.object(mod.time, "sleep", lambda s: None), \
+                        mock.patch("builtins.print"):
+                    mod.cmd_cadence(args)
+                self.assertEqual(events, [("start", "1"), ("probe",), ("stop", "1"), ("probe",),
+                                          ("start", "2"), ("probe",), ("stop", "2")])
 
 
 class RealHost(unittest.TestCase):

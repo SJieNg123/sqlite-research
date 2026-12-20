@@ -46,6 +46,23 @@ def _start_bg_warmer(db, hotset, cadence_s):
     return subprocess.Popen(["sh", "-c", loop], preexec_fn=os.setsid)
 
 
+def _stop_warmer(proc, timeout_s=10):
+    """Kill the warmer's process group and wait for it, outside any span. An unwaited Popen is
+    reaped at the next Popen, inside a span, where its CPU time would jump RUSAGE_CHILDREN."""
+    try:
+        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
+    except ProcessLookupError:
+        pass
+    try:
+        proc.wait(timeout=timeout_s)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(os.getpgid(proc.pid), signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        proc.wait()
+
+
 def _probe(db, wl, hotset, recdir, gap, tag=""):
     """One probe: full drop-caches, gap (warmer may fire), measure first-q (no re-drop).
     Returns (metrics, load record). The load guard (scripts/cpu_guard.py) gates before the drop
@@ -106,10 +123,7 @@ def cmd_cadence(args):
                 sys.stderr.write(f"[cad={cad} round={rd}] fq={fq} delivery={dl}\n")
         finally:
             if proc:
-                try:
-                    os.killpg(os.getpgid(proc.pid), signal.SIGTERM)
-                except ProcessLookupError:
-                    pass
+                _stop_warmer(proc)
 
     out.mkdir(parents=True, exist_ok=True)
     R.write_fingerprint(out, "end")
