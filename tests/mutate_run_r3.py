@@ -29,13 +29,13 @@ MUT = {
     "the load record is not written to index.tsv":
         (SCRIPT, "*(guard[k] for k in cpu_guard.GUARD_FIELDS)", '*("" for k in cpu_guard.GUARD_FIELDS)'),
     "the load record columns are not in the index header":
-        (SCRIPT, '"loadavg", *cpu_guard.GUARD_FIELDS]) + "\\n"', '"loadavg", *("" for k in cpu_guard.GUARD_FIELDS)]) + "\\n"'),
-    "a load_before void is retried by a rerun":
+        (SCRIPT, '"loadavg", "load_retry", *cpu_guard.GUARD_FIELDS]) + "\\n"', '"loadavg", "load_retry", *("" for k in cpu_guard.GUARD_FIELDS)]) + "\\n"'),
+    "a load_before void has a failed rc":
         (SCRIPT, 'rc, lead = 0, ""', 'rc, lead = 1, ""'),
     "a load_before void has no load record":
         (SCRIPT, "        guard = cpu_guard.record(g)\n", '        guard = dict.fromkeys(cpu_guard.GUARD_FIELDS, "")\n'),
     "a load_before void is not logged":
-        (SCRIPT, '        cpu_guard.log_void(a, "run_r3", run_id(r), "load_before", g)\n', ""),
+        (SCRIPT, '        cpu_guard.log_void(a, "run_r3", run_id(r), "load_before", g, load_retry=load_retry)\n', ""),
     "a load_before void has another reason":
         (SCRIPT, 'reasons, details = ["load_before"],', 'reasons, details = ["foreign_load"],'),
     "the span is taken before the harness runs":
@@ -55,9 +55,41 @@ MUT = {
     "load_during replaces the other validity reasons":
         (SCRIPT, '            reasons.append("load_during")\n', '            reasons = ["load_during"]\n'),
     "a load_during void is not logged":
-        (SCRIPT, '            cpu_guard.log_void(a, "run_r3", run_id(r), "load_during", g, sp)\n', ""),
-    "a load_during void is retried by a rerun":
-        (SCRIPT, "    if rc == 0:\n        (d / \".done\").touch()", "    if rc == 0 and \"load_during\" not in reasons:\n        (d / \".done\").touch()"),
+        (SCRIPT, '            cpu_guard.log_void(a, "run_r3", run_id(r), "load_during", g, sp, load_retry)\n', ""),
+    "a load_during void is done at once, so it is not retried":
+        (SCRIPT, "(rc == 0 and not is_load_void(rc, reasons))", "(rc == 0)"),
+    "a load_before void is done at once, so it is not retried":
+        (SCRIPT, "(rc == 0 and not is_load_void(rc, reasons))", '(rc == 0 and "load_before" not in reasons)'),
+    "no retry passes":
+        (SCRIPT, "for retry in range(1, cpu_guard.MAX_LOAD_RETRIES + 1):", "for retry in range(1, 1):"),
+    "unlimited retries: no cap and no pass limit":
+        (SCRIPT, [("MAX_ATTEMPTS = cpu_guard.MAX_LOAD_RETRIES + 1", "MAX_ATTEMPTS = 99"),
+                  ("for retry in range(1, cpu_guard.MAX_LOAD_RETRIES + 1):", "for retry in range(1, 50):")], None),
+    "one retry too many: a 5th attempt":
+        (SCRIPT, [("MAX_ATTEMPTS = cpu_guard.MAX_LOAD_RETRIES + 1", "MAX_ATTEMPTS = cpu_guard.MAX_LOAD_RETRIES + 2"),
+                  ("for retry in range(1, cpu_guard.MAX_LOAD_RETRIES + 1):", "for retry in range(1, cpu_guard.MAX_LOAD_RETRIES + 2):")], None),
+    "the cap of 4 attempts is not applied":
+        (SCRIPT, "if n >= MAX_ATTEMPTS or (rc == 0", "if (rc == 0"),
+    "a void for another reason is retried":
+        (SCRIPT, 'return rc == 0 and any(x in reasons for x in LOAD_REASONS)', 'return rc == 0 and bool(reasons)'),
+    "a failed harness under load is a load retry":
+        (SCRIPT, 'return rc == 0 and any(x in reasons for x in LOAD_REASONS)', 'return any(x in reasons for x in LOAD_REASONS)'),
+    ".done is set on a retryable void":
+        (SCRIPT, "if n >= MAX_ATTEMPTS or (rc == 0 and not is_load_void(rc, reasons)):", "if True:"),
+    "a retry runs at once instead of in a later pass":
+        (SCRIPT, '        if attempt(f"{i}/{len(runs)}", r):\n            pending.append(r)', '        while attempt(f"{i}/{len(runs)}", r):\n            pass'),
+    "a run with .done is run again":
+        (SCRIPT, '        if (out / "runs" / run_id(r) / ".done").exists():\n            continue\n        if attempt', '        if attempt'),
+    "load_retry is not written to index.tsv":
+        (SCRIPT, "fp[\"loadavg\"], load_retry, *(guard", "fp[\"loadavg\"], 0, *(guard"),
+    "load_retry does not count the earlier load voids":
+        (SCRIPT, "load_retry = sum((d / f\"attempt-{k}\" / cpu_guard.VOID_FILE).exists() for k in range(1, n))", "load_retry = 0"),
+    "load_retry counts every earlier attempt":
+        (SCRIPT, "load_retry = sum((d / f\"attempt-{k}\" / cpu_guard.VOID_FILE).exists() for k in range(1, n))", "load_retry = n - 1"),
+    "the pressure after fields are blanked in index.tsv":
+        (SCRIPT, "*(guard[k] for k in cpu_guard.GUARD_FIELDS)", '*("" if k.endswith("_after") else guard[k] for k in cpu_guard.GUARD_FIELDS)'),
+    "the pressure fields are blanked in index.tsv":
+        (SCRIPT, "*(guard[k] for k in cpu_guard.GUARD_FIELDS)", '*("" if k.startswith(("psi_", "memavail")) else guard[k] for k in cpu_guard.GUARD_FIELDS)'),
     "load_during hides a failed harness's rc":
         (SCRIPT, '            reasons.append("load_during")\n', '            reasons.append("load_during")\n            rc = 0\n'),
     "an index from an older run_r3.py is accepted":
@@ -85,9 +117,13 @@ def main():
     missed = 0
     for name, (path, old, new) in MUT.items():
         orig = open(path).read()
-        assert orig.count(old) == 1, (name, old)
+        pairs = old if isinstance(old, list) else [(old, new)]
+        mutated = orig
+        for o, n in pairs:
+            assert mutated.count(o) == 1, (name, o)
+            mutated = mutated.replace(o, n)
         try:
-            open(path, "w").write(orig.replace(old, new))
+            open(path, "w").write(mutated)
             r = tests()
         finally:
             open(path, "w").write(orig)

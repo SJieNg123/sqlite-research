@@ -13,8 +13,8 @@ order. Configurations with a quota run in `systemd-run --user --scope`. Output, 
 the first timeline_ops+1 lines of the per-op CSV). A rerun resumes: runs with .done are
 skipped. The default outdir is results/<date>-<git sha>-<config hash>.
 
-Each run's validity (R3, 樣本、執行與有效性) goes into index.tsv as valid and void_reasons, and a
-void run is not retried: rc (harness failed), cold (verify_cold_pct is not 0 after the reset),
+Each run's validity (R3, 樣本、執行與有效性) goes into index.tsv as valid and void_reasons. A void run
+is not retried, except for load (below): rc (harness failed), cold (verify_cold_pct is not 0 after the reset),
 hints (planned pages differ from the record, or a hint failed), cpu_max (a quota scope's
 cpu.max differs from the config), lead (L > 0 in a configuration with lead_checked: the helper's
 first hint is more than lead_tolerance_us from t0 - L; L > 0 in any other configuration: the actual
@@ -28,6 +28,17 @@ cpu_guard.gate waits; the harness is not run), load_during (they were loaded whi
 Each index.tsv row also carries the loadavg fingerprint and the load record of scripts/cpu_guard.py
 (GUARD_FIELDS). The two load reasons need registered thresholds in config/load_guard.json; without
 them the record says guard_mode=record and no run is void for load.
+
+Retries. A run whose attempt was void for load_before or load_during (and whose harness exited 0) is
+retried in a later pass of the same invocation: after the first pass over every run, up to
+MAX_LOAD_RETRIES (3) more passes over the runs still pending, so a run has at most MAX_ATTEMPTS (4)
+attempts, attempt-1..attempt-4. Its .done is set when an attempt is not a load void, and when the
+4th attempt is made, whatever its outcome; a load void below 4 gets no .done, so a later pass or a
+rerun of the same outdir retries it. A void for any other reason is not retried, and a harness that
+failed (rc != 0) keeps its old rule (no .done, a rerun retries it) within the cap of 4 attempts.
+index.tsv has one row per attempt; load_retry is the number of earlier attempts of the run that were
+void for load (0 for the first attempt, 1..3 for a retry), and the same number ends each line of
+load_void.tsv.
 """
 import argparse
 import datetime
@@ -238,7 +249,14 @@ def sh(*cmd):
 
 INDEX_HEADER = "\t".join(["run", "attempt", "rc", "w", "seed", "setting", "config", "arm", "rep", "warmup",
                           "start_utc", "end_utc", "valid", "void_reasons", "lead_actual_us", "host", "kernel",
-                          "microcode", "disk", "read_ahead_kb", "harness", "loadavg", *cpu_guard.GUARD_FIELDS]) + "\n"
+                          "microcode", "disk", "read_ahead_kb", "harness", "loadavg", "load_retry", *cpu_guard.GUARD_FIELDS]) + "\n"
+MAX_ATTEMPTS = cpu_guard.MAX_LOAD_RETRIES + 1
+LOAD_REASONS = ("load_before", "load_during")
+
+
+def is_load_void(rc, reasons):
+    """An attempt void for load whose harness did not fail: the kind that is retried."""
+    return rc == 0 and any(x in reasons for x in LOAD_REASONS)
 
 
 def ensure_index(index):
@@ -255,14 +273,16 @@ def run_attempt(cfg, out, r, index):
     """One attempt of run r: the load gate (scripts/cpu_guard.py), then the harness, then the
     load span, the validity judgement and one index.tsv row. A gate that does not clear voids the
     attempt without running the harness (reason load_before). Load during the run adds the reason
-    load_during to the validity reasons. Both go to load_void.tsv in the attempt directory. A void
-    attempt is recorded and not retried; an attempt whose harness failed (rc != 0) is retried by
-    a rerun. Returns (rc, reasons, details), rc 0 for a load_before void."""
+    load_during to the validity reasons. Both go to load_void.tsv in the attempt directory, with the
+    retry number. A load void is retried by a later pass or rerun until the 4th attempt (module
+    docstring), any other void is not, and an attempt whose harness failed (rc != 0) is retried by
+    a rerun, also up to the 4th. Returns (rc, reasons, details), rc 0 for a load_before void."""
     d = out / "runs" / run_id(r)
     n = 1
     while (d / f"attempt-{n}").exists():
         n += 1
     a = d / f"attempt-{n}"
+    load_retry = sum((d / f"attempt-{k}" / cpu_guard.VOID_FILE).exists() for k in range(1, n))
     a.mkdir(parents=True)
     g = cpu_guard.gate()
     fp = fingerprint(cfg["cpu"])              # before the run: the read_ahead_kb it runs with
@@ -285,14 +305,14 @@ def run_attempt(cfg, out, r, index):
             f.unlink()
         reasons, lead, details = validity(cfg, r, a, plan_files(cfg, out, r["w"], r["seed"]), rc, fp["read_ahead_kb"])
         if sp.over:
-            cpu_guard.log_void(a, "run_r3", run_id(r), "load_during", g, sp)
+            cpu_guard.log_void(a, "run_r3", run_id(r), "load_during", g, sp, load_retry)
             reasons.append("load_during")
             details.append(f"load during the run: residual rq {sp.res.rq_ms:.1f} ms, stat {sp.res.stat_ms:.1f} ms "
                            f"over {sp.res.T_s:.3f} s")
     else:
         rc, lead = 0, ""
         end = start
-        cpu_guard.log_void(a, "run_r3", run_id(r), "load_before", g)
+        cpu_guard.log_void(a, "run_r3", run_id(r), "load_before", g, load_retry=load_retry)
         guard = cpu_guard.record(g)
         reasons, details = ["load_before"], [f"load before the run for {g.waited_s}s: residual rq {g.res.rq_ms:.1f} ms, "
                                              f"stat {g.res.stat_ms:.1f} ms over {g.res.T_s:.3f} s"]
@@ -301,9 +321,9 @@ def run_attempt(cfg, out, r, index):
                                     r["arm"]["name"], r["rep"], int(r["warmup"]), start, end,
                                     int(not reasons), ",".join(reasons), lead,
                                     fp["host"], fp["kernel"], fp["microcode"], fp["disk"], fp["read_ahead_kb"],
-                                    fp["harness"], fp["loadavg"], *(guard[k] for k in cpu_guard.GUARD_FIELDS)])) + "\n")
-    if rc == 0:
-        (d / ".done").touch()        # a void run is recorded, not retried (R3: report the void rate)
+                                    fp["harness"], fp["loadavg"], load_retry, *(guard[k] for k in cpu_guard.GUARD_FIELDS)])) + "\n")
+    if n >= MAX_ATTEMPTS or (rc == 0 and not is_load_void(rc, reasons)):
+        (d / ".done").touch()        # a void run is recorded, not retried (R3: report the void rate), except for load
     return rc, reasons, details
 
 
@@ -334,15 +354,31 @@ def cmd_run(args):
     index = ensure_index(out / "index.tsv")
     SHM.mkdir(exist_ok=True)
     fails = 0
-    for i, r in enumerate(runs, 1):
-        d = out / "runs" / run_id(r)
-        if (d / ".done").exists():
-            continue
+    pending = []        # runs whose latest attempt was a load void and has no .done
+    for_good = []       # runs whose 4th attempt was a load void too
+
+    def attempt(label, r):
+        nonlocal fails
         rc, reasons, details = run_attempt(cfg, out, r, index)
         if rc != 0:
             fails += 1
-        print(f"[{i}/{len(runs)}] {run_id(r)} rc={rc} {'valid' if not reasons else 'void:' + ','.join(reasons)}"
+        print(f"[{label}] {run_id(r)} rc={rc} {'valid' if not reasons else 'void:' + ','.join(reasons)}"
               + "".join(f" ({d})" for d in details), flush=True)
+        if not is_load_void(rc, reasons):
+            return False
+        if (out / "runs" / run_id(r) / ".done").exists():
+            for_good.append(run_id(r))
+            return False
+        return True
+    for i, r in enumerate(runs, 1):
+        if (out / "runs" / run_id(r) / ".done").exists():
+            continue
+        if attempt(f"{i}/{len(runs)}", r):
+            pending.append(r)
+    for retry in range(1, cpu_guard.MAX_LOAD_RETRIES + 1):
+        pending = [r for r in pending if attempt(f"retry {retry}", r)]
+    for rid in for_good:
+        print(f"run_r3.py: {rid} is void for load after {MAX_ATTEMPTS} attempts", flush=True)
     print(f"run_r3.py: {len(runs)} runs, {fails} failed this pass; output {out}")
     return 1 if fails else 0
 
