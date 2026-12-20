@@ -2,6 +2,7 @@
 guard, run tests.test_cpu_guard, restore. Every mutation must make the tests fail, and the
 tests must pass without one.
 Run from the repo root: python3 -I tests/mutate_cpu_guard.py"""
+import os
 import subprocess
 import sys
 
@@ -106,11 +107,15 @@ MUT = {
     "the after window is the gate's window":
         (GUARD, "ma, xa = util(a0, a1)", "ma, xa = util(g.s0, g.s1)"),
     "the after window is taken for a load_before void":
-        (GUARD, '            f["void_reason"] = "load_before"\n            return f\n', '            f["void_reason"] = "load_before"\n'),
+        (GUARD, '            return f\n        a0 = self.sample()', '        a0 = self.sample()'),
     "load_during is not written to the record":
         (GUARD, 'void_reason="load_during" if sp.over else "")', 'void_reason="")'),
-    "explanation: our own process tree is listed":
-        (GUARD, ' or ours(pid):', ':'),
+    "explanation: our own process tree is dropped":
+        (GUARD, 'if q is None or p["ticks"] <= q["ticks"]:', 'if q is None or p["ticks"] <= q["ticks"] or ours(pid):'),
+    "explanation: our own threads are not marked own":
+        (GUARD, '"own" if ours(pid) else _user(p["uid"])', '_user(p["uid"])'),
+    "a thread name is decoded strictly":
+        (GUARD, '.decode("utf-8", "replace")', '.decode("utf-8")'),
     "explanation: idle threads are listed":
         (GUARD, 'if q is None or p["ticks"] <= q["ticks"]', 'if q is None'),
     "explanation: threads on other CPUs are listed":
@@ -121,6 +126,40 @@ MUT = {
         (GUARD, 'tasks = list((d / "task").iterdir())', 'tasks = [d]'),
     "explanation threads decide the gate":
         (GUARD, "return Gate(not cfg.over(res),", "return Gate(not cfg.over(res) and not threads,"),
+    "enforce mode accepts an affinity off the measurement CPUs":
+        (GUARD, 'if self.cfg.mode == "enforce" and not self.affinity_ok:', "if False:"),
+    "record mode exits on an affinity off the measurement CPUs":
+        (GUARD, 'if self.cfg.mode == "enforce" and not self.affinity_ok:', "if not self.affinity_ok:"),
+    "affinity_ok is always 1":
+        (GUARD, "self.affinity_ok = set(affinity(0)) <= set(self.cpus)", "self.affinity_ok = True"),
+    "a record without a span is always load_before":
+        (GUARD, 'f["void_reason"] = "" if g.clear else "load_before"', 'f["void_reason"] = "load_before"'),
+    "steal is not busy":
+        (GUARD, "v = [int(x) for x in f[1:9]]", "v = [int(x) for x in f[1:8]]"),
+    "guest is counted twice":
+        (GUARD, "v = [int(x) for x in f[1:9]]", "v = [int(x) for x in f[1:11]]"),
+    "irq and softirq are not busy":
+        (GUARD, "return total - v[3] - v[4], total", "return total - v[3] - v[4] - v[5] - v[6], total"),
+    "nice is not busy":
+        (GUARD, "return total - v[3] - v[4], total", "return total - v[3] - v[4] - v[1], total"),
+    "gate gives up one poll early":
+        (GUARD, "waited() + cfg.poll_s <= cfg.max_wait_s", "waited() + cfg.poll_s < cfg.max_wait_s"),
+    "cadence: the warmer is not killed":
+        (CAD, "    try:\n        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)\n    except ProcessLookupError:\n        pass\n    try:\n        proc.wait(timeout=timeout_s)",
+         "    try:\n        proc.wait(timeout=timeout_s)"),
+    "ycsb cadence: the warmer is not killed":
+        (CADY, "    try:\n        os.killpg(os.getpgid(proc.pid), signal.SIGTERM)\n    except ProcessLookupError:\n        pass\n    try:\n        proc.wait(timeout=timeout_s)",
+         "    try:\n        proc.wait(timeout=timeout_s)"),
+    "cadence: no wait after the kill":
+        (CAD, "        proc.wait(timeout=timeout_s)\n    except subprocess.TimeoutExpired:", "        pass\n    except subprocess.TimeoutExpired:"),
+    "ycsb cadence: no wait after the kill":
+        (CADY, "        proc.wait(timeout=timeout_s)\n    except subprocess.TimeoutExpired:", "        pass\n    except subprocess.TimeoutExpired:"),
+    "cadence: no SIGKILL for a warmer that ignores SIGTERM":
+        (CAD, "signal.SIGKILL", "signal.SIGTERM"),
+    "cadence: the warmer is not stopped after its probes":
+        (CAD, "            if proc:\n                _stop_warmer(proc)\n", "            if proc:\n                pass\n"),
+    "ycsb cadence: the warmer is not stopped after its probes":
+        (CADY, "            if proc:\n                _stop_warmer(proc)\n", "            if proc:\n                pass\n"),
     "run_one keeps a void run":
         (RUN, VOID_ONE, VOID_ONE.replace('if guard["void_reason"]:', "if r is None:")),
     "run_baseline keeps a void run":
@@ -193,7 +232,8 @@ MUT = {
 
 
 def tests():
-    return subprocess.run([sys.executable, "-m", "unittest", "tests.test_cpu_guard"], capture_output=True, text=True)
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")   # a same-size mutation in the same second would reuse a stale .pyc
+    return subprocess.run([sys.executable, "-m", "unittest", "tests.test_cpu_guard"], capture_output=True, text=True, env=env)
 
 
 def main():
