@@ -1,15 +1,18 @@
-"""scripts/cpu_guard.py on a fake /proc tree, and the gate in run_one / run_baseline.
+"""scripts/cpu_guard.py on a fake host, and the guard in every runner that launches a measurement.
 
-Offender rules: a process of another uid, not a kernel thread, busy for at least the share
-threshold between two scans, whose last CPU is in 8-15. The second scan is produced by the
-`sleep` hook rewriting the fake stat files, so the code under test reads real files twice.
-Not reached: the raw.csv writer inside cmd_run (emit is nested in a command that needs the
-databases); its columns are checked only through the dict run_one attaches.
+The fake host is a temporary directory with /proc/stat, /proc/schedstat, /proc/loadavg, thread
+stat files, a sysfs topology tree and a bench_lock.sh, plus an injected clock and getrusage. Its
+sleep() advances all of them by the rates the test set, so the code under test reads real files.
+The runners are driven with subprocess.run replaced by a fake harness that advances the fake host.
+Not reached: the tag strings that cmd_run, cmd_churn and cmd_aging build (those commands need the
+databases).
 Run: python3 -m unittest tests.test_cpu_guard
 """
-import functools
-import os
-import re
+import csv
+import dataclasses
+import io
+import json
+import resource
 import sys
 import tempfile
 import unittest
@@ -19,283 +22,654 @@ from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(ROOT / "scripts"))
-import cpu_guard as G  # noqa: E402
 import run_experiment as R  # noqa: E402
+import run_experiment_ycsb as Y  # noqa: E402
+import cadence as C  # noqa: E402
+import cadence_ycsb as CY  # noqa: E402
 
-ME = os.getuid()
-OTHER = ME + 1
-TICKS = G.CLK_TCK * 0.1   # ticks in the default 0.1 s window at 100% of one CPU
+G = R.cpu_guard
+TCK = G.CLK_TCK
+ROOT_PID = 1000
+MEASURED = tuple(range(8, 16)) + tuple(range(24, 32))
+RECORD = G.Config(0.1, 5, 600, None)
+ENFORCE = G.Config(0.1, 5, 600, {"rq": (1.0, 10.0), "stat": (20.0, 10.0)})
+TAG = "A/orig/2f_slru/async/rep2"
 
 
-def stat_line(pid, comm, cpu, utime, flags=0):
+def thread_stat(tid, comm, ppid, cpu, ticks):
     f = ["0"] * 50
     f[0] = "S"
-    f[6] = str(flags)
-    f[11] = str(utime)
-    f[12] = "0"
+    f[1] = str(ppid)
+    f[11] = str(ticks)
     f[36] = str(cpu)
-    return f"{pid} ({comm}) " + " ".join(f)
+    return f"{tid} ({comm}) " + " ".join(f)
 
 
-class FakeProc:
-    """pid -> (uid, comm, cpu, utime, flags) for each process's main thread (tid = pid), and
-    threads: tid -> (pid, cpu, utime) for extra worker threads. Each thread gets
-    /proc/<pid>/task/<tid>/stat. sleep() advances utime by `busy[id]` ticks (a pid or a tid)."""
+class FakeHost:
+    """32 CPUs, CPU n and n+16 are siblings. Rates are CPU-seconds per second of sleep():
+    rq[cpu] and stat[cpu] feed /proc/schedstat field 7 and /proc/stat user ticks, iowait[cpu] the
+    iowait ticks, own = (self utime, self stime, children utime, children stime) feeds getrusage.
+    threads: (pid, tid) -> [ppid, comm, cpu, ticks]; thread_rate: (pid, tid) -> ticks per sleep."""
 
-    def __init__(self, procs, busy, threads=None):
-        self.dir = tempfile.TemporaryDirectory()
-        self.root = Path(self.dir.name)
-        self.procs, self.busy, self.threads = dict(procs), busy, dict(threads or {})
-        self.cpu_stat = {n: (100, 0, 100, 800, 0, 0, 0, 0) for n in range(32)}
-        (self.root / "loadavg").write_text("1.50 2.50 3.50 2/300 999\n")
+    def __init__(self, test, siblings=lambda n: (n % 16, n % 16 + 16)):
+        d = tempfile.TemporaryDirectory()
+        test.addCleanup(d.cleanup)
+        self.root = Path(d.name)
+        self.proc, self.sysfs, self.lock = self.root / "proc", self.root / "sys", self.root / "bench_lock.sh"
+        self.proc.mkdir()
+        self.lock.write_text("#!/bin/sh\nWAIT=0\nCPUS=8-15\nexec taskset -c \"$CPUS\" \"$@\"\n")
+        for n in range(32):
+            (self.sysfs / f"cpu{n}" / "topology").mkdir(parents=True)
+            (self.sysfs / f"cpu{n}" / "topology" / "thread_siblings_list").write_text(
+                ",".join(map(str, siblings(n))) + "\n")
+        self.now_ns = 10**12
+        self.rq_ns = {n: 10**9 for n in range(32)}
+        self.ticks = {n: [100, 0, 100, 800, 0, 0, 0, 0] for n in range(32)}
+        self.rusage = [0.0, 0.0, 0.0, 0.0]
+        self.rq, self.stat, self.iowait, self.own = {}, {}, {}, (0, 0, 0, 0)
+        self.threads, self.thread_rate = {}, {}
+        self.loadavg, self.loadavgs = "1.50 2.50 3.50", []
+        self.version = 17
+        self.sleeps, self.settles = [], 0
+        self.on_sleep = None
         self.write()
 
     def write(self):
-        lines = [f"cpu{n} " + " ".join(map(str, v)) for n, v in self.cpu_stat.items()]
-        (self.root / "stat").write_text("cpu 0 0 0 0 0 0 0 0\n" + "\n".join(lines) + "\nintr 0\n")
-        for pid, (uid, comm, cpu, ut, fl) in self.procs.items():
-            d = self.root / str(pid)
-            d.mkdir(exist_ok=True)
-            (d / "stat").write_text(stat_line(pid, comm, cpu, ut, fl))
-            (d / "task" / str(pid)).mkdir(parents=True, exist_ok=True)
-            (d / "task" / str(pid) / "stat").write_text(stat_line(pid, comm, cpu, ut, fl))
-        for tid, (pid, cpu, ut) in self.threads.items():
-            uid, comm, _cpu, _ut, fl = self.procs[pid]
-            (self.root / str(pid) / "task" / str(tid)).mkdir(parents=True, exist_ok=True)
-            (self.root / str(pid) / "task" / str(tid) / "stat").write_text(stat_line(tid, comm, cpu, ut, fl))
+        (self.proc / "loadavg").write_text(self.loadavg + " 2/300 999\n")
+        (self.proc / "stat").write_text(
+            "cpu 0 0 0 0 0 0 0 0 0 0\n"
+            + "".join(f"cpu{n} " + " ".join(str(round(x)) for x in v) + " 0 0\n" for n, v in self.ticks.items())
+            + "intr 0\n")
+        (self.proc / "schedstat").write_text(
+            f"version {self.version}\ntimestamp 1\n"
+            + "".join(f"cpu{n} 1 2 3 4 5 6 {round(v)} 8 9\ndomain0 ff 1 2\n" for n, v in self.rq_ns.items()))
+        for (pid, tid), (ppid, comm, cpu, ticks) in self.threads.items():
+            d = self.proc / str(pid) / "task" / str(tid)
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "stat").write_text(thread_stat(tid, comm, ppid, cpu, ticks))
 
-    def sleep(self, _s):
-        for i, dt in self.busy.items():
-            if i in self.threads:
-                pid, cpu, ut = self.threads[i]
-                self.threads[i] = (pid, cpu, ut + dt)
-            else:
-                u = self.procs[i]
-                self.procs[i] = (u[0], u[1], u[2], u[3] + dt, u[4])
+    def sleep(self, s):
+        if s == G.SETTLE_S:
+            self.settles += 1
+            return
+        self.sleeps.append(s)
+        self.now_ns += round(s * 1e9)
+        for n in range(32):
+            busy, io = self.stat.get(n, 0), self.iowait.get(n, 0)
+            self.ticks[n][0] += s * TCK * busy
+            self.ticks[n][4] += s * TCK * io
+            self.ticks[n][3] += s * TCK * (1 - busy - io)
+            self.rq_ns[n] += s * 1e9 * self.rq.get(n, 0)
+        for i, rate in enumerate(self.own):
+            self.rusage[i] += s * rate
+        for key, dt in self.thread_rate.items():
+            self.threads[key][3] += dt
+        if self.loadavgs:
+            self.loadavg = self.loadavgs.pop(0)
+        if self.on_sleep:
+            self.on_sleep(self, s)
         self.write()
 
-    def owner(self, d):
-        return self.procs[int(d.name)][0]
+    def getrusage(self, who):
+        i = {resource.RUSAGE_SELF: 0, resource.RUSAGE_CHILDREN: 2}[who]
+        return SimpleNamespace(ru_utime=self.rusage[i], ru_stime=self.rusage[i + 1])
 
-    def foreign(self, **kw):
-        return G.foreign(0.1, self.root, sleep=self.sleep, owner_of=self.owner, **kw)
+    def guard(self, cfg=ENFORCE):
+        return G.Guard(cfg, proc=self.proc, sysfs=self.sysfs, lock_sh=self.lock, sleep=self.sleep,
+                       clock_ns=lambda: self.now_ns, getrusage=self.getrusage, root_pid=ROOT_PID)
 
-
-def names(offenders):
-    return sorted(o["comm"] for o in offenders)
-
-
-class Foreign(unittest.TestCase):
-    def tree(self, procs, busy, threads=None):
-        t = FakeProc(procs, busy, threads)
-        self.addCleanup(t.dir.cleanup)
-        return t
-
-    def busy_tree(self):
-        procs = {
-            10: (OTHER, "other_on_9", 9, 0, 0),
-            11: (OTHER, "other_on_3", 3, 0, 0),
-            12: (OTHER, "kworker", 9, 0, G.PF_KTHREAD),
-            13: (ME, "mine", 9, 0, 0),
-            14: (OTHER, "idle_ish", 9, 0, 0),
-            15: (OTHER, "we ird) (name", 10, 0, 0),
-        }
-        busy = {10: 8, 11: 8, 12: 8, 13: 8, 14: 0, 15: 8}
-        return self.tree(procs, busy)
-
-    def test_only_a_busy_foreign_user_process_on_the_measurement_cpus_is_an_offender(self):
-        off, _, _ = self.busy_tree().foreign()
-        self.assertEqual(names(off), ["other_on_9", "we ird) (name"])
-
-    def test_offender_fields(self):
-        off, _, _ = self.busy_tree().foreign()
-        o = next(o for o in off if o["pid"] == 10)
-        self.assertEqual((o["cpu"], o["share"]), (9, round(8 / TICKS, 3)))
-        self.assertIsInstance(o["user"], str)
-
-    def test_comm_with_spaces_and_parentheses_is_parsed(self):
-        off, _, _ = self.busy_tree().foreign()
-        o = next(o for o in off if o["pid"] == 15)
-        self.assertEqual((o["comm"], o["cpu"]), ("we ird) (name", 10))
-
-    def test_a_busy_worker_thread_on_the_measurement_cpus_is_an_offender_whatever_its_main_thread(self):
-        t = self.tree({50: (OTHER, "srb", 3, 0, 0)}, {51: 8}, threads={51: (50, 9, 0), 52: (50, 4, 0)})
-        off, _, _ = t.foreign()
-        self.assertEqual([(o["pid"], o["tid"], o["cpu"]) for o in off], [(50, 51, 9)])
-        t2 = self.tree({60: (OTHER, "srb", 9, 0, 0)}, {61: 8}, threads={61: (60, 4, 0)})
-        self.assertEqual(t2.foreign()[0], [])
-
-    def test_share_just_under_the_threshold_is_not_an_offender(self):
-        t = self.tree({20: (OTHER, "x", 9, 0, 0)}, {20: 1})
-        self.assertEqual(t.foreign(min_share=0.11)[0], [])
-        self.assertEqual(names(t.foreign(min_share=0.05)[0]), ["x"])
-
-    def test_process_born_between_scans_is_ignored(self):
-        t = self.tree({}, {})
-        real = t.sleep
-
-        def sleep(s):
-            t.procs[30] = (OTHER, "newborn", 9, 99, 0)
-            real(s)
-        self.assertEqual(G.foreign(0.1, t.root, sleep=sleep, owner_of=t.owner)[0], [])
-
-    def test_real_owner_lookup_uses_st_uid(self):
-        t = self.tree({40: (ME, "mine", 9, 0, 0)}, {40: 8})
-        sleep = t.sleep
-        self.assertEqual(G.foreign(0.1, t.root, sleep=sleep)[0], [])
-        with mock.patch.object(G.os, "getuid", return_value=ME + 5):
-            t2 = self.tree({40: (ME, "theirs", 9, 0, 0)}, {40: 8})
-            self.assertEqual(names(G.foreign(0.1, t2.root, sleep=t2.sleep)[0]), ["theirs"])
+    def window(self, cfg=ENFORCE):
+        g = self.guard(cfg)
+        s0 = g.sample()
+        self.sleep(1.0)
+        return G.residual(s0, g.sample())
 
 
-class Snapshots(unittest.TestCase):
-    def test_snapshot_reads_busy_and_total_of_the_measurement_cpus(self):
-        t = FakeProc({}, {})
-        self.addCleanup(t.dir.cleanup)
-        s = G.snapshot(t.root)
-        self.assertEqual(s["loadavg"], "1.50 2.50 3.50")
-        self.assertEqual(sorted(s["cpu"]), list(range(8, 16)))
-        self.assertEqual(s["cpu"][8], (200, 1000))   # 1000 total, idle 800, iowait 0
+class Cpus(unittest.TestCase):
+    def test_measurement_cpus_are_the_mask_and_its_siblings_from_the_topology(self):
+        h = FakeHost(self)
+        self.assertEqual(G.measurement_cpus(h.lock, h.sysfs), MEASURED)
+        h2 = FakeHost(self, siblings=lambda n: (n - n % 2, n - n % 2 + 1))
+        self.assertEqual(G.measurement_cpus(h2.lock, h2.sysfs), tuple(range(8, 16)))
+        h3 = FakeHost(self, siblings=lambda n: (n % 4, n % 4 + 4, n % 4 + 8, n % 4 + 12))
+        self.assertEqual(G.measurement_cpus(h3.lock, h3.sysfs), tuple(range(0, 16)))
 
-    def test_util_mean_and_max(self):
-        z = {"loadavg": "", "cpu": {n: (0, 0) for n in G.CPUS}}
-        s1 = {"loadavg": "", "cpu": {n: (0, 100) for n in G.CPUS}}
-        s1["cpu"][8] = (100, 100)
-        s1["cpu"][9] = (50, 100)
-        self.assertEqual(G.util(z, s1), (0.188, 1.0))
+    def test_the_mask_is_read_from_the_cpus_line(self):
+        h = FakeHost(self)
+        h.lock.write_text("CPUS=2-3,6\n")
+        self.assertEqual(G.measurement_cpus(h.lock, h.sysfs), (2, 3, 6, 18, 19, 22))
 
-    def test_util_counts_a_cpu_with_no_elapsed_ticks_as_idle(self):
-        s = {"loadavg": "", "cpu": {n: (5, 10) for n in G.CPUS}}
-        self.assertEqual(G.util(s, s), (0.0, 0.0))
+    def test_the_real_bench_lock_sh_has_a_cpus_line(self):
+        h = FakeHost(self)
+        self.assertEqual(G.measurement_cpus(sysfs=h.sysfs), MEASURED)
+
+
+class Residuals(unittest.TestCase):
+    def test_own_time_of_self_and_children_utime_and_stime_is_subtracted(self):
+        h = FakeHost(self)
+        h.rq, h.stat = {9: 0.5}, {9: 0.6}
+        h.own = (0.1, 0.05, 0.2, 0.05)
+        r = h.window()
+        self.assertAlmostEqual(r.rq_ms, 500 - 400)
+        self.assertAlmostEqual(r.stat_ms, 600 - 400)
+        self.assertAlmostEqual(r.T_s, 1.0)
+
+    def test_a_burst_of_short_processes_shows_only_in_rq(self):
+        h = FakeHost(self)
+        h.rq = {12: 0.3}
+        r = h.window()
+        self.assertEqual((round(r.rq_ms, 6), r.stat_ms), (300.0, 0.0))
+        g = h.guard().gate()
+        self.assertFalse(g.clear)
+
+    def test_a_task_that_never_leaves_the_cpu_shows_only_in_stat(self):
+        h = FakeHost(self)
+        h.stat = {12: 1.0}
+        r = h.window()
+        self.assertEqual((r.rq_ms, round(r.stat_ms, 6)), (0.0, 1000.0))
+        self.assertFalse(h.guard().gate().clear)
+
+    def test_load_on_a_sibling_counts_and_load_elsewhere_does_not(self):
+        h = FakeHost(self)
+        h.rq, h.stat = {3: 1.0, 16: 1.0}, {3: 1.0, 23: 1.0}
+        r = h.window()
+        self.assertEqual((r.rq_ms, r.stat_ms), (0.0, 0.0))
+        h.rq, h.stat = {24: 0.25}, {31: 0.5}
+        r = h.window()
+        self.assertEqual((round(r.rq_ms, 6), round(r.stat_ms, 6)), (250.0, 500.0))
+
+    def test_iowait_is_not_busy(self):
+        h = FakeHost(self)
+        h.iowait = {9: 1.0}
+        g = h.guard()
+        s0 = g.sample()
+        h.sleep(1.0)
+        s1 = g.sample()
+        self.assertEqual(G.residual(s0, s1).stat_ms, 0.0)
+        self.assertEqual(G.util(s0, s1), (0.0, 0.0))
+
+    def test_a_negative_residual_is_kept(self):
+        h = FakeHost(self)
+        h.own = (0.005, 0, 0, 0)
+        r = h.window()
+        self.assertAlmostEqual(r.rq_ms, -5.0)
+        self.assertAlmostEqual(r.stat_ms, -5.0)
+        gd = h.guard()
+        rec = gd.record(gd.gate(), None)
+        self.assertEqual((rec["res_before_rq_ms"], rec["res_before_stat_ms"]), ("-0.500", "-0.500"))
+
+    def test_util_is_mean_and_max_over_the_measurement_cpus(self):
+        h = FakeHost(self)
+        h.stat = {8: 1.0, 25: 0.5, 3: 1.0}
+        g = h.guard()
+        s0 = g.sample()
+        h.sleep(1.0)
+        self.assertEqual(G.util(s0, g.sample()), (round(1.5 / 16, 3), 1.0))
+
+    def test_schedstat_version_outside_15_to_17_is_refused(self):
+        h = FakeHost(self)
+        h.version = 14
+        h.write()
+        with self.assertRaisesRegex(RuntimeError, "version 14"):
+            h.guard().sample()
+
+    def test_a_missing_cpu_line_is_refused(self):
+        h = FakeHost(self)
+        del h.rq_ns[30]
+        h.write()
+        with self.assertRaisesRegex(RuntimeError, r"\[30\]"):
+            h.guard().sample()
+
+
+class Limits(unittest.TestCase):
+    def test_limit_is_a_plus_b_times_t(self):
+        self.assertEqual(ENFORCE.limit("rq", 0.1), 2.0)
+        self.assertEqual(ENFORCE.limit("rq", 3.0), 31.0)
+        self.assertEqual(ENFORCE.limit("stat", 3.0), 50.0)
+
+    def test_either_measure_over_its_own_limit_means_load(self):
+        self.assertFalse(ENFORCE.over(G.Residual(31.0, 50.0, 3.0)))
+        self.assertTrue(ENFORCE.over(G.Residual(31.1, 0.0, 3.0)))
+        self.assertTrue(ENFORCE.over(G.Residual(0.0, 50.1, 3.0)))
+        self.assertFalse(ENFORCE.over(G.Residual(25.0, 25.0, 3.0)))
+        self.assertTrue(ENFORCE.over(G.Residual(25.0, 25.0, 0.1)))
+
+    def test_record_mode_has_no_limit(self):
+        self.assertFalse(RECORD.over(G.Residual(1e9, 1e9, 0.1)))
+        self.assertEqual((RECORD.mode, ENFORCE.mode), ("record", "enforce"))
+
+
+class ShippedConfig(unittest.TestCase):
+    def test_the_registered_file_parses_and_null_thresholds_mean_record(self):
+        cfg = G.load_config()
+        self.assertEqual((cfg.window_s, cfg.poll_s, cfg.max_wait_s, cfg.thresholds), (0.1, 5, 600, None))
+        self.assertEqual(cfg.mode, "record")
+
+    def test_thresholds_parse_per_measure(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        p = Path(d.name) / "c.json"
+        p.write_text(json.dumps({"window_s": 0.2, "poll_s": 1, "max_wait_s": 30, "thresholds": {
+            "rq": {"a_ms": 1, "b_ms_per_s": 2}, "stat": {"a_ms": 3, "b_ms_per_s": 4}}}))
+        cfg = G.load_config(p)
+        self.assertEqual(cfg, G.Config(0.2, 1, 30, {"rq": (1.0, 2.0), "stat": (3.0, 4.0)}))
+        self.assertEqual(cfg.mode, "enforce")
+
+    def test_the_default_guard_uses_the_registered_file(self):
+        self.assertEqual(G.Guard(sleep=None).cfg, G.load_config())
+
+    def test_the_gate_waits_as_the_registered_file_says(self):
+        h = FakeHost(self)
+        h.rq = {9: 1.0}
+        g = h.guard(dataclasses.replace(G.load_config(), thresholds=ENFORCE.thresholds)).gate()
+        self.assertFalse(g.clear)
+        self.assertEqual(set(h.sleeps), {0.1, 5})
+        self.assertEqual(h.sleeps.count(5), 117)   # 117 polls of 5 s + their windows = 596.7 s; one more would pass 600
+        self.assertEqual(g.waited_s, 596.7)
 
 
 class Gating(unittest.TestCase):
-    def setUp(self):
-        self.now = 0.0
-        self.t = FakeProc({50: (OTHER, "hog", 9, 0, 0)}, {50: 8})
-        self.addCleanup(self.t.dir.cleanup)
-
-    def sleep(self, s):
-        self.now += s
-        self.t.sleep(s)
-
-    def gate(self, **kw):
-        return G.gate(proc=self.t.root, sleep=self.sleep, clock=lambda: self.now,
-                      owner_of=self.t.owner, **kw)
-
     def test_clear_at_once_waits_zero(self):
-        self.t.busy = {}
-        g = self.gate()
-        self.assertEqual((g.clear, g.waited_s, g.offenders), (True, 0.0, []))
+        h = FakeHost(self)
+        g = h.guard().gate()
+        self.assertEqual((g.clear, g.waited_s, h.sleeps), (True, 0.0, [0.1]))
+
+    def test_each_window_lets_the_scan_settle_first(self):
+        h = FakeHost(self)
+        h.rq = {9: 1.0}
+        h.guard(dataclasses.replace(ENFORCE, max_wait_s=10)).gate()
+        self.assertEqual((h.sleeps.count(0.1), h.settles), (2, 2))
+
+    def test_load_within_the_limit_is_clear(self):
+        h = FakeHost(self)
+        h.rq = {9: 0.02}   # 2 ms in the 0.1 s window, the limit
+        self.assertTrue(h.guard().gate().clear)
+        h.rq = {9: 0.021}
+        self.assertFalse(h.guard(dataclasses.replace(ENFORCE, max_wait_s=0)).gate().clear)
 
     def test_clear_after_three_polls(self):
-        polls = []
-        real = self.sleep
+        h = FakeHost(self)
+        h.rq = {9: 1.0}
 
-        def sleep(s):
-            real(s)
-            if s == 5:
-                polls.append(s)
-                if len(polls) == 3:
-                    self.t.busy = {}
-        self.sleep = sleep
-        g = self.gate()
-        self.assertEqual((g.clear, len(polls)), (True, 3))
-        self.assertAlmostEqual(g.waited_s, 15.3)   # three polls plus the three windows after them
+        def on_sleep(host, s):
+            if host.sleeps.count(5) == 3:
+                host.rq = {}
+        h.on_sleep = on_sleep
+        g = h.guard().gate()
+        self.assertEqual((g.clear, h.sleeps.count(5)), (True, 3))
+        self.assertAlmostEqual(g.waited_s, 15.3)
 
     def test_never_clear_gives_up_before_passing_the_limit(self):
-        g = self.gate(max_wait_s=600)
+        h = FakeHost(self)
+        h.stat = {26: 1.0}
+        g = h.guard().gate()
         self.assertFalse(g.clear)
         self.assertLessEqual(g.waited_s, 600)
         self.assertGreater(g.waited_s, 590)
-        self.assertEqual(names(g.offenders), ["hog"])
+        self.assertEqual(h.guard().record(g)["void_reason"], "load_before")
 
-    def test_before_holds_the_last_window_for_util(self):
-        self.t.busy = {}
-        g = self.gate()
-        self.assertEqual(len(g.before), 2)
-        self.assertEqual(len(G.util(*g.before)), 2)
+    def test_record_mode_never_waits_and_never_voids(self):
+        h = FakeHost(self)
+        h.rq, h.stat = {9: 1.0, 24: 1.0}, {9: 1.0, 24: 1.0}
+        gd = h.guard(RECORD)
+        g = gd.gate()
+        self.assertEqual((g.clear, g.waited_s, h.sleeps), (True, 0.0, [0.1]))
+        h.sleep(2.0)
+        sp = gd.span(g)
+        self.assertFalse(sp.over)
+        rec = gd.record(g, sp)
+        self.assertEqual((rec["guard_mode"], rec["void_reason"]), ("record", ""))
+        self.assertEqual((rec["res_before_rq_ms"], rec["res_during_rq_ms"], rec["res_during_stat_ms"]),
+                         ("200.000", "4000.000", "4000.000"))
 
-    def test_record_after_is_a_fresh_window_not_the_gate_window(self):
-        self.t.busy = {}
-        g = self.gate()
 
-        def sleep(_s):
-            u, *rest = self.t.cpu_stat[8]
-            self.t.cpu_stat[8] = (u + 100, *rest)
-            self.t.write()
-        rec = G.record(g, self.t.root, sleep=sleep)
-        self.assertEqual((rec["cpu8_15_util_before"], rec["cpu8_15_util_before_max"]), ("0.000", "0.000"))
-        self.assertEqual((rec["cpu8_15_util_after"], rec["cpu8_15_util_after_max"]), ("0.125", "1.000"))
+class SpanAndRecord(unittest.TestCase):
+    def test_load_during_the_span_voids(self):
+        h = FakeHost(self)
+        gd = h.guard()
+        g = gd.gate()
+        h.rq = {11: 0.5}
+        h.sleep(2.0)
+        h.rq = {}
+        sp = gd.span(g)
+        self.assertTrue(sp.over)
+        rec = gd.record(g, sp)
+        self.assertEqual((rec["guard_mode"], rec["void_reason"], rec["span_ms"], rec["res_during_rq_ms"]),
+                         ("enforce", "load_during", "2000.0", "1000.000"))
 
-    def test_record_fields(self):
-        self.t.busy = {}
-        g = self.gate()
-        rec = G.record(g, self.t.root, sleep=self.t.sleep)
+    def test_the_span_starts_at_the_gates_last_sample_and_uses_its_own_length_for_the_limit(self):
+        h = FakeHost(self)
+        h.rq = {9: 0.02}
+        gd = h.guard()
+        g = gd.gate()
+        h.rq = {9: 0.011}   # 33 ms over 3 s, limit 31 ms; the gate window's own 2 ms are not in it
+        h.sleep(3.0)
+        sp = gd.span(g)
+        self.assertAlmostEqual(sp.res.rq_ms, 33.0)
+        self.assertAlmostEqual(sp.res.T_s, 3.0)
+        self.assertTrue(sp.over)
+        h2 = FakeHost(self)
+        gd2 = h2.guard()
+        g2 = gd2.gate()
+        h2.rq = {9: 0.01}   # 30 ms over 3 s, limit 31 ms; over 0.1 s it would be 15 times the limit
+        h2.sleep(3.0)
+        self.assertFalse(gd2.span(g2).over)
+
+    def test_own_time_in_the_span_is_not_load(self):
+        h = FakeHost(self)
+        gd = h.guard()
+        g = gd.gate()
+        h.rq, h.stat, h.own = {10: 1.0}, {10: 1.0}, (0, 0, 0.7, 0.3)
+        h.sleep(2.0)
+        sp = gd.span(g)
+        self.assertEqual((round(sp.res.rq_ms, 6), round(sp.res.stat_ms, 6), sp.over), (0.0, 0.0, False))
+
+    def test_record_fields_and_windows(self):
+        h = FakeHost(self)
+        # loadavg after each sleep: gate window, the run, the after window
+        h.loadavgs = ["2.00 2.00 2.00", "3.00 3.00 3.00", "4.00 4.00 4.00"]
+        gd = h.guard()
+        g = gd.gate()
+        h.sleep(2.0)
+        sp = gd.span(g)
+        h.stat = {8: 1.0}
+        rec = gd.record(g, sp)
         self.assertEqual(tuple(rec), G.GUARD_FIELDS)
-        self.assertEqual((rec["load_before"], rec["load_after"], rec["foreign_wait_s"]),
-                         ("1.50 2.50 3.50", "1.50 2.50 3.50", "0.0"))
         self.assertTrue(all(isinstance(v, str) for v in rec.values()))
+        self.assertEqual(rec, {
+            "guard_mode": "enforce", "load_before": "2.00 2.00 2.00", "load_after": "4.00 4.00 4.00",
+            "cpu_util_before": "0.000", "cpu_util_before_max": "0.000",
+            "cpu_util_after": "0.062", "cpu_util_after_max": "1.000",
+            "window_ms": "100.0", "res_before_rq_ms": "0.000", "res_before_stat_ms": "0.000",
+            "span_ms": "2000.0", "res_during_rq_ms": "0.000", "res_during_stat_ms": "0.000",
+            "waited_s": "0.0", "void_reason": ""})
+
+    def test_load_before_is_the_loadavg_at_the_end_of_the_gates_last_window(self):
+        h = FakeHost(self)
+        h.rq = {9: 1.0}
+        # sleeps: window 1, poll, window 2 (clear)
+        h.loadavgs = ["9.00 9.00 9.00", "8.00 8.00 8.00", "7.00 7.00 7.00", "6.00 6.00 6.00", "5.00 5.00 5.00"]
+
+        def on_sleep(host, s):
+            if s == 5:
+                host.rq = {}
+        h.on_sleep = on_sleep
+        gd = h.guard()
+        g = gd.gate()
+        self.assertEqual(len(h.sleeps), 3)
+        h.sleep(1.0)
+        rec = gd.record(g, gd.span(g))
+        self.assertEqual((rec["load_before"], rec["load_after"]), ("7.00 7.00 7.00", "5.00 5.00 5.00"))
+
+    def test_a_load_before_record_has_no_span_and_no_after_window(self):
+        h = FakeHost(self)
+        h.rq = {9: 1.0}
+        gd = h.guard(dataclasses.replace(ENFORCE, max_wait_s=0))
+        g = gd.gate()
+        n = len(h.sleeps)
+        rec = gd.record(g)
+        self.assertEqual(len(h.sleeps), n)
+        self.assertEqual(tuple(rec), G.GUARD_FIELDS)
+        self.assertEqual((rec["void_reason"], rec["res_before_rq_ms"], rec["span_ms"], rec["load_after"],
+                          rec["res_during_rq_ms"], rec["cpu_util_after"]), ("load_before", "100.000", "", "", "", ""))
 
 
-class BenchLock(unittest.TestCase):
-    def test_cpus_match_bench_lock_sh(self):
-        m = re.search(r"^CPUS=(\d+)-(\d+)$", (ROOT / "scripts/bench_lock.sh").read_text(), re.M)
-        self.assertEqual(G.CPUS, tuple(range(int(m[1]), int(m[2]) + 1)))
+class Explanation(unittest.TestCase):
+    def host(self):
+        h = FakeHost(self)
+        h.threads = {
+            (ROOT_PID, ROOT_PID): [1, "python3", 10, 0],
+            (1001, 1001): [ROOT_PID, "harness", 10, 0],
+            (1002, 1002): [1001, "drop-caches", 11, 0],
+            (50, 50): [1, "srb main", 3, 0],
+            (50, 51): [1, "srb) (worker", 9, 0],
+            (60, 60): [1, "on_sibling", 27, 0],
+            (70, 70): [1, "elsewhere", 4, 0],
+            (80, 80): [1, "idle", 9, 0],
+            (90, 90): [1, "moved_away", 12, 0],
+        }
+        h.thread_rate = {k: 5 for k in h.threads if k != (80, 80)}
+
+        def on_sleep(host, s):
+            host.threads[(90, 90)][2] = 5
+            host.threads[(95, 95)] = [1, "newborn", 9, 50]
+        h.on_sleep = on_sleep
+        h.write()
+        return h
+
+    def test_busy_threads_on_the_measurement_cpus_outside_our_tree_are_listed(self):
+        g = self.host().guard(RECORD).gate()
+        self.assertEqual(sorted((t["pid"], t["tid"], t["comm"], t["cpu"], t["share"]) for t in g.threads),
+                         [(50, 51, "srb) (worker", 9, 0.5), (60, 60, "on_sibling", 27, 0.5),
+                          (90, 90, "moved_away", 5, 0.5)])
+        self.assertTrue(all(isinstance(t["user"], str) for t in g.threads))
+
+    def test_the_threads_never_decide(self):
+        h = self.host()
+        g = h.guard().gate()
+        self.assertTrue(g.clear)
+        self.assertEqual(len(g.threads), 3)
+        h2 = FakeHost(self)
+        h2.rq = {9: 1.0}
+        g2 = h2.guard(dataclasses.replace(ENFORCE, max_wait_s=0)).gate()
+        self.assertEqual((g2.clear, g2.threads), (False, []))
+
+    def test_a_load_during_span_lists_threads_since_the_gate(self):
+        h = self.host()
+        gd = h.guard()
+        g = gd.gate()
+        h.rq = {9: 1.0}
+        h.sleep(1.0)
+        sp = gd.span(g)
+        self.assertEqual(sorted(t["tid"] for t in sp.threads), [51, 60])
+        self.assertEqual(G.fmt_threads([t for t in sp.threads if t["tid"] == 51]),
+                         f"50/51:{G._user(h.proc.stat().st_uid)}:srb) (worker:0.05:9")
 
 
-def failing_gate():
-    off = [{"pid": 7, "tid": 8, "user": "bob", "comm": "srb_holdout", "share": 0.9, "cpu": 12}]
-    return G.Gate(False, 600.0, off, ())
+def harness_metrics(_text):
+    return {"first_query_us": 5.0}
 
 
-class RunnerGate(unittest.TestCase):
+class Runners(unittest.TestCase):
+    """run_one / run_baseline of both runners and the cadence probes, on the fake host. Every
+    launched command (the harness, and the cadence probe's cache drop before it) takes 2 s on
+    CPU 10. "own" charges that time to our children, as a waited-for child is; "foreign" leaves
+    it uncharged, which is what another process's load looks like."""
     ARGS = SimpleNamespace(warm_cpu_ms=0, cpu=10, deliver_sleep_ms=0)
+    SITES = ("run_one", "run_baseline", "ycsb run_one", "ycsb run_baseline", "cadence", "ycsb cadence")
 
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.tmp.cleanup)
-        self.recdir = Path(self.tmp.name)
-        self.t = FakeProc({}, {})
-        self.addCleanup(self.t.dir.cleanup)
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.recdir = Path(d.name)
+        (self.recdir / "deliver.sh").write_text("")
+        self.h = FakeHost(self)
+        self.events = []
+        for mod in (R, Y):
+            p = mock.patch.multiple(mod, parse_metrics=harness_metrics,
+                                    write_deliver_script=lambda *a, **k: str(self.recdir / "deliver.sh"))
+            p.start()
+            self.addCleanup(p.stop)
 
-    def call(self, which):
-        if which == "one":
-            return R.run_one("db", "wl", "hot", "fadvise", self.recdir, self.ARGS)
-        return R.run_baseline("db", "wl", self.recdir, self.ARGS)
+    def use(self, cfg, who):
+        self.h.sleeps.clear()
+        self.events.clear()
+        gd = self.h.guard(cfg)
+        real_sample = gd.sample
 
-    def test_failed_gate_voids_the_run_without_running_anything(self):
-        for which in ("one", "baseline"):
-            with self.subTest(which), \
-                    mock.patch.object(R.cpu_guard, "gate", failing_gate), \
-                    mock.patch.object(R.subprocess, "run", side_effect=AssertionError("ran")), \
-                    mock.patch.object(R, "write_deliver_script", side_effect=AssertionError("wrote")):
-                self.assertIsNone(self.call(which))
-        lines = (self.recdir / "foreign_void.tsv").read_text().splitlines()
-        self.assertEqual(len(lines), 2)
-        ts, reason, waited, offs = lines[0].split("\t")
-        self.assertEqual((reason, waited, offs), ("foreign_load", "600.0", "7/8:bob:srb_holdout:0.9:12"))
-        self.assertRegex(ts, r"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$")
+        def sample():
+            self.events.append("sample")
+            return real_sample()
+        gd.sample = sample
 
-    def test_clear_gate_runs_and_attaches_the_guard_fields(self):
-        clear = G.Gate(True, 0.0, [], (G.snapshot(self.t.root),) * 2)
-        done = SimpleNamespace(stderr="", stdout="")
-        rec = functools.partial(G.record, proc=self.t.root, sleep=lambda s: None)
-        deliver = self.recdir / "deliver.sh"
-        deliver.write_text("")
-        for which in ("one", "baseline"):
-            with self.subTest(which), \
-                    mock.patch.object(R.cpu_guard, "gate", lambda: clear), \
-                    mock.patch.object(R.cpu_guard, "record", rec), \
-                    mock.patch.object(R, "write_deliver_script", return_value=str(deliver)), \
-                    mock.patch.object(R, "parse_metrics", return_value={"first_query_us": 5.0}), \
-                    mock.patch.object(R.subprocess, "run", return_value=done) as run:
-                m = self.call(which)
-                run.assert_called_once()
-                self.assertEqual(tuple(m["guard"]), G.GUARD_FIELDS)
-                deliver.write_text("")
-        self.assertFalse((self.recdir / "foreign_void.tsv").exists())
+        def run(cmd, **kw):
+            self.events.append("harness")
+            self.h.rq, self.h.stat = {10: 1.0}, {10: 1.0}
+            self.h.own = (0, 0, 0.5, 0.5) if who == "own" else (0, 0, 0, 0)
+            self.h.sleep(2.0)
+            self.h.rq, self.h.stat, self.h.own = {}, {}, (0, 0, 0, 0)
+            self.events.append("exit")
+            return SimpleNamespace(stderr="", stdout="", returncode=0)
+        for p in (mock.patch.object(G, "_default", gd), mock.patch.object(R.subprocess, "run", run),
+                  mock.patch.object(G.time, "gmtime", self.gmtime)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def gmtime(self, *a):
+        self.events.append("utc")
+        return (2026, 12, 20, 1, 2, 3, 6, 354, 0)
+
+    def call(self, site):
+        """(metrics or None, load record or None)."""
+        if "cadence" in site:
+            return (CY if "ycsb" in site else C)._probe("db", "wl", "hot", self.recdir, 0, tag=TAG)
+        mod = Y if "ycsb" in site else R
+        if "run_one" in site:
+            m = mod.run_one("db", "wl", "hot", "fadvise", self.recdir, self.ARGS, tag=TAG)
+        else:
+            m = mod.run_baseline("db", "wl", self.recdir, self.ARGS, tag=TAG)
+        return m, (m or {}).get("guard")
+
+    @staticmethod
+    def ms(site):
+        return 4000.0 if "cadence" in site else 2000.0
+
+    def void_lines(self):
+        p = self.recdir / G.VOID_FILE
+        lines = p.read_text().splitlines() if p.exists() else []
+        p.unlink(missing_ok=True)
+        return [ln.split("\t") for ln in lines]
+
+    def test_a_clear_run_returns_metrics_with_the_load_record(self):
+        for site in self.SITES:
+            with self.subTest(site):
+                self.use(ENFORCE, "own")
+                m, rec = self.call(site)
+                self.assertEqual(m["first_query_us"], 5.0)
+                self.assertEqual(tuple(rec), G.GUARD_FIELDS)
+                self.assertEqual((rec["void_reason"], rec["res_during_rq_ms"], rec["res_during_stat_ms"]),
+                                 ("", "0.000", "0.000"))
+                self.assertEqual(float(rec["span_ms"]), self.ms(site))
+                self.assertEqual(self.void_lines(), [])
+
+    def test_the_span_ends_after_the_harness_has_exited_and_the_after_window_follows(self):
+        for site in self.SITES:
+            with self.subTest(site):
+                self.use(ENFORCE, "own")
+                self.call(site)
+                ev = [e for e in self.events if e != "utc"]
+                first = ev.index("harness")
+                self.assertEqual(ev[first - 1], "sample")
+                self.assertEqual(ev[ev.index("exit", len(ev) - 4):], ["exit", "sample", "sample", "sample"])
+                self.assertEqual(self.h.sleeps[0], 0.1)
+                self.assertEqual(self.h.sleeps[-1], 0.1)
+
+    def test_load_before_voids_without_running_the_harness(self):
+        for site in self.SITES:
+            with self.subTest(site):
+                self.use(ENFORCE, "foreign")
+                self.h.rq = {24: 1.0}
+                m, _rec = self.call(site)
+                self.h.rq = {}
+                self.assertIsNone(m)
+                self.assertNotIn("harness", self.events)
+                (line,) = self.void_lines()
+                self.assertEqual(line[2:7], [TAG, "load_before", "596.7", "100.000", "0.000"])
+                self.assertEqual(line[0], "2026-12-20T01:02:03Z")
+
+    def test_load_during_voids_the_run_that_ran(self):
+        for site in self.SITES:
+            with self.subTest(site):
+                self.use(ENFORCE, "foreign")
+                m, _rec = self.call(site)
+                self.assertIsNone(m)
+                self.assertIn("harness", self.events)
+                (line,) = self.void_lines()
+                self.assertEqual(line[2:], [TAG, "load_during", "0.0", f"{self.ms(site):.3f}", f"{self.ms(site):.3f}", ""])
+                self.assertIn(line[1], ("run_one", "run_baseline", "cadence_probe"))
+
+    def test_record_mode_keeps_a_loaded_run_and_records_the_load(self):
+        for site in self.SITES:
+            with self.subTest(site):
+                self.use(RECORD, "foreign")
+                self.h.rq = {24: 1.0}
+                m, rec = self.call(site)
+                self.assertEqual(m["first_query_us"], 5.0)
+                self.assertEqual((rec["guard_mode"], rec["void_reason"], rec["waited_s"]), ("record", "", "0.0"))
+                self.assertEqual((rec["res_before_rq_ms"], rec["res_during_rq_ms"]), ("100.000", f"{self.ms(site):.3f}"))
+                self.assertEqual(self.void_lines(), [])
+
+    def test_the_cadence_probe_cache_drop_and_gap_are_inside_the_span(self):
+        for mod in (C, CY):
+            with self.subTest(mod.__name__):
+                self.use(ENFORCE, "own")
+                mod._probe("db", "wl", "hot", self.recdir, 0, tag=TAG)
+                self.assertEqual([e for e in self.events if e in ("harness", "exit")], ["harness", "exit"] * 2)
+                ev = self.events
+                self.assertEqual(ev[ev.index("harness") - 1], "sample")
+                self.assertNotIn("sample", ev[ev.index("harness"):len(ev) - 3])
+
+
+class RawRow(unittest.TestCase):
+    def metrics(self):
+        m = {k: 1.0 for k in ("cold_pct", "delivery_pct", "first_query_us", "preproc_us", "open_us",
+                              "deliver_us", "parse_us", "ranges", "avg_us", "majflt", "minflt")}
+        m["guard"] = {k: f"<{k}>" for k in G.GUARD_FIELDS}
+        return m
+
+    def test_the_raw_csv_row_carries_every_load_record_field(self):
+        for mod in (R, Y):
+            with self.subTest(mod.__name__):
+                row = mod.raw_row(self.metrics(), "A", "orig", "2f_slru", "async", 2, "0", 128, 10)
+                self.assertEqual(sorted(row), sorted(mod.RAW_COLS))
+                out = io.StringIO()
+                w = csv.DictWriter(out, fieldnames=mod.RAW_COLS)
+                w.writeheader()
+                w.writerow(row)
+                (back,) = csv.DictReader(io.StringIO(out.getvalue()))
+                for k in G.GUARD_FIELDS:
+                    self.assertEqual(back[k], f"<{k}>")
+                self.assertEqual((back["workload"], back["arm"], back["rep"]), ("A", "async", "2"))
+
+    def test_the_baseline_row_has_zero_preprocessing(self):
+        row = R.raw_row(self.metrics(), "A", "orig", "baseline", "baseline", 1, "1", 128, 10, preproc_override=0.0)
+        self.assertEqual((float(row["preproc_us"]), float(row["open_us"]), float(row["e2e_us"])), (0.0, 0.0, 1.0))
+
+
+class CadenceCsv(unittest.TestCase):
+    def test_rows_carry_the_load_record_and_a_void_probe_has_no_row(self):
+        for mod in (C, CY):
+            with self.subTest(mod.__name__):
+                d = tempfile.TemporaryDirectory()
+                self.addCleanup(d.cleanup)
+                Rm = mod.R
+                guard = {k: f"<{k}>" for k in G.GUARD_FIELDS}
+                probes = iter([({"first_query_us": 7.0, "delivery_pct": 50.0}, guard),
+                               (None, dict(guard, void_reason="load_during")),
+                               ({"first_query_us": 9.0, "delivery_pct": None}, guard)])
+                args = SimpleNamespace(workload=next(iter(Rm.WORKLOADS)), db=next(iter(Rm.DBS)), cadences="never",
+                                       rounds=3, gap=0, outdir=d.name, dry_run=False)
+                with mock.patch.multiple(Rm, require_bench_lock=lambda: None, write_fingerprint=lambda *a, **k: None,
+                                         load_classify=lambda ly: {}, select_pages=lambda *a: set(),
+                                         build_hotset=lambda *a, **k: 0, resolve_pointer=lambda p: p), \
+                        mock.patch.object(mod, "_probe", lambda *a, **k: next(probes)), \
+                        mock.patch("builtins.print"):
+                    mod.cmd_cadence(args)
+                rows = list(csv.DictReader(open(Path(d.name) / "cadence_results.csv")))
+                self.assertEqual([(r["round"], r["first_q_us"]) for r in rows], [("0", "7.00"), ("2", "9.00")])
+                for k in G.GUARD_FIELDS:
+                    self.assertEqual(rows[0][k], f"<{k}>")
+
+
+class RealHost(unittest.TestCase):
+    def test_gate_span_record_on_the_real_proc(self):
+        gd = G.Guard(G.Config(0.01, 5, 600, None))
+        self.assertEqual(len(gd.cpus), 16)
+        g = gd.gate()
+        rec = gd.record(g, gd.span(g))
+        self.assertEqual(tuple(rec), G.GUARD_FIELDS)
+        self.assertEqual(rec["guard_mode"], "record")
+        float(rec["res_during_rq_ms"]), float(rec["res_during_stat_ms"])
 
     def test_fingerprint_carries_loadavg(self):
         self.assertRegex(R.system_fingerprint(10)["loadavg"], r"^\d+\.\d+ \d+\.\d+ \d+\.\d+$")
