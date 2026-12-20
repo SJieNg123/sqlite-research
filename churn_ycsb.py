@@ -89,6 +89,7 @@ def cmd_churn(args):
         return 0
 
     R.require_bench_lock()
+    R.cpu_guard.pin_runner({_HARNESS_ARGS.cpu})
     workdir.mkdir(parents=True, exist_ok=True)
     R.write_fingerprint(out, "start")
     chunks = make_chunks(workdir / "chunks", n_ckpt)
@@ -276,6 +277,7 @@ def cmd_aging(args):
         return 0
 
     R.require_bench_lock()
+    R.cpu_guard.pin_runner({_HARNESS_ARGS.cpu})
     workdir.mkdir(parents=True, exist_ok=True)
     R.write_fingerprint(out, "start")
     evo_rows = []   # (workload, layout, checkpoint, strategy, first_query_us)

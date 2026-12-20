@@ -58,6 +58,15 @@ counts as load) is listed with user "own". The list never decides anything. The 
 bytes and decoded with errors="replace": the kernel cuts a thread name at 15 bytes, which can be
 mid-character.
 
+Where the runner runs. The runner stays on the 16 measurement CPUs, because its own time is
+subtracted only from a sum over them, but off the harness's cores: pin_runner() moves it, right
+after the bench-lock check, to the mask minus the harness's CPUs and their SMT siblings (here
+{8, 9, 12-15} for a harness on CPU 10 and a helper on CPU 11). Otherwise the gate's /proc scans
+(tens of ms) could land on the harness's CPU just before the harness starts. The harness pins
+itself with sched_setaffinity and can leave the runner's set, so children (drop-caches,
+systemd-run) inherit the narrower set and the harness still reaches its own CPU. Every record
+has runner_cpus, read from the actual affinity.
+
 A runner that starts a background process (cadence.py, cadence_ycsb.py) must kill it and wait for
 it outside any span. Python reaps an unwaited Popen at the next Popen, and the dead process's CPU
 time would then jump RUSAGE_CHILDREN inside that span and cancel real load.
@@ -86,7 +95,7 @@ SYSFS = Path("/sys/devices/system/cpu")
 CLK_TCK = os.sysconf("SC_CLK_TCK")
 SCHEDSTAT_VERSIONS = (15, 16, 17)
 MEASURES = ("rq", "stat")
-GUARD_FIELDS = ("guard_mode", "affinity_ok", "load_before", "load_after",
+GUARD_FIELDS = ("guard_mode", "affinity_ok", "runner_cpus", "load_before", "load_after",
                 "cpu_util_before", "cpu_util_before_max", "cpu_util_after", "cpu_util_after_max",
                 "window_ms", "res_before_rq_ms", "res_before_stat_ms",
                 "span_ms", "res_during_rq_ms", "res_during_stat_ms", "waited_s", "void_reason")
@@ -111,6 +120,37 @@ def measurement_cpus(lock_sh=BENCH_LOCK, sysfs=SYSFS):
         siblings = (Path(sysfs) / f"cpu{n}" / "topology" / "thread_siblings_list").read_text()
         cpus.update(_cpu_list(siblings))
     return tuple(sorted(cpus))
+
+
+def _cpu_ranges(cpus):
+    """[8, 9, 12, 13, 14, 15] -> "8,9,12-15"."""
+    out, cpus = [], sorted(cpus)
+    while cpus:
+        j = 1
+        while j < len(cpus) and cpus[j] == cpus[j - 1] + 1:
+            j += 1
+        out.append(str(cpus[0]) if j == 1 else f"{cpus[0]}-{cpus[j - 1]}")
+        cpus = cpus[j:]
+    return ",".join(out)
+
+
+def pin_runner(harness_cpus, affinity=os.sched_getaffinity, setaffinity=os.sched_setaffinity,
+               lock_sh=BENCH_LOCK, sysfs=SYSFS):
+    """Pin this process to (its affinity & measurement CPUs) - harness_cpus - their SMT siblings,
+    and return that set. Negative entries of harness_cpus (YCSB's --cpu -1, no pin) are ignored.
+    Exits when nothing is left; it never falls back to the wider set."""
+    measured = set(measurement_cpus(lock_sh, sysfs))
+    harness = {c for c in harness_cpus if c >= 0}
+    drop = set(harness)
+    for c in harness & measured:
+        drop.update(_cpu_list((Path(sysfs) / f"cpu{c}" / "topology" / "thread_siblings_list").read_text()))
+    target = (set(affinity(0)) & measured) - drop
+    if not target:
+        sys.exit(f"cpu_guard: no CPU is left for the runner: its affinity {sorted(affinity(0))} within the "
+                 f"measurement CPUs {sorted(measured)} minus the harness CPUs {sorted(harness)} and "
+                 f"their SMT siblings.")
+    setaffinity(0, target)
+    return target
 
 
 @dataclass(frozen=True)
@@ -286,6 +326,7 @@ class Guard:
         self.cpus = measurement_cpus(lock_sh, sysfs)
         self.sleep, self.clock_ns, self.getrusage = sleep, clock_ns, getrusage
         self.root_pid = os.getpid() if root_pid is None else root_pid
+        self.affinity = affinity
         self.affinity_ok = set(affinity(0)) <= set(self.cpus)
         if self.cfg.mode == "enforce" and not self.affinity_ok:
             sys.exit(f"cpu_guard: this process may run on CPUs {sorted(set(affinity(0)) - set(self.cpus))} "
@@ -350,7 +391,8 @@ class Guard:
         is over, and empty otherwise."""
         f = dict.fromkeys(GUARD_FIELDS, "")
         mb, xb = util(g.s0, g.s1)
-        f.update(guard_mode=self.cfg.mode, affinity_ok="1" if self.affinity_ok else "0", load_before=g.s1.loadavg,
+        f.update(guard_mode=self.cfg.mode, affinity_ok="1" if self.affinity_ok else "0",
+                 runner_cpus=_cpu_ranges(self.affinity(0)), load_before=g.s1.loadavg,
                  cpu_util_before=f"{mb:.3f}", cpu_util_before_max=f"{xb:.3f}",
                  window_ms=f"{g.res.T_s * 1e3:.1f}", res_before_rq_ms=f"{g.res.rq_ms:.3f}",
                  res_before_stat_ms=f"{g.res.stat_ms:.3f}", waited_s=f"{g.waited_s:.1f}")
