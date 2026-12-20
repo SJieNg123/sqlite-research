@@ -12,9 +12,11 @@ import argparse
 import contextlib
 import csv
 import dataclasses
+import fcntl
 import io
 import json
 import os
+import re
 import resource
 import signal
 import subprocess
@@ -1417,6 +1419,238 @@ class GuardRecords(unittest.TestCase):
                 first = evo[0]
                 self.assertEqual((first["strategy"], first["n_valid"], first["load_retries"]), ("baseline", "1", "3"))
                 self.assertEqual({r["n_valid"] for r in evo[1:]}, {"2"})
+
+
+class RecordCommand(unittest.TestCase):
+    """`cpu_guard.py record`: gate, command, span, one row; always record mode; the exit code passes through."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.recdir = Path(d.name)
+        self.h = psi_host(self)
+        self.rc, self.foreign, self.raises = 0, False, None
+        self.cmds, self.pinned, self.required = [], [], []
+        for target, value in (("subprocess", SimpleNamespace(run=self.run_cmd)), ("load_config", lambda: ENFORCE),
+                              ("Guard", lambda cfg, orig=G.Guard: orig(
+                cfg, proc=self.h.proc, sysfs=self.h.sysfs, lock_sh=self.h.lock, sleep=self.h.sleep,
+                clock_ns=lambda: self.h.now_ns, getrusage=self.h.getrusage, root_pid=ROOT_PID,
+                affinity=lambda pid: set(range(8, 16)))), ("_default", None)):
+            p = mock.patch.object(G, target, value)
+            p.start()
+            self.addCleanup(p.stop)
+        err = contextlib.redirect_stderr(io.StringIO())
+        err.__enter__()
+        self.addCleanup(err.__exit__, None, None, None)
+
+    def run_cmd(self, cmd, **kw):
+        self.cmds.append(cmd)
+        if self.raises:
+            raise self.raises
+        if self.foreign:
+            self.h.rq = {10: 1.0}
+        self.h.sleep(1.0)
+        self.h.rq = {}
+        return SimpleNamespace(returncode=self.rc)
+
+    def main(self, *extra, cmd=("echo", "x")):
+        return G.record_main(["--recdir", str(self.recdir), "--tag", "A/r1", *extra, "--", *cmd],
+                             pin=self.pinned.append, require=self.required.append)
+
+    def rows(self):
+        lines = [ln.split("\t") for ln in (self.recdir / G.RECORDS_FILE).read_text().splitlines()]
+        return [dict(zip(lines[0], ln)) for ln in lines[1:]]
+
+    def test_it_writes_one_row_with_the_tag_and_the_command_gets_its_argv(self):
+        self.assertEqual(self.main(cmd=("bh", "--cpu", "10", "--a", "b c")), 0)
+        self.assertEqual(self.cmds, [["bh", "--cpu", "10", "--a", "b c"]])
+        (row,) = self.rows()
+        self.assertEqual((row["what"], row["tag"], row["outcome"], row["guard_mode"]), ("record", "A/r1", "valid", "record"))
+        self.assertEqual(set(G.GUARD_FIELDS) - set(row), set())
+        self.assertNotEqual(row["psi_memory_some_total_after"], "")
+
+    def test_it_never_voids_or_waits_whatever_the_config_says(self):
+        self.foreign = True
+        self.h.rq = {10: 1.0}
+        self.assertEqual(self.main(), 0)
+        (row,) = self.rows()
+        self.assertEqual((row["guard_mode"], row["outcome"], row["void_reason"], row["waited_s"]), ("record", "valid", "", "0.0"))
+        self.assertFalse((self.recdir / G.VOID_FILE).exists())
+        self.assertEqual(len(self.cmds), 1)
+
+    def test_the_exit_code_passes_through_and_the_row_says_failed(self):
+        self.rc = 7
+        self.assertEqual(self.main(), 7)
+        self.assertEqual(self.rows()[0]["outcome"], "failed")
+
+    def test_a_signal_death_is_128_plus_the_signal(self):
+        self.rc = -9
+        self.assertEqual(self.main(), 137)
+
+    def test_a_command_that_cannot_start_is_127_with_a_row(self):
+        self.raises = FileNotFoundError("nope")
+        self.assertEqual(self.main(), 127)
+        self.assertEqual(self.rows()[0]["outcome"], "failed")
+
+    def test_a_row_that_cannot_be_written_keeps_the_commands_exit_code(self):
+        (self.recdir / G.RECORDS_FILE).mkdir()
+        for rc in (0, 7):
+            self.rc = rc
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(self.main(), rc)
+            self.assertIn("the command ran, but its guard row was not written", err.getvalue())
+            self.assertNotIn("cannot start", err.getvalue())
+        self.assertEqual(len(self.cmds), 2)
+
+    def test_a_guard_error_before_the_command_runs_is_not_hidden(self):
+        (self.recdir / G.RECORDS_FILE).mkdir()
+        with mock.patch.object(G, "gate", side_effect=RuntimeError("proc")), self.assertRaises(RuntimeError):
+            self.main()
+        self.assertEqual(self.cmds, [])
+
+    def test_the_command_inherits_the_bench_lock_fd(self):
+        saved = G._open_fds(G.BENCH_LOCK_FD)
+        if saved:
+            keep = os.dup(G.BENCH_LOCK_FD)
+            self.addCleanup(os.close, keep)
+            self.addCleanup(os.dup2, keep, G.BENCH_LOCK_FD)
+        else:
+            self.addCleanup(lambda: G._open_fds(G.BENCH_LOCK_FD) and os.close(G.BENCH_LOCK_FD))
+        r, w = os.pipe()
+        self.addCleanup(os.close, r)
+        os.dup2(w, G.BENCH_LOCK_FD)
+        os.close(w)
+        with mock.patch.object(G, "subprocess", subprocess):
+            self.assertEqual(self.main(cmd=("sh", "-c", "echo held >&9")), 0)
+        os.close(G.BENCH_LOCK_FD)
+        self.assertEqual(os.read(r, 100), b"held\n")
+
+    def test_rows_append_and_the_header_is_written_once(self):
+        self.main()
+        self.main()
+        self.assertEqual(len(self.rows()), 2)
+        self.assertEqual((self.recdir / G.RECORDS_FILE).read_text().count("\tload_retry\t"), 1)
+
+    def test_it_pins_the_runner_off_the_harness_cpus_and_needs_the_lock(self):
+        self.main("--harness-cpu", "10", "--harness-cpu", "12")
+        self.assertEqual(self.pinned, [{10, 12}])
+        self.assertEqual(self.required, ["cpu_guard.py record"])
+
+    def test_without_the_lock_nothing_runs(self):
+        def refuse(prog):
+            sys.exit("no lock")
+        with self.assertRaises(SystemExit):
+            G.record_main(["--recdir", str(self.recdir), "--", "echo"], pin=self.pinned.append, require=refuse)
+        self.assertEqual((self.cmds, self.pinned), ([], []))
+
+    def test_no_command_is_a_usage_error(self):
+        with self.assertRaises(SystemExit):
+            G.record_main(["--recdir", str(self.recdir)], pin=self.pinned.append, require=self.required.append)
+
+
+class R1Guard(unittest.TestCase):
+    """scripts/run_r1.sh in a sandbox repo with a stub harness: the argv is what it was before the
+    guard (BASE's script), and every run leaves a guard row in its attempt directory. The real
+    script, harness and bench lock are never touched; the sandbox has its own lock file."""
+    BASE = "8639d3d"
+    PLAN_CUT = 'PLAN=("${PLAN[@]:0:3}" "${PLAN[@]:540:2}")\n'
+
+    def sandbox(self, script_text):
+        d = Path(tempfile.mkdtemp())
+        self.addCleanup(subprocess.run, ["rm", "-rf", str(d)])
+        (d / "scripts").mkdir()
+        for f in ("cpu_guard.py", "bench_lock_held.py", "bench_lock.sh"):
+            (d / "scripts" / f).write_text((ROOT / "scripts" / f).read_text())
+        (d / "config").mkdir()
+        (d / "config" / "load_guard.json").write_text('{"window_s": 0.01, "poll_s": 5, "max_wait_s": 600, "thresholds": null}')
+        bh_dir = d / "pipeline/engine/benchmark_harness"
+        bh_dir.mkdir(parents=True)
+        bh = bh_dir / "benchmark_harness"
+        bh.write_text('#!/bin/sh\nprintf \'%s\\n\' "$@" | paste -sd" " >> "$STUB_ARGV"\n')
+        bh.chmod(0o755)
+        (d / "pipeline/preparation/layout_rewriter/runs").mkdir(parents=True)
+        (d / "pipeline/preparation/layout_rewriter/runs/test.db").write_text("db")
+        (d / "workloads").mkdir()
+        for w in "abc":
+            for s in range(1, 11):
+                (d / "workloads" / f"workload_{w}_{s}.txt").write_text("w")
+        (d / "prereg/design").mkdir(parents=True)
+        for f in ("prereg/R1a.md", "prereg/R1b.md", "prereg/design/R1a_probe_predictions.csv"):
+            (d / f).write_text("x")
+        bin_ = d / "bin"
+        bin_.mkdir()
+        (bin_ / "gcc").write_text('#!/bin/sh\nwhile [ $# -gt 0 ]; do [ "$1" = -o ] && out=$2; shift; done\n'
+                                  f'cp {bh} "$out"\n')
+        (bin_ / "systemd-run").write_text('#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done; shift; exec "$@"\n')
+        drop = d / "drop-caches"
+        drop.write_text("#!/bin/sh\n")
+        drop.chmod(0o4755)
+        for f in bin_.iterdir():
+            f.chmod(0o755)
+        text = script_text.replace("DROP=/usr/local/sbin/drop-caches", f"DROP={drop}")
+        text = text.replace('SHM="/dev/shm/r1-$(id -u)"', f'SHM="{d}/shm"')
+        text = text.replace("n_r1a=$(printf", self.PLAN_CUT + "n_r1a=$(printf", 1)
+        (d / "scripts" / "run_r1.sh").write_text(text)
+        (d / "scratch").mkdir()
+        for name, size in (("stream.bin", 2147483648), ("hot.bin", 134217728)):
+            with open(d / "scratch" / name, "wb") as f:
+                f.truncate(size)
+        git = ["git", "-c", "user.name=t", "-c", "user.email=t@t"]
+        for c in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "x"]):
+            subprocess.run(git + c, cwd=d, check=True, capture_output=True)
+        return d
+
+    def run_script(self, script_text, harness=None):
+        d = self.sandbox(script_text)
+        if harness:
+            (d / "pipeline/engine/benchmark_harness/benchmark_harness").write_text(harness)
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qam", "y"], cwd=d, check=True, capture_output=True)
+        argv = d / "argv.txt"
+        lock = d / "lock"
+        fd = os.open(lock, os.O_CREAT | os.O_RDWR)
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        env = dict(os.environ, STUB_ARGV=str(argv), BENCH_LOCK_FILE=str(lock), R1_SCRATCH=str(d / "scratch"),
+                   PATH=f"{d / 'bin'}:{os.environ['PATH']}")
+        r = subprocess.run(["taskset", "-c", "8-15", "bash", str(d / "scripts/run_r1.sh")], cwd=d, env=env,
+                           capture_output=True, text=True, pass_fds=(fd,), preexec_fn=lambda: os.dup2(fd, 9))
+        os.close(fd)
+        return d, r, argv.read_text().splitlines() if argv.exists() else []
+
+    def base_script(self):
+        r = subprocess.run(["git", "show", f"{self.BASE}:scripts/run_r1.sh"], cwd=ROOT, capture_output=True, text=True)
+        if r.returncode:
+            self.skipTest(f"{self.BASE} is not in this repository")
+        return r.stdout
+
+    def test_the_harness_argv_is_unchanged_and_each_run_has_a_guard_row(self):
+        self.assertTrue(subprocess.run(["bash", "-n", str(ROOT / "scripts/run_r1.sh")]).returncode == 0)
+        d0, r0, before = self.run_script(self.base_script())
+        self.assertEqual(r0.returncode, 0, r0.stderr)
+        d, r1, after = self.run_script((ROOT / "scripts/run_r1.sh").read_text())
+        self.assertEqual(r1.returncode, 0, r1.stderr)
+        self.assertEqual(len(after), 5)
+        norm = lambda lines, sb: [re.sub(r"results/[^/ ]+/", "results/OUT/", x.replace(str(sb), "SB")) for x in lines]  # noqa: E731
+        self.assertEqual(norm(after, d), norm(before, d0))
+        out = next(d.glob("results/*-*-*"))
+        rows = []
+        for f in sorted(out.glob("R1*/*/attempt-1/guard_records.tsv")):
+            lines = [ln.split("\t") for ln in f.read_text().splitlines()]
+            self.assertEqual(len(lines), 2)
+            rows.append(dict(zip(lines[0], lines[1])))
+            self.assertEqual((rows[-1]["what"], rows[-1]["outcome"], rows[-1]["guard_mode"]), ("record", "valid", "record"))
+            self.assertEqual(rows[-1]["tag"], f.parent.parent.relative_to(out).as_posix())
+        self.assertEqual(len(rows), 5)
+        self.assertIn("all rc=0", (out / "DONE").read_text())
+        self.assertEqual((out / "index.tsv").read_text().count("\t0\t"), 5)
+
+    def test_a_failing_harness_still_fails_the_run(self):
+        d, r, _ = self.run_script((ROOT / "scripts/run_r1.sh").read_text(), harness="#!/bin/sh\nexit 3\n")
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("rc=3", r.stdout)
+        out = next(d.glob("results/*"))
+        self.assertEqual((out / "index.tsv").read_text().count("\t3\t"), 5)
+        self.assertFalse((out / "DONE").exists())
+        self.assertEqual(len(list(out.glob("R1*/*/attempt-1/guard_records.tsv"))), 5)
 
 
 class RealHost(unittest.TestCase):

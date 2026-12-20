@@ -95,17 +95,28 @@ GUARD_FIELDS value, header written once. So the pressure record of a voided or f
 lost with the metrics a runner drops. A load_before void launches nothing and stays in
 load_void.tsv only. raw.csv and index.tsv keep their columns.
 
+Record-only command (`python3 scripts/cpu_guard.py record --recdir D --tag T [--harness-cpu N ...] -- cmd ...`),
+for a runner that is not a Python runner (scripts/run_r1.sh). It pins itself with pin_runner (the
+--harness-cpu CPUs and their SMT siblings are left to the command), runs gate, the command and span,
+appends one row to <D>/guard_records.tsv and exits with the command's exit code (128 + n for
+signal n, 127 when it cannot be started). Whatever config/load_guard.json says, its Guard is in
+record mode: it never waits and never voids, and the row says guard_mode=record. It must run under
+scripts/bench_lock.sh, like the commands it wraps.
+
 Cost per run: the gate window and record()'s "after" window, 2 * window_s (0.2 s by default),
 plus two /proc scans per gate window (tens of ms each on this host) and one more scan for a
 load_during void.
 None of it is inside a timed section of the harness, but the scans after the gate's last sample
 are inside the span, where they are subtracted as our own time.
 """
+import argparse
+import dataclasses
 import json
 import os
 import pwd
 import re
 import resource
+import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
@@ -618,3 +629,65 @@ def guarded(launch, recdir, what, tag="", load_retry=0, ok=None):
     outcome = "load_during" if sp.over else "failed" if ok is not None and not ok(out) else "valid"
     _append_record(recdir, what, tag, load_retry, outcome, rec)
     return out, rec
+
+
+BENCH_LOCK_FD = 9   # scripts/bench_lock.sh holds the lock on fd 9
+
+
+def record_main(argv, guard=None, pin=None, require=None):
+    """The `record` command. guard, pin and require are for tests; by default the guard is built
+    after pinning, in record mode, from the window of config/load_guard.json. Once the command has
+    run, its exit code is what this returns: a guard failure after that (its row cannot be written)
+    is reported on stderr and does not turn the run into a failure."""
+    global _default
+    args, cmd = (argv[:argv.index("--")], argv[argv.index("--") + 1:]) if "--" in argv else (argv, [])
+    ap = argparse.ArgumentParser(prog="cpu_guard.py record", usage="%(prog)s --recdir D --tag T [--harness-cpu N ...] -- command ...")
+    ap.add_argument("--recdir", required=True)
+    ap.add_argument("--tag", default="")
+    ap.add_argument("--harness-cpu", type=int, action="append", default=[])
+    a = ap.parse_args(args)
+    if not cmd:
+        ap.error("no command after --")
+    if require is None:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from bench_lock_held import require_bench_lock as require
+    require("cpu_guard.py record")
+    (pin or pin_runner)(set(a.harness_cpu))
+    _default = guard or Guard(dataclasses.replace(load_config(), thresholds=None))
+    done = []
+
+    def launch():
+        try:
+            # fd 9 is the bench lock: the command holds it too, as it did when bash started it.
+            rc = subprocess.run(cmd, pass_fds=_open_fds(BENCH_LOCK_FD)).returncode
+        except OSError as e:
+            sys.stderr.write(f"cpu_guard: cannot start {cmd[0]}: {e}\n")
+            rc = 127
+        done.append(rc)
+        return rc
+    try:
+        guarded(launch, a.recdir, "record", a.tag, ok=lambda rc: rc == 0)
+    except Exception as e:
+        if not done:
+            raise
+        sys.stderr.write(f"cpu_guard: the command ran, but its guard row was not written: {e}\n")
+    rc = done[0]
+    return 128 - rc if rc < 0 else rc
+
+
+def _open_fds(*fds):
+    """The fds of fds that are open."""
+    out = []
+    for fd in fds:
+        try:
+            os.fstat(fd)
+        except OSError:
+            continue
+        out.append(fd)
+    return tuple(out)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] != "record":
+        sys.exit("usage: cpu_guard.py record --recdir D --tag T [--harness-cpu N ...] -- command ...")
+    sys.exit(record_main(sys.argv[2:]))
