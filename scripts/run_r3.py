@@ -23,7 +23,9 @@ the wake-up is more than lead_tolerance_us from t0), oracle (rows or bytes
 of the first timeline_ops queries differ from plans/<w-seed>/oracle.csv, computed from the
 database before any run), timeline (fewer than timeline_ops rows), chunk_pages (an arm with a chunked hint while
 chunk_pages exceeds read_ahead_kb * 1024 / 4096, the most pages one WILLNEED delivers, or while
-read_ahead_kb cannot be read).
+read_ahead_kb cannot be read), foreign_load (before the run, another user's thread stayed busy on
+CPUs 8-15 for longer than cpu_guard.gate allows; the harness is not run). Each index.tsv row also
+carries the loadavg fingerprint and the load record of scripts/cpu_guard.py (GUARD_FIELDS).
 """
 import argparse
 import datetime
@@ -41,6 +43,9 @@ ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "config/r3_dispatch.json"
 BH = ROOT / "pipeline/engine/benchmark_harness/benchmark_harness"
 SHM = Path(f"/dev/shm/r3-{os.getuid()}")
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import cpu_guard  # noqa: E402  (scripts/cpu_guard.py)
 
 
 def load_config():
@@ -229,6 +234,71 @@ def sh(*cmd):
     return subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT).stdout.strip()
 
 
+INDEX_HEADER = "\t".join(["run", "attempt", "rc", "w", "seed", "setting", "config", "arm", "rep", "warmup",
+                          "start_utc", "end_utc", "valid", "void_reasons", "lead_actual_us", "host", "kernel",
+                          "microcode", "disk", "read_ahead_kb", "harness", "loadavg", *cpu_guard.GUARD_FIELDS]) + "\n"
+
+
+def ensure_index(index):
+    """index.tsv with INDEX_HEADER; a resumed output written by an older run_r3.py (other columns)
+    stops the run instead of mixing two row formats under one header."""
+    if not index.exists():
+        index.write_text(INDEX_HEADER)
+    elif index.read_text().split("\n", 1)[0] + "\n" != INDEX_HEADER:
+        sys.exit(f"run_r3.py: {index} was written by an older run_r3.py (different columns); use a new --outdir")
+    return index
+
+
+def run_attempt(cfg, out, r, index):
+    """One attempt of run r: the foreign-load gate (scripts/cpu_guard.py), then the harness, then
+    the validity judgement and one index.tsv row. A gate that does not clear voids the attempt
+    without running the harness (reason foreign_load, offenders in foreign_void.txt). A void
+    attempt is recorded and not retried; an attempt whose harness failed (rc != 0) is retried by
+    a rerun. Returns (rc, reasons, details), rc 0 for a foreign_load void."""
+    d = out / "runs" / run_id(r)
+    n = 1
+    while (d / f"attempt-{n}").exists():
+        n += 1
+    a = d / f"attempt-{n}"
+    a.mkdir(parents=True)
+    g = cpu_guard.gate()
+    fp = fingerprint(cfg["cpu"])              # before the run: the read_ahead_kb it runs with
+    start = datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ")
+    if g.clear:
+        ops = SHM / f"{run_id(r)}-{n}.csv"
+        cmd = harness_cmd(cfg, r, plan_files(cfg, out, r["w"], r["seed"]), a, ops)
+        (a / "cmd.txt").write_text(" ".join(cmd) + "\n")
+        with open(a / "stdout.txt", "w") as so, open(a / "stderr.txt", "w") as se:
+            rc = subprocess.run(cmd, stdout=so, stderr=se, cwd=ROOT).returncode
+        end = datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ")
+        guard = cpu_guard.record(g)
+        for f in SHM.glob(f"{run_id(r)}-{n}*.csv"):
+            with open(f) as src, open(a / "ops_head.csv", "w") as dst:
+                for k, line in enumerate(src):
+                    if k > cfg["timeline_ops"]:
+                        break
+                    dst.write(line)
+            f.unlink()
+        reasons, lead, details = validity(cfg, r, a, plan_files(cfg, out, r["w"], r["seed"]), rc, fp["read_ahead_kb"])
+    else:
+        rc, lead = 0, ""
+        end = start
+        offs = ";".join(f"{o['pid']}/{o['tid']}:{o['user']}:{o['comm']}:{o['share']}:{o['cpu']}" for o in g.offenders)
+        (a / "foreign_void.txt").write_text(f"waited_s={g.waited_s} offenders={offs}\n")
+        reasons, details = ["foreign_load"], [f"foreign load on CPUs 8-15 for {g.waited_s}s ({offs})"]
+        guard = {k: "" for k in cpu_guard.GUARD_FIELDS}
+        guard.update(load_before=g.before[1]["loadavg"] if g.before else "", foreign_wait_s=f"{g.waited_s:.1f}")
+    with open(index, "a") as f:
+        f.write("\t".join(map(str, [run_id(r), n, rc, r["w"], r["seed"], r["setting"], r["config"],
+                                    r["arm"]["name"], r["rep"], int(r["warmup"]), start, end,
+                                    int(not reasons), ",".join(reasons), lead,
+                                    fp["host"], fp["kernel"], fp["microcode"], fp["disk"], fp["read_ahead_kb"],
+                                    fp["harness"], fp["loadavg"], *(guard[k] for k in cpu_guard.GUARD_FIELDS)])) + "\n")
+    if rc == 0:
+        (d / ".done").touch()        # a void run is recorded, not retried (R3: report the void rate)
+    return rc, reasons, details
+
+
 def cmd_run(args):
     sys.path.insert(0, str(ROOT / "scripts"))
     from bench_lock_held import require_bench_lock
@@ -252,46 +322,15 @@ def cmd_run(args):
         shutil.copy(CONFIG, out / "r3_dispatch.json")
     for w, seed in sorted({(r["w"], r["seed"]) for r in runs}):
         plan_files(cfg, out, w, seed)        # every plan and oracle exists before the first run
-    index = out / "index.tsv"
-    if not index.exists():
-        index.write_text("run\tattempt\trc\tw\tseed\tsetting\tconfig\tarm\trep\twarmup\tstart_utc\tend_utc"
-                         "\tvalid\tvoid_reasons\tlead_actual_us\thost\tkernel\tmicrocode\tdisk\tread_ahead_kb\tharness\n")
+    index = ensure_index(out / "index.tsv")
     SHM.mkdir(exist_ok=True)
     fails = 0
     for i, r in enumerate(runs, 1):
         d = out / "runs" / run_id(r)
         if (d / ".done").exists():
             continue
-        n = 1
-        while (d / f"attempt-{n}").exists():
-            n += 1
-        a = d / f"attempt-{n}"
-        a.mkdir(parents=True)
-        ops = SHM / f"{run_id(r)}-{n}.csv"
-        cmd = harness_cmd(cfg, r, plan_files(cfg, out, r["w"], r["seed"]), a, ops)
-        (a / "cmd.txt").write_text(" ".join(cmd) + "\n")
-        fp = fingerprint(cfg["cpu"])              # before the run: the read_ahead_kb it runs with
-        start = datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ")
-        with open(a / "stdout.txt", "w") as so, open(a / "stderr.txt", "w") as se:
-            rc = subprocess.run(cmd, stdout=so, stderr=se, cwd=ROOT).returncode
-        end = datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ")
-        for f in SHM.glob(f"{run_id(r)}-{n}*.csv"):
-            with open(f) as src, open(a / "ops_head.csv", "w") as dst:
-                for k, line in enumerate(src):
-                    if k > cfg["timeline_ops"]:
-                        break
-                    dst.write(line)
-            f.unlink()
-        reasons, lead, details = validity(cfg, r, a, plan_files(cfg, out, r["w"], r["seed"]), rc, fp["read_ahead_kb"])
-        with open(index, "a") as f:
-            f.write("\t".join(map(str, [run_id(r), n, rc, r["w"], r["seed"], r["setting"], r["config"],
-                                        r["arm"]["name"], r["rep"], int(r["warmup"]), start, end,
-                                        int(not reasons), ",".join(reasons), lead,
-                                        fp["host"], fp["kernel"], fp["microcode"], fp["disk"], fp["read_ahead_kb"],
-                                        fp["harness"]])) + "\n")
-        if rc == 0:
-            (d / ".done").touch()        # a void run is recorded, not retried (R3: report the void rate)
-        else:
+        rc, reasons, details = run_attempt(cfg, out, r, index)
+        if rc != 0:
             fails += 1
         print(f"[{i}/{len(runs)}] {run_id(r)} rc={rc} {'valid' if not reasons else 'void:' + ','.join(reasons)}"
               + "".join(f" ({d})" for d in details), flush=True)

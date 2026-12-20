@@ -1,5 +1,6 @@
-"""Apply each mutation of run_r3.py's lead rule (or of the config it reads), run
-tests.test_run_r3_validity, restore. Every mutation must make the tests fail.
+"""Apply each mutation of run_r3.py's lead rule and foreign-load gate (or of the config it reads),
+run tests.test_run_r3_validity and tests.test_run_r3_guard, restore. Every mutation must make the
+tests fail.
 Run from the repo root: python3 -I tests/mutate_run_r3.py"""
 import subprocess
 import sys
@@ -23,6 +24,14 @@ MUT = {
         (SCRIPT, 'if L > 0 and not c["lead_checked"]:', 'if L > 0 and r["config"] != "a":'),
     "a void run's recorded lead is blanked":
         (SCRIPT, 'reasons.append("lead")\n        elif', 'reasons.append("lead")\n                lead = ""\n        elif'),
+    "the harness runs although the gate did not clear":
+        (SCRIPT, "    if g.clear:\n", "    if True:\n"),
+    "the load record is not written to index.tsv":
+        (SCRIPT, "*(guard[k] for k in cpu_guard.GUARD_FIELDS)", '*("" for k in cpu_guard.GUARD_FIELDS)'),
+    "a foreign_load void is retried by a rerun":
+        (SCRIPT, 'rc, lead = 0, ""', 'rc, lead = 1, ""'),
+    "an index from an older run_r3.py is accepted":
+        (SCRIPT, 'elif index.read_text().split("\\n", 1)[0] + "\\n" != INDEX_HEADER:', "elif False:"),
     "config: b100 checks the deviation":
         (CONFIG, '"cpu_max": "7000 100000", "lead_checked": false}', '"cpu_max": "7000 100000", "lead_checked": true}'),
 }
@@ -35,7 +44,7 @@ def main():
         assert orig.count(old) == 1, (name, old)
         try:
             open(path, "w").write(orig.replace(old, new))
-            r = subprocess.run([sys.executable, "-m", "unittest", "tests.test_run_r3_validity"],
+            r = subprocess.run([sys.executable, "-m", "unittest", "tests.test_run_r3_validity", "tests.test_run_r3_guard"],
                                capture_output=True, text=True)
         finally:
             open(path, "w").write(orig)
