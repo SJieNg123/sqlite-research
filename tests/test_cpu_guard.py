@@ -466,11 +466,13 @@ class RunnersPin(unittest.TestCase):
 
                 def launched(*a, **k):
                     ev.append("launch")
-                    raise AssertionError("launched before the pin")
+                    raise AssertionError("ran past the missing pin")
                 with mock.patch.object(R, "require_bench_lock", lambda: ev.append("lock")), \
                         mock.patch.object(Y, "require_bench_lock", lambda: ev.append("lock")), \
                         mock.patch.object(G, "pin_runner", pin), mock.patch.object(R.subprocess, "run", launched), \
-                        mock.patch.object(R.subprocess, "Popen", launched), contextlib.redirect_stdout(io.StringIO()):
+                        mock.patch.object(R.subprocess, "Popen", launched), mock.patch.object(R, "write_fingerprint", launched), \
+                        mock.patch.object(Y, "write_fingerprint", launched), mock.patch.object(Path, "mkdir", launched), \
+                        contextlib.redirect_stdout(io.StringIO()):
                     with self.assertRaises(self.Stop):
                         args.func(args)
                 self.assertEqual(ev, ["lock", ("pin", cpus)])
