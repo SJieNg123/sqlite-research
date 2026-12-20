@@ -183,11 +183,16 @@ Every load is started by a harmless script and lasts under 10 s. CPUs tested: CP
 
 ## The final batch's void rate and retries
 
-- **Retries.** Every runner that can void gets retries: run_r3, run_experiment's run and aging, and run_experiment_ycsb.
-  - A run voided `load_before` or `load_during` is retried in a later pass of the same batch. This is R3's rerun mechanism for runs whose harness failed (rc ≠ 0): attempts are numbered in order, and the record has a `load_retry` column.
-  - Each run gets at most 3 retries (4 attempts in all); after that it is void for good.
-  - aging has no pass structure, so it retries inside the same rep, right after the gate clears, with the same limit.
-  - Voids for other reasons (cold, hints, lead, oracle and so on) are not retried, as before.
+- **What counts as a load void.** The harness exited with rc = 0, the run was voided, and every void reason is `load_before` or `load_during`. A run voided for load and another reason at once (cold, hints, lead, oracle and so on) is not a load void, and it is not retried, as before.
+- **Retries.** Every runner in the final batch that can void gets them: run_r3, run_experiment's run and aging, and run_experiment_ycsb.
+  - A load void is retried in a later pass of the same batch, the same way R3 reruns runs. aging has no pass structure, so it retries inside the same rep, right after the gate clears.
+  - Each run gets at most 3 retries. Only completed load-void attempts count toward that limit. The 4th completed load-void attempt makes the run void for good.
+  - An interrupted attempt (one that never wrote its record) does not count.
+  - A run whose harness failed (rc ≠ 0) keeps the old behaviour. It does not count toward the load limit, and a manual rerun tries it again, with no cap.
+  - The record has a `load_retry` column: the number of earlier completed load-void attempts.
+  - At the end of each invocation, the runner lists the runs that are void for good for load and the runs that are still unfinished (their harness failed). If any run in the schedule is unfinished, the invocation exits non-zero.
+  - aging's output gives the number of valid reps behind each value (`n_valid`), so "void for good" can be told apart from "valid on the 4th attempt".
+- **Not covered.** cadence and cadence_ycsb are not in the final batch. They record and can void, but they do not retry.
 - **Report:** the void rate per (setting, CPU configuration, arm), for load voids (before and after retries) and for all voids.
 - **Arms too far apart (fixed in advance):** within a (setting, CPU configuration), an arm whose load-void rate (before retries) is more than 2× the rate across all arms of that cell **and** more than 1 percentage point above it. Then that (setting, CPU configuration) gives no judgement in R3. It is reported as is and goes to the PI.
 
@@ -196,8 +201,15 @@ Every load is started by a harmless script and lasts under 10 s. CPUs tested: CP
 - **What is recorded.** Each run records, before and after, `/proc/pressure/{cpu,io,memory}` (`some` and `full`, each with avg10 and total, total in µs) and MemAvailable.
   - "Before" is the sample at the span start.
   - "After" is the sample taken once all of the run's processes have exited.
-- **The report after the final batch.** List the runs whose memory or io PSI total grew during the run, each with its increase, plus counts per (runner, setting, CPU configuration, arm).
-- **RAM pressure is expected to show up.** The RAM pressure runs (`--mem-limit`) create memory pressure in their own cgroup, and the global `/proc/pressure/memory` includes it, so those cells are expected to grow. The report lists them separately.
+- **Where it goes.** Every run that launched the harness writes one row to `guard_records.tsv`, whether it was valid, voided `load_during`, or failed. The row has the run's tag, outcome, `load_retry` and every guard field. run_r3 also writes one `index.tsv` row per attempt. Runs voided `load_before` never launched, so they appear only in `load_void.tsv`.
+- **A baseline, because the run's own reads raise io PSI.** On this host, 8 MB of O_DIRECT reads raised the io PSI total by 2.9–6.0 ms, against 0 for an idle control of the same length. Our own cold reads therefore show up in io PSI.
+  - This calibration (C1–C6) also records each run's PSI increase, by (runner, CPU configuration, setting, arm).
+  - The 99th percentile of the io total increase per (runner, CPU configuration, setting, arm) is the baseline.
+  - Memory PSI should be 0 on a quiet machine, so its baseline is 0. The RAM pressure runs are the exception and get their own baseline.
+- **The report after the final batch.**
+  - The runs whose io total increase is above the baseline of their own cell.
+  - The runs whose memory total increased at all. The RAM pressure runs (`--mem-limit`) create memory pressure in their own cgroup, and the global `/proc/pressure/memory` includes it, so for them the comparison is against their own baseline.
+  - Each run with its increase, plus counts per (runner, setting, CPU configuration, arm).
 
 ## Known limits (stated before the data)
 
