@@ -78,19 +78,27 @@ MUT = {
         (SCRIPT, "load_retry = sum(is_load_void(rc, why) for _k, rc, why in prior)",
                  'load_retry = sum(is_load_void(rc, why) for _k, rc, why in prior) + len(list(d.glob("interrupted-*")))'),
     "a rename is not written to renames.tsv":
-        (SCRIPT, '                f.write(line + "\\n")', "                pass"),
+        (SCRIPT, '        f.write(line + "\\n")', "        pass"),
     "a rename is not printed":
-        (SCRIPT, '            print(f"  RENAMED {line}")', "            pass"),
+        (SCRIPT, '    print(f"  RENAMED {line}", flush=True)', "    pass"),
+    "the rename line is not flushed":
+        (SCRIPT, '    print(f"  RENAMED {line}", flush=True)', '    print(f"  RENAMED {line}")'),
+    "a rename whose row was lost is not logged on the next pass":
+        (SCRIPT, "            if (d.name, name) not in logged:", "            if False:"),
+    "a logged rename is logged again on the next pass":
+        (SCRIPT, "        logged = {(r[1], r[3]) for r in rows}", "        logged = set()"),
+    "a lost rename is looked up by its old name":
+        (SCRIPT, "        logged = {(r[1], r[3]) for r in rows}", "        logged = {(r[1], r[2]) for r in rows}"),
     "renames.tsv gets its header on every rename":
-        (SCRIPT, "                if f.tell() == 0:\n                    f.write(RENAMES_HEADER)", "                if True:\n                    f.write(RENAMES_HEADER)"),
+        (SCRIPT, "        if f.tell() == 0:\n            f.write(RENAMES_HEADER)", "        if True:\n            f.write(RENAMES_HEADER)"),
     "the rename log names the new directory as the old one":
-        (SCRIPT, 'd.name, p.name, dst.name,', 'd.name, p.name, p.name,'),
+        (SCRIPT, 'log_rename(log, d.name, p.name, dst.name,', 'log_rename(log, d.name, p.name, p.name,'),
     "the rename log has no run id":
-        (SCRIPT, 'd.name, p.name, dst.name,', 'p.name, p.name, dst.name,'),
+        (SCRIPT, 'log_rename(log, d.name, p.name, dst.name,', 'log_rename(log, p.name, p.name, dst.name,'),
     "renames.tsv goes to the run directory, not the outdir":
-        (SCRIPT, 'open(Path(out) / RENAMES_FILE, "a")', 'open(Path(d) / RENAMES_FILE, "a")'),
+        (SCRIPT, 'log = Path(out) / RENAMES_FILE', 'log = Path(d) / RENAMES_FILE'),
     "the rename is logged but not done":
-        (SCRIPT, "            p.rename(dst)\n            line =", "            line ="),
+        (SCRIPT, "            p.rename(dst)\n            log_rename", "            log_rename"),
     "an interrupted attempt directory is not set aside":
         (SCRIPT, "        if k not in completed:\n", "        if False:\n"),
     "load_retry counts the completed attempts that failed too":

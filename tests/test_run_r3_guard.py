@@ -407,6 +407,29 @@ class Passes(unittest.TestCase):
         self.assertIn("RENAMED", text)
         self.assertIn("attempt-1\tinterrupted-1\tno index.tsv row", text)
 
+    def test_a_rename_whose_row_was_lost_is_logged_on_the_next_pass(self):
+        self.go_interrupted("interrupt")
+        with mock.patch.object(run_r3, "log_rename", side_effect=OSError(28, "No space left on device")), \
+                self.assertRaises(OSError):
+            self.go("ok", "ok")
+        rid = run_r3.run_id(self.runs[0])
+        self.assertTrue((self.out / "runs" / rid / "interrupted-1").exists())
+        self.assertFalse((self.out / run_r3.RENAMES_FILE).exists())
+        self.assertEqual(self.go("ok", "ok"), 0)
+        lines = [ln.split("\t")[1:] for ln in (self.out / run_r3.RENAMES_FILE).read_text().splitlines()[1:]]
+        self.assertEqual(lines, [[rid, "attempt-1", "interrupted-1", "rename found unlogged"]])
+        with contextlib.redirect_stdout(io.StringIO()):
+            run_r3.set_aside_interrupted(self.out / "runs" / rid, {1}, self.out)
+        self.assertEqual(len((self.out / run_r3.RENAMES_FILE).read_text().splitlines()), 2)
+
+    def test_the_rename_line_reaches_a_redirected_stdout_at_once(self):
+        d = self.out / "runs" / "r"
+        (d / "attempt-1").mkdir(parents=True)
+        raw = io.BytesIO()
+        with mock.patch.object(sys, "stdout", io.TextIOWrapper(raw, write_through=False)):
+            run_r3.set_aside_interrupted(d, set(), self.out)
+            self.assertIn(b"RENAMED", raw.getvalue())
+
     def test_nothing_is_logged_when_nothing_is_renamed(self):
         self.assertEqual(self.go("load_during", "ok", "ok"), 0)
         self.assertFalse((self.out / run_r3.RENAMES_FILE).exists())

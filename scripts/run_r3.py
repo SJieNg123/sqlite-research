@@ -280,7 +280,9 @@ def set_aside_interrupted(d, completed, out):
     """Rename the attempt directories of run directory d that have no index.tsv row to
     interrupted-<n>, so that attempt-<n> are exactly the completed attempts. Every rename is
     appended to <out>/renames.tsv (utc, run, old name, new name, reason; header written once)
-    and printed."""
+    and printed. A rename whose row was lost (the runner died between the two) is logged on the
+    next pass over d, with the reason "rename found unlogged"."""
+    log = Path(out) / RENAMES_FILE
     for p in sorted(d.glob("attempt-*")):
         k = int(p.name.split("-")[1])
         if k not in completed:
@@ -289,13 +291,23 @@ def set_aside_interrupted(d, completed, out):
                 i += 1
                 dst = d / f"interrupted-{k}.{i}"
             p.rename(dst)
-            line = "\t".join((datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ"), d.name, p.name, dst.name,
-                              "no index.tsv row"))
-            with open(Path(out) / RENAMES_FILE, "a") as f:
-                if f.tell() == 0:
-                    f.write(RENAMES_HEADER)
-                f.write(line + "\n")
-            print(f"  RENAMED {line}")
+            log_rename(log, d.name, p.name, dst.name, "no index.tsv row")
+    found = sorted(q.name for q in d.glob("interrupted-*"))
+    if found:
+        rows = [r.split("\t") for r in log.read_text().splitlines()[1:]] if log.exists() else []
+        logged = {(r[1], r[3]) for r in rows}
+        for name in found:
+            if (d.name, name) not in logged:
+                log_rename(log, d.name, "attempt-" + name.split("-")[1].split(".")[0], name, "rename found unlogged")
+
+
+def log_rename(log, run, old, new, reason):
+    line = "\t".join((datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ"), run, old, new, reason))
+    with open(log, "a") as f:
+        if f.tell() == 0:
+            f.write(RENAMES_HEADER)
+        f.write(line + "\n")
+    print(f"  RENAMED {line}", flush=True)
 
 
 def ensure_index(index):
