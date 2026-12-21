@@ -1,6 +1,9 @@
 """Apply each mutation of the final-batch plan, entry script, manifest loader and run_r1.sh, run
 the tests, restore. Every mutation must make the tests fail.
-Run from the repo root: python3 -I tests/mutate_final_batch.py [substring of a mutation name]"""
+Run from the repo root: python3 -I tests/mutate_final_batch.py [substring of a mutation name]
+A mutation edits a file of the checkout in place, so one checkout runs one copy of this script.
+MUTATE_SHARD=i/n takes every n-th chosen mutation from the i-th (0-based), to run the table in
+n worktrees of one commit at once."""
 import os
 import subprocess
 import sys
@@ -266,14 +269,15 @@ def tests(module):
 
 def main():
     want = sys.argv[1] if len(sys.argv) > 1 else ""
-    mods = sorted({m for name, (_, m, _, _) in MUT.items() if want in name})
+    i, n = map(int, os.environ.get("MUTATE_SHARD", "0/1").split("/"))
+    picked = [name for name in MUT if want in name][i::n]
+    mods = sorted({MUT[name][1] for name in picked})
     for m in mods:
         if tests(m).returncode != 0:
             sys.exit(f"{m} fails without any mutation")
     missed = 0
-    for name, (path, module, old, new) in MUT.items():
-        if want not in name:
-            continue
+    for name in picked:
+        path, module, old, new = MUT[name]
         orig = open(path).read()
         assert orig.count(old) == 1, (name, orig.count(old))
         try:
