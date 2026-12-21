@@ -1,0 +1,110 @@
+"""deployment/lambda/r2/pilot/timing_pilot.py with a fake Lambda client: no AWS call.
+Run: python3 -m unittest tests.test_r2_timing_pilot"""
+import io
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "deployment/lambda/r2/pilot"))
+import timing_pilot as T  # noqa: E402
+
+
+class FakeLambda:
+    def __init__(self, stale=()):
+        self.calls, self.env, self.mem, self.fresh, self.stale = [], None, None, True, set(stale)
+
+    def update_function_configuration(self, FunctionName, **kw):
+        self.calls.append(("update", FunctionName, kw))
+        if "Environment" in kw:
+            self.env, self.fresh = kw["Environment"]["Variables"]["PILOT_POINT"], True
+        if "MemorySize" in kw:
+            self.mem = kw["MemorySize"]
+
+    def get_waiter(self, name):
+        self.calls.append(("get_waiter", name))
+        return SimpleNamespace(wait=lambda FunctionName: self.calls.append(("wait", FunctionName)))
+
+    def invoke(self, FunctionName, **kw):
+        self.calls.append(("invoke", FunctionName, kw))
+        point = json.loads(kw["Payload"])["point_id"]
+        fresh, self.fresh = self.fresh, False
+        if len([c for c in self.calls if c[0] == "invoke"]) in self.stale:
+            fresh = False
+        return {"Payload": io.BytesIO(json.dumps({"fresh_environment": fresh, "point_env": self.env,
+                                                  "point_request": point}).encode()),
+                "ResponseMetadata": {"RetryAttempts": 0}}
+
+
+class Run(unittest.TestCase):
+    def go(self, points=3, out=None, lam=None):
+        lam = lam or FakeLambda()
+        d = tempfile.mkdtemp()
+        out = out or f"{d}/p.jsonl"
+        T.run("r2-timing-pilot", points, out, lam=lam)
+        return lam, [json.loads(l) for l in open(out)]
+
+    def test_each_point_is_update_waiter_invoke_on_a_fresh_environment_at_both_sizes(self):
+        lam, rows = self.go()
+        self.assertEqual([(r["mem"], r["i"]) for r in rows], [(128, 0), (128, 1), (128, 2), (256, 0), (256, 1), (256, 2)])
+        self.assertTrue(all(r["fresh_environment"] and r["point_matches"] for r in rows))
+        kinds = [c[0] for c in lam.calls if c[0] != "get_waiter"]
+        self.assertEqual(kinds[:8], ["update", "wait", "update", "wait", "invoke", "update", "wait", "invoke"])
+        for r in rows:
+            self.assertEqual(set(T.SEGMENTS) <= set(r), True)
+            self.assertTrue(all(r[k] >= 0 for k in T.SEGMENTS))
+
+    def test_it_asks_for_no_log_tail_and_no_retry(self):
+        lam, _ = self.go(points=1)
+        for c in lam.calls:
+            if c[0] == "invoke":
+                self.assertNotIn("LogType", c[2])
+                self.assertEqual(c[2]["InvocationType"], "RequestResponse")
+
+    def test_the_four_r2_functions_are_refused(self):
+        for fn in T.R2_FUNCTIONS:
+            with self.assertRaises(SystemExit):
+                T.run(fn, 1, "/dev/null", lam=FakeLambda())
+
+    def test_a_rerun_resumes_after_the_rows_already_written(self):
+        d = tempfile.mkdtemp()
+        lam, _ = self.go(points=2, out=f"{d}/p.jsonl")
+        lam2, rows = self.go(points=3, out=f"{d}/p.jsonl")
+        self.assertEqual([(r["mem"], r["i"]) for r in rows][4:], [(128, 2), (256, 2)])
+        self.assertEqual(len([c for c in lam2.calls if c[0] == "invoke"]), 2)
+
+
+class Estimate(unittest.TestCase):
+    def rows(self, cold=2.0, n=30, stale=()):
+        out = []
+        for m in T.MEMS:
+            for i in range(n):
+                out.append({"mem": m, "i": i, "update_s": cold / 2, "waiter_s": cold / 4, "invoke_s": cold / 4,
+                            "fresh_environment": (m, i) not in stale, "point_matches": True,
+                            "function_error": None, "retry_attempts": 0})
+        return out
+
+    def test_the_registered_rule(self):
+        per_mem, lead = {128: 12600, 256: 14400}, 0.73 * 3600
+        e = T.estimate(self.rows(cold=2.0), per_mem, lead)
+        want_h = (27000 * 2.0 + 27000 * (T.EXTRA_INIT_UB_S + T.INVOKE_UB_S) + lead) / 3600
+        self.assertAlmostEqual(e["total_h"], want_h)
+        self.assertEqual(e["decision"], "one driver" if want_h <= 48 else "four drivers, one per function")
+        small = T.estimate(self.rows(cold=0.01), {128: 1000, 256: 1000}, 0)
+        self.assertEqual(small["decision"], "one driver")
+
+    def test_rows_that_were_not_a_fresh_environment_do_not_count(self):
+        e = T.estimate(self.rows(stale={(128, 0), (128, 1)}), {128: 1, 256: 1}, 0)
+        self.assertEqual((e["valid"], e["per_mem"][128]["n"]), (58, 28))
+
+    def test_the_plan_counts_come_from_the_registered_schedule(self):
+        per_mem, lead = T.r2_plan()
+        self.assertEqual(per_mem, {128: 12600, 256: 14400})
+        self.assertAlmostEqual(lead / 3600, 0.73, places=2)
+
+
+if __name__ == "__main__":
+    unittest.main()

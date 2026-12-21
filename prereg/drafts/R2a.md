@@ -314,7 +314,17 @@ R2a 與 R2b 在同一個 Lambda 計時 batch 裡交錯執行，費用一起估�
 | invoke | 前景 delivery 加 100 個 query 加區域內的網路；delivery 的尺度取 #4 已 commit 的 t_deliver 預測（最長約 2.6 s） | 0.1 到 3 s |
 | **合計** | | **約 2 到 11 s** |
 
-27,000 點依序跑，約 15 到 83 小時。範圍的上半段超過 48 小時。若要縮短，見 PI 決定（本節只估算，不改設計）。
+27,000 點依序跑，約 15 到 83 小時。範圍的上半段超過 48 小時。
+
+**計時 pilot 與決定規則（登記前先跑 pilot）。**
+- pilot 用獨立的測試函式 `r2-timing-pilot`（`deployment/lambda/r2/pilot/`），handler 什麼都不做，不用 R2 的 handler、bundle 與 DB。128 MB 與 256 MB 各 30 個點，每點照正式流程：`UpdateFunctionConfiguration`、waiter、冷啟動加 invoke。只記錄 driver 迴圈三段的牆鐘時間（`update_s`、`waiter_s`、`invoke_s`），不要求 log tail，不讀 REPORT。只計入新環境、point id 相符、沒有 function error、沒有重試的點。
+- pilot 在 ap-southeast-2 的 EC2 上用 tmux 跑，用 instance role 與只開這個測試函式的暫時權限，同時驗證正式 batch 的執行流程。跑完刪除測試函式與暫時權限（`pilot/RUNBOOK-timing-pilot.md`）。
+- 整批時間的估算（`timing_pilot.py estimate`）：
+  - 每個記憶體大小，R2 在該大小的點數（128 MB 12,600 點，256 MB 14,400 點）乘以 pilot 在該大小的平均「update 加 waiter 加冷啟動」；
+  - 加上 27,000 點乘以其他段落的上界：R2 init 超出 no-op 的部分 3 s，invoke 的工作 3 s（上表的上端）；
+  - 加上排程的提前量合計 0.73 h。
+- 估算 ≤ 48 小時：用單一 driver，程式不改。估算 > 48 小時：實作 4 個 driver（每個函式一個），重新釘 commit，過護欄第 4 條，再登記。
+- pilot 的結果與決定先回報 PI，之後才登記。pilot 的資料存進 `results/`，與本檔一起引用。
 
 ## 判定規則
 
