@@ -11,7 +11,17 @@ HOT = "tools/final_batch_hotsets.py"
 T_PLAN, T_ENTRY, T_MAN, T_COV = ("tests.test_final_batch_plan", "tests.test_final_batch_entry",
                                  "tests.test_final_batch_manifest", "tests.test_final_batch_coverage")
 T_HOT = "tests.test_final_batch_hotsets"
+REP, T_REP = "tools/repoint_manifest.py", "tests.test_repoint_manifest"
 MUT = {
+    "repoint: main and final-batch are accepted": (REP, T_REP, "    if r.stdout.strip() in PROTECTED:", "    if False:"),
+    "repoint: a detached HEAD is accepted": (REP, T_REP, '    if r.returncode != 0:\n        raise Refused("HEAD is detached', '    if False:\n        raise Refused("HEAD is detached'),
+    "repoint: a directory without its readers' files is accepted": (REP, T_REP, "        if have < n:", "        if False:"),
+    "repoint: the old entry is dropped": (REP, T_REP, '            out[f"pre_final_{name}"] = old\n', ""),
+    "repoint: an earlier kept entry is overwritten": (REP, T_REP, '            if f"pre_final_{name}" in entries:', "            if False:"),
+    "repoint: the names that can move do, beside one that cannot": (REP, T_REP, '    if bad:\n        raise Refused("nothing was changed', '    if bad and len(bad) == len(names):\n        raise Refused("nothing was changed'),
+    "repoint: --dry-run writes": (REP, T_REP, "    if a.dry_run or not moved:", "    if not moved:"),
+    "repoint: the new entry keeps the old build sha": (REP, T_REP, '"build_sha": final["build_sha"], "batch": final["batch"],', '"build_sha": (old or final)["build_sha"], "batch": final["batch"],'),
+    "repoint: a name outside the table is ignored": (REP, T_REP, '            bad.append(f"{name}: not a name this tool moves', '            (f"{name}: not a name this tool moves'),
     "entry: the frozen hotsets are not checked before the lock": (ENTRY, T_ENTRY, "    frozen_hotsets(plan)                    # before", "    pass                    # before"),
     "entry: a block does not check the frozen hotsets at its start": (ENTRY, T_ENTRY, "    try:\n        hotsets = frozen_hotsets(plan)\n    except Refused as e:\n        bad.append(str(e))\n", "    hotsets = H.load(ROOT)\n"),
     "entry: an invocation that delivered other hotsets passes": (ENTRY, T_ENTRY, "        if rc != 0 or wrong:", "        if rc != 0:"),

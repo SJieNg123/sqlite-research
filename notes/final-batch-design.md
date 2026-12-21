@@ -1,6 +1,23 @@
-# Final batch: entry-script design (not implemented)
+# Final batch: entry-script design
 
-Status: design for the user's review, 2026-12-21. Nothing here is implemented yet.
+Status: the design of 2026-12-21, implemented in `scripts/final_batch.py`, `tools/final_batch_plan.py`, `tools/final_batch_hotsets.py` and `tools/final_batch_coverage.py`. The sections "Frozen hotsets" and "After the batch" record the PI decisions of 2026-12-22.
+
+## Frozen hotsets (PI decision 3 of 2026-12-22)
+
+- **No hotset comes from this batch.** Every runner uses the hotsets unified_v7 delivered, which are the page lists #4's predictions read. The only new inputs are the per-seed 2e_K40 and 2e_K92 files of C and C_hit, committed before the batch.
+- **One list.** `config/final_batch_hotsets.json` holds the 120 prediction-path files with the sha256 of `git show 17927e6:<path>`, every file a runner opens to obtain a hotset, and the hotsets each invocation must deliver. `tools/final_batch_hotsets.py generate` builds it with the runners' own code and stops if a built hotset differs from unified_v7's.
+- **The entry script refuses to start** unless the checkout holds those files with those sha256 values. It checks before it waits for the lock and again at every block start.
+- **Each invocation's delivered hotsets are hashed into block.json.** A `run_experiment.py` or head-to-head invocation that delivered anything but its frozen set fails the block.
+- **How each runner gets the frozen files.** `run_r3.py` reads the prediction-path files directly. `run_experiment.py` builds its `work/hotset_*.csv` from the listed sources, and the result must equal the listed bytes. The head-to-head scripts still train their learned hotsets inside their output directory; the training is deterministic, and the result must equal the listed bytes, which are those of the files in `strategies/access/runs`.
+- **Aging is the exception.** It builds its t = 0 hotsets from its own first window, which is that experiment's definition. They are recorded, not frozen.
+- **The per-seed sources are gitignored today.** The batch runs in a worktree at a fixed commit, so they must be committed first (PI decision 6). Until then the entry script refuses and names the missing files.
+
+## After the batch (PI decisions 7 and 8 of 2026-12-22)
+
+- **R1 logs.** `finalize` stages the completed attempts' `r1/R1a/<run>/attempt-N/run-*.log` with `git add -f`, and no other ignored file. It commits nothing.
+- **Repointing.** `finalize --write-manifest` adds the batch under `final_*` names. `tools/repoint_manifest.py` then points the generators' names (`batch`, `r1`, `grace_check`, `ram_pressure`, `aging`, `r3`, `readahead`, `rws_*`) at them and keeps each old entry as `pre_final_<name>`. It refuses on `main`, on `final-batch` and on a detached HEAD, and it moves no name unless every requested name can move.
+- **The repoint branch merges only after R3 and R2 are judged.** Until then main's paper reads the batch it cites.
+- **Open: the R_ws sources.** `repoint_manifest.py` refuses a name whose readers' files are missing under the new directory. Three kinds of `rws_*` names will be refused until `compare_effectiveness.py`'s source specification changes with the repoint: the YCSB entries need one `summary.csv` per workload (the batch has one directory per seed); `rws_learned` reads `seed{n}/summary.csv` without a leading zero; `rws_matrix` reads `summary.csv` as a single batch, and the final batch gives ten seeds.
 
 ## What the batch must guarantee
 
