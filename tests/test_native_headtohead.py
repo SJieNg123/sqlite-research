@@ -1,7 +1,8 @@
 """tools/native_headtohead.sh and native_headtohead_multi.sh in a sandbox repo with a stub
 run_experiment_ycsb: the argv they give the runner is what the scripts at daaa171 gave it, apart
-from the harness CPU, and they run only under the bench lock. The real runner, harness and bench
-lock are never touched; the sandbox has its own lock file.
+from the harness CPU, and they run only under the bench lock. They write only into a new
+NATIVE_H2H_OUT directory that records its workload, and a fold whose runs left no summary row
+fails. The real runner, harness and bench lock are never touched; the sandbox has its own lock file.
 
 Run: python3 -m unittest tests.test_native_headtohead
 """
@@ -34,8 +35,9 @@ def main():
     a = sys.argv
     out = Path(a[a.index("--outdir") + 1])
     out.mkdir(parents=True, exist_ok=True)
+    empty = os.environ.get("STUB_EMPTY") in ("all", out.name)
     for kind in ("raw", "summary"):
-        (out / f"{kind}.csv").write_text("workload,db,arm\\nx,orig,async\\n")
+        (out / f"{kind}.csv").write_text("workload,db,arm\\n" + ("" if empty else "x,orig,async\\n"))
 if __name__ == "__main__":
     main()
 '''
@@ -64,8 +66,8 @@ class NativeHeadToHead(unittest.TestCase):
         sr.mkdir(parents=True)
         return d
 
-    def run_script(self, script, text, args=(), locked=True, env_extra=None):
-        d = self.sandbox(script, text)
+    def run_script(self, script, text, args=(), locked=True, env_extra=None, d=None):
+        d = d or self.sandbox(script, text)
         w = args[0] if args else "YC"
         ar, sr = d / "strategies/access/runs", d / "strategies/slru/runs"
         for k in ("K10", "K500"):
@@ -109,8 +111,12 @@ class NativeHeadToHead(unittest.TestCase):
     def check(self, script, args):
         d0, r0, old = self.run_script(script, self.old(script), args, locked=False)
         self.assertEqual(r0.returncode, 0, r0.stderr)
-        d1, r1, new = self.run_script(script, self.new(script), args, locked=True)
+        old_default = "results/native_headtohead" + (f"_{args[0]}" if args else "")
+        d1, r1, new = self.run_script(script, self.new(script), args, locked=True,
+                                      env_extra={"NATIVE_H2H_OUT": old_default})
         self.assertEqual(r1.returncode, 0, r1.stderr)
+        self.assertEqual((d1 / old_default / "WORKLOAD").read_text(), (args[0] if args else "YC") + "\n")
+        (d1 / old_default / "WORKLOAD").unlink()
         runs = [c for c in new if "argv" in c]
         self.assertGreaterEqual(len(runs), 4)          # Run-A and Run-B in-process, Run-C by script, per fold
         for c in runs:
@@ -156,20 +162,57 @@ class NativeHeadToHead(unittest.TestCase):
             self.assertNotIn("/home/u03", text)
             self.assertIn('BASH_SOURCE[0]', text)
 
-    def test_multi_output_directory_can_be_chosen_and_defaults_to_the_old_one(self):
-        d, r, calls = self.run_script("native_headtohead_multi.sh", self.new("native_headtohead_multi.sh"),
-                                      ("YCu",), env_extra={"NATIVE_H2H_OUT": "results/final_y"})
-        self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertTrue((d / "results/final_y/seed1/summary.csv").is_file())
-        d, r, calls = self.run_script("native_headtohead_multi.sh", self.new("native_headtohead_multi.sh"), ("YCu",))
-        self.assertTrue((d / "results/native_headtohead_YCu/seed1/summary.csv").is_file())
+    SCRIPTS = (("native_headtohead.sh", ()), ("native_headtohead_multi.sh", ("YCu",)))
 
-    def test_the_output_directory_can_be_chosen_and_defaults_to_the_old_one(self):
+    def test_without_an_output_directory_nothing_runs(self):
+        for script, args in self.SCRIPTS:
+            with self.subTest(script=script):
+                d, r, calls = self.run_script(script, self.new(script), args)
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("NATIVE_H2H_OUT", r.stderr)
+                self.assertEqual(calls, [])
+                self.assertFalse((d / "results").exists())
+
+    def test_an_existing_output_directory_is_refused_and_left_as_it_was(self):
+        for script, args in self.SCRIPTS:
+            for files in ({}, {"seed1/summary.csv": "seed rows\n", "summary.csv": "ten seeds\n"}):
+                with self.subTest(script=script, files=sorted(files)):
+                    d = self.sandbox(script, self.new(script))
+                    out = d / "results/native_headtohead"
+                    out.mkdir(parents=True)
+                    for rel, text in files.items():
+                        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+                        (out / rel).write_text(text)
+                    d, r, calls = self.run_script(script, None, args, d=d,
+                                                  env_extra={"NATIVE_H2H_OUT": "results/native_headtohead"})
+                    self.assertNotEqual(r.returncode, 0)
+                    self.assertIn("exists", r.stderr)
+                    self.assertEqual(calls, [])
+                    self.assertEqual({p.relative_to(out).as_posix(): p.read_text() for p in out.rglob("*") if p.is_file()},
+                                     files)
+
+    def test_a_second_workload_cannot_use_the_first_ones_directory(self):
         d, r, calls = self.run_script("native_headtohead.sh", self.new("native_headtohead.sh"),
-                                      env_extra={"NATIVE_H2H_OUT": "results/final_x"})
+                                      env_extra={"NATIVE_H2H_OUT": "results/shared"})
         self.assertEqual(r.returncode, 0, r.stderr)
-        self.assertTrue((d / "results/final_x/seed1/summary.csv").is_file())
-        self.assertFalse((d / "results/native_headtohead").exists())
+        (d / "tools/native_headtohead_multi.sh").write_text(self.new("native_headtohead_multi.sh"))
+        before = (d / "results/shared/summary.csv").read_text()
+        d, r, again = self.run_script("native_headtohead_multi.sh", None, ("YCu",), d=d,
+                                      env_extra={"NATIVE_H2H_OUT": "results/shared"})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertEqual(again, calls)
+        self.assertEqual((d / "results/shared/WORKLOAD").read_text(), "YC\n")
+        self.assertEqual((d / "results/shared/summary.csv").read_text(), before)
+
+    def test_a_fold_without_summary_rows_fails(self):
+        for script, args in self.SCRIPTS:
+            for empty in ("all", "lp"):
+                with self.subTest(script=script, empty=empty):
+                    d, r, calls = self.run_script(script, self.new(script), args,
+                                                  env_extra={"NATIVE_H2H_OUT": "results/x", "STUB_EMPTY": empty})
+                    self.assertNotEqual(r.returncode, 0)
+                    self.assertIn("no summary row", r.stdout)
+                    self.assertFalse((d / "results/x/summary.csv").exists())
 
 
 if __name__ == "__main__":
