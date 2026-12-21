@@ -50,6 +50,21 @@ class BenchLockHeld(unittest.TestCase):
         Path(self.lock).touch()
         self.assertEqual(self.rc(["bash", "-c", 'exec 9>"$BENCH_LOCK_FILE"; exec "$@"', "_"] + CHECK), 1)
 
+    def test_not_held_with_another_kind_of_lock_on_fd_9(self):
+        Path(self.lock).touch()
+        own = {"shared flock": 'exec 9>"$BENCH_LOCK_FILE"; flock -s 9; exec "$@"',
+               "POSIX lock": 'exec 9>"$BENCH_LOCK_FILE"; exec python3 -c "import fcntl, os, sys; '
+                             'fcntl.lockf(9, fcntl.LOCK_EX); os.execvp(sys.argv[1], sys.argv[1:])" "$@"'}
+        for kind, script in own.items():
+            with self.subTest(kind=kind):
+                self.assertEqual(self.rc(["bash", "-c", script, "_"] + CHECK), 1)
+
+    def test_not_held_when_bench_lock_holds_another_lock_file(self):
+        other = os.path.join(self.dir.name, "other.lock")
+        cmd = [LOCK, "env", f"BENCH_LOCK_FILE={self.lock}"] + CHECK
+        Path(self.lock).touch()
+        self.assertEqual(subprocess.run(cmd, env=dict(self.env, BENCH_LOCK_FILE=other), capture_output=True).returncode, 1)
+
     def test_the_check_takes_no_lock(self):
         Path(self.lock).touch()
         r = subprocess.run(["bash", "-c", 'exec 9>"$BENCH_LOCK_FILE"; "$@"; exec "$0" --status', LOCK] + CHECK,

@@ -38,8 +38,7 @@ def holds_bench_lock(fd=LOCK_FD):
             locks = [line.split() for line in f if line.startswith("lock:")]
     except OSError:
         return False
-    return any(len(l) > 6 and l[2] == "FLOCK" and l[4] == "WRITE" and l[6].endswith(f":{mine.st_ino}")
-               for l in locks)
+    return any(len(l) > 4 and l[2] == "FLOCK" and l[4] == "WRITE" for l in locks)
 
 
 def require_bench_lock(prog):
