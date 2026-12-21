@@ -1,6 +1,6 @@
 """Apply each mutation of the bench lock's path (a default that follows XDG_RUNTIME_DIR or the
 repo, the legacy lock not taken, dropped, not waited for or required when its directory is gone,
---status without it, a held check whose path differs from bench_lock.sh's), run the lock tests,
+--status without it or reading /proc/locks line by line, a held check whose path differs from bench_lock.sh's), run the lock tests,
 restore. Every mutation must make a test fail, and the tests must pass without one. No mutation
 here makes a test take a real lock.
 Run from the repo root: python3 -I tests/mutate_bench_lock_path.py [name-prefix ...]"""
@@ -30,6 +30,8 @@ MUT = {
     "a missing runtime directory refuses every run":
         (SH, '[ "$LEGACY" != "$LOCK" ] && [ -d "${LEGACY%/*}" ] || LEGACY=', '[ "$LEGACY" != "$LOCK" ] || LEGACY='),
     "--status omits the legacy lock": (SH, 'for f in "$LOCK" ${LEGACY:+"$LEGACY"}; do', 'for f in "$LOCK"; do'),
+    "--status reads /proc/locks line by line":
+        (SH, 'done <<<"$(cat /proc/locks)"', 'done < /proc/locks'),
     "the held check follows XDG_RUNTIME_DIR":
         (HELD, PARSED, 'os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "sqlite-research-bench.lock")'),
     "the held check hardcodes the path": (HELD, PARSED, '"/run/lock/sqlite-research-bench.lock"'),

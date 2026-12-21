@@ -46,7 +46,7 @@ state() {
     if [ $((16#$a)) -eq "$maj" ] && [ $((16#$b)) -eq "$min" ] && [ "$c" = "$ino" ]; then
       echo held; return
     fi
-  done < /proc/locks
+  done <<<"$(cat /proc/locks)"   # one read: /proc/locks read line by line skips entries while other locks change
   echo free
 }
 
