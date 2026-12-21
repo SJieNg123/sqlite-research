@@ -70,6 +70,9 @@ WARMER      = ROOT / "pipeline/engine/prefetch_warmer/src/warmer"
 DROP_CACHES = "/usr/local/sbin/drop-caches"
 ENV_SH      = ROOT / "env.sh"
 PAGE_SIZE   = 4096
+# The CPU mask this process started with: under scripts/bench_lock.sh, its taskset mask (8-15).
+# Read at import, before cpu_guard.pin_runner takes the harness CPUs out of the runner's affinity.
+START_CPUS  = frozenset(os.sched_getaffinity(0))
 
 # --regen-hotsets inputs (cold-clear regeneration of the legacy-provenance hotsets, F7)
 RESIDENCY_CHECKER = ROOT / "pipeline/engine/residency_checker/residency_checker"
@@ -447,14 +450,15 @@ def write_deliver_script(workdir, db, hotset, method, sleep_ms=0, delivery=None)
 
 
 def cpu_flag(cpu):
-    """The harness's --cpu flag. sched_setaffinity outside the inherited mask fails, and the
-    harness then only warns and runs unpinned; scripts/bench_lock.sh runs every benchmark
-    under taskset -c 8-15, so a core outside it stops the run here instead. -1 = no pin."""
-    allowed = os.sched_getaffinity(0)
-    if cpu >= 0 and cpu not in allowed:
+    """The harness's --cpu flag. The harness pins itself with sched_setaffinity, which can leave
+    the mask it inherited, so a core outside the mask scripts/bench_lock.sh gave this process
+    (START_CPUS, taskset -c 8-15) would measure on a CPU the bench lock does not reserve; such a
+    core stops the run here. The check uses the starting mask, not the current one: pin_runner
+    has already taken the harness's CPU out of the runner's own affinity. -1 = no pin."""
+    if cpu >= 0 and cpu not in START_CPUS:
         sys.exit(f"{os.path.basename(sys.argv[0])}: --cpu {cpu} is outside this process's CPU mask "
-                 f"{sorted(allowed)}; the harness would run unpinned. Pick a core in the mask "
-                 f"(bench_lock.sh: 8-15).")
+                 f"{sorted(START_CPUS)}; the harness would run outside the bench lock's CPUs. Pick a "
+                 f"core in the mask (bench_lock.sh: 8-15).")
     return ["--cpu", str(cpu)]
 
 

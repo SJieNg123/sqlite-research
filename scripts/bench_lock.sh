@@ -8,8 +8,8 @@
 #
 # Every benchmark in this repo goes through this wrapper (CLAUDE.md, Measurement protocol).
 # CPUs 8-15 are the first threads of CCD1 (one L3); their SMT siblings 24-31 are outside the
-# mask, so no two pinned processes share a physical core. Processes inherit the mask, so a
-# harness --cpu must be in 8-15 (sched_setaffinity outside it only warns and leaves it unpinned).
+# mask, so no two pinned processes share a physical core. A harness --cpu must be in 8-15: the
+# harness's own sched_setaffinity can leave the mask, so run_experiment.cpu_flag refuses another core.
 #
 # BENCH_LOCK_FILE  lock path (default: $XDG_RUNTIME_DIR or /tmp, per user)
 # BENCH_LOCK_WAIT  seconds to wait for the lock; 0 = fail at once (default 0). Long unattended
