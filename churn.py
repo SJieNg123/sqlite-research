@@ -209,6 +209,11 @@ def _probe_from_lines(lines, dest):
     return len(out)
 
 
+def _t0_paths(workdir, w, layout):
+    """(2e_K10, layers_92): where the aging run keeps its two static t=0 hotsets, in warmer format."""
+    return workdir / f"aging_2e_{w}_{layout}.csv", workdir / f"aging_l92_{w}_{layout}.csv"
+
+
 def _build_t0_hotsets(workdb, w, layout, classify, probe, workdir):
     """Build the two static t=0 hotsets on a fresh (pre-aging) DB copy, in the
     aging workdir (never touching the canonical strategy dirs):
@@ -217,7 +222,8 @@ def _build_t0_hotsets(workdb, w, layout, classify, probe, workdir):
                     leaves, via residency_checker + gen_hotleaves (patched to also
                     count scan starts, so YCSB E gets a non-empty history hotset).
     Returns (hot_2e_path, hot_l92_path) in warmer format."""
-    hot_l92 = workdir / f"aging_l92_{w}_{layout}.csv"
+    R.frozen_hotsets.no_generation("aging t=0 hotsets")
+    hot_2e, hot_l92 = _t0_paths(workdir, w, layout)
     R.build_hotset(R.select_pages(R.resolve_strategy("layers_92"), w, layout, classify),
                    classify, hot_l92)
 
@@ -241,9 +247,31 @@ def _build_t0_hotsets(workdb, w, layout, classify, probe, workdir):
         [sys.executable, str(R.GEN_HOTLEAVES), str(workdb), str(classify_path),
          str(base), str(probe), "10", str(hot2e_raw)],
         capture_output=True, text=True, timeout=600)
-    hot_2e = workdir / f"aging_2e_{w}_{layout}.csv"
     R.build_hotset(R._resident_pages(hot2e_raw), classify, hot_2e)
     return hot_2e, hot_l92
+
+
+def _aging_setup(workdir, db0, w, layout, seed, n_ckpt):
+    """The fresh DB copy, the seed's chunks and the per-checkpoint probes of one aging cell:
+    (workdb, chunks, probes). tools/final_batch_hotsets.py runs the same step to build the
+    final batch's frozen t=0 hotsets from probes[0]."""
+    wl = R.ROOT / f"workloads/workload_{w.lower()}_{seed}.txt"
+    if not wl.exists():
+        sys.exit(f"aging: missing {wl} (--seed {seed})")
+    workdb = workdir / f"aging_{w}_{layout}.db"
+    shutil.copy2(db0, workdb)
+    chunks = make_chunks(workdir / f"chunks_{w}_{layout}", n_ckpt, src=wl)
+    # PER-CHECKPOINT probes: probe_ck reflects the hotspot AT checkpoint ck (chunk ck's
+    # reads). The t=0 hotset is built from the INITIAL window (probe_0) and FROZEN. A
+    # moving hotspot (YD read-latest) then decays the frozen hotset; a stationary one
+    # (YE zipfian) does not -> decay iff the hotspot is non-stationary.
+    probes = []
+    for ck in range(n_ckpt + 1):
+        src = chunks[min(ck, n_ckpt - 1)]
+        p = workdir / f"probe_{w}_{layout}_ck{ck}.txt"
+        _probe_from_lines(open(src).read().splitlines(), p)
+        probes.append(p)
+    return workdb, chunks, probes
 
 
 def cmd_aging(args):
@@ -263,6 +291,11 @@ def cmd_aging(args):
               f"(from each workload's own insert stream), {reps} reps/ckpt.")
         print("  strategies: baseline, 2e_K10_static, layers_92_static; TTFQ via read-only probe.")
         print(f"  -> {out/'aging_evolution.csv'}")
+        if R.frozen_hotsets.active():
+            for layout in layouts:
+                for w in workloads:
+                    for h in _t0_paths(workdir, w, layout):
+                        print(f"  frozen t=0 hotset {h.name}: {R.frozen_hotsets.count(h)} pages")
         return 0
 
     R.require_bench_lock()
@@ -275,24 +308,14 @@ def cmd_aging(args):
         classify = R.load_classify(layout)
         for w in workloads:
             seed = getattr(args, "seed", 1) or 1
-            wl = R.ROOT / f"workloads/workload_{w.lower()}_{seed}.txt"
-            if not wl.exists():
-                sys.exit(f"aging: missing {wl} (--seed {seed})")
-            workdb = workdir / f"aging_{w}_{layout}.db"
-            shutil.copy2(db0, workdb)
+            workdb, chunks, probes = _aging_setup(workdir, db0, w, layout, seed, n_ckpt)
             recdir = workdir / f"rec_{w}_{layout}"; recdir.mkdir(exist_ok=True)
-            chunks = make_chunks(workdir / f"chunks_{w}_{layout}", n_ckpt, src=wl)
-            # PER-CHECKPOINT probes: probe_ck reflects the hotspot AT checkpoint ck (chunk ck's
-            # reads). The t=0 hotset is built from the INITIAL window (probe_0) and FROZEN. A
-            # moving hotspot (YD read-latest) then decays the frozen hotset; a stationary one
-            # (YE zipfian) does not -> decay iff the hotspot is non-stationary.
-            probes = []
-            for ck in range(n_ckpt + 1):
-                src = chunks[min(ck, n_ckpt - 1)]
-                p = workdir / f"probe_{w}_{layout}_ck{ck}.txt"
-                _probe_from_lines(open(src).read().splitlines(), p)
-                probes.append(p)
-            hot_2e, hot_l92 = _build_t0_hotsets(workdb, w, layout, classify, probes[0], workdir)
+            if R.frozen_hotsets.active():    # the final batch: built before the batch from this seed's probe_0
+                hot_2e, hot_l92 = _t0_paths(workdir, w, layout)
+                R.frozen_hotsets.install(hot_2e)
+                R.frozen_hotsets.install(hot_l92)
+            else:
+                hot_2e, hot_l92 = _build_t0_hotsets(workdb, w, layout, classify, probes[0], workdir)
             sys.stderr.write(f"[aging] {w}/{layout}: {len(probes)} per-checkpoint probes, "
                              f"{len(chunks)} chunks x {OPS_PER} ops, t=0 hotset frozen from probe_0\n")
 

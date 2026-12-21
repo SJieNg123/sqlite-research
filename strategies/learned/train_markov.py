@@ -33,6 +33,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen_pageseq as gp
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+import frozen_hotsets
 
 MODEL = "first_order_markov"
 MODEL_VERSION = 2
@@ -166,6 +168,7 @@ def main():
     ap.add_argument('--runs-dir', default='strategies/access/runs')
     ap.add_argument('--reads-only', action='store_true')
     a = ap.parse_args()
+    frozen_hotsets.no_generation("train_markov.py")
 
     # --- hard no-leakage assertions ---
     assert a.test_seed not in a.train_seeds, \

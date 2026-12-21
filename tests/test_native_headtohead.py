@@ -94,13 +94,13 @@ class NativeHeadToHead(unittest.TestCase):
                 f"strategies/access/runs/hotpages_{w.lower()}.csv", f"strategies/slru/runs/hotpages_{w.lower()}.csv",
                 f"strategies/access/runs/freqdump_{w}_orig_N14.csv", f"strategies/access/runs/freqdump_{w}_orig_N28.csv"]
 
-    def run_script(self, script, text, args=(), locked=True, env_extra=None, d=None, stale=(), prefix=()):
+    def run_script(self, script, text, args=(), locked=True, env_extra=None, d=None, stale=(), prefix=(), masters=True):
         """stale: (test seed, budget) pairs whose learned hotset is left in strategies/access/runs
         from an earlier run."""
         d = d or self.sandbox(script, text)
         w = args[0] if args else "YC"
         ar = d / "strategies/access/runs"
-        for rel in self.master_hotsets(w):
+        for rel in self.master_hotsets(w) if masters else ():
             (d / rel).write_text(f"master {rel}\n")
         for n, b in stale:
             (ar / f"learned_markov_{w}_orig_{b}_test{n}.csv").write_text("stale\n")
@@ -290,6 +290,28 @@ class NativeHeadToHead(unittest.TestCase):
                     for b in ("N14", "N28"):
                         self.assertEqual((hs / f"learned_markov_{w}_orig_{b}_test{n}.csv").read_text(),
                                          f"trained learned_markov {w} {b} test{n}\n")
+
+    def test_on_the_frozen_hotsets_nothing_is_trained_and_no_master_hotset_is_read(self):
+        """FROZEN_HOTSETS (scripts/final_batch.py sets it): the runner copies its frozen hotsets, so
+        the scripts train nothing, need no master hotset and give Run-C no --learned-dir. Every
+        other argument of every run is the one of a run that builds its hotsets."""
+        for script, args in self.SCRIPTS:
+            with self.subTest(script=script):
+                _, r0, built = self.run_script(script, self.new(script), args, env_extra={"NATIVE_H2H_OUT": "results/x"})
+                self.assertEqual(r0.returncode, 0, r0.stderr)
+                d, r, calls = self.run_script(script, self.new(script), args, masters=False,
+                                              env_extra={"NATIVE_H2H_OUT": "results/x", "FROZEN_HOTSETS": "s01/ycsb"})
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual([c for c in calls if "train" in c], [])
+                self.assertEqual(len(calls), 6)
+                want = [dict(c, argv=[a for i, a in enumerate(c["argv"]) if a != "--learned-dir" and c["argv"][i - 1] != "--learned-dir"])
+                        for c in built if "argv" in c]
+                self.assertEqual(calls, want)
+                self.assertTrue(any("--learned-dir" in c.get("argv", ()) for c in built))
+                self.assertEqual([p.name for p in (d / "results/x").iterdir() if p.name in (HOTSETS, "models", "hotsets.sha256")], [])
+                _, r, calls = self.run_script(script, self.new(script), args, masters=False, env_extra={"NATIVE_H2H_OUT": "results/x"})
+                self.assertNotEqual(r.returncode, 0, "without FROZEN_HOTSETS a missing master hotset stops the run")
+                self.assertEqual([c for c in calls if "argv" in c], [])
 
     def test_the_sha256_of_every_hotset_the_run_reads_is_recorded(self):
         import hashlib

@@ -2,15 +2,21 @@
 
 Status: the design of 2026-12-21, implemented in `scripts/final_batch.py`, `tools/final_batch_plan.py`, `tools/final_batch_hotsets.py` and `tools/final_batch_coverage.py`. The sections "Frozen hotsets" and "After the batch" record the PI decisions of 2026-12-22.
 
-## Frozen hotsets (PI decision 3 of 2026-12-22)
+## Frozen hotsets (PI decisions of 2026-12-22)
 
-- **No hotset comes from this batch.** Every runner uses the hotsets unified_v7 delivered, which are the page lists #4's predictions read. The only new inputs are the per-seed 2e_K40 and 2e_K92 files of C and C_hit, committed before the batch.
-- **One list.** `config/final_batch_hotsets.json` holds the 120 prediction-path files with the sha256 of `git show 17927e6:<path>`, every file a runner opens to obtain a hotset, and the hotsets each invocation must deliver. `tools/final_batch_hotsets.py generate` builds it with the runners' own code and stops if a built hotset differs from unified_v7's.
-- **The entry script refuses to start** unless the checkout holds those files with those sha256 values. It checks before it waits for the lock and again at every block start.
-- **Each invocation's delivered hotsets are hashed into block.json.** A `run_experiment.py` or head-to-head invocation that delivered anything but its frozen set fails the block.
-- **How each runner gets the frozen files.** `run_r3.py` reads the prediction-path files directly. `run_experiment.py` builds its `work/hotset_*.csv` from the listed sources, and the result must equal the listed bytes. The head-to-head scripts still train their learned hotsets inside their output directory; the training is deterministic, and the result must equal the listed bytes, which are those of the files in `strategies/access/runs`.
-- **Aging is the exception.** It builds its t = 0 hotsets from its own first window, which is that experiment's definition. They are recorded, not frozen.
-- **The per-seed sources are gitignored today.** The batch runs in a worktree at a fixed commit, so they must be committed first (PI decision 6). Until then the entry script refuses and names the missing files.
+- **No hotset is generated in the batch.** A set that follows page residency may not come out byte for byte the same twice, and a regenerated set that differed would void the block. Every runner copies its hotsets from committed files, as `run_r3.py` always read its page lists.
+- **One list, one store.** `config/final_batch_hotsets.json` holds the 120 prediction-path files with the sha256 of `git show 17927e6:<path>`, and for each invocation the sha256 of every hotset file its runner puts in `work/` (`delivered`): 1,961 files. The bytes of an entry are `hotsets/final_batch/<sha256>.csv`: 776 files, 11.3 MB. `tools/final_batch_hotsets.py generate` made both with the runners' own code and stopped if a built hotset differed from unified_v7's.
+- **What is in the store.**
+  - Families A to E, the grace check and the RAM runs: unified_v7's delivered files, byte for byte. Family A's are the 120 prediction-path files.
+  - Family K (2e_K40, 2e_K92 on C and C_hit): built from the inputs committed in fac0a9f.
+  - The head-to-head runs: the master hotsets, and the learned hotsets as `train_markov.py` trains them, which equal the files in `strategies/access/runs`.
+  - The baseline's reference lists (`refhotset_*`, all pages of a database, read only by `--verify-hotset`).
+  - Aging's two t = 0 hotsets per seed and workload, generated on 2026-12-22 by `churn.py`'s own steps from each seed's first window. 39 of the 40 equal the files `results/aging_v2` used; seed 6's Short-Scan set differs from aging_v2's by one page and came out the same in four generations.
+- **How a runner gets them.** The entry script starts `run_experiment.py run`, `run_experiment.py aging` and the head-to-head scripts with `FROZEN_HOTSETS` (the invocation) and `FROZEN_HOTSETS_OUT` (its output directory). The runner then writes each hotset file at the path it always used by copying the store file (`scripts/frozen_hotsets.py`), so the harness and warmer commands are the ones of a run that builds its hotsets. `tests/test_frozen_hotsets.py` records both for every invocation and compares commands, order, delivery scripts and bytes.
+- **A step that would generate a hotset stops the run** when `FROZEN_HOTSETS` is set: `select_pages`, `build_hotset`, `--regen-hotsets`, aging's t = 0 builder and `train_markov.py`. So does a hotset file the list or the store lacks.
+- **The entry script refuses to start**, before it waits for the lock, unless the list covers every hotset file the plan's runners write, each listed sha256 has its store file with those bytes, and the prediction-path files are the prediction commit's. The same check runs at every block start, and a block that fails it is void.
+- **Each invocation's hotset files are hashed into block.json.** An invocation that left anything but its frozen set fails the block.
+- **The residency and selection files under `strategies/` are no longer inputs of the batch.** The list keeps their sha256 (`sources`) as the record of what the store was built from; `generate` and `verify` read them from the main checkout.
 
 ## After the batch (PI decisions 7 and 8 of 2026-12-22)
 

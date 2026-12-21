@@ -26,6 +26,9 @@
 # The learned hotsets are trained for every run into $NATIVE_H2H_OUT/hotsets and Run-C reads them
 # from there (--learned-dir); nothing in strategies/ is written or reused. hotsets.sha256 records
 # every hotset the runs read, the shared master hotsets included.
+# With FROZEN_HOTSETS set (scripts/final_batch.py sets it, scripts/frozen_hotsets.py) nothing is
+# trained and no master hotset is read: every run copies its frozen hotsets into its work/, the
+# prep and the gate below are skipped, and train_markov.py and the runner's hotset builders stop.
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$REPO" || exit 1
@@ -61,7 +64,7 @@ LOG="$OUT/batch.log"
 mkdir -- "$OUT" 2>/dev/null || {
   echo "$0: NATIVE_H2H_OUT=$OUT exists or cannot be created; results are append-only, so name a new directory" >&2; exit 1; }
 echo "$W" > "$OUT/WORKLOAD"
-mkdir "$OUT/models"
+[[ -n "${FROZEN_HOTSETS:-}" ]] || mkdir "$OUT/models"
 echo "=== native_headtohead_multi W=$W $(date -u +%FT%TZ)  seeds={$SEEDS} reps=$PREAD_REPS/$ASYNC_REPS ===" | tee -a "$LOG"
 
 DBPATH=$(python3 -c "import run_experiment_ycsb as R; print(R.resolve_pointer(R.DBS['orig']))")
@@ -69,6 +72,12 @@ CLPATH=$(python3 -c "import run_experiment_ycsb as R; print(R.resolve_pointer(R.
 AR=strategies/access/runs
 SR=strategies/slru/runs
 HS="$OUT/hotsets"
+LEARNED_DIR=(--learned-dir "$HS")
+
+if [[ -n "${FROZEN_HOTSETS:-}" ]]; then
+  echo "--- frozen hotsets of $FROZEN_HOTSETS: no training, no master hotset read ---" | tee -a "$LOG"
+  LEARNED_DIR=()
+else
 
 # ---- (0) prep: native learned_markov LOSO hotsets, one per fold (train = all seeds != N) ----
 echo "--- prep: learned_markov LOSO hotsets (native $W) ---" | tee -a "$LOG"
@@ -94,6 +103,7 @@ done
 for f in "${USED[@]}"; do require "$f"; done
 sha256sum -- "${USED[@]}" > "$OUT/hotsets.sha256" || { echo "  !! cannot hash the hotsets -- STOP" | tee -a "$LOG"; exit 1; }
 echo "  gate OK" | tee -a "$LOG"
+fi
 
 # need <run> <strategies>: fold N's <run>/summary.csv has a row for each comma-separated strategy
 need() {
@@ -130,7 +140,7 @@ R.main()
   echo "--- fold $N: Run-C learned (--seed $N, no baseline) ---" | tee -a "$LOG"
   python3 run_experiment_ycsb.py run --seed "$N" --workload "$W" --db orig --no-baseline \
     --strategy "$LEARNED" --pread-reps "$PREAD_REPS" --async-reps "$ASYNC_REPS" \
-    --learned-dir "$HS" --cpu "$CPU" --outdir "$OUT/seed${N}/learned" >>"$LOG" 2>&1 \
+    "${LEARNED_DIR[@]}" --cpu "$CPU" --outdir "$OUT/seed${N}/learned" >>"$LOG" 2>&1 \
     || { echo "  !! Run-C FAILED fold $N -- STOP" | tee -a "$LOG"; exit 1; }
 
   need main "baseline,$OURS"

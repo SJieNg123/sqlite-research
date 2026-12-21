@@ -9,12 +9,16 @@
 itself through scripts/bench_lock.sh with BENCH_LOCK_WAIT (default 7 days, so it queues behind a
 holder). Every runner inherits the lock on fd 9.
 
-Frozen hotsets. `run` refuses to start, before it waits for the lock, unless every file of
-config/final_batch_hotsets.json is in the checkout with its sha256 and every prediction-path
-file is the file of the prediction commit, `git show 17927e6:<path>` (tools/final_batch_hotsets.py). The files are checked again at
-the start of every block. Each invocation's delivered hotsets (work/hotset_*.csv) are hashed into
-block.json; an invocation of run_experiment.py or of the head-to-head scripts that delivered
-anything but its frozen set fails the block.
+Frozen hotsets. No hotset is generated in the batch. `run` refuses to start, before it waits for
+the lock, unless config/final_batch_hotsets.json lists every hotset file the plan's runners would
+read, each listed sha256 has its file under hotsets/final_batch with those bytes, and every
+prediction-path file is the file of the prediction commit, `git show 17927e6:<path>`
+(tools/final_batch_hotsets.py). The same check runs at the start of every block; a block that
+fails it is void. Every runner that reads hotsets (run_experiment.py run and aging, the
+head-to-head scripts) is started with FROZEN_HOTSETS and FROZEN_HOTSETS_OUT, so it copies the
+frozen files into its work/ and stops if anything would generate one (scripts/frozen_hotsets.py).
+Each invocation's hotset files are hashed into block.json; an invocation that left anything but
+its frozen set fails the block.
 
 One build. `run` refuses to start unless the checkout is a linked git worktree with a detached
 HEAD at --commit and no change to a tracked file. batch.json records the commit and the sha256 of
@@ -232,11 +236,15 @@ def wait_quiet(version, batch, label, sleep=time.sleep):
 
 
 # ------------------------------------------------------------------------------ running
-def runner_env(out, *extra):
-    """The environment of a runner whose output is `out`. EXPERIMENT_ROOT is dropped: the runners
-    read the database, traces and hotsets under it, and the batch reads this checkout's."""
+def runner_env(inv, out, *extra):
+    """The environment of the invocation's runner, whose output is `out`. EXPERIMENT_ROOT is
+    dropped: the runners read the database, traces and hotsets under it, and the batch reads this
+    checkout's. A runner that reads hotsets is put on the frozen ones (scripts/frozen_hotsets.py)."""
     env = dict(os.environ, **{k: v.replace("{out}", str(out)) for pairs in extra for k, v in pairs})
-    env.pop("EXPERIMENT_ROOT", None)
+    for k in ("EXPERIMENT_ROOT", H.F.ENV_ID, H.F.ENV_OUT):
+        env.pop(k, None)
+    if H.frozen(inv):
+        env.update({H.F.ENV_ID: inv.id, H.F.ENV_OUT: str(out)})
     return env
 
 
@@ -246,7 +254,7 @@ def launch(inv, out, logdir):
     runner without it fails require_bench_lock. The output's parent is made here: the head-to-head
     scripts create their own directory and refuse one whose parent is missing."""
     argv = [a.replace("{out}", str(out)) for a in inv.argv]
-    env = runner_env(out, inv.env)
+    env = runner_env(inv, out, inv.env)
     out.parent.mkdir(parents=True, exist_ok=True)
     stem = logdir / inv.id.replace("/", "_")
     with open(f"{stem}.out", "w") as o, open(f"{stem}.err", "w") as e:
@@ -272,7 +280,7 @@ def gate(plan, batch):
             continue
         is_env = bool(inv.dry_argv) and isinstance(inv.dry_argv[0], tuple)
         argv = inv.argv if is_env else inv.dry_argv
-        env = runner_env(scratch, inv.env, inv.dry_argv if is_env else ())
+        env = runner_env(inv, scratch, inv.env, inv.dry_argv if is_env else ())
         r = subprocess.run([a.replace("{out}", str(scratch)) for a in argv], cwd=ROOT, env=env, capture_output=True, text=True)
         if r.returncode != 0:
             raise Refused(f"input gate: the dry run of {inv.id} failed:\n{(r.stderr or r.stdout).strip()[-800:]}")

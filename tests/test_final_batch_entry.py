@@ -23,25 +23,31 @@ import final_batch_hotsets as H  # noqa: E402
 import final_batch_plan as P  # noqa: E402
 
 REAL = ("scripts/final_batch.py", "tools/final_batch_plan.py", "scripts/bench_lock.sh", "scripts/bench_lock_held.py",
-        "config/r3_dispatch.json", "tools/results_manifest.py", "tools/gen_provenance.py", "tools/final_batch_hotsets.py")
+        "config/r3_dispatch.json", "tools/results_manifest.py", "tools/gen_provenance.py", "tools/final_batch_hotsets.py",
+        "scripts/frozen_hotsets.py")
 STUBS = ("run_experiment.py", "scripts/run_r3.py", "scripts/run_r1.sh", "scripts/check_readahead.py",
          "tools/native_headtohead.sh", "tools/native_headtohead_multi.sh")
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
 
 
-SOURCE = "strategies/access/runs/hot2e_stub.csv"
+def stub_hotset(inv, f):
+    """The scratch repository's frozen bytes of one hotset file: family A delivers R3's page lists."""
+    return b"x\n" if inv.id.endswith("/A") and "_orig_" in f else f"page_number,file_offset\n{inv.id} {f}\n".encode()
+
+
+def store_file(inv, f):
+    return H.F.store_path(hashlib.sha256(stub_hotset(inv, f)).hexdigest(), "").as_posix()
 
 
 def frozen_list(files, cfg):
-    """The scratch repository's frozen hotsets: R3's page lists are the prediction path, one source
-    file, and for each invocation that delivers hotsets the file the stub runner writes. Returns
-    the new files and the list, which the caller completes with the prediction commit."""
+    """The scratch repository's frozen hotsets: R3's page lists are the prediction path, and every
+    hotset file a runner of the plan reads has its entry and its store file. Returns the store
+    files and the list, which the caller completes with the prediction commit."""
     sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
-    files = dict(files, **{SOURCE: b"page_number,is_resident\n"})
     pred = {f: sha(files[f]) for s in P.SEEDS for f in P.r3_inputs(s, cfg) if "/work/hotset_" in f}
-    delivered = {i.id: {(f"seed{i.block}/main/" if i.runner == "ycsb" else "") + "work/hotset_stub.csv": sha(f"{i.outdir}\n".encode())}
-                 for i in P.build() if H.frozen(i)}
-    return {SOURCE: files[SOURCE]}, {"prediction_path": pred, "sources": {SOURCE: sha(files[SOURCE])}, "delivered": delivered}
+    plan = [i for i in P.build() if H.frozen(i)]
+    delivered = {i.id: {f: sha(stub_hotset(i, f)) for f in H.expected(i)} for i in plan}
+    return {store_file(i, f): stub_hotset(i, f) for i in plan for f in H.expected(i)}, {"prediction_path": pred, "sources": {}, "delivered": delivered}
 
 
 class Scratch:
@@ -53,7 +59,7 @@ class Scratch:
         self.origin, self.wt, self.control = t / "origin", t / "wt", t / "control.json"
         # EXPERIMENT_ROOT names another checkout, as a shell that ran the generators leaves it
         self.env = dict(os.environ, BENCH_LOCK_FILE=str(t / "lock"), BENCH_LOCK_WAIT="5", STUB_CONTROL=str(self.control),
-                        EXPERIMENT_ROOT=str(self.origin))
+                        EXPERIMENT_ROOT=str(self.origin), FROZEN_HOTSETS="s01/A", FROZEN_HOTSETS_OUT=str(t))    # and FROZEN_HOTSETS, as a shell that ran one runner by hand
         self.env.pop("FINAL_BATCH_LOCKED", None)
         cfg = json.loads((REPO / "config/r3_dispatch.json").read_text())
         files = {f: (REPO / f).read_bytes() for f in REAL}
@@ -151,8 +157,11 @@ class WholeBatch(EntryCase):
                 want = [a.replace("{out}", str(s.batch / "blocks" / f"seed{seed:02d}" / "attempt-1" / inv.outdir)) for a in inv.argv[1:]]
                 self.assertEqual(got["argv"], want[1:] if inv.argv[0] == "python3" else want)
                 self.assertEqual(got["cwd"], str(s.wt))
+                out = str(s.batch / "blocks" / f"seed{seed:02d}" / "attempt-1" / inv.outdir)
+                on_frozen = {"FROZEN_HOTSETS": inv.id, "FROZEN_HOTSETS_OUT": out} if inv.runner in ("run_experiment", "ycsb", "aging") else {}
                 if inv.runner == "ycsb":
-                    self.assertEqual(got["env"], {"SEEDS": str(seed), "NATIVE_H2H_OUT": str(s.batch / "blocks" / f"seed{seed:02d}" / "attempt-1" / inv.outdir)})
+                    self.assertEqual(got["env"], {"SEEDS": str(seed), "NATIVE_H2H_OUT": out, **on_frozen})
+                self.assertEqual({k: v for k, v in got["env"].items() if k.startswith("FROZEN_HOTSETS")}, on_frozen, inv.id)
                 self.assertEqual((got["fd9_is_lock_file"], got["lock_status"]), (True, "held"),
                                  f"{inv.id} did not get fd 9 holding the bench lock")
         for when in ("start", "end"):
@@ -280,9 +289,34 @@ class FrozenHotsets(EntryCase):
         self.s.recommit({self.hotset(): None})
         self.refused(self.s.run(), f"{self.hotset()} is missing")
 
-    def test_a_changed_source(self):
-        self.s.recommit({SOURCE: b"page_number,is_resident\n7,1\n"})
-        self.refused(self.s.run(), f"{SOURCE} has sha256")
+    def a_frozen(self, id_="s07/C"):
+        inv = next(i for i in P.build() if i.id == id_)
+        return inv, sorted(H.expected(inv))[0]
+
+    def test_a_store_file_with_other_bytes(self):
+        self.s.recommit({store_file(*self.a_frozen()): b"page_number,file_offset\n7,28672\n"})
+        self.refused(self.s.run(), f"frozen hotsets: 1 frozen hotset file(s) differ from {H.LIST}: {store_file(*self.a_frozen())} has sha256")
+
+    def test_a_missing_store_file(self):
+        self.s.recommit({store_file(*self.a_frozen("s02/aging")): None})
+        self.refused(self.s.run(), f"frozen hotsets: 1 frozen hotset file(s) differ from {H.LIST}: {store_file(*self.a_frozen('s02/aging'))} is missing")
+
+    def test_a_hotset_a_runner_would_read_that_the_list_does_not_freeze(self):
+        for id_ in ("s05/ycsb_YCh01", "s09/aging", "s01/grace5"):
+            with self.subTest(id_):
+                lst, (inv, f) = self.s.frozen(), self.a_frozen(id_)
+                del lst["delivered"][id_][f]
+                self.s.recommit({H.LIST: json.dumps(lst).encode()})
+                r = self.s.run()
+                self.refused(r, f"the plan's runners would read hotsets {H.LIST} does not freeze, or it freezes others: ")
+                self.assertIn(f"{id_}/{f}", r.stderr)
+
+    def test_family_a_would_not_deliver_the_prediction_path(self):
+        lst, (inv, _) = self.s.frozen(), self.a_frozen("s04/A")
+        name = Path(self.hotset()).name
+        lst["delivered"]["s04/A"][f"work/{name}"] = hashlib.sha256(stub_hotset(inv, "work/hotset_A_ta_2d.csv")).hexdigest()
+        self.s.recommit({H.LIST: json.dumps(lst).encode(), store_file(inv, "work/hotset_A_ta_2d.csv"): stub_hotset(inv, "work/hotset_A_ta_2d.csv")})
+        self.refused(self.s.run(), f"as {name}, not the prediction path's")
 
     def test_a_list_and_a_page_list_that_agree_with_each_other_but_not_with_the_prediction_commit(self):
         lst = self.s.frozen()
@@ -304,14 +338,14 @@ class FrozenHotsets(EntryCase):
         lst = self.s.frozen()
         del lst["delivered"]["s03/K"]
         self.s.recommit({H.LIST: json.dumps(lst).encode()})
-        self.refused(self.s.run(), "does not match the plan: s03/K")
+        self.refused(self.s.run(), "does not freeze, or it freezes others: s03/K")
 
     def test_no_list(self):
         self.s.recommit({H.LIST: None})
         self.refused(self.s.run(), f"{H.LIST} does not exist")
 
     def test_the_refusal_does_not_wait_for_the_lock(self):
-        self.s.recommit({SOURCE: b"changed\n"})
+        self.s.recommit({store_file(*self.a_frozen()): b"changed\n"})
         holder = subprocess.Popen([str(self.s.wt / "scripts/bench_lock.sh"), "sleep", "30"], env=dict(self.s.env, BENCH_LOCK_WAIT="0"),
                                   stderr=subprocess.PIPE, text=True)
         try:
@@ -340,13 +374,16 @@ class DeliveredHotsets(EntryCase):
         self.assertEqual(s.state(1, 2)["state"], "done")
 
     def test_another_hotset_fails_the_block(self):
-        self.failed({"seed01/attempt-1/unified/main": "wronghotset"}, "s01/A", "work/hotset_stub.csv has sha256")
+        self.failed({"seed01/attempt-1/unified/main": "wronghotset"}, "s01/A", "work/hotset_A_orig_2d.csv has sha256")
 
     def test_a_missing_hotset_fails_the_block(self):
-        self.failed({"seed01/attempt-1/ram/cap_8M": "nohotset"}, "s01/ram_8M", "work/hotset_stub.csv was not delivered")
+        self.failed({"seed01/attempt-1/ram/cap_8M": "nohotset"}, "s01/ram_8M", "work/hotset_A_orig_2d.csv was not delivered")
+
+    def test_an_aging_run_with_another_t0_hotset_fails_the_block(self):
+        self.failed({"seed01/attempt-1/aging": "wronghotset"}, "s01/aging", "work/aging_2e_YD_orig.csv has sha256")
 
     def test_a_hotset_outside_the_list_fails_the_block(self):
-        self.failed({"seed01/attempt-1/ycsb/YCu": "extrahotset"}, "s01/ycsb_YCu", "seed1/main/work/hotset_extra.csv is not a frozen hotset")
+        self.failed({"seed01/attempt-1/ycsb/YCu": "extrahotset"}, "s01/ycsb_YCu", "seed1/learned/work/hotset_extra.csv is not a frozen hotset")
 
     def test_every_delivered_hotset_is_recorded_and_the_list_is_part_of_the_batch(self):
         s = self.s
@@ -354,8 +391,8 @@ class DeliveredHotsets(EntryCase):
         inv = s.state(1)["invocations"]
         want = s.frozen()["delivered"]
         for i in P.block(P.build(), 1):
-            self.assertEqual(inv[i.id]["hotsets"], want.get(i.id, {"work/hotset_aging.csv": hashlib.sha256(b"built by the run\n").hexdigest()}
-                                                            if i.runner == "aging" else {}), i.id)
+            self.assertEqual(inv[i.id]["hotsets"], want.get(i.id, {}), i.id)
+            self.assertEqual(bool(inv[i.id]["hotsets"]), i.runner in ("run_experiment", "ycsb", "aging"), i.id)
             self.assertNotIn("hotsets_not_frozen", inv[i.id])
         self.assertEqual(json.loads((s.batch / "batch.json").read_text())["hotsets_sha256"],
                          hashlib.sha256((s.wt / H.LIST).read_bytes()).hexdigest())
@@ -363,7 +400,8 @@ class DeliveredHotsets(EntryCase):
     def test_a_source_that_changes_between_blocks_voids_the_next_block_at_its_start(self):
         s = self.s
         self.ok(s.run("--max-blocks", "1"))
-        (s.wt / SOURCE).write_text("changed\n")
+        changed = store_file(next(i for i in P.build() if i.id == "s08/B"), "work/hotset_C_orig_lp_shuf.csv")
+        (s.wt / changed).write_text("changed\n")
         r = s.run()
         self.assertEqual(r.returncode, 1, "the changed file is refused before the lock")
         sys.path.insert(0, str(REPO / "scripts"))
@@ -377,7 +415,7 @@ class DeliveredHotsets(EntryCase):
         finally:
             final_batch.ROOT = old
         self.assertEqual(state, "void")
-        self.assertIn(f"frozen hotsets: 1 frozen hotset file(s) differ from {H.LIST}: {SOURCE}", s.state(2)["void_reason"])
+        self.assertIn(f"frozen hotsets: 1 frozen hotset file(s) differ from {H.LIST}: {changed}", s.state(2)["void_reason"])
         self.assertFalse(list((s.batch / "blocks/seed02/attempt-1").rglob("stub.json")), "no invocation ran")
 
 

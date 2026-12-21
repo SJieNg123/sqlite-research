@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""The frozen hotsets of the final batch: what every runner reads and must deliver.
+"""The frozen hotsets of the final batch: the files every runner reads, and how they were made.
 
-PI decision 3 of 2026-12-22: the whole batch runs on the hotsets unified_v7 delivered, which are
-the page lists #4's predictions used. No hotset comes from this batch. The only new ones are the
-per-seed 2e_K40 and 2e_K92 inputs of workloads C and C_hit (family K), committed before the batch.
+PI decisions of 2026-12-22: the whole batch runs on the hotsets unified_v7 delivered, which are
+the page lists #4's predictions used, and no hotset is generated inside the batch. A set that
+follows page residency may not come out byte for byte the same twice, so every runner copies its
+hotsets from committed files (scripts/frozen_hotsets.py), as run_r3 always did.
 
 config/final_batch_hotsets.json (LIST) is the one file that holds the list and its sha256 values:
   prediction_commit                the commit of predictions/heldout.json (17927e6 on r4-predictions)
@@ -11,30 +12,43 @@ config/final_batch_hotsets.json (LIST) is the one file that holds the list and i
                                    (audit/heldout-hotset-list.py), each with the sha256 of
                                    `git show <prediction_commit>:<path>`. run_r3 reads its page
                                    lists from these files directly.
-  sources          {path: sha256}  every file a runner opens to obtain a hotset: the residency and
-                                   selection files under strategies/, the classify CSVs
-  delivered        {invocation: {path under its output directory: sha256}}  the warmer-format
-                                   hotsets run_experiment.py and the head-to-head scripts write
-                                   into work/. For families A to E and the grace and RAM runs they
-                                   are unified_v7's delivered files, byte for byte.
+  delivered        {invocation: {path under its output directory: sha256}}  every hotset file a
+                                   runner of the plan puts in its work/: the warmer-format hotsets
+                                   of run_experiment.py and the head-to-head scripts, their
+                                   baseline reference lists (refhotset_*, read only by
+                                   --verify-hotset) and the aging runner's two t = 0 hotsets. The
+                                   bytes of an entry are hotsets/final_batch/<sha256>.csv (STORE).
+                                   For families A to E and the grace and RAM runs they are
+                                   unified_v7's delivered files, byte for byte.
   reference        {invocation: what `delivered` was compared with when the list was made}
+  sources          {path: sha256}  a record, not an input of the batch: the residency and
+                                   selection files under strategies/ and the classify CSVs the
+                                   store was built from
 
-The runners build the delivered files themselves from `sources` (run_experiment.select_pages and
-build_hotset; train_markov.py for the head-to-head's learned hotsets). scripts/final_batch.py
-refuses to start unless check_inputs passes, and fails a block whose invocation delivered anything
-but its `delivered` entry (check_delivered). The aging runner builds its t = 0 hotsets from its own
-first window, which is that experiment's definition; they are recorded, not frozen.
+scripts/final_batch.py refuses to start, and voids a block at its start, unless check_inputs
+passes: every hotset file the plan's runners write (expected) is listed, each listed sha256 has
+its store file with those bytes, and the prediction-path files are the prediction commit's. It
+fails a block whose invocation left anything but its `delivered` entry (check_delivered).
 
-  python3 tools/final_batch_hotsets.py generate [--data-root DIR] [--audit-list FILE]   write LIST
-      FILE is audit/heldout-hotset-list.py's output; without it the paths of the current LIST stay
+  python3 tools/final_batch_hotsets.py generate [--data-root DIR] [--audit-list FILE] [--aging]
+      write LIST and STORE. FILE is audit/heldout-hotset-list.py's output; without it the paths of
+      the current LIST stay. Without --aging the aging entries of the current LIST stay.
   python3 tools/final_batch_hotsets.py verify [--data-root DIR]     rebuild and compare with LIST
   python3 tools/final_batch_hotsets.py check                        check_inputs on this checkout
 
-generate and verify build every hotset with the runners' own code, in a temporary directory, on
-CPUs outside the bench lock's set. They read the gitignored per-seed inputs from --data-root
-(default: the main checkout). Nothing is measured and no lock is taken.
+generate and verify build every hotset with the runners' own code (run_experiment.select_pages
+and build_hotset; train_markov.py for the head-to-head's learned hotsets), in a temporary
+directory, on CPUs outside the bench lock's set. They read the gitignored per-seed inputs from
+--data-root (default: the main checkout). Nothing is measured and no lock is taken.
+
+--aging also builds the aging runner's t = 0 hotsets with churn.py's own steps (aging_t0). They
+follow page residency: each one needs a machine-wide drop-caches and one harness run, so --aging
+stops while the bench lock is held, and verify does not rebuild them. The harness and
+residency_checker binaries are --data-root's, and the harness runs on a CPU outside the bench
+lock's set.
 """
 import argparse
+import datetime
 import hashlib
 import importlib.util
 import json
@@ -45,15 +59,17 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-sys.path[:0] = [str(ROOT / "tools"), str(ROOT)]      # run_experiment_ycsb.py imports run_experiment
+sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "scripts"), str(ROOT)]      # run_experiment_ycsb.py imports run_experiment
 import final_batch_plan as P  # noqa: E402
+import frozen_hotsets as F  # noqa: E402
 
-LIST = "config/final_batch_hotsets.json"
+LIST, STORE = F.LIST, F.STORE
 PREDICTION_COMMIT = "17927e6c31360c811a58095c2383549dcce064b8"
 V7 = "results/unified_v7"
 SOURCE_DIRS = ("strategies/", "pipeline/preparation/layout_rewriter/runs/")
 YCSB_RUNS = (("main", P.YCSB_OURS), ("lp", P.STRATS_LP), ("learned", P.YCSB_LEARNED))
-BUILD_CPUS = "0-7,16-23"
+AGING_T0_CPU = 4                    # outside bench_lock.sh's 8-15
+HOTSET_FILES = ("hotset_*.csv", "refhotset_*.csv", "aging_2e_*.csv", "aging_l92_*.csv")
 
 
 class HotsetError(Exception):
@@ -68,9 +84,24 @@ def sha256(path):
     return h.hexdigest()
 
 
+def expected(inv):
+    """The hotset files the invocation's runner puts under its output directory."""
+    def run(prefix, cells):
+        return {f"{prefix}work/refhotset_{c.db}.csv" if c.strategy == "baseline" else f"{prefix}work/hotset_{c.workload}_{c.db}_{c.strategy}.csv"
+                for c in cells}
+    if inv.runner == "run_experiment":
+        return run("", inv.cells)
+    if inv.runner == "ycsb":
+        return set().union(*(run(f"seed{inv.block}/{name}/", [c for c in inv.cells if c.strategy in strategies + ("baseline",) * (name == "main")])
+                             for name, strategies in YCSB_RUNS))
+    if inv.runner == "aging":
+        return {f"work/aging_{kind}_{c.workload}_{c.db}.csv" for c in inv.cells for kind in ("2e", "l92")}
+    return set()
+
+
 def frozen(inv):
-    """Whether the invocation delivers hotsets the list freezes."""
-    return inv.runner in ("run_experiment", "ycsb")
+    """Whether the invocation's runner reads hotsets, which the list then freezes."""
+    return bool(expected(inv))
 
 
 def sha256_at(commit, path, root=ROOT):
@@ -104,28 +135,33 @@ def check_inputs(plan, root=ROOT):
     outside = [f for f in r3_hotsets(plan, root) if f not in lst["prediction_path"]]
     if outside:
         raise HotsetError(f"run_r3 would read page lists the predictions did not: {', '.join(outside[:3])}")
-    want = {i.id for i in plan if frozen(i)}
-    if set(lst["delivered"]) != want:
-        diff = sorted(set(lst["delivered"]) ^ want)
-        raise HotsetError(f"{LIST} does not match the plan: {', '.join(diff[:5])}{' ...' if len(diff) > 5 else ''}")
-    bad = []
-    for path, digest in sorted({**lst["sources"], **lst["prediction_path"]}.items()):
-        p = root / path
+    want = {i.id: expected(i) for i in plan if frozen(i)}
+    diff = sorted(set(lst["delivered"]) ^ set(want)) or sorted(f"{i}/{f}" for i, files in want.items() for f in files ^ set(lst["delivered"][i]))
+    if diff:
+        raise HotsetError(f"the plan's runners would read hotsets {LIST} does not freeze, or it freezes others: "
+                          f"{', '.join(diff[:5])}{' ...' if len(diff) > 5 else ''}")
+    bad = [f"{STORE}/{d}.csv is missing" if not F.store_path(d, root).is_file() else f"{STORE}/{d}.csv has sha256 {sha256(F.store_path(d, root))}"
+           for d in sorted({d for files in lst["delivered"].values() for d in files.values()})
+           if not F.store_path(d, root).is_file() or sha256(F.store_path(d, root)) != d]
+    for path, digest in sorted(lst["prediction_path"].items()):
+        p, a = root / path, lst["delivered"].get(f"s{int(path.split('/')[2][4:]):02d}/A", {}).get(f"work/{Path(path).name}")
         if not p.is_file():
             bad.append(f"{path} is missing")
         elif sha256(p) != digest:
             bad.append(f"{path} has sha256 {sha256(p)}, not {digest}")
+        elif a != digest:
+            bad.append(f"family A would deliver {a} as {Path(path).name}, not the prediction path's {digest}")
     if bad:
         raise HotsetError(f"{len(bad)} frozen hotset file(s) differ from {LIST}: " + "; ".join(bad[:5]) + (" ..." if len(bad) > 5 else ""))
     return lst
 
 
 def delivered_files(out):
-    """{path under out: sha256} of every warmer-format hotset a runner wrote there."""
+    """{path under out: sha256} of every hotset file a runner left there."""
     out = Path(out)
     if not out.is_dir():
         return {}
-    return {p.relative_to(out).as_posix(): sha256(p) for p in sorted(out.rglob("hotset_*.csv")) if p.parent.name == "work"}
+    return {p.relative_to(out).as_posix(): sha256(p) for pat in HOTSET_FILES for p in sorted(out.rglob(pat)) if p.parent.name == "work"}
 
 
 def check_delivered(inv, out, lst):
@@ -166,24 +202,28 @@ def _runner(script, data):
 
 
 def _build(rx, cells, dest, classify):
-    """run_experiment.cmd_run's hotset step for (workload, db, strategy) cells; {file name: sha256}."""
+    """run_experiment.cmd_run's hotset step for (workload, db, strategy) cells, the baseline's
+    reference list included; {file name: bytes}."""
     out = {}
     for w, db, s in cells:
         cl = classify.get(db) or classify.setdefault(db, rx.load_classify(db))
-        st = rx.resolve_strategy(s)
-        pages = rx.select_pages(st, w, db, cl)
-        f = dest / f"hotset_{w}_{db}_{s}.csv"
-        if st["kind"] == "lp":
-            rx.build_hotset(pages, cl, f, order=st["order"], seed=st.get("seed"))
+        if s == "baseline":
+            f = dest / f"refhotset_{db}.csv"
+            rx.build_hotset(set(cl.keys()), cl, f)
         else:
-            rx.build_hotset(pages, cl, f)
-        out[f.name] = sha256(f)
+            st = rx.resolve_strategy(s)
+            pages = rx.select_pages(st, w, db, cl)
+            f = dest / f"hotset_{w}_{db}_{s}.csv"
+            if st["kind"] == "lp":
+                rx.build_hotset(pages, cl, f, order=st["order"], seed=st.get("seed"))
+            else:
+                rx.build_hotset(pages, cl, f)
+        out[f.name] = f.read_bytes()
     return out
 
 
 def _cells(inv, strategies=None):
-    return list(dict.fromkeys((c.workload, c.db, c.strategy) for c in inv.cells
-                              if c.strategy != "baseline" and (strategies is None or c.strategy in strategies)))
+    return list(dict.fromkeys((c.workload, c.db, c.strategy) for c in inv.cells if strategies is None or c.strategy in strategies))
 
 
 def _train(data, w, seed, dest):
@@ -221,22 +261,24 @@ def merged_inputs(data, dest):
 
 
 def build(plan, data, log=lambda *a: None):
-    """(delivered, sources, reference) for the plan, built from this checkout's inputs and the
-    gitignored ones under `data`."""
+    """(delivered, sources, reference, {sha256: bytes}) for the plan's run_experiment and
+    head-to-head invocations, built from this checkout's inputs and the gitignored ones under `data`."""
     global _opened
-    delivered, reference, opened = {}, {}, set()
+    if F.active():
+        raise HotsetError(f"{F.ENV_ID} is set: the runners' builders stop on it")
+    delivered, reference, opened, blobs = {}, {}, set(), {}
     with tempfile.TemporaryDirectory() as t:
         t = Path(t).resolve()
         tree = merged_inputs(Path(data).resolve(), t / "tree")
         for inv in plan:
-            if not frozen(inv):
+            if inv.runner not in ("run_experiment", "ycsb"):
                 continue
             _opened = set()
             try:
                 if inv.runner == "run_experiment":
                     rx = _runner("run_experiment.py", tree)
                     rx.SEED = inv.block
-                    got = {f"work/{n}": h for n, h in _build(rx, _cells(inv), t, {}).items()}
+                    got = {f"work/{n}": b for n, b in _build(rx, _cells(inv), t, {}).items()}
                 else:
                     w, got = inv.cells[0].workload, {}
                     for run, strategies in YCSB_RUNS:
@@ -246,19 +288,21 @@ def build(plan, data, log=lambda *a: None):
                             rx.LEARNED_RUNS = _train(tree, w, inv.block, t / inv.id.replace("/", "_"))
                             _opened = keep
                             rx.SEED = inv.block
-                        got.update({f"seed{inv.block}/{run}/work/{n}": h for n, h in _build(rx, _cells(inv, strategies), t, {}).items()})
+                        got.update({f"seed{inv.block}/{run}/work/{n}": b
+                                    for n, b in _build(rx, _cells(inv, strategies + ("baseline",) * (run == "main")), t, {}).items()})
             finally:
                 mine, _opened = _opened, None
             opened |= mine
-            delivered[inv.id] = got
-            reference[inv.id] = _reference(inv, got, tree)
+            delivered[inv.id] = {f: hashlib.sha256(b).hexdigest() for f, b in got.items()}
+            blobs.update({hashlib.sha256(b).hexdigest(): b for b in got.values()})
+            reference[inv.id] = _reference(inv, delivered[inv.id], tree)
             log(f"{inv.id}: {len(got)} hotsets, {reference[inv.id]}")
         sources = {}
         for p in sorted(opened):
             rel = next((os.path.relpath(p, b) for b in (tree, ROOT, Path(data).resolve()) if Path(b) in Path(p).parents), "")
             if rel.startswith(SOURCE_DIRS) and Path(p).is_file() and not rel.startswith(str(Path("strategies/learned"))):
                 sources[rel] = sha256(p)
-    return delivered, sources, reference
+    return delivered, sources, reference, blobs
 
 
 def _reference(inv, got, data):
@@ -272,7 +316,7 @@ def _reference(inv, got, data):
             rx.LEARNED_RUNS, rx.SEED = old.parent, inv.block
             with tempfile.TemporaryDirectory() as t:
                 ref = _build(rx, [(w, "orig", s)], Path(t), {})
-            if ref[f"hotset_{w}_orig_{s}.csv"] != got[f"seed{inv.block}/learned/work/hotset_{w}_orig_{s}.csv"]:
+            if hashlib.sha256(ref[f"hotset_{w}_orig_{s}.csv"]).hexdigest() != got[f"seed{inv.block}/learned/work/hotset_{w}_orig_{s}.csv"]:
                 raise HotsetError(f"{inv.id}: the learned hotset trained today differs from {old}")
         return "learned hotsets equal those of strategies/access/runs; master hotsets built from the sources"
     fam = inv.outdir.split("/")[1] if inv.outdir.startswith("unified/") else "main"
@@ -288,15 +332,65 @@ def _reference(inv, got, data):
     return f"byte-identical to {V7}/seed{inv.block:02d}/{fam}/work"
 
 
+# ------------------------------------------------------------- the aging runner's t = 0 hotsets
+AGING_V2 = "results/aging_v2"
+
+
+def aging_t0(seed, dest, data):
+    """Run in a process of its own (main's aging-t0): churn.py's own steps up to the t = 0
+    hotsets of one seed, written under dest. The database, workloads and classify CSV are this
+    checkout's; the two binaries are `data`'s; the harness runs on AGING_T0_CPU."""
+    import churn
+    R = churn.R
+    R.BH = Path(data) / R.BH.relative_to(R.ROOT)
+    R.RESIDENCY_CHECKER = Path(data) / R.RESIDENCY_CHECKER.relative_to(R.ROOT)
+    R.cpu_flag = lambda cpu: ["--cpu", str(AGING_T0_CPU)]
+    dest = Path(dest)
+    classify = R.load_classify("orig")
+    for w in P.AGING_WORKLOADS:
+        status = subprocess.run([str(ROOT / "scripts/bench_lock.sh"), "--status"], capture_output=True, text=True).stdout.strip()
+        if status != "free":
+            sys.exit(f"the bench lock is {status}: drop-caches would disturb the benchmark that holds it")
+        workdb, _chunks, probes = churn._aging_setup(dest, R.resolve_pointer(R.DBS["orig"]), w, "orig", seed, P.AGING_CHECKPOINTS)
+        churn._build_t0_hotsets(workdb, w, "orig", classify, probes[0], dest)
+        if not (dest / f"aging_warm_{w}_orig" / "warm_ops.csv").is_file() or not (dest / f"aging_base_{w}_orig.csv").is_file():
+            sys.exit(f"aging t = 0, seed {seed} {w}: the harness or residency_checker left no output")   # churn.py does not check them
+        workdb.unlink()
+
+
+def build_aging(plan, data, log=lambda *a: None):
+    """(delivered, reference, {sha256: bytes}) of the aging invocations, generated now."""
+    delivered, reference, blobs = {}, {}, {}
+    ra = sorted({p.read_text().strip() for p in Path("/sys/block").glob("nvme*/queue/read_ahead_kb")})
+    for inv in plan:
+        if inv.runner != "aging":
+            continue
+        with tempfile.TemporaryDirectory(dir=ROOT / "results") as t:      # the disk the batch's copies are on
+            subprocess.run([sys.executable, __file__, "aging-t0", str(inv.block), t, "--data-root", str(data)], check=True,
+                           env={k: v for k, v in os.environ.items() if k != "EXPERIMENT_ROOT"})
+            got = {f: (Path(t) / Path(f).name).read_bytes() for f in sorted(expected(inv))}
+        if any(F.pages(b) < 1 for b in got.values()):
+            raise HotsetError(f"{inv.id}: an aging t = 0 hotset came out empty")
+        delivered[inv.id] = {f: hashlib.sha256(b).hexdigest() for f, b in got.items()}
+        blobs.update({hashlib.sha256(b).hexdigest(): b for b in got.values()})
+        old = Path(data) / AGING_V2 / f"seed{inv.block:02d}" / "work"
+        same = [f for f, d in delivered[inv.id].items() if (old / Path(f).name).is_file() and sha256(old / Path(f).name) == d]
+        reference[inv.id] = (f"generated {datetime.date.today()} by churn._build_t0_hotsets from this seed's probe_0, read_ahead_kb {'/'.join(ra)}; "
+                             f"{len(same)} of {len(got)} byte-identical to {AGING_V2}/seed{inv.block:02d}/work")
+        log(f"{inv.id}: {len(got)} hotsets, {reference[inv.id]}")
+    return delivered, reference, blobs
+
+
 def data_root(root=ROOT):
     common = subprocess.run(["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
                             capture_output=True, text=True, check=True).stdout.strip()
     return Path(common).parent
 
 
-def generate(data, audit_list=None, log=print):
-    """The list. The prediction-path sha256 values come from the prediction commit; the audit's own
-    list, when given, must agree with them."""
+def generate(data, audit_list=None, log=print, aging=False):
+    """(the list, {sha256: bytes} of its store). The prediction-path sha256 values come from the
+    prediction commit; the audit's own list, when given, must agree with them. The aging entries
+    are generated when `aging`, else they stay as the current list and store have them."""
     plan = P.build()
     if audit_list:
         audit = dict(reversed(l.split("  ", 1)) for l in Path(audit_list).read_text().splitlines())
@@ -306,31 +400,57 @@ def generate(data, audit_list=None, log=print):
     for p, digest in pred.items():
         if digest is None or audit[p] not in (None, digest):
             raise HotsetError(f"{p}: the audit's file is not the one of {PREDICTION_COMMIT[:7]}")
-    delivered, sources, reference = build(plan, data, log)
+    delivered, sources, reference, blobs = build(plan, data, log)
+    if aging:
+        d, r, b = build_aging(plan, data, log)
+    else:
+        ids = [i.id for i in plan if i.runner == "aging"]
+        d, r = ({i: load()[k][i] for i in ids} for k in ("delivered", "reference"))
+        b = {h: F.store_path(h).read_bytes() for files in d.values() for h in files.values()}
+    delivered.update(d), reference.update(r), blobs.update(b)
     return {"_doc": "The frozen hotsets of the final batch (tools/final_batch_hotsets.py).", "prediction_commit": PREDICTION_COMMIT,
-            "prediction_path": pred, "sources": sources, "delivered": delivered, "reference": reference}
+            "prediction_path": pred, "sources": sources, "delivered": delivered, "reference": reference}, blobs
+
+
+def write_store(blobs, root=ROOT):
+    """Make STORE hold exactly `blobs`, one <sha256>.csv each."""
+    store = Path(root) / STORE
+    store.mkdir(parents=True, exist_ok=True)
+    for p in store.iterdir():
+        if p.stem not in blobs:
+            p.unlink()
+    for digest, data in blobs.items():
+        if not F.store_path(digest, root).is_file() or F.store_path(digest, root).read_bytes() != data:
+            F.store_path(digest, root).write_bytes(data)
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", choices=["generate", "verify", "check"])
+    ap.add_argument("cmd", choices=["generate", "verify", "check", "aging-t0"])
+    ap.add_argument("args", nargs="*")
     ap.add_argument("--data-root")
     ap.add_argument("--audit-list")
+    ap.add_argument("--aging", action="store_true")
     a = ap.parse_args(argv)
     try:
+        if a.cmd == "aging-t0":
+            return aging_t0(int(a.args[0]), a.args[1], a.data_root)
         if a.cmd == "check":
             lst = check_inputs(P.build())
-            print(f"{len(lst['sources'])} sources and {len(lst['prediction_path'])} prediction-path files match {LIST}")
+            print(f"{len({d for f in lst['delivered'].values() for d in f.values()})} store files and {len(lst['prediction_path'])} prediction-path files match {LIST}")
             return 0
         os.sched_setaffinity(0, {c for c in os.sched_getaffinity(0) if c < 8 or 16 <= c < 24} or os.sched_getaffinity(0))
-        lst = generate(Path(a.data_root) if a.data_root else data_root(), a.audit_list, print if a.cmd == "generate" else lambda *x: None)
+        lst, blobs = generate(Path(a.data_root) if a.data_root else data_root(), a.audit_list, print if a.cmd == "generate" else lambda *x: None,
+                              aging=a.aging and a.cmd == "generate")
         if a.cmd == "generate":
+            write_store(blobs)
             (ROOT / LIST).write_text(json.dumps(lst, indent=1, sort_keys=True) + "\n")
-            print(f"wrote {LIST}: {len(lst['sources'])} sources, {sum(map(len, lst['delivered'].values()))} delivered hotsets")
-        elif lst != load():
-            sys.exit(f"{LIST} is not what the runners build today")
+            print(f"wrote {LIST} and {STORE}: {sum(map(len, lst['delivered'].values()))} hotset files of the runners, "
+                  f"{len(blobs)} store files, {sum(map(len, blobs.values()))} bytes")
+        elif lst != load() or any(F.store_path(d).read_bytes() != b for d, b in blobs.items()):
+            sys.exit(f"{LIST} and {STORE} are not what the runners build today")
         else:
-            print(f"{LIST} is what the runners build today")
+            print(f"{LIST} and {STORE} are what the runners build today (the aging t = 0 hotsets are not rebuilt)")
     except HotsetError as e:
         sys.exit(f"final_batch_hotsets.py: {e}")
     return 0

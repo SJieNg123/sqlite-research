@@ -1,11 +1,14 @@
-"""config/final_batch_hotsets.json, the frozen hotsets of the final batch (PI decision 3 of 2026-12-22).
+"""config/final_batch_hotsets.json and hotsets/final_batch, the frozen hotsets of the final batch
+(PI decisions of 2026-12-22).
 
 The committed list: its prediction-path files are the 120 the held-out predictions read, each
 with the sha256 of `git show 17927e6:<path>`, and are tracked here with those bytes; run_r3 reads only such
-files; every invocation that delivers hotsets has its set; a delivered hotset that unified_v7
-committed has unified_v7's bytes; the K40 and K92 inputs are the committed ones. Where the
-gitignored per-seed inputs are on this machine, one block is rebuilt with the runners' code and
-compared with the list. scripts/final_batch.py's use of the list is in tests.test_final_batch_entry.
+files; every hotset file a runner of the plan writes has its entry, and each entry's bytes are a
+tracked store file named by its sha256; a delivered hotset that unified_v7 committed has
+unified_v7's bytes; the K40 and K92 inputs are the committed ones. Where the gitignored per-seed
+inputs are on this machine, one block is rebuilt with the runners' code and compared with the
+list and the store. scripts/final_batch.py's use of the list is in tests.test_final_batch_entry,
+the runners' in tests.test_frozen_hotsets.
 
 Run: python3 -m unittest tests.test_final_batch_hotsets
 """
@@ -58,11 +61,35 @@ class Delivered(unittest.TestCase):
     def test_every_invocation_that_delivers_hotsets_has_its_cells(self):
         want = {i.id: i for i in PLAN if H.frozen(i)}
         self.assertEqual(set(LST["delivered"]), set(want))
-        self.assertEqual({i.runner for i in PLAN if not H.frozen(i)}, {"aging", "run_r3", "run_r1", "check_readahead"})
+        self.assertEqual({i.runner for i in PLAN if not H.frozen(i)}, {"run_r3", "run_r1", "check_readahead"})
         for id_, inv in want.items():
+            self.assertEqual(set(LST["delivered"][id_]), H.expected(inv), id_)
             cells = {(c.workload, c.db, c.strategy) for c in inv.cells if c.strategy != "baseline"}
-            names = collections.Counter(Path(f).name for f in LST["delivered"][id_])
+            if inv.runner == "aging":
+                self.assertEqual(set(LST["delivered"][id_]), {f"work/aging_{k}_{w}_orig.csv" for k in ("2e", "l92") for w in ("YD", "YE")})
+                continue
+            names = collections.Counter(Path(f).name for f in LST["delivered"][id_] if not Path(f).name.startswith("refhotset_"))
             self.assertEqual(names, {f"hotset_{w}_{db}_{s}.csv": 1 for w, db, s in cells}, id_)
+            refs = collections.Counter(f for f in LST["delivered"][id_] if Path(f).name.startswith("refhotset_"))
+            lead = f"seed{inv.block}/main/" if inv.runner == "ycsb" else ""
+            self.assertEqual(refs, {f"{lead}work/refhotset_{c.db}.csv": 1 for c in inv.cells if c.strategy == "baseline"}, id_)
+        self.assertEqual(sum(map(len, LST["delivered"].values())), 1961)
+
+    def test_the_store_holds_every_listed_hotset_and_nothing_else(self):
+        digests = {d for files in LST["delivered"].values() for d in files.values()}
+        store = {p.name: p for p in (REPO / H.STORE).iterdir()}
+        self.assertEqual(set(store), {f"{d}.csv" for d in digests})
+        self.assertEqual(tracked([H.STORE]), {f"{H.STORE}/{n}" for n in store})
+        for name, path in store.items():
+            self.assertEqual(H.sha256(path) + ".csv", name)
+
+    def test_the_aging_t0_hotsets_are_one_set_per_seed_and_workload(self):
+        l92 = {LST["delivered"][f"s{s:02d}/aging"][f"work/aging_l92_{w}_orig.csv"] for s in P.SEEDS for w in P.AGING_WORKLOADS}
+        self.assertEqual(l92, {LST["delivered"]["s01/A"]["work/hotset_A_orig_layers_92.csv"]}, "layers_92 is structural")
+        k10 = [LST["delivered"][f"s{s:02d}/aging"][f"work/aging_2e_{w}_orig.csv"] for s in P.SEEDS for w in P.AGING_WORKLOADS]
+        self.assertEqual(len(set(k10)), 20)
+        for s in P.SEEDS:
+            self.assertIn("by churn._build_t0_hotsets from this seed's probe_0", LST["reference"][f"s{s:02d}/aging"])
 
     def test_the_unified_families_deliver_what_unified_v7_delivered(self):
         """Against the unified_v7 work/ files committed here; the list's maker compared all of them."""
@@ -108,9 +135,10 @@ class Rebuild(unittest.TestCase):
         missing = [p for p in LST["sources"] if not (REPO / p).is_file() and not (data / p).is_file()]
         if missing:
             self.skipTest(f"{len(missing)} gitignored inputs are on neither {REPO} nor {data}, e.g. {missing[0]}")
-        block = [i for i in PLAN if H.frozen(i) and (i.block == 3 or i.id in ("s01/grace5", "s01/ram_8M")) and i.id != "s03/C"]
-        delivered, sources, _ = H.build(block, data)
+        block = [i for i in PLAN if i.runner in ("run_experiment", "ycsb") and (i.block == 3 or i.id in ("s01/grace5", "s01/ram_8M")) and i.id != "s03/C"]
+        delivered, sources, _, blobs = H.build(block, data)
         self.assertEqual(delivered, {i.id: LST["delivered"][i.id] for i in block})
+        self.assertEqual({d: H.F.store_path(d).read_bytes() for d in blobs}, blobs)
         self.assertEqual({p: LST["sources"].get(p) for p in sources}, sources)
 
 
