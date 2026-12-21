@@ -1,5 +1,6 @@
 """Apply each mutation of the final batch's runner gates (the harness CPU check, the bench-lock
-check, the native head-to-head output directory), run the tests that cover them, restore. Every
+check and its CPU set, --regen-hotsets's harness CPU, the native head-to-head output directory,
+learned hotsets, hotset record and seeds), run the tests that cover them, restore. Every
 mutation must make a test fail, and the tests must pass without one.
 Run from the repo root: python3 -I tests/mutate_runner_gates.py [name-prefix ...]"""
 import os
@@ -7,6 +8,7 @@ import subprocess
 import sys
 
 RUN = "run_experiment.py"
+YCSB = "run_experiment_ycsb.py"
 HELD = "scripts/bench_lock_held.py"
 NH = "tools/native_headtohead.sh"
 NM = "tools/native_headtohead_multi.sh"
@@ -34,16 +36,47 @@ def native(tag, path, default, workload):
         f"{tag}: the workload is not recorded": (path, f'echo {workload} > "$OUT/WORKLOAD"\n', ""),
         f"{tag}: a fold without summary rows passes": (path, "[[ $rows -gt 0 ]] ||", "true ||"),
         f"{tag}: the lp run is not checked": (path, "for d in main lp learned; do\n    rows=", "for d in main learned; do\n    rows="),
+        f"{tag}: the main run is not checked": (path, "for d in main lp learned; do\n    rows=", "for d in lp learned; do\n    rows="),
+        f"{tag}: the learned run is not checked": (path, "for d in main lp learned; do\n    rows=", "for d in main lp; do\n    rows="),
+        f"{tag}: a repeated seed runs": (path, '[[ -z "$dup" ]] ||', "true ||"),
+        f"{tag}: training writes to strategies/access/runs": (path, '--runs-dir "$HS"', '--runs-dir "$AR"'),
+        f"{tag}: an existing learned hotset is reused":
+            (path, "  TRAIN=$(python3", '  [[ -f "$AR/learned_markov_${W:-YC}_orig_N14_test${N}.csv" ]] && continue\n  TRAIN=$(python3'),
+        f"{tag}: Run-C reads the learned hotsets from strategies/access/runs": (path, '--learned-dir "$HS" ', ""),
+        f"{tag}: no hotset sha256 is recorded": (path, 'sha256sum -- "${USED[@]}" > "$OUT/hotsets.sha256" ||', "true ||"),
+        f"{tag}: the learned hotsets are not recorded":
+            (path, 'for N in $SEEDS; do\n  USED+=(', 'for N in $SEEDS; do\n  : || USED+=('),
+        f"{tag}: __pycache__ is written into the repo": (path, "export PYTHONDONTWRITEBYTECODE=1", "true"),
+    }
+
+
+def regen(tag, path):
+    return {
+        f"{tag}: regen's harness has no --cpu":
+            (path, "str(Path(db).stat().st_size)] + harness_cpu,", "str(Path(db).stat().st_size)],"),
+        f"{tag}: regen checks the CPU only at the harness call":
+            (path, [("    harness_cpu = cpu_flag(args.cpu)\n", ""),
+                    ("str(Path(db).stat().st_size)] + harness_cpu,", "str(Path(db).stat().st_size)] + cpu_flag(args.cpu),")], None),
     }
 
 
 MUT = {
+    "cpu_flag checks the process's start mask":
+        (RUN, "    allowed = bench_lock.lock_cpus()\n", "    allowed = START_CPUS\n"),
     "cpu_flag reads the runner's current affinity":
-        (RUN, "if cpu >= 0 and cpu not in START_CPUS:", "if cpu >= 0 and cpu not in os.sched_getaffinity(0):"),
+        (RUN, "    allowed = bench_lock.lock_cpus()\n", "    allowed = frozenset(os.sched_getaffinity(0))\n"),
     "cpu_flag checks no mask":
-        (RUN, "if cpu >= 0 and cpu not in START_CPUS:", "if False:"),
+        (RUN, "if cpu >= 0 and cpu not in allowed:", "if False:"),
     "the start mask is the whole machine":
         (RUN, "START_CPUS  = frozenset(os.sched_getaffinity(0))", "START_CPUS  = frozenset(range(os.cpu_count()))"),
+    "the lock check skips the start mask": (HELD, "    if not start <= allowed:\n", "    if False:\n"),
+    "the runner's lock check reads the current mask": (RUN, "bench_lock.refusal(START_CPUS)", "bench_lock.refusal()"),
+    "the lock's CPU set is the whole machine":
+        (HELD, 'return frozenset(cpu_list(re.search(r"^CPUS=(\\S+)$", Path(lock_sh).read_text(), re.M)[1]))',
+         "return frozenset(range(os.cpu_count()))"),
+    "--learned-dir is ignored": (YCSB, "        LEARNED_RUNS = Path(args.learned_dir)\n", "        pass\n"),
+    **regen("run", RUN),
+    **regen("ycsb", YCSB),
     "the lock check takes the lock":
         (HELD, [("import os\n", "import fcntl\nimport os\n"), (FDINFO, FLOCK)], None),
     "a shared flock counts": (HELD, 'and l[4] == "WRITE" ', ""),
@@ -54,7 +87,7 @@ MUT = {
     **native("multi", NM, "results/native_headtohead_${W}", '"$W"'),
 }
 SUITES = [["-m", "unittest", "tests.test_runner_harness_cpu", "tests.test_aging_cpu_mask", "tests.test_bench_lock_held",
-           "tests.test_runner_lock_gate", "tests.test_native_headtohead"]]
+           "tests.test_runner_lock_gate", "tests.test_native_headtohead", "tests.test_ycsb_learned_dir"]]
 
 
 def tests():

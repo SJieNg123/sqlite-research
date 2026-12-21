@@ -26,7 +26,8 @@ class BenchLockHeld(unittest.TestCase):
         self.dir.cleanup()
 
     def rc(self, cmd):
-        return subprocess.run(cmd, env=self.env, capture_output=True).returncode
+        """Inside bench_lock.sh's CPU set, so only the lock decides."""
+        return subprocess.run(["taskset", "-c", "8-15"] + cmd, env=self.env, capture_output=True).returncode
 
     def hold_elsewhere(self):
         fd = os.open(self.lock, os.O_WRONLY | os.O_CREAT, 0o644)
@@ -94,7 +95,7 @@ class BenchLockHeld(unittest.TestCase):
     def test_a_hand_taken_lock_inside_the_cpu_set_cannot_be_told_from_bench_lock(self):
         """The documented limit: the same fd 9 lock and the same mask are all userspace can see."""
         hand = ["bash", "-c", 'exec 9>"$BENCH_LOCK_FILE"; flock -n 9 || exit 99; exec "$@"', "_"]
-        self.assertEqual(self.rc(["taskset", "-c", "8-15"] + hand + CHECK), 0)
+        self.assertEqual(self.rc(hand + CHECK), 0)
 
     def test_require_exits_with_the_reason(self):
         Path(self.lock).touch()
