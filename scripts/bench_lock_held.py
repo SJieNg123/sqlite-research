@@ -10,6 +10,9 @@ the kernel lists an exclusive FLOCK on that fd's open file description (the "loc
 /proc/self/fdinfo/9). flock belongs to the open file description, so the lines are there for
 bench_lock.sh's fd 9 and its children, and absent for a fd 9 the caller opened itself, whether
 the lock is free or held by someone else. The check reads only; it never takes the lock.
+The lock file is bench_lock.sh's LOCK_DEFAULT line (BENCH_LOCK_FILE in tests), read from that
+script by lock_path, so the two cannot name different files. The legacy lock bench_lock.sh also
+holds on fd 8 is for older copies of the script and does not count here.
 
 require_bench_lock and the command line also refuse a process that started outside bench_lock.sh's
 CPU set (the CPUS= line of scripts/bench_lock.sh, read by lock_cpus; cpu_guard.measurement_cpus
@@ -49,9 +52,8 @@ def lock_cpus(lock_sh=BENCH_LOCK_SH):
 
 
 def lock_path():
-    """The path scripts/bench_lock.sh locks (same defaults)."""
-    return os.environ.get("BENCH_LOCK_FILE") or os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp",
-                                                             "sqlite-research-bench.lock")
+    """The path bench_lock.sh locks on fd 9: BENCH_LOCK_FILE, else its LOCK_DEFAULT= line."""
+    return os.environ.get("BENCH_LOCK_FILE") or re.search(r"^LOCK_DEFAULT=(\S+)$", BENCH_LOCK_SH.read_text(), re.M)[1]
 
 
 def holds_bench_lock(fd=LOCK_FD):

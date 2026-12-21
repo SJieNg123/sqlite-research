@@ -5,7 +5,7 @@ Goal: answer the 5 points in the T210 review (cos/briefings/2026-11-05-sqlite-pa
 ## Measurement protocol (do not change)
 
 - Paired baseline, 10 workload instances, bootstrap CI, pre-registered margin.
-- Every benchmark runs through scripts/bench_lock.sh (flock). Never run two at once.
+- Every benchmark runs through scripts/bench_lock.sh (flock on /run/lock/sqlite-research-bench.lock, one path for every session and worktree). Never run two at once. BENCH_LOCK_FILE moves the lock and so splits it from every other benchmark: tests only.
 - Results are append-only: results/<date>-<git-sha>-<config-hash>/. Never overwrite or delete.
 - A change to the measurement path is checked by rerunning an old configuration with the old binary and the new one interleaved on the same day, against a margin registered before the run. Never compare with a historical batch's CI: the machine drifts (cold reads here were about 36% faster in December 2026 than in unified_v7).
 
