@@ -11,6 +11,11 @@ Usage: gen_hotleaves.py <db> <classify.csv> <baseline_hotpages.csv> <workload.tx
 import sys, sqlite3, csv
 from collections import Counter
 import bisect
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[3] / "scripts"))
+import frozen_hotsets
+frozen_hotsets.no_generation("gen_hotleaves.py")
 
 if len(sys.argv) != 7:
     print(__doc__); sys.exit(1)

@@ -1,11 +1,12 @@
 """No runner of the final batch generates a hotset (PI decision 1 of 2026-12-22, second round).
 
 BeforeAfter is the proof that reading the frozen files leaves the measurement path alone. Each
-run_experiment.py, aging and head-to-head invocation of the chosen blocks runs twice with a
-recorder in place of the harness (tests/fixtures/record_runs.py): once with the runners of commit
-BASE, which build their hotsets from the sources, and once with this checkout's runners on
-FROZEN_HOTSETS. The harness commands, their order, the delivery scripts and the bytes of every
-hotset file must be the same, and the files must be the list's. The head-to-head scripts' three
+run_experiment.py, aging, head-to-head and run_r3.py invocation of the chosen blocks runs twice
+with a recorder in place of the harness (tests/fixtures/record_runs.py): once with the runners of
+commit BASE, which build their hotsets from the sources, and once with this checkout's runners on
+FROZEN_HOTSETS. The harness commands, their order, the environment the harness starts in, the
+delivery scripts and the bytes of every hotset file must be the same, and the files must be the
+list's. For run_r3.py the files are everything under plans/, oracle.csv included. The head-to-head scripts' three
 runs per fold are made as the scripts make them (tests.test_native_headtohead holds their argv).
 For aging, the old runner's residency step is replaced by one that marks the frozen set's pages
 resident; that the frozen sets are what that step gives is tools/final_batch_hotsets.py's record.
@@ -87,13 +88,18 @@ def both(inv, old_code, tree, t):
             w = inv.cells[0].workload
             learned = None if frozen else H._train(tree, w, inv.block, Path(t) / "trained")
             parts = [record(code, "ycsb", out, argv, tree, on, opts) for opts, argv in head_to_head(inv, out, learned)]
-            rec = {"runs": [r for p in parts for r in p["runs"]], "hotsets": parts[-1]["hotsets"]}
+            rec = {"runs": [[*r[:3], p["envs"][r[3]]] for p in parts for r in p["runs"]], "envs": [e for p in parts for e in p["envs"]],
+                   "hotsets": parts[-1]["hotsets"]}
         elif inv.runner == "aging":
             t0 = Path(t) / "t0"
             t0.mkdir(exist_ok=True)
             for f, digest in LST["delivered"][inv.id].items():
                 shutil.copyfile(H.F.store_path(digest), t0 / Path(f).name)
             rec = record(code, "aging", out, [a.replace("{out}", str(out)) for a in inv.argv[2:]], tree, on, () if frozen else ("--t0", str(t0)))
+        elif inv.runner == "run_r3":
+            bh = Path(t) / "benchmark_harness"
+            bh.write_text("stands for the harness binary\n")
+            rec = record(code, "r3", out, [a.replace("{out}", str(out)) for a in inv.argv[2:]], tree, on, ("--root", str(REPO), "--bh", str(bh)))
         else:
             rec = record(code, "run", out, [a.replace("{out}", str(out)) for a in inv.argv[2:]], tree, on)
         got.append(rec)
@@ -109,7 +115,7 @@ class BeforeAfter(unittest.TestCase):
         want = os.environ.get("FROZEN_PROOF_BLOCKS", "1,6")
         blocks = P.SEEDS if want == "all" else tuple(int(b) for b in want.split(","))
         invs = [i for i in PLAN if H.frozen(i) and i.block in blocks]
-        self.assertEqual({i.runner for i in invs}, {"run_experiment", "ycsb", "aging"})
+        self.assertEqual({i.runner for i in invs}, {"run_experiment", "ycsb", "aging", "run_r3"})
         runs = 0
         with tempfile.TemporaryDirectory() as t:
             old_code = Path(t) / "base"
@@ -120,9 +126,12 @@ class BeforeAfter(unittest.TestCase):
             tree = H.merged_inputs(data, Path(t) / "tree")
             for n, inv in enumerate(invs):
                 old, new = both(inv, old_code, tree, Path(t) / str(n))
+                self.assertEqual(new["envs"], old["envs"], f"{inv.id}: the environment the harness starts in changed")
+                self.assertEqual([k for e in new["envs"] for k in e if k.startswith(H.F.ENV_ID)], [], inv.id)
                 self.assertEqual(new["runs"], old["runs"], f"{inv.id}: a harness command, its delivery script or the order changed")
                 self.assertEqual(new["hotsets"], old["hotsets"], f"{inv.id}: a hotset file's bytes changed")
-                self.assertEqual(new["hotsets"], LST["delivered"][inv.id], f"{inv.id}: the files are the list's")
+                self.assertEqual({f: d for f, d in new["hotsets"].items() if not f.endswith("/oracle.csv")}, LST["delivered"][inv.id],
+                                 f"{inv.id}: the files are the list's")
                 measured = [r for r in new["runs"] if r[0] not in ("age", "drop-caches")]
                 self.assertEqual(len(measured), sum(c.runs for c in inv.cells), f"{inv.id}: every run of the plan was recorded")
                 self.assertTrue(all("--verify-hotset" not in r[1] or r[1][r[1].index("--verify-hotset") + 1].startswith("{out}/") for r in measured))
@@ -155,6 +164,33 @@ class Generation(unittest.TestCase):
 
     def test_the_aging_runner_does_not_build_its_t0_hotsets(self):
         self.stops(frozen_python("import churn; churn._build_t0_hotsets(None, 'YD', 'orig', {}, None, None)"), "aging t=0 hotsets")
+
+    def test_the_generator_of_the_hot_leaves_stops(self):
+        with tempfile.TemporaryDirectory() as t:
+            env = dict(os.environ, **{H.F.ENV_ID: "s01/A", H.F.ENV_OUT: t}, PYTHONDONTWRITEBYTECODE="1")
+            r = subprocess.run([sys.executable, str(REPO / "strategies/access/runs/gen_hotleaves.py"), "db", "classify", "hot", "workload", "10", t + "/out.csv"],
+                               env=env, capture_output=True, text=True)
+            self.stops(r, "gen_hotleaves.py")
+            self.assertEqual(os.listdir(t), [], "nothing was written")
+
+    def test_the_variables_stop_at_the_runner(self):
+        r = frozen_python("import os, run_experiment as R; print(R.frozen_hotsets.invocation(), R.frozen_hotsets.out(), "
+                          "[k for k in os.environ if k.startswith('FROZEN_HOTSETS')])")
+        self.assertEqual(r.stdout.strip(), "s01/A /nonexistent/out []", r.stderr)
+        r = frozen_python("import sys; sys.path.insert(0, 'scripts'); import frozen_hotsets as F, run_experiment as R; "
+                          "print(F.active(), R.frozen_hotsets.active(), R.frozen_hotsets.invocation())")
+        self.assertEqual(r.stdout.strip(), "True True s01/A", "a second copy of the module is on the frozen hotsets too")
+        r = frozen_python("import os, subprocess, run_experiment; print(subprocess.run(['env'], capture_output=True, text=True).stdout.count('FROZEN_HOTSETS'))")
+        self.assertEqual(r.stdout.strip(), "0", "a child of the runner inherits neither variable")
+
+    def test_run_r3_copies_its_page_lists_and_builds_none(self):
+        """On another seed's entry: run_r3 would build seed 1's page lists from the sources if it built any."""
+        with tempfile.TemporaryDirectory() as t:
+            r = frozen_python("import sys, pathlib; sys.path.insert(0, 'scripts'); import run_r3 as R; "
+                              f"R.plan_files(R.load_config()[0], pathlib.Path({t!r}), 'A', 1)", id_="s02/r3", out=t)
+            self.assertNotEqual(r.returncode, 0)
+            self.assertIn(f"plans/A-s01/Skel.csv is not a frozen hotset of s02/r3 in {H.LIST}", r.stderr)
+            self.assertEqual(list(Path(t).glob("plans/A-s01")), [], "no page list was delivered")
 
     def test_the_trainer_of_the_learned_hotsets_stops(self):
         with tempfile.TemporaryDirectory() as t:

@@ -9,12 +9,16 @@ A planning call (--dry-run, `plan`, R1_DRY_RUN) writes nothing. STUB_CONTROL nam
 a JSON file {substring of the output path: action}; actions: fail (exit 1), gatefail (a planning
 call exits 1), kill (SIGKILL the entry script), mutate (change a harness binary), commit (move HEAD),
 wronghotset, nohotset, extrahotset (see below).
-A runner that reads hotsets (run_experiment.py run and aging, the head-to-head scripts) does what
-the real ones do with FROZEN_HOTSETS set: it copies every frozen hotset of its invocation into its
-output directory with scripts/frozen_hotsets.py, which stops it (a message, exit 1) on a file the
-list or the store lacks; a planning call reads them without writing. It refuses (95) to run
-without FROZEN_HOTSETS, and any other runner refuses to run with it. wronghotset changes one
-installed file, nohotset removes one, extrahotset adds work/hotset_extra.csv.
+A runner that reads hotsets (run_experiment.py run and aging, the head-to-head scripts, run_r3.py)
+does what the real ones do with FROZEN_HOTSETS set: it copies every frozen hotset of its invocation
+into its output directory with scripts/frozen_hotsets.py, which stops it (a message, exit 1) on a
+file the list or the store lacks; a planning call reads them without writing (run_r3.py plan reads
+none). It refuses (95) to run without FROZEN_HOTSETS, and any other runner refuses to run with it.
+wronghotset changes one installed file, nohotset removes one, extrahotset adds hotset_extra.csv
+beside the first. edit:<tracked file> appends a line to that file of the worktree and leaves it;
+relist rewrites the hotset list so that two hotsets of the next block trade their store files.
+The record's env holds the FROZEN_HOTSETS values the runner was given and what is left of them
+in os.environ, which is what a harness it started would inherit.
 run_r1.sh leaves three run directories, each with a run log, another log and a trace.
 """
 import json
@@ -50,12 +54,13 @@ elif head_to_head and not (out and Path(out).parent.is_dir()):
     refusal = f"the parent of NATIVE_H2H_OUT={out} does not exist"
 elif head_to_head and not all(re.fullmatch(r"[1-9][0-9]*", s) for s in os.environ.get("SEEDS", "x").split()):
     refusal = f"SEEDS={os.environ.get('SEEDS')!r} is not plain decimals"
-reads_hotsets = head_to_head or (script == "run_experiment.py" and argv[:1] in (["run"], ["aging"]))
+r3_plan = script == "run_r3.py" and planning
+reads_hotsets = head_to_head or script == "run_r3.py" or (script == "run_experiment.py" and argv[:1] in (["run"], ["aging"]))
 if not refusal and reads_hotsets != frozen_hotsets.active():
     refusal = f"{frozen_hotsets.ENV_ID} is {'not set' if reads_hotsets else 'set'}"
-if not refusal and reads_hotsets and os.environ.get(frozen_hotsets.ENV_OUT) != out:
+if not refusal and reads_hotsets and not r3_plan and frozen_hotsets.out() != out:
     refusal = f"{frozen_hotsets.ENV_OUT} is not the output directory {out}"
-mine = sorted(json.loads((ROOT / frozen_hotsets.LIST).read_text())["delivered"].get(os.environ.get(frozen_hotsets.ENV_ID), {})) if reads_hotsets else []
+mine = sorted(json.loads((ROOT / frozen_hotsets.LIST).read_text())["delivered"].get(frozen_hotsets.invocation(), {})) if reads_hotsets and not r3_plan else []
 if refusal:
     print(f"stub runner {me}: {refusal}", file=sys.stderr)
     sys.exit(95)
@@ -73,13 +78,22 @@ if action == "kill":
 if action == "mutate":
     with open(ROOT / "pipeline/engine/benchmark_harness/benchmark_harness", "a") as f:
         f.write("changed\n")
+if action and action.startswith("edit:"):
+    with open(ROOT / action[5:], "a") as f:
+        f.write("999999,4095995904\n")
+if action == "relist":
+    lst = json.loads((ROOT / frozen_hotsets.LIST).read_text())
+    b, shuf, srt = lst["delivered"]["s02/B"], "work/hotset_A_orig_lp_shuf.csv", "work/hotset_A_orig_lp_sorted.csv"
+    b[shuf], b[srt] = b[srt], b[shuf]
+    (ROOT / frozen_hotsets.LIST).write_text(json.dumps(lst))
 if action == "commit":
     subprocess.run(["git", "-C", str(ROOT), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "moved"], check=True)
 fd9, lock = os.fstat(9), os.stat(os.environ["BENCH_LOCK_FILE"])
 held = subprocess.run([str(ROOT / "scripts/bench_lock.sh"), "--status"], capture_output=True, text=True).stdout.strip()
 record = {"script": script, "argv": argv, "cwd": os.getcwd(),
           "fd9_is_lock_file": (fd9.st_dev, fd9.st_ino) == (lock.st_dev, lock.st_ino), "lock_status": held,
-          "env": {k: v for k, v in os.environ.items() if k.startswith(("R1_", "NATIVE_H2H_", "SEEDS", "FROZEN_HOTSETS"))}}
+          "env": {k: v for k, v in os.environ.items() if k.startswith(("R1_", "NATIVE_H2H_", "SEEDS", "FROZEN_HOTSETS"))},
+          "frozen": [frozen_hotsets.invocation(), frozen_hotsets.out()]}
 if "--out" in argv:
     with open(out, "a") as f:
         f.write(json.dumps(record) + "\n")

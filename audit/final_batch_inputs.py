@@ -80,7 +80,7 @@ def clean_env(**extra):
 def named_files(runs):
     """Repository files the recorded harness commands and delivery scripts name."""
     out = set()
-    for _tag, argv, script in runs:
+    for _tag, argv, script, _env in runs:
         for word in list(argv) + re.findall(r"[^\s'\"]+", script or ""):
             if word.startswith(str(REPO) + os.sep):         # kept if this checkout or the main one has the file
                 out.add(os.path.relpath(os.path.realpath(word), REPO))

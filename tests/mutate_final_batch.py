@@ -18,6 +18,8 @@ RX, RY, CH, TM, FRZ = "run_experiment.py", "run_experiment_ycsb.py", "churn.py",
 H2H, H2M = "tools/native_headtohead.sh", "tools/native_headtohead_multi.sh"
 T_FRZ, T_H2H = "tests.test_frozen_hotsets", "tests.test_native_headtohead"
 T_FH = "tests.test_final_batch_entry.FrozenHotsets tests.test_final_batch_entry.DeliveredHotsets"      # the entry tests of the frozen hotsets
+T_VOID, T_WHOLE, T_GEN = "tests.test_final_batch_entry.VoidBlocks", "tests.test_final_batch_entry.WholeBatch", "tests.test_frozen_hotsets.Generation"
+R3, LEAVES = "scripts/run_r3.py", "strategies/access/runs/gen_hotleaves.py"
 MUT = {
     "r3: lower includes a CI that ends on the margin": (R3A, T_R3A, "    if hi < -MARGIN:", "    if hi <= -MARGIN:"),
     "r3: higher includes a CI that starts on the margin": (R3A, T_R3A, "    if lo > MARGIN:", "    if lo >= MARGIN:"),
@@ -109,6 +111,28 @@ MUT = {
     "hotsets: the baseline's reference list is not frozen": (HOT, T_HOT, 'f"{prefix}work/refhotset_{c.db}.csv" if c.strategy == "baseline" else', 'f"{prefix}work/hotset_{c.workload}_{c.db}_{c.strategy}.csv" if c.strategy == "baseline" else'),
     "hotsets: only hotsets directly in the output directory are seen": (HOT, T_FH, "for p in sorted(out.rglob(pat))", 'for p in sorted(out.glob("work/" + pat))'),
     "hotsets: the aging runner's hotset files are not looked at": (HOT, T_FH, 'HOTSET_FILES = ("hotset_*.csv", "refhotset_*.csv", "aging_2e_*.csv", "aging_l92_*.csv")', 'HOTSET_FILES = ("hotset_*.csv", "refhotset_*.csv")'),
+    "hotsets: the list's own prediction commit is trusted": (HOT, T_HOT, "    if commit != PREDICTION_COMMIT:", "    if False:"),
+    "hotsets: the list's own set of prediction paths is trusted": (HOT, T_HOT, '    if set(lst["prediction_path"]) != PREDICTION_PATHS:', "    if False:"),
+    "hotsets: the entry check trusts the list's prediction commit": (HOT, T_FH, "    if commit != PREDICTION_COMMIT:", "    if False:"),
+    "hotsets: the entry check trusts the list's prediction paths": (HOT, T_FH, '    if set(lst["prediction_path"]) != PREDICTION_PATHS:', "    if False:"),
+    "hotsets: a store file the list does not name passes": (HOT, T_FH, "if p.name not in named]", "if False]"),
+    "hotsets: run_r3's page lists are not frozen": (HOT, T_FH, '    if inv.runner == "run_r3":\n        return set(r3_plans', '    if inv.runner == "run_r3-":\n        return set(r3_plans'),
+    "hotsets: run_r3's page lists are not looked at after it ran": (HOT, T_FH, 'files += [p for p in sorted(out.glob("plans/*/*.csv")) if p.name != "oracle.csv"]', "files += []"),
+    "hotsets: run_r3 need not deliver the prediction path": (HOT, T_FH, 'if src and lst["delivered"][inv.id][f] != lst["prediction_path"][src]]', "if False]"),
+    "hotsets: the list says run_r3 derives nothing": (HOT, T_HOT, 'R3_DERIVED = ("Dump-Skel", "union")', "R3_DERIVED = ()"),
+    "frozen: run_r3 builds its page lists in the batch": (R3, T_GEN, "    if frozen_hotsets.active():      # the final batch: the frozen files, at the paths built ones have", "    if False:"),
+    "frozen: run_r3 builds Dump-Skel and union in the batch": (R3, T_FRZ, 'for name in (*cfg["plans"], "Dump-Skel", "union"):', 'for name in (*cfg["plans"],):'),
+    "frozen: FROZEN_HOTSETS reaches the harness, in the proof": (FRZ, T_FRZ, "(os.environ.pop(ENV_ID, None), os.environ.pop(ENV_OUT, None))", "(os.environ.get(ENV_ID), os.environ.get(ENV_OUT))"),
+    "frozen: FROZEN_HOTSETS reaches the harness, in the entry test": (FRZ, T_WHOLE, "(os.environ.pop(ENV_ID, None), os.environ.pop(ENV_OUT, None))", "(os.environ.get(ENV_ID), os.environ.get(ENV_OUT))"),
+    "frozen: FROZEN_HOTSETS_OUT reaches the harness": (FRZ, T_GEN, "(os.environ.pop(ENV_ID, None), os.environ.pop(ENV_OUT, None))", "(os.environ.pop(ENV_ID, None), os.environ.get(ENV_OUT))"),
+    "frozen: a second copy of the module is off the frozen hotsets": (FRZ, T_GEN, '_ID, _OUT = sys.modules.setdefault("frozen_hotsets claim", (', '_ID, _OUT = (lambda k, v: v)("frozen_hotsets claim", ('),
+    "frozen: gen_hotleaves.py generates on the frozen hotsets": (LEAVES, T_GEN, 'frozen_hotsets.no_generation("gen_hotleaves.py")\n', ""),
+    "entry: a tracked file that changed is not noticed": (ENTRY, T_VOID, '    if changed:\n        out.append(f"tracked files changed', '    if False:\n        out.append(f"tracked files changed'),
+    "entry: the hotset list is not compared with batch.json": (ENTRY, T_VOID, '    if state.get("hotsets_sha256") != batch["hotsets_sha256"]:', "    if False:"),
+    "entry: finalize does not look at the worktree": (ENTRY, T_VOID, '    if bad:\n        raise Refused("the worktree is not', '    if False:\n        raise Refused("the worktree is not'),
+    "entry: finalize takes the files it wrote and staged for changes": (ENTRY, T_ENTRY, "    if finalize_of is None:\n        return lines\n", "    return lines\n"),
+    "entry: finalize overlooks any staged file": (ENTRY, T_VOID, 'if not (l[:2] == "A " and logs.fullmatch(l[3:]))', 'if not (l[:2] == "A ")'),
+    "entry: finalize overlooks any modified file": (ENTRY, T_VOID, 'and not (l[:2] == " M" and l[3:] in FINALIZE_WRITES)]', 'and not (l[:2] == " M")]'),
     "entry: the runners are not put on the frozen hotsets": (ENTRY, T_FH, "    if H.frozen(inv):\n        env.update", "    if False:\n        env.update"),
     "entry: a FROZEN_HOTSETS of the caller reaches a runner that reads none": (ENTRY, T_FH, 'for k in ("EXPERIMENT_ROOT", H.F.ENV_ID, H.F.ENV_OUT):', 'for k in ("EXPERIMENT_ROOT",):'),
     "entry: the runner is told another output directory": (ENTRY, T_FH, "env.update({H.F.ENV_ID: inv.id, H.F.ENV_OUT: str(out)})", "env.update({H.F.ENV_ID: inv.id, H.F.ENV_OUT: str(out.parent)})"),

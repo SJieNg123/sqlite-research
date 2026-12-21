@@ -63,6 +63,7 @@ SHM = Path(f"/dev/shm/r3-{os.getuid()}")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cpu_guard  # noqa: E402  (scripts/cpu_guard.py)
+import frozen_hotsets  # noqa: E402  (scripts/frozen_hotsets.py)
 
 
 def load_config():
@@ -122,24 +123,29 @@ def run_id(r):
 def plan_files(cfg, out, w, seed):
     """fg/bg page lists for (w, seed): the frozen unified_v7 sets, Dump-Skel, the union for the cold
     check, and oracle.csv. Written into a temporary directory and renamed, so a killed run never
-    leaves a partial set behind."""
+    leaves a partial set behind. With FROZEN_HOTSETS set the page lists are copies of the files
+    config/final_batch_hotsets.json names for this invocation (scripts/frozen_hotsets.py)."""
     d = out / "plans" / f"{w}-s{seed:02d}"
     if d.exists():
         return d
     final, d = d, out / "plans" / f".{w}-s{seed:02d}.tmp-{os.getpid()}"
     shutil.rmtree(d, ignore_errors=True)
     d.mkdir(parents=True)
-    pages = {}
-    for name, stem in cfg["plans"].items():
-        src = ROOT / cfg["plan_source"].format(w=w, seed=seed, stem=stem)
-        lines = src.read_text().splitlines()
-        pages[name] = [l for l in lines[1:] if l.strip()]
-        (d / f"{name}.csv").write_text("\n".join(lines) + "\n")
-    skel = {l.split(",")[0] for l in pages["Skel"]}
-    (d / "Dump-Skel.csv").write_text("page_number,file_offset\n" + "".join(
-        l + "\n" for l in pages["Dump"] if l.split(",")[0] not in skel))
-    union = sorted({l for v in pages.values() for l in v}, key=lambda l: int(l.split(",")[0]))
-    (d / "union.csv").write_text("page_number,file_offset\n" + "".join(l + "\n" for l in union))
+    if frozen_hotsets.active():      # the final batch: the frozen files, at the paths built ones have
+        for name in (*cfg["plans"], "Dump-Skel", "union"):
+            (d / f"{name}.csv").write_bytes(frozen_hotsets.frozen_bytes(final / f"{name}.csv"))
+    else:
+        pages = {}
+        for name, stem in cfg["plans"].items():
+            src = ROOT / cfg["plan_source"].format(w=w, seed=seed, stem=stem)
+            lines = src.read_text().splitlines()
+            pages[name] = [l for l in lines[1:] if l.strip()]
+            (d / f"{name}.csv").write_text("\n".join(lines) + "\n")
+        skel = {l.split(",")[0] for l in pages["Skel"]}
+        (d / "Dump-Skel.csv").write_text("page_number,file_offset\n" + "".join(
+            l + "\n" for l in pages["Dump"] if l.split(",")[0] not in skel))
+        union = sorted({l for v in pages.values() for l in v}, key=lambda l: int(l.split(",")[0]))
+        (d / "union.csv").write_text("page_number,file_offset\n" + "".join(l + "\n" for l in union))
     keys = [int(l.split()[1]) for l in (ROOT / cfg["workload"].format(w=w.lower(), seed=seed)).read_text().splitlines()
             if l.startswith("read ")][:cfg["timeline_ops"]]
     db = sqlite3.connect(f"file:{ROOT / cfg['db']}?mode=ro", uri=True)

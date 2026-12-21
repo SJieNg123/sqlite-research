@@ -16,7 +16,10 @@ config/final_batch_hotsets.json (LIST) is the one file that holds the list and i
                                    runner of the plan puts in its work/: the warmer-format hotsets
                                    of run_experiment.py and the head-to-head scripts, their
                                    baseline reference lists (refhotset_*, read only by
-                                   --verify-hotset) and the aging runner's two t = 0 hotsets. The
+                                   --verify-hotset) and the aging runner's two t = 0 hotsets; and
+                                   the page lists run_r3 puts in plans/<W>-s<NN>/: its copies of
+                                   the three prediction-path lists, Dump-Skel (the hybrid arm's
+                                   --bg-plan) and union (--verify-hotset). The
                                    bytes of an entry are hotsets/final_batch/<sha256>.csv (STORE).
                                    For families A to E and the grace and RAM runs they are
                                    unified_v7's delivered files, byte for byte.
@@ -26,9 +29,10 @@ config/final_batch_hotsets.json (LIST) is the one file that holds the list and i
                                    store was built from
 
 scripts/final_batch.py refuses to start, and voids a block at its start, unless check_inputs
-passes: every hotset file the plan's runners write (expected) is listed, each listed sha256 has
-its store file with those bytes, and the prediction-path files are the prediction commit's. It
-fails a block whose invocation left anything but its `delivered` entry (check_delivered).
+passes: the list names PREDICTION_COMMIT and exactly PREDICTION_PATHS, every hotset file the
+plan's runners write (expected) is listed, each listed sha256 has its store file with those
+bytes, the store holds no other file, and the prediction-path files are the prediction commit's.
+It fails a block whose invocation left anything but its `delivered` entry (check_delivered).
 
   python3 tools/final_batch_hotsets.py generate [--data-root DIR] [--audit-list FILE] [--aging]
       write LIST and STORE. FILE is audit/heldout-hotset-list.py's output; without it the paths of
@@ -37,7 +41,7 @@ fails a block whose invocation left anything but its `delivered` entry (check_de
   python3 tools/final_batch_hotsets.py check                        check_inputs on this checkout
 
 generate and verify build every hotset with the runners' own code (run_experiment.select_pages
-and build_hotset; train_markov.py for the head-to-head's learned hotsets), in a temporary
+and build_hotset; train_markov.py for the head-to-head's learned hotsets; run_r3.plan_files), in a temporary
 directory, on CPUs outside the bench lock's set. They read the gitignored per-seed inputs from
 --data-root (default: the main checkout). Nothing is measured and no lock is taken.
 
@@ -65,11 +69,17 @@ import frozen_hotsets as F  # noqa: E402
 
 LIST, STORE = F.LIST, F.STORE
 PREDICTION_COMMIT = "17927e6c31360c811a58095c2383549dcce064b8"
+# The 120 files model/heldout.py opened at that commit (audit/heldout-hotset-list.py), fixed here so
+# that the list cannot narrow or move them: check_inputs compares the list with these two constants.
+PREDICTION_PATHS = frozenset(f"results/unified_v7/seed{n:02d}/main/work/hotset_{w}_orig_{s}.csv"
+                             for n in range(1, 11) for w in "ABC"
+                             for s in ("2d", "2e_K10", "2f_slru", "2f_top14" if w == "C" else "2f_top28"))
 V7 = "results/unified_v7"
 SOURCE_DIRS = ("strategies/", "pipeline/preparation/layout_rewriter/runs/")
 YCSB_RUNS = (("main", P.YCSB_OURS), ("lp", P.STRATS_LP), ("learned", P.YCSB_LEARNED))
 AGING_T0_CPU = 4                    # outside bench_lock.sh's 8-15
 HOTSET_FILES = ("hotset_*.csv", "refhotset_*.csv", "aging_2e_*.csv", "aging_l92_*.csv")
+R3_DERIVED = ("Dump-Skel", "union")     # the page lists run_r3.plan_files derives from the three it copies
 
 
 class HotsetError(Exception):
@@ -84,7 +94,14 @@ def sha256(path):
     return h.hexdigest()
 
 
-def expected(inv):
+def r3_plans(inv, cfg):
+    """{page list run_r3 puts under its output directory: the prediction-path file it is a copy
+    of, or None for a list run_r3 derives}."""
+    return {f"plans/{w}-s{inv.block:02d}/{name}.csv": cfg["plan_source"].format(w=w, seed=inv.block, stem=cfg["plans"][name]) if name in cfg["plans"] else None
+            for w in cfg["workloads"] for name in (*cfg["plans"], *R3_DERIVED)}
+
+
+def expected(inv, cfg=None):
     """The hotset files the invocation's runner puts under its output directory."""
     def run(prefix, cells):
         return {f"{prefix}work/refhotset_{c.db}.csv" if c.strategy == "baseline" else f"{prefix}work/hotset_{c.workload}_{c.db}_{c.strategy}.csv"
@@ -96,6 +113,8 @@ def expected(inv):
                              for name, strategies in YCSB_RUNS))
     if inv.runner == "aging":
         return {f"work/aging_{kind}_{c.workload}_{c.db}.csv" for c in inv.cells for kind in ("2e", "l92")}
+    if inv.runner == "run_r3":
+        return set(r3_plans(inv, cfg or P.r3_config()))
     return set()
 
 
@@ -123,9 +142,14 @@ def r3_hotsets(plan, root=ROOT):
 
 
 def check_inputs(plan, root=ROOT):
-    """Raise HotsetError unless this checkout holds the frozen hotsets the plan runs on."""
+    """Raise HotsetError unless this checkout holds the frozen hotsets the plan runs on, and no others."""
     root, lst = Path(root), load(root)
     commit = lst["prediction_commit"]
+    if commit != PREDICTION_COMMIT:
+        raise HotsetError(f"{LIST} names the prediction commit {commit}, not {PREDICTION_COMMIT}")
+    if set(lst["prediction_path"]) != PREDICTION_PATHS:
+        odd = sorted(set(lst["prediction_path"]) ^ PREDICTION_PATHS)
+        raise HotsetError(f"{LIST} does not list the 120 page lists of the predictions: {', '.join(odd[:3])}")
     if subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True).returncode != 0:
         raise HotsetError(f"the prediction commit {commit} is not in this repository, so the page lists cannot be compared with it")
     moved = [f"{p} is not the file of the prediction commit {commit[:7]}" for p, digest in sorted(lst["prediction_path"].items())
@@ -135,7 +159,8 @@ def check_inputs(plan, root=ROOT):
     outside = [f for f in r3_hotsets(plan, root) if f not in lst["prediction_path"]]
     if outside:
         raise HotsetError(f"run_r3 would read page lists the predictions did not: {', '.join(outside[:3])}")
-    want = {i.id: expected(i) for i in plan if frozen(i)}
+    cfg = P.r3_config(root)
+    want = {i.id: expected(i, cfg) for i in plan if frozen(i)}
     diff = sorted(set(lst["delivered"]) ^ set(want)) or sorted(f"{i}/{f}" for i, files in want.items() for f in files ^ set(lst["delivered"][i]))
     if diff:
         raise HotsetError(f"the plan's runners would read hotsets {LIST} does not freeze, or it freezes others: "
@@ -143,6 +168,12 @@ def check_inputs(plan, root=ROOT):
     bad = [f"{STORE}/{d}.csv is missing" if not F.store_path(d, root).is_file() else f"{STORE}/{d}.csv has sha256 {sha256(F.store_path(d, root))}"
            for d in sorted({d for files in lst["delivered"].values() for d in files.values()})
            if not F.store_path(d, root).is_file() or sha256(F.store_path(d, root)) != d]
+    named = {f"{d}.csv" for files in lst["delivered"].values() for d in files.values()}
+    bad += [f"{STORE}/{p.name} is not a file {LIST} names" for p in sorted((root / STORE).glob("*")) if p.name not in named]
+    for inv in plan:
+        if inv.runner == "run_r3":
+            bad += [f"run_r3 would deliver {lst['delivered'][inv.id][f]} as {inv.id}/{f}, not the prediction path's {lst['prediction_path'][src]}"
+                    for f, src in sorted(r3_plans(inv, cfg).items()) if src and lst["delivered"][inv.id][f] != lst["prediction_path"][src]]
     for path, digest in sorted(lst["prediction_path"].items()):
         p, a = root / path, lst["delivered"].get(f"s{int(path.split('/')[2][4:]):02d}/A", {}).get(f"work/{Path(path).name}")
         if not p.is_file():
@@ -161,7 +192,9 @@ def delivered_files(out):
     out = Path(out)
     if not out.is_dir():
         return {}
-    return {p.relative_to(out).as_posix(): sha256(p) for pat in HOTSET_FILES for p in sorted(out.rglob(pat)) if p.parent.name == "work"}
+    files = [p for pat in HOTSET_FILES for p in sorted(out.rglob(pat)) if p.parent.name == "work"]
+    files += [p for p in sorted(out.glob("plans/*/*.csv")) if p.name != "oracle.csv"]      # run_r3's page lists
+    return {p.relative_to(out).as_posix(): sha256(p) for p in files}
 
 
 def check_delivered(inv, out, lst):
@@ -244,13 +277,14 @@ INPUT_DIRS = ("strategies/access/runs", "strategies/slru/runs")
 
 def merged_inputs(data, dest):
     """A tree the runners can read: this checkout, with the per-seed inputs it lacks (gitignored)
-    taken from `data`, and results/ from `data`. A file both hold must be the same file."""
+    taken from `data`, and results/ from `data`. A file both hold must be the same file, except a
+    script: the code is this checkout's."""
     data, dest = Path(data), Path(dest)
     for d in INPUT_DIRS:
         (dest / d).mkdir(parents=True)
         for f in sorted({p.name for base in (ROOT, data) for p in (base / d).iterdir() if p.is_file()}):
             mine, theirs = ROOT / d / f, data / d / f
-            if mine.is_file() and theirs.is_file() and mine.read_bytes() != theirs.read_bytes():
+            if not f.endswith((".py", ".sh")) and mine.is_file() and theirs.is_file() and mine.read_bytes() != theirs.read_bytes():
                 raise HotsetError(f"{d}/{f} differs between {ROOT} and {data}")
             (dest / d / f).symlink_to(mine if mine.is_file() else theirs)
     (dest / "strategies/learned").symlink_to(ROOT / "strategies/learned")
@@ -332,6 +366,41 @@ def _reference(inv, got, data):
     return f"byte-identical to {V7}/seed{inv.block:02d}/{fam}/work"
 
 
+def build_r3(plan, data, pred, log=lambda *a: None):
+    """(delivered, reference, {sha256: bytes}) of the run_r3 invocations: the page lists
+    run_r3.plan_files writes from this checkout's prediction-path files. `pred` is the list's
+    prediction_path; a copy that is not its source's bytes is an error."""
+    if F.active():
+        raise HotsetError(f"{F.ENV_ID} is set: run_r3 would copy its page lists, not build them")
+    cfg = P.r3_config()
+    spec = importlib.util.spec_from_file_location("run_r3_frozen", ROOT / "scripts/run_r3.py")
+    r3 = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(r3)
+    delivered, reference, blobs = {}, {}, {}
+    with tempfile.TemporaryDirectory() as t:
+        r3.ROOT = Path(t) / "tree"
+        for inv in plan:
+            if inv.runner != "run_r3":
+                continue
+            for f in P.r3_inputs(inv.block, cfg):
+                if not (r3.ROOT / f).exists():
+                    (r3.ROOT / f).parent.mkdir(parents=True, exist_ok=True)
+                    (r3.ROOT / f).symlink_to(ROOT / f if (ROOT / f).is_file() else Path(data) / f)
+            out = Path(t) / inv.id
+            for w in cfg["workloads"]:
+                r3.plan_files(cfg, out, w, inv.block)
+            got = {f: (out / f).read_bytes() for f in sorted(r3_plans(inv, cfg))}
+            delivered[inv.id] = {f: hashlib.sha256(b).hexdigest() for f, b in got.items()}
+            for f, src in r3_plans(inv, cfg).items():
+                if src and delivered[inv.id][f] != pred[src]:
+                    raise HotsetError(f"{inv.id}: run_r3's {f} does not have the bytes of {src}")
+            blobs.update({hashlib.sha256(b).hexdigest(): b for b in got.values()})
+            reference[inv.id] = (f"{', '.join(cfg['plans'])}: byte-identical to the prediction-path files; "
+                                 f"{', '.join(R3_DERIVED)}: as run_r3.plan_files derives them from those")
+            log(f"{inv.id}: {len(got)} page lists, {reference[inv.id]}")
+    return delivered, reference, blobs
+
+
 # ------------------------------------------------------------- the aging runner's t = 0 hotsets
 AGING_V2 = "results/aging_v2"
 
@@ -407,6 +476,8 @@ def generate(data, audit_list=None, log=print, aging=False):
         ids = [i.id for i in plan if i.runner == "aging"]
         d, r = ({i: load()[k][i] for i in ids} for k in ("delivered", "reference"))
         b = {h: F.store_path(h).read_bytes() for files in d.values() for h in files.values()}
+    delivered.update(d), reference.update(r), blobs.update(b)
+    d, r, b = build_r3(plan, data, pred, log)
     delivered.update(d), reference.update(r), blobs.update(b)
     return {"_doc": "The frozen hotsets of the final batch (tools/final_batch_hotsets.py).", "prediction_commit": PREDICTION_COMMIT,
             "prediction_path": pred, "sources": sources, "delivered": delivered, "reference": reference}, blobs

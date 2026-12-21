@@ -12,6 +12,10 @@ file: the entry for the file's path under FROZEN_HOTSETS_OUT names a sha256, and
 those of hotsets/final_batch/<sha256>.csv. The file lands at the path the runner always used, so
 the harness and warmer commands do not change. Anything that would generate a hotset stops the
 run (no_generation). Without FROZEN_HOTSETS the runners build their hotsets as before.
+
+The two variables stop at the runner. Loading this module takes them out of os.environ, so the
+harness, the warmer and drop-caches, which inherit the runner's environment, get the environment
+they had before the hotsets were frozen. invocation() and out() give the values.
 """
 import hashlib
 import json
@@ -25,10 +29,21 @@ STORE = "hotsets/final_batch"
 ENV_ID, ENV_OUT = "FROZEN_HOTSETS", "FROZEN_HOTSETS_OUT"
 
 _delivered = {}
+# One claim per process, whichever copy of this module loads first: run_experiment.py loads its
+# own copy by path, and a second copy would find the variables gone.
+_ID, _OUT = sys.modules.setdefault("frozen_hotsets claim", (os.environ.pop(ENV_ID, None), os.environ.pop(ENV_OUT, None)))
+
+
+def invocation():
+    return _ID
+
+
+def out():
+    return _OUT
 
 
 def active():
-    return bool(os.environ.get(ENV_ID))
+    return bool(_ID)
 
 
 def store_path(digest, root=ROOT):
@@ -38,13 +53,13 @@ def store_path(digest, root=ROOT):
 def no_generation(what):
     """Stop a step that generates a hotset when the run is on the frozen ones."""
     if active():
-        sys.exit(f"{what}: {ENV_ID}={os.environ[ENV_ID]} is set, so this run reads the frozen hotsets of {LIST} "
+        sys.exit(f"{what}: {ENV_ID}={_ID} is set, so this run reads the frozen hotsets of {LIST} "
                  f"and generates none")
 
 
 def frozen_bytes(dest):
     """The frozen bytes of the hotset file a runner is about to write at `dest`."""
-    inv, out = os.environ[ENV_ID], os.environ.get(ENV_OUT)
+    inv, out = _ID, _OUT
     if not out:
         sys.exit(f"{ENV_ID}={inv} is set without {ENV_OUT}")
     try:

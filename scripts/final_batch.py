@@ -15,15 +15,16 @@ read, each listed sha256 has its file under hotsets/final_batch with those bytes
 prediction-path file is the file of the prediction commit, `git show 17927e6:<path>`
 (tools/final_batch_hotsets.py). The same check runs at the start of every block; a block that
 fails it is void. Every runner that reads hotsets (run_experiment.py run and aging, the
-head-to-head scripts) is started with FROZEN_HOTSETS and FROZEN_HOTSETS_OUT, so it copies the
-frozen files into its work/ and stops if anything would generate one (scripts/frozen_hotsets.py).
-Each invocation's hotset files are hashed into block.json; an invocation that left anything but
-its frozen set fails the block.
+head-to-head scripts, run_r3.py) is started with FROZEN_HOTSETS and FROZEN_HOTSETS_OUT, so it
+copies the frozen files into its work/ or plans/ and stops if anything would generate one
+(scripts/frozen_hotsets.py). Each invocation's hotset files are hashed into block.json; an
+invocation that left anything but its frozen set fails the block.
 
 One build. `run` refuses to start unless the checkout is a linked git worktree with a detached
-HEAD at --commit and no change to a tracked file. batch.json records the commit and the sha256 of
-the harness binaries (final_batch_plan.HARNESS_BINARIES) when the batch is created. HEAD and the
-binaries are compared with batch.json at the start and at the end of every block. A block with a
+HEAD at --commit and no change to a tracked file. batch.json records the commit, the sha256 of
+the harness binaries (final_batch_plan.HARNESS_BINARIES) and the sha256 of the hotset list when
+the batch is created. At the start and at the end of every block HEAD, the binaries and the list
+are compared with batch.json, and no tracked file may differ from the commit. A block with a
 mismatch is void: its attempt directory is kept and marked void, no later block starts, and after
 the build is restored a rerun redoes the block in a new attempt directory.
 
@@ -43,11 +44,12 @@ Resume: rerun the same command. A block with a done attempt is skipped; any othe
 new attempt directory (a `running` attempt left by a killed batch is marked interrupted), so no
 runner ever writes into a directory an earlier attempt wrote.
 
-`finalize` needs every block done at --commit. It links the completed attempts under view/ in the
-layout the generators read, and prints the results-manifest entries, each with the batch's commit
-as build_sha; --write-manifest adds them to results/manifest.json under final_* names. Pointing
-the generators' names (`batch`, `r1`, ...) at them is a separate, deliberate edit
-(tools/repoint_manifest.py, on its own branch).
+`finalize` needs every block done at --commit, and the worktree as the blocks had it: HEAD, the
+hotset list, and no tracked file changed but the ones finalize writes. It links the completed
+attempts under view/ in the layout the generators read, and prints the results-manifest entries,
+each with the batch's commit as build_sha; --write-manifest adds them to results/manifest.json
+under final_* names. Pointing the generators' names (`batch`, `r1`, ...) at them is a separate,
+deliberate edit (tools/repoint_manifest.py, on its own branch).
 finalize also stages the R1 run logs of the completed attempts with `git add -f`:
 scripts/r1_paper_macros.py reads them and *.log is gitignored. It stages exactly those
 r1/R1a/<run>/attempt-N/run-*.log files, nothing else that is ignored, and commits nothing.
@@ -119,22 +121,53 @@ def frozen_hotsets(plan):
         raise Refused(f"frozen hotsets: {e}") from None
 
 
+FINALIZE_WRITES = ("results/manifest.json", "results/RESULT_PROVENANCE.md")     # with --write-manifest
+
+
+def changed_tracked(root=None, finalize_of=None):
+    """`git status` lines of the tracked files that differ from HEAD. With finalize_of, a batch
+    directory, the files an earlier finalize wrote there or staged are left out."""
+    root = root or ROOT
+    lines = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"],       # git() strips the first line's status
+                           capture_output=True, text=True, check=True).stdout.splitlines()
+    if finalize_of is None:
+        return lines
+    logs = re.compile(re.escape(finalize_of.relative_to(root.resolve()).as_posix()) + r"/blocks/seed\d\d/attempt-\d+/r1/R1a/[^/]+/attempt-\d+/run-[^/]*\.log")
+    return [l for l in lines if not (l[:2] == "A " and logs.fullmatch(l[3:])) and not (l[:2] == " M" and l[3:] in FINALIZE_WRITES)]
+
+
+def worktree_state(root=None, finalize_of=None):
+    """The commit's side of what every block must run on: HEAD, the hotset list, the tracked files."""
+    root = root or ROOT
+    return {"head": git("rev-parse", "HEAD", root=root), "hotsets_sha256": sha256(root / H.LIST) if (root / H.LIST).is_file() else None,
+            "changed_tracked": changed_tracked(root, finalize_of)}
+
+
 def build_state(root=None):
-    """What every block must run on: HEAD and the harness binaries."""
+    """What every block must run on: the worktree and the harness binaries."""
     root, binaries = root or ROOT, {}
     for b in P.HARNESS_BINARIES:
         if not (root / b).is_file():
             raise Refused(f"{b} is missing; build it at the batch commit first")
         binaries[b] = sha256(root / b)
-    return {"head": git("rev-parse", "HEAD", root=root), "binaries": binaries}
+    return {**worktree_state(root), "binaries": binaries}
 
 
-def build_mismatch(batch, state):
+def worktree_mismatch(batch, state):
     out = []
     if state["head"] != batch["commit"]:
         out.append(f"HEAD {state['head']} != {batch['commit']}")
-    out += [f"{b} sha256 {state['binaries'].get(b)} != {h}" for b, h in batch["binaries"].items() if state["binaries"].get(b) != h]
+    if state.get("hotsets_sha256") != batch["hotsets_sha256"]:
+        out.append(f"{H.LIST} sha256 {state.get('hotsets_sha256')} != {batch['hotsets_sha256']}")
+    changed = state.get("changed_tracked", ["not recorded"])
+    if changed:
+        out.append(f"tracked files changed: {', '.join(l.strip() for l in changed[:5])}{' ...' if len(changed) > 5 else ''}")
     return out
+
+
+def build_mismatch(batch, state):
+    return worktree_mismatch(batch, state) + [f"{b} sha256 {state['binaries'].get(b)} != {h}" for b, h in batch["binaries"].items()
+                                              if state["binaries"].get(b) != h]
 
 
 # ------------------------------------------------------------------------------ batch state
@@ -435,6 +468,9 @@ def cmd_finalize(a):
             bad = build_mismatch(meta, rec[when])
             if bad:
                 raise Refused(f"seed{seed:02d} {rec['attempt']} is marked done but its {when} build differs: {'; '.join(bad)}")
+    bad = worktree_mismatch(meta, worktree_state(finalize_of=batch.dir))
+    if bad:
+        raise Refused("the worktree is not the one the blocks ran on: " + "; ".join(bad))
     for view, target in links.items():
         link = batch.dir / "view" / view
         want = os.path.relpath(batch.dir / target, link.parent)

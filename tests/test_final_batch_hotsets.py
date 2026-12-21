@@ -3,8 +3,8 @@
 
 The committed list: its prediction-path files are the 120 the held-out predictions read, each
 with the sha256 of `git show 17927e6:<path>`, and are tracked here with those bytes; run_r3 reads only such
-files; every hotset file a runner of the plan writes has its entry, and each entry's bytes are a
-tracked store file named by its sha256; a delivered hotset that unified_v7 committed has
+files; every hotset file a runner of the plan writes has its entry, run_r3's page lists included, and each
+entry's bytes are a tracked store file named by its sha256; a delivered hotset that unified_v7 committed has
 unified_v7's bytes; the K40 and K92 inputs are the committed ones. Where the gitignored per-seed
 inputs are on this machine, one block is rebuilt with the runners' code and compared with the
 list and the store. scripts/final_batch.py's use of the list is in tests.test_final_batch_entry,
@@ -57,13 +57,45 @@ class PredictionPath(unittest.TestCase):
         self.assertLessEqual(set(r3), set(LST["prediction_path"]))
 
 
+class PinnedPredictions(unittest.TestCase):
+    """The list cannot narrow or move the prediction path: check_inputs compares it with the commit
+    and the 120 paths fixed in the tool, not with the list's own fields."""
+    def check_with(self, edit):
+        import copy
+        lst = copy.deepcopy(LST)
+        edit(lst)
+        load = H.load
+        H.load = lambda root=None: lst
+        try:
+            with self.assertRaises(H.HotsetError) as e:
+                H.check_inputs(PLAN)
+        finally:
+            H.load = load
+        return str(e.exception)
+
+    def test_the_list_on_disk_passes(self):
+        self.assertEqual(H.check_inputs(PLAN)["prediction_commit"], H.PREDICTION_COMMIT)
+
+    def test_a_list_that_drops_a_page_list_family_a_does_not_read_from_r3_is_refused(self):
+        p = "results/unified_v7/seed01/main/work/hotset_A_orig_2f_top28.csv"
+        self.assertNotIn(p, H.r3_hotsets(PLAN))
+        self.assertIn("120 page lists", self.check_with(lambda l: l["prediction_path"].pop(p)))
+
+    def test_a_list_that_names_another_prediction_commit_is_refused(self):
+        self.assertIn("prediction commit", self.check_with(lambda l: l.update(prediction_commit="6eb7022")))
+
+
 class Delivered(unittest.TestCase):
     def test_every_invocation_that_delivers_hotsets_has_its_cells(self):
         want = {i.id: i for i in PLAN if H.frozen(i)}
         self.assertEqual(set(LST["delivered"]), set(want))
-        self.assertEqual({i.runner for i in PLAN if not H.frozen(i)}, {"run_r3", "run_r1", "check_readahead"})
+        self.assertEqual({i.runner for i in PLAN if not H.frozen(i)}, {"run_r1", "check_readahead"})
         for id_, inv in want.items():
             self.assertEqual(set(LST["delivered"][id_]), H.expected(inv), id_)
+            if inv.runner == "run_r3":
+                self.assertEqual(set(LST["delivered"][id_]), {f"plans/{w}-s{inv.block:02d}/{n}.csv" for w in "ABC"
+                                                              for n in ("Skel", "Skel+10", "Dump", "Dump-Skel", "union")})
+                continue
             cells = {(c.workload, c.db, c.strategy) for c in inv.cells if c.strategy != "baseline"}
             if inv.runner == "aging":
                 self.assertEqual(set(LST["delivered"][id_]), {f"work/aging_{k}_{w}_orig.csv" for k in ("2e", "l92") for w in ("YD", "YE")})
@@ -73,7 +105,7 @@ class Delivered(unittest.TestCase):
             refs = collections.Counter(f for f in LST["delivered"][id_] if Path(f).name.startswith("refhotset_"))
             lead = f"seed{inv.block}/main/" if inv.runner == "ycsb" else ""
             self.assertEqual(refs, {f"{lead}work/refhotset_{c.db}.csv": 1 for c in inv.cells if c.strategy == "baseline"}, id_)
-        self.assertEqual(sum(map(len, LST["delivered"].values())), 1961)
+        self.assertEqual(sum(map(len, LST["delivered"].values())), 1961 + 150)
 
     def test_the_store_holds_every_listed_hotset_and_nothing_else(self):
         digests = {d for files in LST["delivered"].values() for d in files.values()}
@@ -113,6 +145,27 @@ class Delivered(unittest.TestCase):
         for path, digest in LST["prediction_path"].items():
             seed = int(path.split("/")[2][4:])
             self.assertEqual(LST["delivered"][f"s{seed:02d}/A"]["work/" + Path(path).name], digest, path)
+
+
+    def test_run_r3_delivers_the_prediction_path_files_and_the_two_lists_it_derives_from_them(self):
+        cfg = P.r3_config()
+        for inv in PLAN:
+            if inv.runner != "run_r3":
+                continue
+            for f, src in H.r3_plans(inv, cfg).items():
+                if src:
+                    self.assertEqual(LST["delivered"][inv.id][f], LST["prediction_path"][src], f"{inv.id} {f}")
+        if not (REPO / cfg["db"]).is_file() and not (H.data_root() / cfg["db"]).is_file():
+            self.skipTest(f"run_r3.plan_files needs {cfg['db']}")
+        block = [i for i in PLAN if i.runner == "run_r3" and i.block in (1, 6)]
+        delivered, _, blobs = H.build_r3(block, H.data_root(), LST["prediction_path"])
+        self.assertEqual(delivered, {i.id: LST["delivered"][i.id] for i in block})
+        self.assertEqual({d: H.F.store_path(d).read_bytes() for d in blobs}, blobs)
+        skel = H.F.store_path(LST["delivered"]["s01/r3"]["plans/A-s01/Skel.csv"]).read_text().splitlines()[1:]
+        dump = H.F.store_path(LST["delivered"]["s01/r3"]["plans/A-s01/Dump.csv"]).read_text().splitlines()[1:]
+        rest = H.F.store_path(LST["delivered"]["s01/r3"]["plans/A-s01/Dump-Skel.csv"]).read_text().splitlines()[1:]
+        self.assertEqual(rest, [l for l in dump if l not in set(skel)])
+        self.assertTrue(0 < len(rest) < len(dump))
 
 
 class Sources(unittest.TestCase):
