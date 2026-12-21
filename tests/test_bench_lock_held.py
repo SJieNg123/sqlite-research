@@ -82,6 +82,20 @@ class BenchLockHeld(unittest.TestCase):
         self.hold_elsewhere()
         self.assertEqual(self.rc([LOCK, "--status"]), 1)
 
+    def test_refused_when_started_outside_bench_locks_cpu_set(self):
+        hand = ["bash", "-c", 'exec 9>"$BENCH_LOCK_FILE"; flock -n 9 || exit 99; exec "$@"', "_"]
+        for name, prefix in {"bench_lock.sh, then a wider taskset": [LOCK, "taskset", "-c", "0-15"],
+                             "a hand-taken lock on every CPU": ["taskset", "-c", "0-15"] + hand}.items():
+            with self.subTest(case=name):
+                r = subprocess.run(prefix + CHECK, env=self.env, capture_output=True, text=True)
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("outside bench_lock.sh's CPUs", r.stderr)
+
+    def test_a_hand_taken_lock_inside_the_cpu_set_cannot_be_told_from_bench_lock(self):
+        """The documented limit: the same fd 9 lock and the same mask are all userspace can see."""
+        hand = ["bash", "-c", 'exec 9>"$BENCH_LOCK_FILE"; flock -n 9 || exit 99; exec "$@"', "_"]
+        self.assertEqual(self.rc(["taskset", "-c", "8-15"] + hand + CHECK), 0)
+
     def test_require_exits_with_the_reason(self):
         Path(self.lock).touch()
         r = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); "

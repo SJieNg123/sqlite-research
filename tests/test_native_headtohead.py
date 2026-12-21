@@ -1,8 +1,11 @@
 """tools/native_headtohead.sh and native_headtohead_multi.sh in a sandbox repo with a stub
-run_experiment_ycsb: the argv they give the runner is what the scripts at daaa171 gave it, apart
-from the harness CPU, and they run only under the bench lock. They write only into a new
-NATIVE_H2H_OUT directory that records its workload, and a fold whose runs left no summary row
-fails. The real runner, harness and bench lock are never touched; the sandbox has its own lock file.
+run_experiment_ycsb and a stub train_markov.py: the argv they give the runner and the trainer is
+what the scripts at daaa171 gave them, apart from the harness CPU and where the learned hotsets
+live, and they run only under the bench lock and inside its CPU set. They write only into a new
+NATIVE_H2H_OUT directory that records its workload: the learned hotsets are trained there for every
+run, never read from or written to strategies/access/runs, and the sha256 of every hotset the run
+reads is recorded there. A repeated seed and a fold whose runs left no summary row fail. The real
+runner, harness and bench lock are never touched; the sandbox has its own lock file.
 
 Run: python3 -m unittest tests.test_native_headtohead
 """
@@ -43,9 +46,19 @@ if __name__ == "__main__":
 '''
 TRAIN = '''
 import json, os, sys
+from pathlib import Path
 with open(os.environ["STUB_LOG"], "a") as f:
     f.write(json.dumps({"train": sys.argv}) + "\\n")
+a = sys.argv
+arg = lambda k: a[a.index(k) + 1]
+runs, w, t = Path(arg("--runs-dir")), arg("--w"), arg("--test-seed")
+runs.mkdir(parents=True, exist_ok=True)
+for n in arg("--budget").split(","):
+    for kind in ("learned_markov", "frequency"):
+        (runs / f"{kind}_{w}_orig_N{n}_test{t}.csv").write_text(f"trained {kind} {w} N{n} test{t}\\n")
+    (runs / f"learned_markov_{w}_orig_N{n}_test{t}.meta.json").write_text("{}\\n")
 '''
+HOTSETS = "hotsets"
 
 
 class NativeHeadToHead(unittest.TestCase):
@@ -66,22 +79,29 @@ class NativeHeadToHead(unittest.TestCase):
         sr.mkdir(parents=True)
         return d
 
-    def run_script(self, script, text, args=(), locked=True, env_extra=None, d=None):
+    @staticmethod
+    def master_hotsets(w):
+        """The shared hotsets a run reads, relative to the repo: 2e, 2d (through strategies/access),
+        2f_slru and lp, 2f_top14/28."""
+        return [f"strategies/access/runs/hot2e_{w}_orig_K10.csv", f"strategies/access/runs/hot2e_{w}_orig_K500.csv",
+                f"strategies/access/runs/hotpages_{w.lower()}.csv", f"strategies/slru/runs/hotpages_{w.lower()}.csv",
+                f"strategies/access/runs/freqdump_{w}_orig_N14.csv", f"strategies/access/runs/freqdump_{w}_orig_N28.csv"]
+
+    def run_script(self, script, text, args=(), locked=True, env_extra=None, d=None, stale=(), prefix=()):
+        """stale: (test seed, budget) pairs whose learned hotset is left in strategies/access/runs
+        from an earlier run."""
         d = d or self.sandbox(script, text)
         w = args[0] if args else "YC"
-        ar, sr = d / "strategies/access/runs", d / "strategies/slru/runs"
-        for k in ("K10", "K500"):
-            (ar / f"hot2e_{w}_orig_{k}.csv").write_text("x")
-        for n in ("N14", "N28"):
-            (ar / f"freqdump_{w}_orig_{n}.csv").write_text("x")
-        (sr / f"hotpages_{w.lower()}.csv").write_text("x")
-        for n in (1, 2):
-            for b in ("N14", "N28"):
-                (ar / f"learned_markov_{w}_orig_{b}_test{n}.csv").write_text("x")
+        ar = d / "strategies/access/runs"
+        for rel in self.master_hotsets(w):
+            (d / rel).write_text(f"master {rel}\n")
+        for n, b in stale:
+            (ar / f"learned_markov_{w}_orig_{b}_test{n}.csv").write_text("stale\n")
         log, lock = d / "log.jsonl", d / "lock"
-        env = dict(os.environ, STUB_LOG=str(log), BENCH_LOCK_FILE=str(lock), SEEDS="1 2",
-                   PREAD_REPS="3", ASYNC_REPS="4", **(env_extra or {}))
-        cmd = ["bash", str(d / "tools" / script), *args]
+        env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+        env.update(STUB_LOG=str(log), BENCH_LOCK_FILE=str(lock), SEEDS="1 2", PREAD_REPS="3", ASYNC_REPS="4")
+        env.update(env_extra or {})
+        cmd = [*prefix, "bash", str(d / "tools" / script), *args]
         if locked:
             cmd = [str(d / "scripts/bench_lock.sh")] + cmd
         r = subprocess.run(cmd, cwd=d, env=env, capture_output=True, text=True)
@@ -100,30 +120,45 @@ class NativeHeadToHead(unittest.TestCase):
         return (ROOT / "tools" / script).read_text()
 
     @staticmethod
-    def without_cpu(call):
-        a = call.get("argv")
-        if a is None:
-            return call
+    def as_old(call, out):
+        """The call the daaa171 script made for this one. The differences, all of them: the runner
+        gets --cpu 10; Run-C gets --learned-dir <out>/hotsets; train_markov.py gets
+        --runs-dir <out>/hotsets instead of strategies/access/runs."""
+        hs = f"{out}/{HOTSETS}"
+        if "train" in call:
+            a = list(call["train"])
+            i = a.index("--runs-dir")
+            assert a[i + 1] == hs, a
+            a[i + 1] = "strategies/access/runs"
+            return {"train": a}
+        a = list(call["argv"])
         i = a.index("--cpu")
-        assert a[i + 1] == "10"
-        return {**call, "argv": a[:i] + a[i + 2:]}
+        assert a[i + 1] == "10", a
+        del a[i:i + 2]
+        if "--learned-dir" in a:
+            i = a.index("--learned-dir")
+            assert a[i + 1] == hs, a
+            del a[i:i + 2]
+        return {**call, "argv": a}
 
     def check(self, script, args):
         d0, r0, old = self.run_script(script, self.old(script), args, locked=False)
         self.assertEqual(r0.returncode, 0, r0.stderr)
-        old_default = "results/native_headtohead" + (f"_{args[0]}" if args else "")
-        d1, r1, new = self.run_script(script, self.new(script), args, locked=True,
-                                      env_extra={"NATIVE_H2H_OUT": old_default})
+        out = "results/native_headtohead" + (f"_{args[0]}" if args else "")
+        d1, r1, new = self.run_script(script, self.new(script), args, locked=True, env_extra={"NATIVE_H2H_OUT": out})
         self.assertEqual(r1.returncode, 0, r1.stderr)
-        self.assertEqual((d1 / old_default / "WORKLOAD").read_text(), (args[0] if args else "YC") + "\n")
-        (d1 / old_default / "WORKLOAD").unlink()
+        self.assertEqual((d1 / out / "WORKLOAD").read_text(), (args[0] if args else "YC") + "\n")
         runs = [c for c in new if "argv" in c]
         self.assertGreaterEqual(len(runs), 4)          # Run-A and Run-B in-process, Run-C by script, per fold
-        for c in runs:
-            a = c["argv"]
-            self.assertEqual(a[a.index("--cpu") + 1], "10", c)
-        self.assertEqual([self.without_cpu(c) for c in new], old)
-        self.assertEqual(sorted(p.relative_to(d1).as_posix() for p in (d1 / "results").rglob("*") if p.is_file()),
+        self.assertEqual(len([c for c in old if "train" in c]), 2)
+        learned = [c["argv"] for c in runs if any(s.startswith("learned_markov") for s in c["argv"])]
+        self.assertEqual(len(learned), 2)
+        for a in learned:
+            self.assertEqual(a[a.index("--learned-dir") + 1], f"{out}/{HOTSETS}")
+        self.assertEqual([self.as_old(c, out) for c in new], old)
+        own = {"WORKLOAD", "hotsets.sha256"}
+        self.assertEqual(sorted(p.relative_to(d1).as_posix() for p in (d1 / "results").rglob("*") if p.is_file()
+                                if p.name not in own and p.parent.name != HOTSETS),
                          sorted(p.relative_to(d0).as_posix() for p in (d0 / "results").rglob("*") if p.is_file()))
         return new, old
 
@@ -206,13 +241,81 @@ class NativeHeadToHead(unittest.TestCase):
 
     def test_a_fold_without_summary_rows_fails(self):
         for script, args in self.SCRIPTS:
-            for empty in ("all", "lp"):
+            for empty in ("all", "main", "lp", "learned"):
                 with self.subTest(script=script, empty=empty):
                     d, r, calls = self.run_script(script, self.new(script), args,
                                                   env_extra={"NATIVE_H2H_OUT": "results/x", "STUB_EMPTY": empty})
                     self.assertNotEqual(r.returncode, 0)
                     self.assertIn("no summary row", r.stdout)
                     self.assertFalse((d / "results/x/summary.csv").exists())
+
+
+    @staticmethod
+    def tree(d, out):
+        """Every file of the sandbox outside the output directory and the test's own log and lock."""
+        return {p.relative_to(d).as_posix(): p.read_bytes() for p in d.rglob("*")
+                if p.is_file() and not p.is_relative_to(d / out) and p.name not in ("log.jsonl", "lock")}
+
+    def test_nothing_outside_the_output_directory_is_written_or_reused(self):
+        """Learned hotsets left in strategies/access/runs by an earlier run (both budgets for fold 1,
+        only N28 for fold 2, the case train_markov.py used to overwrite) are neither read nor changed."""
+        for script, args in self.SCRIPTS:
+            with self.subTest(script=script):
+                w = args[0] if args else "YC"
+                d = self.sandbox(script, self.new(script))
+                stale = [(1, "N14"), (1, "N28"), (2, "N28")]
+                for rel in self.master_hotsets(w):
+                    (d / rel).write_text(f"master {rel}\n")
+                for n, b in stale:
+                    (d / f"strategies/access/runs/learned_markov_{w}_orig_{b}_test{n}.csv").write_text("stale\n")
+                before = self.tree(d, "results/x")
+                d, r, calls = self.run_script(script, None, args, d=d, stale=stale, env_extra={"NATIVE_H2H_OUT": "results/x"})
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertEqual(self.tree(d, "results/x"), before)
+                trains = [c["train"] for c in calls if "train" in c]
+                self.assertEqual([t[t.index("--test-seed") + 1] for t in trains], ["1", "2"])
+                for t in trains:
+                    self.assertEqual(t[t.index("--runs-dir") + 1], f"results/x/{HOTSETS}")
+                hs = d / "results/x" / HOTSETS
+                for n in (1, 2):
+                    for b in ("N14", "N28"):
+                        self.assertEqual((hs / f"learned_markov_{w}_orig_{b}_test{n}.csv").read_text(),
+                                         f"trained learned_markov {w} {b} test{n}\n")
+
+    def test_the_sha256_of_every_hotset_the_run_reads_is_recorded(self):
+        import hashlib
+        for script, args in self.SCRIPTS:
+            with self.subTest(script=script):
+                w = args[0] if args else "YC"
+                d, r, calls = self.run_script(script, self.new(script), args, env_extra={"NATIVE_H2H_OUT": "results/x"})
+                self.assertEqual(r.returncode, 0, r.stderr)
+                lines = (d / "results/x/hotsets.sha256").read_text().splitlines()
+                recorded = dict(reversed(l.split("  ", 1)) for l in lines)
+                learned = [f"results/x/{HOTSETS}/learned_markov_{w}_orig_{b}_test{n}.csv" for n in (1, 2) for b in ("N14", "N28")]
+                self.assertEqual(sorted(recorded), sorted(self.master_hotsets(w) + learned))
+                for rel, sha in recorded.items():
+                    self.assertEqual(sha, hashlib.sha256((d / rel).read_bytes()).hexdigest(), rel)
+
+    def test_a_repeated_seed_is_refused_before_any_run(self):
+        for script, args in self.SCRIPTS:
+            for seeds in ("1 1", "1 2 1"):
+                with self.subTest(script=script, seeds=seeds):
+                    d, r, calls = self.run_script(script, self.new(script), args,
+                                                  env_extra={"NATIVE_H2H_OUT": "results/x", "SEEDS": seeds})
+                    self.assertNotEqual(r.returncode, 0)
+                    self.assertIn("SEEDS", r.stderr)
+                    self.assertEqual(calls, [])
+                    self.assertFalse((d / "results").exists())
+
+    def test_a_script_started_on_a_wider_mask_under_the_lock_runs_nothing(self):
+        for script, args in self.SCRIPTS:
+            with self.subTest(script=script):
+                d, r, calls = self.run_script(script, self.new(script), args, prefix=("taskset", "-c", "0-15"),
+                                              env_extra={"NATIVE_H2H_OUT": "results/x"})
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("bench_lock.sh", r.stderr)
+                self.assertEqual(calls, [])
+                self.assertFalse((d / "results").exists())
 
 
 if __name__ == "__main__":
