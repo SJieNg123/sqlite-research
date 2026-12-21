@@ -2,12 +2,16 @@
 """Stands in for every runner in tests/test_final_batch_entry.py. It measures nothing.
 
 It exits 97 unless it holds the inherited bench lock, and 96 if its output directory already holds
-a stub's output. A planning call (--dry-run, `plan`, R1_DRY_RUN) writes nothing. STUB_CONTROL names
+a stub's output. It refuses what the runners refuse (exit 95, the reason on stderr): an
+EXPERIMENT_ROOT in its environment, `run` without --cpu 10, and for the head-to-head scripts a
+NATIVE_H2H_OUT whose parent is missing or a SEEDS that is not plain decimals.
+A planning call (--dry-run, `plan`, R1_DRY_RUN) writes nothing. STUB_CONTROL names
 a JSON file {substring of the output path: action}; actions: fail (exit 1), gatefail (a planning
 call exits 1), kill (SIGKILL the entry script), mutate (change a harness binary), commit (move HEAD).
 """
 import json
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -24,8 +28,22 @@ out = next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a in ("--outdir", "-
     or os.environ.get("R1_OUT") or os.environ.get("NATIVE_H2H_OUT") or ""
 control = json.loads(Path(os.environ["STUB_CONTROL"]).read_text()) if os.environ.get("STUB_CONTROL") else {}
 planning = "--dry-run" in argv or argv[:1] == ["plan"] or os.environ.get("R1_DRY_RUN") == "1"
-me = f"{Path(sys.argv[0]).name} {' '.join(argv)} {out}"
+script = Path(sys.argv[0]).name
+me = f"{script} {' '.join(argv)} {out}"
 action = next((v for k, v in control.items() if k in me), None)
+head_to_head = script.startswith("native_headtohead")
+refusal = None
+if "EXPERIMENT_ROOT" in os.environ:
+    refusal = "EXPERIMENT_ROOT is set"
+elif script == "run_experiment.py" and argv[:1] == ["run"] and ("--cpu" not in argv[:-1] or argv[argv.index("--cpu") + 1] != "10"):
+    refusal = "run without --cpu 10 (the default, 2, is outside the bench lock's CPUs)"
+elif head_to_head and not (out and Path(out).parent.is_dir()):
+    refusal = f"the parent of NATIVE_H2H_OUT={out} does not exist"
+elif head_to_head and not all(re.fullmatch(r"[1-9][0-9]*", s) for s in os.environ.get("SEEDS", "x").split()):
+    refusal = f"SEEDS={os.environ.get('SEEDS')!r} is not plain decimals"
+if refusal:
+    print(f"stub runner {me}: {refusal}", file=sys.stderr)
+    sys.exit(95)
 if planning:
     sys.exit(1 if action == "gatefail" else 0)
 if not holds_bench_lock():
@@ -42,7 +60,7 @@ if action == "commit":
     subprocess.run(["git", "-C", str(ROOT), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "moved"], check=True)
 fd9, lock = os.fstat(9), os.stat(os.environ["BENCH_LOCK_FILE"])
 held = subprocess.run([str(ROOT / "scripts/bench_lock.sh"), "--status"], capture_output=True, text=True).stdout.strip()
-record = {"script": Path(sys.argv[0]).name, "argv": argv, "cwd": os.getcwd(),
+record = {"script": script, "argv": argv, "cwd": os.getcwd(),
           "fd9_is_lock_file": (fd9.st_dev, fd9.st_ino) == (lock.st_dev, lock.st_ino), "lock_status": held,
           "env": {k: v for k, v in os.environ.items() if k.startswith(("R1_", "NATIVE_H2H_", "SEEDS"))}}
 if "--out" in argv:

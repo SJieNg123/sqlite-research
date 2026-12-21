@@ -212,12 +212,21 @@ def wait_quiet(version, batch, label, sleep=time.sleep):
 
 
 # ------------------------------------------------------------------------------ running
+def runner_env(out, *extra):
+    """The environment of a runner whose output is `out`. EXPERIMENT_ROOT is dropped: the runners
+    read the database, traces and hotsets under it, and the batch reads this checkout's."""
+    env = dict(os.environ, **{k: v.replace("{out}", str(out)) for pairs in extra for k, v in pairs})
+    env.pop("EXPERIMENT_ROOT", None)
+    return env
+
+
 def launch(inv, out, logdir):
     """Run one invocation; rc, or raises on a signal after stopping it. pass_fds keeps fd 9, the
     lock scripts/bench_lock.sh took: subprocess closes every other descriptor by default, and a
-    runner without it fails require_bench_lock."""
+    runner without it fails require_bench_lock. The output's parent is made here: the head-to-head
+    scripts create their own directory and refuse one whose parent is missing."""
     argv = [a.replace("{out}", str(out)) for a in inv.argv]
-    env = dict(os.environ, **{k: v.replace("{out}", str(out)) for k, v in inv.env})
+    env = runner_env(out, inv.env)
     out.parent.mkdir(parents=True, exist_ok=True)
     stem = logdir / inv.id.replace("/", "_")
     with open(f"{stem}.out", "w") as o, open(f"{stem}.err", "w") as e:
@@ -243,8 +252,7 @@ def gate(plan, batch):
             continue
         is_env = bool(inv.dry_argv) and isinstance(inv.dry_argv[0], tuple)
         argv = inv.argv if is_env else inv.dry_argv
-        env = dict(os.environ, **dict(inv.env), **(dict(inv.dry_argv) if is_env else {}))
-        env = {k: v.replace("{out}", str(scratch)) for k, v in env.items()}
+        env = runner_env(scratch, inv.env, inv.dry_argv if is_env else ())
         r = subprocess.run([a.replace("{out}", str(scratch)) for a in argv], cwd=ROOT, env=env, capture_output=True, text=True)
         if r.returncode != 0:
             raise Refused(f"input gate: the dry run of {inv.id} failed:\n{(r.stderr or r.stdout).strip()[-800:]}")

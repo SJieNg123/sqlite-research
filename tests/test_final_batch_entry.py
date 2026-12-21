@@ -34,7 +34,9 @@ class Scratch:
         self.tmp = tempfile.TemporaryDirectory()
         t = Path(self.tmp.name)
         self.origin, self.wt, self.control = t / "origin", t / "wt", t / "control.json"
-        self.env = dict(os.environ, BENCH_LOCK_FILE=str(t / "lock"), BENCH_LOCK_WAIT="5", STUB_CONTROL=str(self.control))
+        # EXPERIMENT_ROOT names another checkout, as a shell that ran the generators leaves it
+        self.env = dict(os.environ, BENCH_LOCK_FILE=str(t / "lock"), BENCH_LOCK_WAIT="5", STUB_CONTROL=str(self.control),
+                        EXPERIMENT_ROOT=str(self.origin))
         self.env.pop("FINAL_BATCH_LOCKED", None)
         cfg = json.loads((REPO / "config/r3_dispatch.json").read_text())
         files = {f: (REPO / f).read_bytes() for f in REAL}
@@ -113,6 +115,8 @@ class WholeBatch(EntryCase):
                 want = [a.replace("{out}", str(s.batch / "blocks" / f"seed{seed:02d}" / "attempt-1" / inv.outdir)) for a in inv.argv[1:]]
                 self.assertEqual(got["argv"], want[1:] if inv.argv[0] == "python3" else want)
                 self.assertEqual(got["cwd"], str(s.wt))
+                if inv.runner == "ycsb":
+                    self.assertEqual(got["env"], {"SEEDS": str(seed), "NATIVE_H2H_OUT": str(s.batch / "blocks" / f"seed{seed:02d}" / "attempt-1" / inv.outdir)})
                 self.assertEqual((got["fd9_is_lock_file"], got["lock_status"]), (True, "held"),
                                  f"{inv.id} did not get fd 9 holding the bench lock")
         for when in ("start", "end"):
