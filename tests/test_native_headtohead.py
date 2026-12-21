@@ -4,7 +4,10 @@ what the scripts at daaa171 gave them, apart from the harness CPU and where the 
 live, and they run only under the bench lock and inside its CPU set. They write only into a new
 NATIVE_H2H_OUT directory that records its workload: the learned hotsets are trained there for every
 run, never read from or written to strategies/access/runs, and the sha256 of every hotset the run
-reads is recorded there. A repeated seed and a fold whose runs left no summary row fail. The real
+reads is recorded there. A SEEDS entry that is not a positive decimal, a SEEDS with no entry or a
+repeated seed, an output directory whose parent does not exist and an EXPERIMENT_ROOT that is not
+the script's own checkout are refused before anything runs, and a fold fails unless it has a
+baseline row and a row for every strategy its runs were asked for. The real
 runner, harness and bench lock are never touched; the sandbox has its own lock file.
 
 Run: python3 -m unittest tests.test_native_headtohead
@@ -24,7 +27,7 @@ OLD_CD = "cd /home/u03/sqlite-research-project-sharing || exit 1"
 STUB = '''
 import json, os, sys
 from pathlib import Path
-ROOT = Path.cwd()
+ROOT = Path(os.environ.get("EXPERIMENT_ROOT") or Path.cwd())
 DBS = {"orig": "db"}
 CLASSIFY = {"orig": "cl"}
 WORKLOADS = {"YC": "wYC", "YCu": "wYCu", "YCh01": "wYCh01"}
@@ -38,9 +41,13 @@ def main():
     a = sys.argv
     out = Path(a[a.index("--outdir") + 1])
     out.mkdir(parents=True, exist_ok=True)
+    strategies = a[a.index("--strategy") + 1].split(",") + ([] if "--no-baseline" in a else ["baseline"])
+    failed = os.environ.get("STUB_FAILED", "").split()
     empty = os.environ.get("STUB_EMPTY") in ("all", out.name)
+    rows = "" if empty else "".join(f"{a[a.index('--workload') + 1]},orig,{s},async\\n" for s in strategies
+                                    if f"{out.name}:{s}" not in failed)
     for kind in ("raw", "summary"):
-        (out / f"{kind}.csv").write_text("workload,db,arm\\n" + ("" if empty else "x,orig,async\\n"))
+        (out / f"{kind}.csv").write_text("workload,db,strategy,arm\\n" + rows)
 if __name__ == "__main__":
     main()
 '''
@@ -97,8 +104,9 @@ class NativeHeadToHead(unittest.TestCase):
             (d / rel).write_text(f"master {rel}\n")
         for n, b in stale:
             (ar / f"learned_markov_{w}_orig_{b}_test{n}.csv").write_text("stale\n")
+        (d / "results").mkdir(exist_ok=True)
         log, lock = d / "log.jsonl", d / "lock"
-        env = {k: v for k, v in os.environ.items() if k != "PYTHONDONTWRITEBYTECODE"}
+        env = {k: v for k, v in os.environ.items() if k not in ("PYTHONDONTWRITEBYTECODE", "EXPERIMENT_ROOT")}
         env.update(STUB_LOG=str(log), BENCH_LOCK_FILE=str(lock), SEEDS="1 2", PREAD_REPS="3", ASYNC_REPS="4")
         env.update(env_extra or {})
         cmd = [*prefix, "bash", str(d / "tools" / script), *args]
@@ -206,7 +214,7 @@ class NativeHeadToHead(unittest.TestCase):
                 self.assertNotEqual(r.returncode, 0)
                 self.assertIn("NATIVE_H2H_OUT", r.stderr)
                 self.assertEqual(calls, [])
-                self.assertFalse((d / "results").exists())
+                self.assertEqual(list((d / "results").iterdir()), [])
 
     def test_an_existing_output_directory_is_refused_and_left_as_it_was(self):
         for script, args in self.SCRIPTS:
@@ -305,7 +313,71 @@ class NativeHeadToHead(unittest.TestCase):
                     self.assertNotEqual(r.returncode, 0)
                     self.assertIn("SEEDS", r.stderr)
                     self.assertEqual(calls, [])
-                    self.assertFalse((d / "results").exists())
+                    self.assertEqual(list((d / "results").iterdir()), [])
+
+    def refused(self, script, args, env, says, d=None):
+        d, r, calls = self.run_script(script, self.new(script), args, d=d, env_extra={"NATIVE_H2H_OUT": "results/x", **env})
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(says, r.stderr)
+        self.assertEqual(calls, [])
+        self.assertEqual(list((d / "results").iterdir()), [])
+
+    def test_a_seed_that_is_not_a_positive_decimal_or_no_seed_at_all_is_refused_before_any_run(self):
+        """SEEDS="1 01" used to pass the repeat check and run fold 1 twice (seed1/ and seed01/)."""
+        for script, args in self.SCRIPTS:
+            for seeds in ("1 01", "01", " ", "\t", "0", "1 -2", "+1", "1.0", "1 x", "*", "1 2,3"):
+                with self.subTest(script=script, seeds=seeds):
+                    self.refused(script, args, {"SEEDS": seeds}, "SEEDS")
+
+    def test_an_output_directory_whose_parent_is_missing_is_refused(self):
+        for script, args in self.SCRIPTS:
+            for out in ("results/no/x", "no/x"):
+                with self.subTest(script=script, out=out):
+                    d = self.sandbox(script, self.new(script))
+                    self.refused(script, args, {"NATIVE_H2H_OUT": out}, "parent", d=d)
+                    self.assertFalse((d / "no").exists())
+
+    def test_an_experiment_root_other_than_the_scripts_checkout_is_refused(self):
+        """The runner reads the database, traces and master hotsets under EXPERIMENT_ROOT, while
+        hotsets.sha256 hashes the script's checkout; another checkout would be measured unrecorded."""
+        other = Path(tempfile.mkdtemp())
+        self.addCleanup(subprocess.run, ["rm", "-rf", str(other)])
+        for script, args in self.SCRIPTS:
+            for root in (str(other), str(other / "missing")):
+                with self.subTest(script=script, root=root):
+                    self.refused(script, args, {"EXPERIMENT_ROOT": root}, "EXPERIMENT_ROOT")
+
+    def test_an_experiment_root_that_resolves_to_the_scripts_checkout_runs(self):
+        for script, args in self.SCRIPTS:
+            d = self.sandbox(script, self.new(script))
+            link = Path(tempfile.mkdtemp()) / "link"
+            self.addCleanup(subprocess.run, ["rm", "-rf", str(link.parent)])
+            link.symlink_to(d)
+            for root in (str(d), str(link), str(d / "tools" / "..")):
+                with self.subTest(script=script, root=root):
+                    subprocess.run(["rm", "-rf", str(d / "results")])
+                    d, r, calls = self.run_script(script, None, args, d=d,
+                                                  env_extra={"NATIVE_H2H_OUT": "results/x", "EXPERIMENT_ROOT": root})
+                    self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_a_fold_without_its_baseline_or_one_requested_strategy_fails(self):
+        """Every (run, strategy) the runner was asked for in a complete run, plus Run-A's baseline,
+        is taken out of the summary in turn: the fold fails and nothing is merged."""
+        for script, args in self.SCRIPTS:
+            d, r, calls = self.run_script(script, self.new(script), args, env_extra={"NATIVE_H2H_OUT": "results/x"})
+            self.assertEqual(r.returncode, 0, r.stderr)
+            asked = {(Path(a[a.index("--outdir") + 1]).name, s) for a in (c["argv"] for c in calls if "argv" in c)
+                     for s in a[a.index("--strategy") + 1].split(",")}
+            self.assertEqual(len(asked), 12)
+            for run, strategy in sorted(asked | {("main", "baseline")}):
+                with self.subTest(script=script, failed=f"{run}:{strategy}"):
+                    d, r, _ = self.run_script(script, self.new(script), args,
+                                              env_extra={"NATIVE_H2H_OUT": "results/x", "SEEDS": "2",
+                                                         "STUB_FAILED": f"{run}:{strategy}"})
+                    self.assertNotEqual(r.returncode, 0)
+                    self.assertIn(f"fold 2: {run} has no summary row for {strategy}", r.stdout)
+                    self.assertFalse((d / "results/x/seed2/summary.csv").exists())
+                    self.assertFalse((d / "results/x/summary.csv").exists())
 
     def test_a_script_started_on_a_wider_mask_under_the_lock_runs_nothing(self):
         for script, args in self.SCRIPTS:
@@ -315,7 +387,7 @@ class NativeHeadToHead(unittest.TestCase):
                 self.assertNotEqual(r.returncode, 0)
                 self.assertIn("bench_lock.sh", r.stderr)
                 self.assertEqual(calls, [])
-                self.assertFalse((d / "results").exists())
+                self.assertEqual(list((d / "results").iterdir()), [])
 
 
 if __name__ == "__main__":

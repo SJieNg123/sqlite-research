@@ -72,11 +72,16 @@ class RunnerHarnessCpu(unittest.TestCase):
                 argv = calls[0]
                 self.assertEqual(argv[argv.index("--cpu") + 1], "10")
 
-    def test_a_harness_cpu_outside_the_bench_lock_mask_still_stops_before_the_harness(self):
-        r, calls = self.harness_calls("run", 2)
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("--cpu 2 is outside", r.stderr)
-        self.assertEqual(calls, [])
+    def test_a_harness_cpu_outside_the_bench_lock_mask_stops_before_anything_is_written(self):
+        """No env.sh run, no output directory: the CPU is refused right after the lock check."""
+        for name in ("run", "ycsb run"):
+            with self.subTest(runner=name):
+                r, calls = self.harness_calls(name, 2)
+                self.assertEqual(r.returncode, 1)
+                self.assertIn("--cpu 2 is outside", r.stderr)
+                self.assertNotIn("ENV", r.stdout + r.stderr)
+                self.assertEqual(calls, [])
+                self.assertFalse((self.dir / "out").exists())
 
     def regen_calls(self, name, cpu, prefix=()):
         module, workload = REGEN[name]
