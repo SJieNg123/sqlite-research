@@ -1,6 +1,7 @@
 """Apply each mutation of the final batch's runner gates (the harness CPU check, the bench-lock
-check and its CPU set, --regen-hotsets's harness CPU, the native head-to-head output directory,
-learned hotsets, hotset record and seeds), run the tests that cover them, restore. Every
+check and its CPU set, --regen-hotsets's harness CPU, run's CPU check before anything is written, the
+native head-to-head output directory and its parent, EXPERIMENT_ROOT, learned hotsets, hotset record,
+seeds and fold completeness), run the tests that cover them, restore. Every
 mutation must make a test fail, and the tests must pass without one.
 Run from the repo root: python3 -I tests/mutate_runner_gates.py [name-prefix ...]"""
 import os
@@ -34,11 +35,22 @@ def native(tag, path, default, workload):
         f"{tag}: the default directory is back": (path, REQUIRED, f'OUT="${{NATIVE_H2H_OUT:-{default}}}"\n'),
         f"{tag}: an existing directory is reused": (path, 'mkdir -- "$OUT" 2>/dev/null ||', 'mkdir -p -- "$OUT" 2>/dev/null ||'),
         f"{tag}: the workload is not recorded": (path, f'echo {workload} > "$OUT/WORKLOAD"\n', ""),
-        f"{tag}: a fold without summary rows passes": (path, "[[ $rows -gt 0 ]] ||", "true ||"),
-        f"{tag}: the lp run is not checked": (path, "for d in main lp learned; do\n    rows=", "for d in main learned; do\n    rows="),
-        f"{tag}: the main run is not checked": (path, "for d in main lp learned; do\n    rows=", "for d in lp learned; do\n    rows="),
-        f"{tag}: the learned run is not checked": (path, "for d in main lp learned; do\n    rows=", "for d in main lp; do\n    rows="),
+        f"{tag}: a fold without summary rows passes": (path, "END { exit !found }", "END { exit 0 }"),
+        f"{tag}: any row counts for every strategy": (path, "c && $c == s { found = 1 }", "NR > 1 { found = 1 }"),
+        f"{tag}: only a run's first strategy is checked": (path, "for s in ${2//,/ }; do", "for s in ${2%%,*}; do"),
+        f"{tag}: the baseline is not required": (path, 'need main "baseline,$OURS"', 'need main "$OURS"'),
+        f"{tag}: the main run is not checked": (path, '  need main "baseline,$OURS"\n', ""),
+        f"{tag}: the lp run is not checked": (path, '  need lp "$LP"\n', ""),
+        f"{tag}: the learned run is not checked": (path, '  need learned "$LEARNED"\n', ""),
         f"{tag}: a repeated seed runs": (path, '[[ -z "$dup" ]] ||', "true ||"),
+        f"{tag}: a seed with a leading zero runs": (path, "^[1-9][0-9]*$", "^[0-9]+$"),
+        f"{tag}: a seed that is not a decimal runs": (path, "[[ $s =~ ^[1-9][0-9]*$ ]] ||", "true ||"),
+        f"{tag}: SEEDS without a seed runs": (path, "[[ ${#seed_list[@]} -gt 0 ]] ||", "true ||"),
+        f"{tag}: SEEDS loses its default": (path, 'SEEDS="${SEEDS:-1 2 3 4 5 6 7 8 9 10}"', 'SEEDS="${SEEDS:-}"'),
+        f"{tag}: a missing parent is created": (path, '[[ -d "$(dirname -- "$OUT")" ]] ||', 'mkdir -p -- "$(dirname -- "$OUT")" ||'),
+        f"{tag}: a foreign EXPERIMENT_ROOT runs": (path, 'if [[ -n "${EXPERIMENT_ROOT:-}" &&', 'if false && [[ -n "${EXPERIMENT_ROOT:-}" &&'),
+        f"{tag}: EXPERIMENT_ROOT is compared unresolved":
+            (path, '"$(realpath -e -- "$EXPERIMENT_ROOT" 2>/dev/null)"', '"$EXPERIMENT_ROOT"'),
         f"{tag}: training writes to strategies/access/runs": (path, '--runs-dir "$HS"', '--runs-dir "$AR"'),
         f"{tag}: an existing learned hotset is reused":
             (path, "  TRAIN=$(python3", '  [[ -f "$AR/learned_markov_${W:-YC}_orig_N14_test${N}.csv" ]] && continue\n  TRAIN=$(python3'),
@@ -52,6 +64,7 @@ def native(tag, path, default, workload):
 
 def regen(tag, path):
     return {
+        f"{tag}: run checks the CPU only at the harness call": (path, "        cpu_flag(args.cpu)\n", ""),
         f"{tag}: regen's harness has no --cpu":
             (path, "str(Path(db).stat().st_size)] + harness_cpu,", "str(Path(db).stat().st_size)],"),
         f"{tag}: regen checks the CPU only at the harness call":

@@ -912,6 +912,7 @@ def cmd_run(args):
 
     if not args.dry_run:
         require_bench_lock()
+        cpu_flag(args.cpu)
         cpu_guard.pin_runner({args.cpu})
     outdir = Path(args.outdir)
     workdir = outdir / "work"

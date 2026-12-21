@@ -452,12 +452,12 @@ class RunnersPin(unittest.TestCase):
         return ap.parse_args(argv)
 
     SITES = (
-        ("run_experiment run", (R, CH, C), ["run"], {2}),
+        ("run_experiment run", (R, CH, C), ["run", "--cpu", "10"], {10}),
         ("run_experiment regen", (R, CH, C), ["run", "--regen-hotsets", "--yes", "--cpu", "10"], {10}),
         ("run_experiment churn", (R, CH, C), ["churn"], {2}),
         ("run_experiment aging", (R, CH, C), ["aging"], {10}),
         ("run_experiment cadence", (R, CH, C), ["cadence"], {2}),
-        ("ycsb run", (Y, CHY, CY), ["run"], {2}),
+        ("ycsb run", (Y, CHY, CY), ["run", "--cpu", "10"], {10}),
         ("ycsb regen", (Y, CHY, CY), ["run", "--regen-hotsets", "--yes", "--cpu", "10"], {10}),
         ("ycsb churn", (Y, CHY, CY), ["churn", "--workload", "YC"], {2}),
         ("ycsb aging", (Y, CHY, CY), ["aging"], {2}),
@@ -1103,7 +1103,7 @@ class RunnerRetries(unittest.TestCase):
         mod.add_run_parser(ap.add_subparsers())
         args = ap.parse_args(["run", "--workload", next(iter(mod.WORKLOADS)), "--db", next(iter(mod.DBS)),
                               "--strategy", "2f_slru", "--pread-reps", "1", "--async-reps", "1",
-                              "--baseline-reps", "1", "--no-pin-env", "--outdir", d.name])
+                              "--baseline-reps", "1", "--no-pin-env", "--cpu", "10", "--outdir", d.name])
         calls = []
 
         def attempt(*a, tag, load_retry=0, **k):

@@ -8,7 +8,8 @@ For each entry point, five cases on a private BENCH_LOCK_FILE (the real lock is 
                  file but opened by the caller                      -> stops
   bench_lock     started by scripts/bench_lock.sh                   -> passes the check
 In the passing case --outdir lies under a regular file, so the first mkdir after the check
-fails: the check is passed and nothing is measured. --regen-hotsets --yes has no such early
+fails: the check is passed and nothing is measured. run takes --cpu 10, since its default CPU 2 is
+outside bench_lock.sh's CPU set and stops right after the lock check. --regen-hotsets --yes has no such early
 failure after the check (it pins the environment next), so only its three stopping cases run.
 Run: python3 -m unittest tests.test_runner_lock_gate
 """
@@ -24,11 +25,11 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCK = str(ROOT / "scripts/bench_lock.sh")
 GATE = "does not hold the bench lock"
 ENTRIES = {
-    "run": ("run_experiment.py", ["run", "--workload", "A", "--db", "orig", "--strategy", "2d"]),
+    "run": ("run_experiment.py", ["run", "--workload", "A", "--db", "orig", "--strategy", "2d", "--cpu", "10"]),
     "churn": ("run_experiment.py", ["churn", "--workload", "A", "--db", "orig"]),
     "aging": ("run_experiment.py", ["aging", "--workload", "YD", "--db", "orig"]),
     "cadence": ("run_experiment.py", ["cadence", "--workload", "A", "--db", "orig"]),
-    "ycsb run": ("run_experiment_ycsb.py", ["run", "--workload", "YC", "--db", "orig", "--strategy", "2d"]),
+    "ycsb run": ("run_experiment_ycsb.py", ["run", "--workload", "YC", "--db", "orig", "--strategy", "2d", "--cpu", "10"]),
     "ycsb churn": ("run_experiment_ycsb.py", ["churn", "--workload", "YC", "--db", "orig"]),
     "ycsb aging": ("run_experiment_ycsb.py", ["aging", "--workload", "YD", "--db", "orig"]),
     "ycsb cadence": ("run_experiment_ycsb.py", ["cadence", "--workload", "YC", "--db", "orig"]),

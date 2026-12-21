@@ -109,6 +109,7 @@ class NativeHeadToHead(unittest.TestCase):
         env = {k: v for k, v in os.environ.items() if k not in ("PYTHONDONTWRITEBYTECODE", "EXPERIMENT_ROOT")}
         env.update(STUB_LOG=str(log), BENCH_LOCK_FILE=str(lock), SEEDS="1 2", PREAD_REPS="3", ASYNC_REPS="4")
         env.update(env_extra or {})
+        env = {k: v for k, v in env.items() if v is not None}
         cmd = [*prefix, "bash", str(d / "tools" / script), *args]
         if locked:
             cmd = [str(d / "scripts/bench_lock.sh")] + cmd
@@ -321,6 +322,17 @@ class NativeHeadToHead(unittest.TestCase):
         self.assertIn(says, r.stderr)
         self.assertEqual(calls, [])
         self.assertEqual(list((d / "results").iterdir()), [])
+
+    def test_without_seeds_the_ten_folds_run(self):
+        for script, args in self.SCRIPTS:
+            with self.subTest(script=script):
+                d, r, calls = self.run_script(script, self.new(script), args,
+                                              env_extra={"NATIVE_H2H_OUT": "results/x", "SEEDS": None})
+                self.assertEqual(r.returncode, 0, r.stderr)
+                trains = [c["train"] for c in calls if "train" in c]
+                self.assertEqual([t[t.index("--test-seed") + 1] for t in trains], [str(n) for n in range(1, 11)])
+                self.assertEqual(sorted({l.split(",", 1)[0] for l in (d / "results/x/summary.csv").read_text().splitlines()[1:]}, key=int),
+                                 [str(n) for n in range(1, 11)])
 
     def test_a_seed_that_is_not_a_positive_decimal_or_no_seed_at_all_is_refused_before_any_run(self):
         """SEEDS="1 01" used to pass the repeat check and run fold 1 twice (seed1/ and seed01/)."""

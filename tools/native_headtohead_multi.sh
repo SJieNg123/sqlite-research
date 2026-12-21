@@ -16,10 +16,13 @@
 #
 # Run it as scripts/bench_lock.sh <this script> (one pass under one lock, CPUs 8-15); it stops
 # otherwise. Harness CPU 10. NATIVE_H2H_OUT names the output directory: required, and it must not
-# exist yet. The script creates it and writes the workload into its WORKLOAD file, so nothing in it
-# predates the run. A failed or interrupted run is rerun into a new directory.
-# A fold fails unless each of its three runs left at least one summary row, and a seed listed
-# twice in SEEDS stops the run before anything is written.
+# exist yet, and its parent must exist. The script creates it and writes the workload into its
+# WORKLOAD file, so nothing in it predates the run. A failed or interrupted run is rerun into a new
+# directory. EXPERIMENT_ROOT, if set, must be this checkout: the runner reads the database, traces
+# and master hotsets there, and hotsets.sha256 hashes this checkout's.
+# SEEDS lists positive decimals without leading zeros, at least one, none twice; anything else stops
+# the run before anything is written. A fold fails unless Run-A left a baseline row and every
+# strategy each run was asked for left at least one summary row.
 # The learned hotsets are trained for every run into $NATIVE_H2H_OUT/hotsets and Run-C reads them
 # from there (--learned-dir); nothing in strategies/ is written or reused. hotsets.sha256 records
 # every hotset the runs read, the shared master hotsets included.
@@ -35,7 +38,18 @@ case "$W" in YCu|YCh01) : ;; *) echo "!! unsupported W=$W (only YCu/YCh01 have s
 WL=$(echo "$W" | tr 'A-Z' 'a-z')           # hotpages file uses w.lower()  (ycu / ych01)
 [[ -n "${NATIVE_H2H_OUT:-}" ]] || { echo "$0: set NATIVE_H2H_OUT to a directory that does not exist yet" >&2; exit 1; }
 OUT="$NATIVE_H2H_OUT"
+[[ -d "$(dirname -- "$OUT")" ]] || {
+  echo "$0: the parent of NATIVE_H2H_OUT=$OUT does not exist; create it first, so a mistyped path is not created" >&2; exit 1; }
+if [[ -n "${EXPERIMENT_ROOT:-}" && "$(realpath -e -- "$EXPERIMENT_ROOT" 2>/dev/null)" != "$REPO" ]]; then
+  echo "$0: EXPERIMENT_ROOT=$EXPERIMENT_ROOT is not this checkout ($REPO): the runner would read the database," \
+       "traces and master hotsets there while hotsets.sha256 records this checkout's files" >&2; exit 1
+fi
 SEEDS="${SEEDS:-1 2 3 4 5 6 7 8 9 10}"
+read -rd '' -a seed_list <<< "$SEEDS"
+[[ ${#seed_list[@]} -gt 0 ]] || { echo "$0: SEEDS has no seed" >&2; exit 1; }
+for s in "${seed_list[@]}"; do
+  [[ $s =~ ^[1-9][0-9]*$ ]] || { echo "$0: SEEDS entry '$s' is not a positive decimal without leading zeros" >&2; exit 1; }
+done
 dup=$(printf '%s\n' $SEEDS | sort | uniq -d | tr '\n' ' ')
 [[ -z "$dup" ]] || { echo "$0: SEEDS repeats ${dup% }; each seed is one fold and runs once" >&2; exit 1; }
 PREAD_REPS="${PREAD_REPS:-10}"
@@ -44,7 +58,7 @@ OURS="2d,2e_K10,2e_K500,2f_slru,2f_top14,2f_top28,layers_5,layers_92"
 LP="lp_sorted,lp_shuf"
 LEARNED="learned_markov_14,learned_markov_28"
 LOG="$OUT/batch.log"
-mkdir -p -- "$(dirname -- "$OUT")" && mkdir -- "$OUT" 2>/dev/null || {
+mkdir -- "$OUT" 2>/dev/null || {
   echo "$0: NATIVE_H2H_OUT=$OUT exists or cannot be created; results are append-only, so name a new directory" >&2; exit 1; }
 echo "$W" > "$OUT/WORKLOAD"
 mkdir "$OUT/models"
@@ -81,6 +95,16 @@ for f in "${USED[@]}"; do require "$f"; done
 sha256sum -- "${USED[@]}" > "$OUT/hotsets.sha256" || { echo "  !! cannot hash the hotsets -- STOP" | tee -a "$LOG"; exit 1; }
 echo "  gate OK" | tee -a "$LOG"
 
+# need <run> <strategies>: fold N's <run>/summary.csv has a row for each comma-separated strategy
+need() {
+  local s
+  for s in ${2//,/ }; do
+    awk -F, -v s="$s" 'NR == 1 { for (i = 1; i <= NF; i++) if ($i == "strategy") c = i; next }
+                       c && $c == s { found = 1 } END { exit !found }' "$OUT/seed${N}/$1/summary.csv" 2>/dev/null \
+      || { echo "  !! fold $N: $1 has no summary row for $s -- STOP" | tee -a "$LOG"; exit 1; }
+  done
+}
+
 # ---- (1) measure: per fold, 3 families, merged into seed{N}/summary.csv ----
 for N in $SEEDS; do
   echo "--- fold $N: Run-A ours+refs (baseline auto) ---" | tee -a "$LOG"
@@ -109,10 +133,9 @@ R.main()
     --learned-dir "$HS" --cpu "$CPU" --outdir "$OUT/seed${N}/learned" >>"$LOG" 2>&1 \
     || { echo "  !! Run-C FAILED fold $N -- STOP" | tee -a "$LOG"; exit 1; }
 
-  for d in main lp learned; do
-    rows=$(tail -n +2 "$OUT/seed${N}/$d/summary.csv" 2>/dev/null | wc -l)
-    [[ $rows -gt 0 ]] || { echo "  !! fold $N: $d left no summary row -- STOP" | tee -a "$LOG"; exit 1; }
-  done
+  need main "baseline,$OURS"
+  need lp "$LP"
+  need learned "$LEARNED"
   # merge the 3 families for this fold (header once, then all data rows)
   for kind in raw summary; do
     { head -1 "$OUT/seed${N}/main/$kind.csv"
