@@ -8,7 +8,9 @@
 #                     #4's Lambda predictions (predictions/heldout.json; CLAUDE.md: Lambda is
 #                     the held-out platform for #4) and registered prereg/R2*.md naming one
 #                     handler commit (R2_HANDLER_COMMIT=), and the handler files equal that
-#                     commit, all unmodified in the working tree.
+#                     commit byte for byte in the working tree; after staging, build_gate.py
+#                     --stage checks the staged code, every bundle source and test.db against
+#                     that commit.
 #
 # Writes build/<kind>.zip with a MANIFEST.txt (git commit, sha256 of every file).
 set -euo pipefail
@@ -55,6 +57,8 @@ dirty=$(git -C "$ROOT" status --porcelain -- deployment/lambda/r2 "$OW" | head -
 } > "$HERE/build/MANIFEST.$KIND.txt"
 mv "$HERE/build/MANIFEST.$KIND.txt" "$STAGE/MANIFEST.txt"
 chmod 644 "$STAGE"/*
+[ "$KIND" != r2 ] || python3 -I "$HERE/build_gate.py" "$ROOT" --stage "$STAGE" "$PIN" ||
+  refuse "the staged package is not the pinned commit's (reason above)"
 ( cd "$STAGE" && zip -q -X "$OUT" -- * )
 [ "$KIND" != r2 ] || [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["db"]["sha256"])' "$STAGE/bundle.json")" = \
   "$(sha256sum "$STAGE/test.db" | cut -d' ' -f1)" ] || refuse "bundle db sha256 differs from the packaged test.db"

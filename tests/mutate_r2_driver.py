@@ -30,9 +30,20 @@ MUT = {
     "gate: an unregistered prereg passes": (G, '        if "未登記" in text:', "        if False:"),
     "gate: two pins pass": (G, "if len(pins) != 1:", "if not pins:"),
     "gate: no pin passes": (G, "if len(pins) != 1:", "if len(pins) > 1:"),
-    "gate: a handler changed after the pin passes": (G, "    if d.returncode == 1:\n", "    if d.returncode == 99:\n"),
-    "gate: uncommitted changes pass": (G, '"predictions", "prereg", *PINNED_PATHS).stdout.strip():', '"predictions", "prereg").stdout.strip():'),
-    "gate: only the Lambda handler dir is pinned": (G, 'PINNED_PATHS = ("deployment/lambda/r2", "deployment/openwhisk/action")', 'PINNED_PATHS = ("deployment/lambda/r2",)'),
+    "gate: working-tree bytes are not compared": (G, "        if here != _blob(root, pin, path):", "        if False:"),
+    "gate: make_bundle.py is not compared": (G, 'f"{R2}/make_bundle.py", ', ""),
+    "gate: predictions are not tied to the grid's source": (G, "    if r.stdout != _blob(root, grid_rev, \"predictions/heldout.json\"):", "    if False:"),
+    "gate: prereg names are split on whitespace": (G, '"-z", "--name-only", "HEAD", "--", "prereg").stdout.decode().split("\\0")', '"--name-only", "HEAD", "--", "prereg").stdout.decode().split()'),
+    "gate: staged code is not checked": (G, '            raise SystemExit(f"staged {name} is not', '            pass  # raise SystemExit(f"staged {name} is not'),
+    "gate: bundle sources are not checked": (G, "        if sha != _content_sha256(_blob(root, pin, path)):", "        if False:"),
+    "gate: the staged database is not checked": (G, "    if bundle[\"db\"][\"sha256\"] != want or", "    if False and"),
+    "gate: an LFS pointer is hashed as a blob": (G, "    m = LFS_OID.search(blob) if blob.startswith", "    m = None and LFS_OID.search(blob) if blob.startswith"),
+    "run: the schedule is not checked": (D, "    if sched != registered_schedule():", "    if False:"),
+    "the registered seed is another": (D, '"seed": 20261221,', '"seed": 20261222,'),
+    "the grid's hash is not recorded": (D, '    sched["lead_grid_sha256"] = hashlib.sha256(raw).hexdigest()\n', ""),
+    "rows carry no start time": (D, "row = dict(entry, utc_start=utc_start, client_rtt_us=rtt_us,", "row = dict(entry, client_rtt_us=rtt_us,"),
+    "gate: deploy.sh is not compared": (G, ',\n                f"{R2}/deploy.sh")', ")"),
+    "gate: a handler file missing from the working tree passes": (G, "        except OSError:\n            raise SystemExit(f\"{path} is missing", "        except OSError:\n            continue\n            raise SystemExit(f\"{path} is missing"),
 }
 
 

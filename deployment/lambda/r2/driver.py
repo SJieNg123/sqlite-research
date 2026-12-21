@@ -1,27 +1,29 @@
 """R2 schedule and runner.
 
-  driver.py schedule OUT.json --seed N --reps R --tmp-cold dontneed|none [--storages package,tmp]
-                     [--lead-grid lead_grid.json]
-      Paired schedule of R3 dispatch-plan points (handler dispatch "plan", m = M_MAX) over every
+  driver.py schedule OUT.json
+      The registered schedule (REGISTERED: seed, reps, prefix, storages, tmp_cold; the L grid is
+      lead_grid.json next to this file, its sha256 recorded). Paired schedule of R3 dispatch-plan points (handler dispatch "plan", m = M_MAX) over every
       function, workload, seed, arm and pragma set. The arms are ARMS: four serial perpage plans,
       Dump serial chunked, Dump hybrid, and the Dump and Skel lead arms at every L of the lead grid
       for that storage, memory and workload (rule B, prereg/design/r2_lead_grid.py from #4's
       t_deliver; L = 0 is bg_start request, L > 0 is bg_start init with bg_lead_us = L in us).
       Each pair is one baseline plan point (no fg, no bg) and one arm point; within every
       (function, workload, arm, pragmas, rep) stratum exactly half the seeds run the baseline
-      first. Pairs run in a seeded shuffle with their two points adjacent. --tmp-cold is the R2b
+      first. Pairs run in a seeded shuffle with their two points adjacent. tmp_cold is the R2b
       state chosen from fsdiag. The schedule is written in full before anything runs.
 
   driver.py run SCHEDULE.json OUT.jsonl --bundle-sha256 H --code-sha256 Z
-      Refuses unless every function's deployed CodeSha256 is Z (base64 sha256 of
+      Refuses unless SCHEDULE.json is exactly the registered schedule (recomputed here, before any
+      AWS call) and every function's deployed CodeSha256 is Z (base64 sha256 of
       r2.zip). For each point in order: write R2_POINT into the function's
       environment, which makes Lambda start a fresh environment, then invoke once
       with the point id and keep the record, the REPORT line's Duration and Init
       Duration, and the client's round trip. The client never retries: a retry
       would land in the same, no longer fresh, environment. A row is valid when
       the handler's measured_valid holds, REPORT carries Init Duration (the
-      platform's own sign of a cold start) and the call needed no retry.
-      Resumes after the last point in OUT.jsonl.
+      platform's own sign of a cold start) and the call needed no retry. Each row carries
+      utc_start, the UTC time the point's configuration update began.
+      Resumes after the last point in OUT.jsonl; a pair can then straddle the interruption.
 """
 import argparse
 import base64
@@ -64,6 +66,8 @@ ARMS = SERIAL + [
                      "bg_start": "request"}),
 ]
 LEAD_PLANS = ("Dump", "Skel")
+GRID_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lead_grid.json")
+REGISTERED = {"seed": 20261221, "reps": 3, "prefix": "r2", "storages": ("package", "tmp"), "tmp_cold": "dontneed"}
 
 
 def lead_arms(grid, f, w):
@@ -99,6 +103,15 @@ def schedule(seed, reps, prefix, functions, grid):
             "points": [p for pair in pairs for p in pair]}
 
 
+def registered_schedule():
+    with open(GRID_PATH, "rb") as f:
+        raw = f.read()
+    r = REGISTERED
+    sched = schedule(r["seed"], r["reps"], r["prefix"], functions(r["storages"], r["tmp_cold"]), json.loads(raw))
+    sched["lead_grid_sha256"] = hashlib.sha256(raw).hexdigest()
+    return sched
+
+
 def parse_report(log_b64):
     text = base64.b64decode(log_b64).decode(errors="replace") if log_b64 else ""
     m = REPORT.search(text)
@@ -111,6 +124,10 @@ def parse_report(log_b64):
 
 
 def run(sched_path, out_path, bundle_sha256, code_sha256):
+    with open(sched_path) as f:
+        sched = json.load(f)
+    if sched != registered_schedule():
+        raise SystemExit(f"{sched_path} is not the registered schedule; write it with: driver.py schedule {sched_path}")
     import boto3
     from botocore.config import Config
     lam = boto3.client("lambda", config=Config(retries={"total_max_attempts": 1, "mode": "standard"},
@@ -119,7 +136,6 @@ def run(sched_path, out_path, bundle_sha256, code_sha256):
     if os.path.exists(out_path):
         with open(out_path) as f:
             done = {json.loads(l)["point"]["point_id"] for l in f if l.strip()}
-    sched = json.load(open(sched_path))
     for fn in sorted({e["function"] for e in sched["points"]}):
         deployed = lam.get_function_configuration(FunctionName=fn)["CodeSha256"]
         if deployed != code_sha256:
@@ -130,6 +146,7 @@ def run(sched_path, out_path, bundle_sha256, code_sha256):
             if p["point_id"] in done:
                 continue
             fn = entry["function"]
+            utc_start = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
             lam.update_function_configuration(FunctionName=fn,
                                               Environment={"Variables": {"R2_POINT": json.dumps(p)}})
             lam.get_waiter("function_updated_v2").wait(FunctionName=fn)
@@ -138,7 +155,7 @@ def run(sched_path, out_path, bundle_sha256, code_sha256):
             r = lam.invoke(FunctionName=fn, InvocationType="RequestResponse", LogType="Tail", Payload=payload)
             rtt_us = (time.perf_counter_ns() - t0) / 1000.0
             body = r["Payload"].read().decode()
-            row = dict(entry, client_rtt_us=rtt_us, function_error=r.get("FunctionError"),
+            row = dict(entry, utc_start=utc_start, client_rtt_us=rtt_us, function_error=r.get("FunctionError"),
                        status=r["StatusCode"], code_sha256=code_sha256,
                        retry_attempts=r["ResponseMetadata"].get("RetryAttempts", 0),
                        **parse_report(r.get("LogResult")))
@@ -158,12 +175,6 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("schedule")
     s.add_argument("out")
-    s.add_argument("--seed", type=int, required=True)
-    s.add_argument("--reps", type=int, required=True)
-    s.add_argument("--prefix", default="r2")
-    s.add_argument("--storages", default="package,tmp")
-    s.add_argument("--tmp-cold", choices=("dontneed", "none"), required=True)
-    s.add_argument("--lead-grid", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "lead_grid.json"))
     r = sub.add_parser("run")
     r.add_argument("schedule")
     r.add_argument("out")
@@ -171,9 +182,7 @@ def main():
     r.add_argument("--code-sha256", required=True)
     a = ap.parse_args()
     if a.cmd == "schedule":
-        with open(a.lead_grid) as f:
-            grid = json.load(f)
-        sched = schedule(a.seed, a.reps, a.prefix, functions(a.storages.split(","), a.tmp_cold), grid)
+        sched = registered_schedule()
         with open(a.out, "w") as f:
             json.dump(sched, f, indent=1)
         print(f"{len(sched['points'])} points -> {a.out}")
