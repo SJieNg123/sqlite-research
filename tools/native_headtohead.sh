@@ -23,22 +23,28 @@
 # so it is the valid same-fold reference for every arm incl. learned.
 #
 # Writes ONLY to $NATIVE_H2H_OUT. Touches no frozen results/ycsb_full CSV.
-# Learned model hotsets land in strategies/access/runs/ (gitignored: learned_markov_*.csv).
 #
 # Run it as scripts/bench_lock.sh <this script> (one pass under one lock, CPUs 8-15); it stops
 # otherwise. Harness CPU 10. NATIVE_H2H_OUT names the output directory: required, and it must not
 # exist yet. The script creates it and writes the workload into its WORKLOAD file, so nothing in it
 # predates the run. A failed or interrupted run is rerun into a new directory.
-# A fold fails unless each of its three runs left at least one summary row.
+# A fold fails unless each of its three runs left at least one summary row, and a seed listed
+# twice in SEEDS stops the run before anything is written.
+# The learned hotsets are trained for every run into $NATIVE_H2H_OUT/hotsets and Run-C reads them
+# from there (--learned-dir); nothing in strategies/ is written or reused. hotsets.sha256 records
+# every hotset the runs read, the shared master hotsets included.
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$REPO" || exit 1
 python3 scripts/bench_lock_held.py || { echo "$0: run it as scripts/bench_lock.sh $0" >&2; exit 1; }
 CPU=10          # harness CPU, inside the bench lock's mask 8-15
+export PYTHONDONTWRITEBYTECODE=1   # no __pycache__ in the repo: nothing outside $NATIVE_H2H_OUT is written
 
 [[ -n "${NATIVE_H2H_OUT:-}" ]] || { echo "$0: set NATIVE_H2H_OUT to a directory that does not exist yet" >&2; exit 1; }
 OUT="$NATIVE_H2H_OUT"
 SEEDS="${SEEDS:-1 2 3 4 5 6 7 8 9 10}"
+dup=$(printf '%s\n' $SEEDS | sort | uniq -d | tr '\n' ' ')
+[[ -z "$dup" ]] || { echo "$0: SEEDS repeats ${dup% }; each seed is one fold and runs once" >&2; exit 1; }
 PREAD_REPS="${PREAD_REPS:-10}"
 ASYNC_REPS="${ASYNC_REPS:-10}"
 OURS="2d,2e_K10,2e_K500,2f_slru,2f_top14,2f_top28,layers_5,layers_92"
@@ -55,31 +61,31 @@ DBPATH=$(python3 -c "import run_experiment_ycsb as R; print(R.resolve_pointer(R.
 CLPATH=$(python3 -c "import run_experiment_ycsb as R; print(R.resolve_pointer(R.CLASSIFY['orig']))")
 AR=strategies/access/runs
 SR=strategies/slru/runs
+HS="$OUT/hotsets"
 
 # ---- (0) prep: native learned_markov LOSO hotsets, one per fold (train = all seeds != N) ----
 echo "--- prep: learned_markov LOSO hotsets (native YC) ---" | tee -a "$LOG"
 for N in $SEEDS; do
-  csv="$AR/learned_markov_YC_orig_N14_test${N}.csv"
-  if [[ -f "$csv" ]]; then echo "  fold $N: learned hotset present, reuse" | tee -a "$LOG"; continue; fi
   TRAIN=$(python3 -c "print(' '.join(str(s) for s in range(1,11) if s!=$N))")
   echo "  fold $N: train on {$TRAIN}" | tee -a "$LOG"
   python3 strategies/learned/train_markov.py --db "$DBPATH" --classify "$CLPATH" \
     --w YC --layout orig --test-seed "$N" --train-seeds $TRAIN \
     --budget 14,28 --workload-pattern 'workloads_refined/traces/seeds/workload_YC_{s}.txt' \
-    --artifact-dir "$OUT/models" --runs-dir "$AR" >>"$LOG" 2>&1 \
+    --artifact-dir "$OUT/models" --runs-dir "$HS" >>"$LOG" 2>&1 \
     || { echo "  !! train_markov FAILED fold $N -- STOP" | tee -a "$LOG"; exit 1; }
 done
 
 # ---- fail-loud gate: every hotset/model an arm will read must exist BEFORE any measure ----
 require() { [[ -f "$1" ]] || { echo "  !! MISSING required hotset: $1 -- STOP" | tee -a "$LOG"; exit 1; }; }
 echo "--- gate: master hotsets + per-fold learned models ---" | tee -a "$LOG"
-require "$AR/hot2e_YC_orig_K10.csv";  require "$AR/hot2e_YC_orig_K500.csv"
-require "$SR/hotpages_yc.csv"
-require "$AR/freqdump_YC_orig_N14.csv"; require "$AR/freqdump_YC_orig_N28.csv"
+USED=("$AR/hot2e_YC_orig_K10.csv" "$AR/hot2e_YC_orig_K500.csv"   # 2e_K10, 2e_K500
+      "$AR/hotpages_yc.csv" "$SR/hotpages_yc.csv"              # 2d; 2f_slru and lp
+      "$AR/freqdump_YC_orig_N14.csv" "$AR/freqdump_YC_orig_N28.csv")  # 2f_top14, 2f_top28
 for N in $SEEDS; do
-  require "$AR/learned_markov_YC_orig_N14_test${N}.csv"
-  require "$AR/learned_markov_YC_orig_N28_test${N}.csv"
+  USED+=("$HS/learned_markov_YC_orig_N14_test${N}.csv" "$HS/learned_markov_YC_orig_N28_test${N}.csv")
 done
+for f in "${USED[@]}"; do require "$f"; done
+sha256sum -- "${USED[@]}" > "$OUT/hotsets.sha256" || { echo "  !! cannot hash the hotsets -- STOP" | tee -a "$LOG"; exit 1; }
 echo "  gate OK" | tee -a "$LOG"
 
 # ---- (1) measure: per fold, 3 families, merged into seed{N}/summary.csv ----
@@ -107,7 +113,7 @@ R.main()
   echo "--- fold $N: Run-C learned (--seed $N, no baseline) ---" | tee -a "$LOG"
   python3 run_experiment_ycsb.py run --seed "$N" --workload YC --db orig --no-baseline \
     --strategy "$LEARNED" --pread-reps "$PREAD_REPS" --async-reps "$ASYNC_REPS" \
-    --cpu "$CPU" --outdir "$OUT/seed${N}/learned" >>"$LOG" 2>&1 \
+    --learned-dir "$HS" --cpu "$CPU" --outdir "$OUT/seed${N}/learned" >>"$LOG" 2>&1 \
     || { echo "  !! Run-C FAILED fold $N -- STOP" | tee -a "$LOG"; exit 1; }
 
   for d in main lp learned; do
