@@ -1,0 +1,4604 @@
+{
+ "a_dataset_without_generator": {
+  "aging": 6600,
+  "r3": 42240,
+  "readahead": 2,
+  "ycsb": 7650
+ },
+ "a_groups": {
+  "batch/A/A/orig/2d/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('A', '2d', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2d/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('A', '2d', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2d/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/A/orig/2e_K10/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'A', '2e_K10', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2e_K10/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'A', '2e_K10', 'async_win')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2e_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/A/orig/2e_K500/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('A', 'orig', '2e_K500', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2e_K500/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL fig-rev-cap: KeyError: ('A', 'orig', '2e_K500', 'async_win', 'first_query_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2e_K500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/A/orig/2f_slru/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('A', '2f_slru', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2f_slru/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('A', '2f_slru', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2f_slru/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/A/orig/2f_top100/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-open-within: KeyError: (1, 'A', 'orig', '2f_top100', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2f_top100/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/A/orig/2f_top100/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/A/orig/2f_top14/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('A', '2f_top14', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2f_top14/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('A', '2f_top14', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2f_top14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/A/orig/2f_top28/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc",
+    "results/matched_budget/unified_v7.csv",
+    "results/matched_budget/unified_v7.md"
+   ],
+   "failed": "TypeError: cannot unpack non-iterable NoneType object",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2f_top28/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'A', '2f_top28', 'async_win')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2f_top28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/A/orig/2f_top500/async/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'A', 'orig', '2f_top500', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2f_top500/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s6-mechanism: KeyError: ('A', 'orig', '2f_top500', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/2f_top500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/A/orig/baseline/baseline/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'A', 'baseline', 'baseline')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/layers_5/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "TypeError: 'NoneType' object is not iterable",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/layers_5/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s7-chunked: KeyError: ('A', 'orig', 'layers_5', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/layers_5/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/A/orig/layers_92/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL tab-strat-skelN: KeyError: (1, 'A', 'orig', 'layers_92', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/layers_92/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/A/orig/layers_92/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/A/orig/leaf_freq_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'A', 'orig', 'leaf_freq_K10', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/leaf_freq_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/A/orig/leaf_freq_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/A/orig/leaf_rand_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'A', 'orig', 'leaf_rand_K10', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/leaf_rand_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/A/orig/leaf_rand_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/A/orig/learned_markov_14/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'A', 'orig', 'learned_markov_14', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/learned_markov_14/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/A/orig/learned_markov_14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/A/orig/learned_markov_28/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'A', 'orig', 'learned_markov_28', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/A/orig/learned_markov_28/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/A/orig/learned_markov_28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/2d/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('B', '2d', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2d/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('B', '2d', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2d/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/2e_K10/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'B', '2e_K10', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2e_K10/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'B', '2e_K10', 'async_win')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2e_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/2e_K500/async/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'B', 'orig', '2e_K500', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2e_K500/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL fig-rev-cap: KeyError: ('B', 'orig', '2e_K500', 'async_win', 'first_query_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2e_K500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/2f_slru/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('B', '2f_slru', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2f_slru/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('B', '2f_slru', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2f_slru/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/2f_top100/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-open-within: KeyError: (1, 'B', 'orig', '2f_top100', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2f_top100/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/B/orig/2f_top100/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/2f_top14/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('B', '2f_top14', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2f_top14/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('B', '2f_top14', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2f_top14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/2f_top28/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc",
+    "results/matched_budget/unified_v7.csv",
+    "results/matched_budget/unified_v7.md"
+   ],
+   "failed": "TypeError: cannot unpack non-iterable NoneType object",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2f_top28/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'B', '2f_top28', 'async_win')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2f_top28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/2f_top500/async/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'B', 'orig', '2f_top500', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2f_top500/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s6-mechanism: KeyError: ('B', 'orig', '2f_top500', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/2f_top500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/baseline/baseline/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'B', 'baseline', 'baseline')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/layers_5/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "TypeError: 'NoneType' object is not iterable",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/layers_5/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s7-chunked: KeyError: ('B', 'orig', 'layers_5', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/layers_5/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/layers_92/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL tab-strat-skelN: KeyError: (1, 'B', 'orig', 'layers_92', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/layers_92/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/B/orig/layers_92/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/leaf_freq_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'B', 'orig', 'leaf_freq_K10', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/leaf_freq_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/B/orig/leaf_freq_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/leaf_rand_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'B', 'orig', 'leaf_rand_K10', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/leaf_rand_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/B/orig/leaf_rand_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/learned_markov_14/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'B', 'orig', 'learned_markov_14', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/learned_markov_14/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/B/orig/learned_markov_14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/B/orig/learned_markov_28/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'B', 'orig', 'learned_markov_28', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/B/orig/learned_markov_28/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/B/orig/learned_markov_28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C/orig/2d/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('C', '2d', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2d/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('C', '2d', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2d/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C/orig/2e_K10/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'C', '2e_K10', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2e_K10/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'C', '2e_K10', 'async_win')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2e_K10/pread/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-layout-floor: KeyError: (1, 'C', 'orig', '2e_K10', 'pread')",
+   "read": true,
+   "runs": 60
+  },
+  "batch/A/C/orig/2e_K500/async/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C', 'orig', '2e_K500', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2e_K500/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL fig-rev-cap: KeyError: ('C', 'orig', '2e_K500', 'async_win', 'first_query_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2e_K500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C/orig/2f_slru/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('C', '2f_slru', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2f_slru/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('C', '2f_slru', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2f_slru/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C/orig/2f_top100/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-open-within: KeyError: (1, 'C', 'orig', '2f_top100', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2f_top100/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C/orig/2f_top100/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C/orig/2f_top14/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc",
+    "results/matched_budget/unified_v7.csv",
+    "results/matched_budget/unified_v7.md"
+   ],
+   "failed": "KeyError: ('C', '2f_top14', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2f_top14/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'C', '2f_top14', 'async_win')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2f_top14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C/orig/2f_top28/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C', 'orig', '2f_top28', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2f_top28/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C/orig/2f_top28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C/orig/2f_top500/async/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C', 'orig', '2f_top500', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2f_top500/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s6-mechanism: KeyError: ('C', 'orig', '2f_top500', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/2f_top500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C/orig/baseline/baseline/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'C', 'baseline', 'baseline')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/layers_5/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "TypeError: 'NoneType' object is not iterable",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/layers_5/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s7-chunked: KeyError: ('C', 'orig', 'layers_5', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/layers_5/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C/orig/layers_92/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL tab-strat-skelN: KeyError: (1, 'C', 'orig', 'layers_92', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/layers_92/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C/orig/layers_92/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C/orig/leaf_freq_K10/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "failed": "TypeError: cannot unpack non-iterable NoneType object",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/leaf_freq_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C/orig/leaf_freq_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C/orig/leaf_rand_K10/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "failed": "TypeError: cannot unpack non-iterable NoneType object",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/leaf_rand_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C/orig/leaf_rand_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C/orig/learned_markov_14/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C', 'orig', 'learned_markov_14', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/learned_markov_14/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C/orig/learned_markov_14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C/orig/learned_markov_28/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C', 'orig', 'learned_markov_28', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C/orig/learned_markov_28/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C/orig/learned_markov_28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/2d/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "TypeError: 'NoneType' object is not iterable",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2d/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s7-chunked: KeyError: ('C_hit', 'orig', '2d', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2d/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/2e_K10/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'C_hit', '2e_K10', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2e_K10/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'C_hit', '2e_K10', 'async_win')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2e_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/2e_K500/async/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C_hit', 'orig', '2e_K500', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2e_K500/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf"
+   ],
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2e_K500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/2f_slru/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "TypeError: 'NoneType' object is not iterable",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2f_slru/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s8-tail: KeyError: ('C_hit', 'orig', '2f_slru', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2f_slru/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/2f_top100/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-open-within: KeyError: (1, 'C_hit', 'orig', '2f_top100', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2f_top100/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2f_top100/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/2f_top14/async/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C_hit', 'orig', '2f_top14', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2f_top14/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s7-chunked: KeyError: ('C_hit', 'orig', '2f_top14', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2f_top14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/2f_top28/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C_hit', 'orig', '2f_top28', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2f_top28/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2f_top28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/2f_top500/async/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C_hit', 'orig', '2f_top500', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2f_top500/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s6-mechanism: KeyError: ('C_hit', 'orig', '2f_top500', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/2f_top500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/baseline/baseline/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'C_hit', 'baseline', 'baseline')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/layers_5/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "TypeError: 'NoneType' object is not iterable",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/layers_5/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL s7-chunked: KeyError: ('C_hit', 'orig', 'layers_5', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/layers_5/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/layers_92/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL tab-strat-skelN: KeyError: (1, 'C_hit', 'orig', 'layers_92', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/layers_92/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/layers_92/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/leaf_freq_K10/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "failed": "TypeError: cannot unpack non-iterable NoneType object",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/leaf_freq_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/leaf_freq_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/leaf_rand_K10/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "failed": "TypeError: cannot unpack non-iterable NoneType object",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/leaf_rand_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/leaf_rand_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/learned_markov_14/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C_hit', 'orig', 'learned_markov_14', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/learned_markov_14/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/learned_markov_14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/A/C_hit/orig/learned_markov_28/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C_hit', 'orig', 'learned_markov_28', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/learned_markov_28/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/A/C_hit/orig/learned_markov_28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/B/A/orig/lp_shuf/async/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/B/A/orig/lp_shuf/pread/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL lp-ratio: KeyError: (1, 'A', 'orig', 'lp_shuf', 'pread')",
+   "read": true,
+   "runs": 60
+  },
+  "batch/B/A/orig/lp_sorted/async/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/B/A/orig/lp_sorted/pread/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL lp-ratio: KeyError: (1, 'A', 'orig', 'lp_sorted', 'pread')",
+   "read": true,
+   "runs": 60
+  },
+  "batch/B/B/orig/lp_shuf/async/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/B/B/orig/lp_shuf/pread/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL lp-ratio: KeyError: (1, 'B', 'orig', 'lp_shuf', 'pread')",
+   "read": true,
+   "runs": 60
+  },
+  "batch/B/B/orig/lp_sorted/async/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/B/B/orig/lp_sorted/pread/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL lp-ratio: KeyError: (1, 'B', 'orig', 'lp_sorted', 'pread')",
+   "read": true,
+   "runs": 60
+  },
+  "batch/B/C/orig/lp_shuf/async/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/B/C/orig/lp_shuf/pread/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL lp-ratio: KeyError: (1, 'C', 'orig', 'lp_shuf', 'pread')",
+   "read": true,
+   "runs": 60
+  },
+  "batch/B/C/orig/lp_sorted/async/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/B/C/orig/lp_sorted/pread/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL lp-ratio: KeyError: (1, 'C', 'orig', 'lp_sorted', 'pread')",
+   "read": true,
+   "runs": 60
+  },
+  "batch/B/C_hit/orig/lp_shuf/async/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/B/C_hit/orig/lp_shuf/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/B/C_hit/orig/lp_sorted/async/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/B/C_hit/orig/lp_sorted/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/1gb/2d/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2d', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2d/async_win/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2d', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2d/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/1gb/2e_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2e_K10', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2e_K10/async_win/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2e_K10', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2e_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/1gb/2e_K500/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2e_K500', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2e_K500/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2e_K500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/1gb/2f_slru/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2f_slru', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2f_slru/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2f_slru/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/1gb/2f_top100/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2f_top100', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2f_top100/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2f_top100/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/1gb/2f_top14/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2f_top14', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2f_top14/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2f_top14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/1gb/2f_top28/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2f_top28', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2f_top28/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2f_top28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/1gb/2f_top500/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2f_top500', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2f_top500/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/1gb/2f_top500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/1gb/baseline/baseline/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', 'layers_5', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/layers_5/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', 'layers_5', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/layers_5/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/1gb/layers_5/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/1gb/layers_92/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', 'layers_92', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/layers_92/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/1gb/layers_92/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/1gb/leaf_freq_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', 'leaf_freq_K10', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/leaf_freq_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/1gb/leaf_freq_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/1gb/leaf_rand_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('A', '1gb', 'leaf_rand_K10', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/1gb/leaf_rand_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/1gb/leaf_rand_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/ta/2d/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-layout-best: KeyError: (1, 'A', 'ta', '2d', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/ta/2d/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2d/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/ta/2e_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-layout-best: KeyError: (1, 'A', 'ta', '2e_K10', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/A/ta/2e_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2e_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/ta/2e_K500/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2e_K500/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2e_K500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/ta/2f_slru/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2f_slru/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2f_slru/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/ta/2f_top100/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2f_top100/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2f_top100/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/ta/2f_top14/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2f_top14/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2f_top14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/ta/2f_top28/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2f_top28/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2f_top28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/ta/2f_top500/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2f_top500/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/2f_top500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/ta/baseline/baseline/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/layers_5/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/layers_5/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/layers_5/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/ta/layers_92/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/layers_92/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/layers_92/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/ta/leaf_freq_K10/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/leaf_freq_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/leaf_freq_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/A/ta/leaf_rand_K10/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/leaf_rand_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/A/ta/leaf_rand_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/1gb/2d/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2d', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2d/async_win/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2d', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2d/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/1gb/2e_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2e_K10', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2e_K10/async_win/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2e_K10', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2e_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/1gb/2e_K500/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2e_K500', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2e_K500/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2e_K500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/1gb/2f_slru/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2f_slru', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2f_slru/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2f_slru/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/1gb/2f_top100/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2f_top100', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2f_top100/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2f_top100/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/1gb/2f_top14/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2f_top14', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2f_top14/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2f_top14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/1gb/2f_top28/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2f_top28', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2f_top28/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2f_top28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/1gb/2f_top500/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2f_top500', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2f_top500/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/1gb/2f_top500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/1gb/baseline/baseline/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', 'layers_5', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/layers_5/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', 'layers_5', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/layers_5/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/1gb/layers_5/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/1gb/layers_92/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', 'layers_92', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/layers_92/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/1gb/layers_92/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/1gb/leaf_freq_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', 'leaf_freq_K10', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/leaf_freq_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/1gb/leaf_freq_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/1gb/leaf_rand_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('B', '1gb', 'leaf_rand_K10', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/1gb/leaf_rand_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/1gb/leaf_rand_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/ta/2d/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-layout-best: KeyError: (1, 'B', 'ta', '2d', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/ta/2d/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2d/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/ta/2e_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-layout-best: KeyError: (1, 'B', 'ta', '2e_K10', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/B/ta/2e_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2e_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/ta/2e_K500/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2e_K500/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2e_K500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/ta/2f_slru/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2f_slru/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2f_slru/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/ta/2f_top100/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2f_top100/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2f_top100/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/ta/2f_top14/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2f_top14/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2f_top14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/ta/2f_top28/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2f_top28/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2f_top28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/ta/2f_top500/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2f_top500/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/2f_top500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/ta/baseline/baseline/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/layers_5/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/layers_5/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/layers_5/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/ta/layers_92/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/layers_92/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/layers_92/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/ta/leaf_freq_K10/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/leaf_freq_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/leaf_freq_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/B/ta/leaf_rand_K10/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/leaf_rand_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/B/ta/leaf_rand_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/1gb/2d/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s8-10x: KeyError: (1, 'C', '1gb', '2d', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2d/async_win/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2d', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2d/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/1gb/2e_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2e_K10', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2e_K10/async_win/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2e_K10', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2e_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/1gb/2e_K500/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2e_K500', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2e_K500/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2e_K500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/1gb/2f_slru/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-finding-10x: KeyError: ('C', '1gb', '2f_slru', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2f_slru/async_win/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s8-10x: KeyError: ('C', '1gb', '2f_slru', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2f_slru/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/1gb/2f_top100/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2f_top100', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2f_top100/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2f_top100/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/1gb/2f_top14/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2f_top14', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2f_top14/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2f_top14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/1gb/2f_top28/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2f_top28', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2f_top28/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2f_top28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/1gb/2f_top500/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2f_top500', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2f_top500/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/1gb/2f_top500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/1gb/baseline/baseline/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-finding-10x: KeyError: ('C', '1gb', '2f_slru', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/layers_5/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('C', '1gb', 'layers_5', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/layers_5/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/1gb/layers_5/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/1gb/layers_92/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('C', '1gb', 'layers_92', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/layers_92/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/1gb/layers_92/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/1gb/leaf_freq_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('C', '1gb', 'leaf_freq_K10', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/leaf_freq_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/1gb/leaf_freq_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/1gb/leaf_rand_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-10x: KeyError: ('C', '1gb', 'leaf_rand_K10', 'async', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/1gb/leaf_rand_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/1gb/leaf_rand_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/ta/2d/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-layout-best: KeyError: (1, 'C', 'ta', '2d', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/ta/2d/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2d/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/ta/2e_K10/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-layout-best: KeyError: (1, 'C', 'ta', '2e_K10', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/ta/2e_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2e_K10/pread/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-layout-floor: KeyError: (1, 'C', 'ta', '2e_K10', 'pread')",
+   "read": true,
+   "runs": 60
+  },
+  "batch/C/C/ta/2e_K500/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2e_K500/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2e_K500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/ta/2f_slru/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2f_slru/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2f_slru/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/ta/2f_top100/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2f_top100/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2f_top100/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/ta/2f_top14/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2f_top14/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2f_top14/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/ta/2f_top28/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2f_top28/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2f_top28/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/ta/2f_top500/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2f_top500/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/2f_top500/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/ta/baseline/baseline/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/layers_5/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/layers_5/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/layers_5/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/ta/layers_92/async/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s7-layout: KeyError: (1, 'C', 'ta', 'layers_92', 'async')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/C/C/ta/layers_92/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/layers_92/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/ta/leaf_freq_K10/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/leaf_freq_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/leaf_freq_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/C/C/ta/leaf_rand_K10/async/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/leaf_rand_K10/async_win/": {
+   "read": false,
+   "runs": 110
+  },
+  "batch/C/C/ta/leaf_rand_K10/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/D/C_hit/orig/2f_top15/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc",
+    "results/matched_budget/unified_v7.csv",
+    "results/matched_budget/unified_v7.md"
+   ],
+   "failed": "TypeError: cannot unpack non-iterable NoneType object",
+   "read": true,
+   "runs": 110
+  },
+  "batch/D/C_hit/orig/2f_top15/async_win/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/02_headline.pdf",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
+    "paper/figures/23_boundary.pdf",
+    "rc"
+   ],
+   "failed": "KeyError: ('seed01', 'C_hit', '2f_top15', 'async_win')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/D/C_hit/orig/2f_top15/pread/": {
+   "read": false,
+   "runs": 60
+  },
+  "batch/E/A/orig/whole_file/async/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/E/A/orig/whole_file/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL guid-wholefile: KeyError: ('A', 'orig', 'whole_file', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/E/A/orig/whole_file/populate/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL guid-wholefile: KeyError: ('A', 'orig', 'whole_file', 'populate', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/E/A/orig/whole_file/pread/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/E/B/orig/whole_file/async/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/E/B/orig/whole_file/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL guid-wholefile: KeyError: ('B', 'orig', 'whole_file', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/E/B/orig/whole_file/populate/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL guid-wholefile: KeyError: ('B', 'orig', 'whole_file', 'populate', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/E/B/orig/whole_file/pread/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/E/C/orig/whole_file/async/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/E/C/orig/whole_file/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL guid-wholefile: KeyError: ('C', 'orig', 'whole_file', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/E/C/orig/whole_file/populate/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL guid-wholefile: KeyError: ('C', 'orig', 'whole_file', 'populate', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/E/C/orig/whole_file/pread/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/E/C_hit/orig/whole_file/async/": {
+   "read": false,
+   "runs": 10
+  },
+  "batch/E/C_hit/orig/whole_file/async_win/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL guid-wholefile: KeyError: ('C_hit', 'orig', 'whole_file', 'async_win', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/E/C_hit/orig/whole_file/populate/": {
+   "changed": [
+    "log",
+    "paper/figures/21_reversal.pdf",
+    "rc"
+   ],
+   "failed": "FAIL guid-wholefile: KeyError: ('C_hit', 'orig', 'whole_file', 'populate', 'e2e_warm_us')",
+   "read": true,
+   "runs": 110
+  },
+  "batch/E/C_hit/orig/whole_file/pread/": {
+   "read": false,
+   "runs": 10
+  },
+  "grace_check/grace/A/orig/2f_slru/async/sleep0ms": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [96.83, 99.24, 98.25, 97.06, 96.77, 97.44, 97.0, 97.02, 97.27, 97.38, 97.75]",
+   "read": true,
+   "runs": 11
+  },
+  "grace_check/grace/A/orig/2f_slru/async/sleep20ms": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 96.77, 97.44, 97.0, 97.27, 97.38, 97.75]",
+   "read": true,
+   "runs": 11
+  },
+  "grace_check/grace/A/orig/2f_slru/async/sleep5ms": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 96.77, 97.44, 97.0, 97.02, 97.27, 97.38, 97.75]",
+   "read": true,
+   "runs": 11
+  },
+  "grace_check/grace/A/orig/2f_slru/async_win/sleep0ms": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 99.24, 98.25, 97.06, 96.77, 97.44, 97.0, 97.02, 97.27, 97.38, 97.75]",
+   "read": true,
+   "runs": 11
+  },
+  "grace_check/grace/A/orig/2f_slru/async_win/sleep20ms": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 96.77, 97.44, 97.0, 97.02, 97.38, 97.75]",
+   "read": true,
+   "runs": 11
+  },
+  "grace_check/grace/A/orig/2f_slru/async_win/sleep5ms": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 97.44, 97.0, 97.02, 97.27, 97.38, 97.75]",
+   "read": true,
+   "runs": 11
+  },
+  "grace_check/grace/A/orig/2f_slru/pread/sleep0ms": {
+   "read": false,
+   "runs": 1
+  },
+  "grace_check/grace/A/orig/2f_slru/pread/sleep20ms": {
+   "read": false,
+   "runs": 1
+  },
+  "grace_check/grace/A/orig/2f_slru/pread/sleep5ms": {
+   "read": false,
+   "runs": 1
+  },
+  "grace_check/grace/B/orig/2f_slru/async/sleep0ms": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 98.25, 97.06, 96.77, 97.44, 97.0, 97.02, 97.27, 97.38, 97.75]",
+   "read": true,
+   "runs": 11
+  },
+  "grace_check/grace/B/orig/2f_slru/async/sleep20ms": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 96.77, 97.44, 97.0, 97.02, 97.27, 97.75]",
+   "read": true,
+   "runs": 11
+  },
+  "grace_check/grace/B/orig/2f_slru/async/sleep5ms": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 96.77, 97.0, 97.02, 97.27, 97.38, 97.75]",
+   "read": true,
+   "runs": 11
+  },
+  "grace_check/grace/B/orig/2f_slru/async_win/sleep0ms": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 97.06, 96.77, 97.44, 97.0, 97.02, 97.27, 97.38, 97.75]",
+   "read": true,
+   "runs": 11
+  },
+  "grace_check/grace/B/orig/2f_slru/async_win/sleep20ms": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 96.77, 97.44, 97.0, 97.02, 97.27, 97.38]",
+   "read": true,
+   "runs": 11
+  },
+  "grace_check/grace/B/orig/2f_slru/async_win/sleep5ms": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 96.77, 97.44, 97.02, 97.27, 97.38, 97.75]",
+   "read": true,
+   "runs": 11
+  },
+  "grace_check/grace/B/orig/2f_slru/pread/sleep0ms": {
+   "read": false,
+   "runs": 1
+  },
+  "grace_check/grace/B/orig/2f_slru/pread/sleep20ms": {
+   "read": false,
+   "runs": 1
+  },
+  "grace_check/grace/B/orig/2f_slru/pread/sleep5ms": {
+   "read": false,
+   "runs": 1
+  },
+  "r1/R1a/A/orig/N1000/B/sqlite_default": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "AssertionError: A: 0 seeds, 0 runs",
+   "read": true,
+   "runs": 50
+  },
+  "r1/R1a/B/orig/N1000/B/sqlite_default": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "AssertionError: B: 0 seeds, 0 runs",
+   "read": true,
+   "runs": 50
+  },
+  "r1/R1a/C/orig/N1000/B/sqlite_default": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "failed": "AssertionError: C: 0 seeds, 0 runs",
+   "read": true,
+   "runs": 50
+  },
+  "ram_pressure/ram/A/orig/2d/async/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2d/async/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2d/async/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2d/async/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2d/async/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2d/pread/cap_12M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2d/pread/cap_16M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2d/pread/cap_6M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2d/pread/cap_8M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2d/pread/cap_unlimited": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2e_K10/async/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2e_K10/async/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2e_K10/async/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2e_K10/async/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2e_K10/async/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2e_K10/pread/cap_12M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2e_K10/pread/cap_16M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2e_K10/pread/cap_6M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2e_K10/pread/cap_8M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2e_K10/pread/cap_unlimited": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2e_K500/async/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2e_K500/async/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2e_K500/async/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2e_K500/async/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2e_K500/async/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2e_K500/pread/cap_12M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2e_K500/pread/cap_16M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2e_K500/pread/cap_6M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2e_K500/pread/cap_8M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2e_K500/pread/cap_unlimited": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2f_slru/async/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2f_slru/async/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2f_slru/async/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2f_slru/async/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2f_slru/async/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/2f_slru/pread/cap_12M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2f_slru/pread/cap_16M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2f_slru/pread/cap_6M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2f_slru/pread/cap_8M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/2f_slru/pread/cap_unlimited": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/baseline/baseline/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 4
+  },
+  "ram_pressure/ram/A/orig/baseline/baseline/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 4
+  },
+  "ram_pressure/ram/A/orig/baseline/baseline/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 4
+  },
+  "ram_pressure/ram/A/orig/baseline/baseline/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 4
+  },
+  "ram_pressure/ram/A/orig/baseline/baseline/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 4
+  },
+  "ram_pressure/ram/A/orig/layers_5/async/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/layers_5/async/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/layers_5/async/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/layers_5/async/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/layers_5/async/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/layers_5/pread/cap_12M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/layers_5/pread/cap_16M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/layers_5/pread/cap_6M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/layers_5/pread/cap_8M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/layers_5/pread/cap_unlimited": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/layers_92/async/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/layers_92/async/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/layers_92/async/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/layers_92/async/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/layers_92/async/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/A/orig/layers_92/pread/cap_12M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/layers_92/pread/cap_16M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/layers_92/pread/cap_6M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/layers_92/pread/cap_8M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/A/orig/layers_92/pread/cap_unlimited": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2d/async/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2d/async/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2d/async/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2d/async/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2d/async/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2d/pread/cap_12M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2d/pread/cap_16M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2d/pread/cap_6M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2d/pread/cap_8M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2d/pread/cap_unlimited": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2e_K10/async/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2e_K10/async/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2e_K10/async/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2e_K10/async/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2e_K10/async/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2e_K10/pread/cap_12M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2e_K10/pread/cap_16M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2e_K10/pread/cap_6M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2e_K10/pread/cap_8M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2e_K10/pread/cap_unlimited": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2e_K500/async/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2e_K500/async/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2e_K500/async/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2e_K500/async/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2e_K500/async/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2e_K500/pread/cap_12M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2e_K500/pread/cap_16M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2e_K500/pread/cap_6M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2e_K500/pread/cap_8M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2e_K500/pread/cap_unlimited": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2f_slru/async/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2f_slru/async/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2f_slru/async/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2f_slru/async/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2f_slru/async/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/2f_slru/pread/cap_12M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2f_slru/pread/cap_16M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2f_slru/pread/cap_6M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2f_slru/pread/cap_8M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/2f_slru/pread/cap_unlimited": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/baseline/baseline/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 4
+  },
+  "ram_pressure/ram/B/orig/baseline/baseline/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 4
+  },
+  "ram_pressure/ram/B/orig/baseline/baseline/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 4
+  },
+  "ram_pressure/ram/B/orig/baseline/baseline/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 4
+  },
+  "ram_pressure/ram/B/orig/baseline/baseline/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 4
+  },
+  "ram_pressure/ram/B/orig/layers_5/async/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/layers_5/async/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/layers_5/async/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/layers_5/async/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/layers_5/async/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/layers_5/pread/cap_12M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/layers_5/pread/cap_16M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/layers_5/pread/cap_6M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/layers_5/pread/cap_8M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/layers_5/pread/cap_unlimited": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/layers_92/async/cap_12M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/layers_92/async/cap_16M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/layers_92/async/cap_6M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/layers_92/async/cap_8M": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/layers_92/async/cap_unlimited": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "read": true,
+   "runs": 6
+  },
+  "ram_pressure/ram/B/orig/layers_92/pread/cap_12M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/layers_92/pread/cap_16M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/layers_92/pread/cap_6M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/layers_92/pread/cap_8M": {
+   "read": false,
+   "runs": 3
+  },
+  "ram_pressure/ram/B/orig/layers_92/pread/cap_unlimited": {
+   "read": false,
+   "runs": 3
+  }
+ },
+ "a_no_data_today": {
+  "batch/K/C/orig/2e_K40/async/": 110,
+  "batch/K/C/orig/2e_K40/async_win/": 110,
+  "batch/K/C/orig/2e_K40/pread/": 60,
+  "batch/K/C/orig/2e_K92/async/": 110,
+  "batch/K/C/orig/2e_K92/async_win/": 110,
+  "batch/K/C/orig/2e_K92/pread/": 60,
+  "batch/K/C_hit/orig/2e_K40/async/": 110,
+  "batch/K/C_hit/orig/2e_K40/async_win/": 110,
+  "batch/K/C_hit/orig/2e_K40/pread/": 60,
+  "batch/K/C_hit/orig/2e_K92/async/": 110,
+  "batch/K/C_hit/orig/2e_K92/async_win/": 110,
+  "batch/K/C_hit/orig/2e_K92/pread/": 60
+ },
+ "b_removed_as_outside_plan": {
+  "batch": [
+   "batch/A/A/orig/2d/async_bulk/",
+   "batch/A/A/orig/2e_K10/async_bulk/",
+   "batch/A/A/orig/2e_K500/async_bulk/",
+   "batch/A/A/orig/2f_slru/async_bulk/",
+   "batch/A/A/orig/2f_top100/async_bulk/",
+   "batch/A/A/orig/2f_top14/async_bulk/",
+   "batch/A/A/orig/2f_top28/async_bulk/",
+   "batch/A/A/orig/2f_top500/async_bulk/",
+   "batch/A/A/orig/layers_5/async_bulk/",
+   "batch/A/A/orig/layers_92/async_bulk/",
+   "batch/A/A/orig/leaf_freq_K10/async_bulk/",
+   "batch/A/A/orig/leaf_rand_K10/async_bulk/",
+   "batch/A/A/orig/learned_markov_14/async_bulk/",
+   "batch/A/A/orig/learned_markov_28/async_bulk/",
+   "batch/A/B/orig/2d/async_bulk/",
+   "batch/A/B/orig/2e_K10/async_bulk/",
+   "batch/A/B/orig/2e_K500/async_bulk/",
+   "batch/A/B/orig/2f_slru/async_bulk/",
+   "batch/A/B/orig/2f_top100/async_bulk/",
+   "batch/A/B/orig/2f_top14/async_bulk/",
+   "batch/A/B/orig/2f_top28/async_bulk/",
+   "batch/A/B/orig/2f_top500/async_bulk/",
+   "batch/A/B/orig/layers_5/async_bulk/",
+   "batch/A/B/orig/layers_92/async_bulk/",
+   "batch/A/B/orig/leaf_freq_K10/async_bulk/",
+   "batch/A/B/orig/leaf_rand_K10/async_bulk/",
+   "batch/A/B/orig/learned_markov_14/async_bulk/",
+   "batch/A/B/orig/learned_markov_28/async_bulk/",
+   "batch/A/C/orig/2d/async_bulk/",
+   "batch/A/C/orig/2e_K10/async_bulk/",
+   "batch/A/C/orig/2e_K500/async_bulk/",
+   "batch/A/C/orig/2f_slru/async_bulk/",
+   "batch/A/C/orig/2f_top100/async_bulk/",
+   "batch/A/C/orig/2f_top14/async_bulk/",
+   "batch/A/C/orig/2f_top28/async_bulk/",
+   "batch/A/C/orig/2f_top500/async_bulk/",
+   "batch/A/C/orig/layers_5/async_bulk/",
+   "batch/A/C/orig/layers_92/async_bulk/",
+   "batch/A/C/orig/leaf_freq_K10/async_bulk/",
+   "batch/A/C/orig/leaf_rand_K10/async_bulk/",
+   "batch/A/C/orig/learned_markov_14/async_bulk/",
+   "batch/A/C/orig/learned_markov_28/async_bulk/",
+   "batch/A/C_hit/orig/2d/async_bulk/",
+   "batch/A/C_hit/orig/2e_K10/async_bulk/",
+   "batch/A/C_hit/orig/2e_K500/async_bulk/",
+   "batch/A/C_hit/orig/2f_slru/async_bulk/",
+   "batch/A/C_hit/orig/2f_top100/async_bulk/",
+   "batch/A/C_hit/orig/2f_top14/async_bulk/",
+   "batch/A/C_hit/orig/2f_top28/async_bulk/",
+   "batch/A/C_hit/orig/2f_top500/async_bulk/",
+   "batch/A/C_hit/orig/layers_5/async_bulk/",
+   "batch/A/C_hit/orig/layers_92/async_bulk/",
+   "batch/A/C_hit/orig/leaf_freq_K10/async_bulk/",
+   "batch/A/C_hit/orig/leaf_rand_K10/async_bulk/",
+   "batch/A/C_hit/orig/learned_markov_14/async_bulk/",
+   "batch/A/C_hit/orig/learned_markov_28/async_bulk/",
+   "batch/C/A/vacuum/2d/async/",
+   "batch/C/A/vacuum/2d/async_win/",
+   "batch/C/A/vacuum/2d/pread/",
+   "batch/C/A/vacuum/2e_K10/async/",
+   "batch/C/A/vacuum/2e_K10/async_win/",
+   "batch/C/A/vacuum/2e_K10/pread/",
+   "batch/C/A/vacuum/2e_K500/async/",
+   "batch/C/A/vacuum/2e_K500/async_win/",
+   "batch/C/A/vacuum/2e_K500/pread/",
+   "batch/C/A/vacuum/2f_slru/async/",
+   "batch/C/A/vacuum/2f_slru/async_win/",
+   "batch/C/A/vacuum/2f_slru/pread/",
+   "batch/C/A/vacuum/2f_top100/async/",
+   "batch/C/A/vacuum/2f_top100/async_win/",
+   "batch/C/A/vacuum/2f_top100/pread/",
+   "batch/C/A/vacuum/2f_top14/async/",
+   "batch/C/A/vacuum/2f_top14/async_win/",
+   "batch/C/A/vacuum/2f_top14/pread/",
+   "batch/C/A/vacuum/2f_top28/async/",
+   "batch/C/A/vacuum/2f_top28/async_win/",
+   "batch/C/A/vacuum/2f_top28/pread/",
+   "batch/C/A/vacuum/2f_top500/async/",
+   "batch/C/A/vacuum/2f_top500/async_win/",
+   "batch/C/A/vacuum/2f_top500/pread/",
+   "batch/C/A/vacuum/baseline/baseline/",
+   "batch/C/A/vacuum/layers_5/async/",
+   "batch/C/A/vacuum/layers_5/async_win/",
+   "batch/C/A/vacuum/layers_5/pread/",
+   "batch/C/A/vacuum/layers_92/async/",
+   "batch/C/A/vacuum/layers_92/async_win/",
+   "batch/C/A/vacuum/layers_92/pread/",
+   "batch/C/A/vacuum/leaf_freq_K10/async/",
+   "batch/C/A/vacuum/leaf_freq_K10/async_win/",
+   "batch/C/A/vacuum/leaf_freq_K10/pread/",
+   "batch/C/A/vacuum/leaf_rand_K10/async/",
+   "batch/C/A/vacuum/leaf_rand_K10/async_win/",
+   "batch/C/A/vacuum/leaf_rand_K10/pread/",
+   "batch/C/B/vacuum/2d/async/",
+   "batch/C/B/vacuum/2d/async_win/",
+   "batch/C/B/vacuum/2d/pread/",
+   "batch/C/B/vacuum/2e_K10/async/",
+   "batch/C/B/vacuum/2e_K10/async_win/",
+   "batch/C/B/vacuum/2e_K10/pread/",
+   "batch/C/B/vacuum/2e_K500/async/",
+   "batch/C/B/vacuum/2e_K500/async_win/",
+   "batch/C/B/vacuum/2e_K500/pread/",
+   "batch/C/B/vacuum/2f_slru/async/",
+   "batch/C/B/vacuum/2f_slru/async_win/",
+   "batch/C/B/vacuum/2f_slru/pread/",
+   "batch/C/B/vacuum/2f_top100/async/",
+   "batch/C/B/vacuum/2f_top100/async_win/",
+   "batch/C/B/vacuum/2f_top100/pread/",
+   "batch/C/B/vacuum/2f_top14/async/",
+   "batch/C/B/vacuum/2f_top14/async_win/",
+   "batch/C/B/vacuum/2f_top14/pread/",
+   "batch/C/B/vacuum/2f_top28/async/",
+   "batch/C/B/vacuum/2f_top28/async_win/",
+   "batch/C/B/vacuum/2f_top28/pread/",
+   "batch/C/B/vacuum/2f_top500/async/",
+   "batch/C/B/vacuum/2f_top500/async_win/",
+   "batch/C/B/vacuum/2f_top500/pread/",
+   "batch/C/B/vacuum/baseline/baseline/",
+   "batch/C/B/vacuum/layers_5/async/",
+   "batch/C/B/vacuum/layers_5/async_win/",
+   "batch/C/B/vacuum/layers_5/pread/",
+   "batch/C/B/vacuum/layers_92/async/",
+   "batch/C/B/vacuum/layers_92/async_win/",
+   "batch/C/B/vacuum/layers_92/pread/",
+   "batch/C/B/vacuum/leaf_freq_K10/async/",
+   "batch/C/B/vacuum/leaf_freq_K10/async_win/",
+   "batch/C/B/vacuum/leaf_freq_K10/pread/",
+   "batch/C/B/vacuum/leaf_rand_K10/async/",
+   "batch/C/B/vacuum/leaf_rand_K10/async_win/",
+   "batch/C/B/vacuum/leaf_rand_K10/pread/",
+   "batch/C/C/vacuum/2d/async/",
+   "batch/C/C/vacuum/2d/async_win/",
+   "batch/C/C/vacuum/2d/pread/",
+   "batch/C/C/vacuum/2e_K10/async/",
+   "batch/C/C/vacuum/2e_K10/async_win/",
+   "batch/C/C/vacuum/2e_K10/pread/",
+   "batch/C/C/vacuum/2e_K500/async/",
+   "batch/C/C/vacuum/2e_K500/async_win/",
+   "batch/C/C/vacuum/2e_K500/pread/",
+   "batch/C/C/vacuum/2f_slru/async/",
+   "batch/C/C/vacuum/2f_slru/async_win/",
+   "batch/C/C/vacuum/2f_slru/pread/",
+   "batch/C/C/vacuum/2f_top100/async/",
+   "batch/C/C/vacuum/2f_top100/async_win/",
+   "batch/C/C/vacuum/2f_top100/pread/",
+   "batch/C/C/vacuum/2f_top14/async/",
+   "batch/C/C/vacuum/2f_top14/async_win/",
+   "batch/C/C/vacuum/2f_top14/pread/",
+   "batch/C/C/vacuum/2f_top28/async/",
+   "batch/C/C/vacuum/2f_top28/async_win/",
+   "batch/C/C/vacuum/2f_top28/pread/",
+   "batch/C/C/vacuum/2f_top500/async/",
+   "batch/C/C/vacuum/2f_top500/async_win/",
+   "batch/C/C/vacuum/2f_top500/pread/",
+   "batch/C/C/vacuum/baseline/baseline/",
+   "batch/C/C/vacuum/layers_5/async/",
+   "batch/C/C/vacuum/layers_5/async_win/",
+   "batch/C/C/vacuum/layers_5/pread/",
+   "batch/C/C/vacuum/layers_92/async/",
+   "batch/C/C/vacuum/layers_92/async_win/",
+   "batch/C/C/vacuum/layers_92/pread/",
+   "batch/C/C/vacuum/leaf_freq_K10/async/",
+   "batch/C/C/vacuum/leaf_freq_K10/async_win/",
+   "batch/C/C/vacuum/leaf_freq_K10/pread/",
+   "batch/C/C/vacuum/leaf_rand_K10/async/",
+   "batch/C/C/vacuum/leaf_rand_K10/async_win/",
+   "batch/C/C/vacuum/leaf_rand_K10/pread/",
+   "batch/D/C_hit/orig/2f_top15/async_bulk/"
+  ],
+  "grace_check": [],
+  "r1": [
+   "r1/R1a/A/orig/N0/B/sqlite_default",
+   "r1/R1a/A/orig/N1/B/sqlite_default",
+   "r1/R1a/A/orig/N10/B/sqlite_default",
+   "r1/R1a/A/orig/N100/B/sqlite_default",
+   "r1/R1a/B/orig/N0/B/sqlite_default",
+   "r1/R1a/B/orig/N1/B/sqlite_default",
+   "r1/R1a/B/orig/N10/B/sqlite_default",
+   "r1/R1a/B/orig/N100/B/sqlite_default",
+   "r1/R1a/C/orig/N0/B/sqlite_default",
+   "r1/R1a/C/orig/N1/B/sqlite_default",
+   "r1/R1a/C/orig/N10/B/sqlite_default",
+   "r1/R1a/C/orig/N100/B/sqlite_default",
+   "r1/R1a/C-A-s1-N0-r1////",
+   "r1/R1a/C-A-s1-N1-r1////",
+   "r1/R1a/C-A-s1-N10-r1////",
+   "r1/R1a/C-A-s1-N100-r1////",
+   "r1/R1a/C-A-s1-N1000-r1////",
+   "r1/R1a/C-A-s1-N1000-r2////",
+   "r1/R1a/C-A-s1-N1000-r3////",
+   "r1/R1a/C-A-s1-N1000-r4////",
+   "r1/R1a/C-A-s1-N1000-r5////",
+   "r1/R1a/C-A-s10-N0-r1////",
+   "r1/R1a/C-A-s10-N1-r1////",
+   "r1/R1a/C-A-s10-N10-r1////",
+   "r1/R1a/C-A-s10-N100-r1////",
+   "r1/R1a/C-A-s10-N1000-r1////",
+   "r1/R1a/C-A-s10-N1000-r2////",
+   "r1/R1a/C-A-s10-N1000-r3////",
+   "r1/R1a/C-A-s10-N1000-r4////",
+   "r1/R1a/C-A-s10-N1000-r5////",
+   "r1/R1a/C-A-s2-N0-r1////",
+   "r1/R1a/C-A-s2-N1-r1////",
+   "r1/R1a/C-A-s2-N10-r1////",
+   "r1/R1a/C-A-s2-N100-r1////",
+   "r1/R1a/C-A-s2-N1000-r1////",
+   "r1/R1a/C-A-s2-N1000-r2////",
+   "r1/R1a/C-A-s2-N1000-r3////",
+   "r1/R1a/C-A-s2-N1000-r4////",
+   "r1/R1a/C-A-s2-N1000-r5////",
+   "r1/R1a/C-A-s3-N0-r1////",
+   "r1/R1a/C-A-s3-N1-r1////",
+   "r1/R1a/C-A-s3-N10-r1////",
+   "r1/R1a/C-A-s3-N100-r1////",
+   "r1/R1a/C-A-s3-N1000-r1////",
+   "r1/R1a/C-A-s3-N1000-r2////",
+   "r1/R1a/C-A-s3-N1000-r3////",
+   "r1/R1a/C-A-s3-N1000-r4////",
+   "r1/R1a/C-A-s3-N1000-r5////",
+   "r1/R1a/C-A-s4-N0-r1////",
+   "r1/R1a/C-A-s4-N1-r1////",
+   "r1/R1a/C-A-s4-N10-r1////",
+   "r1/R1a/C-A-s4-N100-r1////",
+   "r1/R1a/C-A-s4-N1000-r1////",
+   "r1/R1a/C-A-s4-N1000-r2////",
+   "r1/R1a/C-A-s4-N1000-r3////",
+   "r1/R1a/C-A-s4-N1000-r4////",
+   "r1/R1a/C-A-s4-N1000-r5////",
+   "r1/R1a/C-A-s5-N0-r1////",
+   "r1/R1a/C-A-s5-N1-r1////",
+   "r1/R1a/C-A-s5-N10-r1////",
+   "r1/R1a/C-A-s5-N100-r1////",
+   "r1/R1a/C-A-s5-N1000-r1////",
+   "r1/R1a/C-A-s5-N1000-r2////",
+   "r1/R1a/C-A-s5-N1000-r3////",
+   "r1/R1a/C-A-s5-N1000-r4////",
+   "r1/R1a/C-A-s5-N1000-r5////",
+   "r1/R1a/C-A-s6-N0-r1////",
+   "r1/R1a/C-A-s6-N1-r1////",
+   "r1/R1a/C-A-s6-N10-r1////",
+   "r1/R1a/C-A-s6-N100-r1////",
+   "r1/R1a/C-A-s6-N1000-r1////",
+   "r1/R1a/C-A-s6-N1000-r2////",
+   "r1/R1a/C-A-s6-N1000-r3////",
+   "r1/R1a/C-A-s6-N1000-r4////",
+   "r1/R1a/C-A-s6-N1000-r5////",
+   "r1/R1a/C-A-s7-N0-r1////",
+   "r1/R1a/C-A-s7-N1-r1////",
+   "r1/R1a/C-A-s7-N10-r1////",
+   "r1/R1a/C-A-s7-N100-r1////",
+   "r1/R1a/C-A-s7-N1000-r1////",
+   "r1/R1a/C-A-s7-N1000-r2////",
+   "r1/R1a/C-A-s7-N1000-r3////",
+   "r1/R1a/C-A-s7-N1000-r4////",
+   "r1/R1a/C-A-s7-N1000-r5////",
+   "r1/R1a/C-A-s8-N0-r1////",
+   "r1/R1a/C-A-s8-N1-r1////",
+   "r1/R1a/C-A-s8-N10-r1////",
+   "r1/R1a/C-A-s8-N100-r1////",
+   "r1/R1a/C-A-s8-N1000-r1////",
+   "r1/R1a/C-A-s8-N1000-r2////",
+   "r1/R1a/C-A-s8-N1000-r3////",
+   "r1/R1a/C-A-s8-N1000-r4////",
+   "r1/R1a/C-A-s8-N1000-r5////",
+   "r1/R1a/C-A-s9-N0-r1////",
+   "r1/R1a/C-A-s9-N1-r1////",
+   "r1/R1a/C-A-s9-N10-r1////",
+   "r1/R1a/C-A-s9-N100-r1////",
+   "r1/R1a/C-A-s9-N1000-r1////",
+   "r1/R1a/C-A-s9-N1000-r2////",
+   "r1/R1a/C-A-s9-N1000-r3////",
+   "r1/R1a/C-A-s9-N1000-r4////",
+   "r1/R1a/C-A-s9-N1000-r5////",
+   "r1/R1a/C-B-s1-N0-r1////",
+   "r1/R1a/C-B-s1-N1-r1////",
+   "r1/R1a/C-B-s1-N10-r1////",
+   "r1/R1a/C-B-s1-N100-r1////",
+   "r1/R1a/C-B-s1-N1000-r1////",
+   "r1/R1a/C-B-s1-N1000-r2////",
+   "r1/R1a/C-B-s1-N1000-r3////",
+   "r1/R1a/C-B-s1-N1000-r4////",
+   "r1/R1a/C-B-s1-N1000-r5////",
+   "r1/R1a/C-B-s10-N0-r1////",
+   "r1/R1a/C-B-s10-N1-r1////",
+   "r1/R1a/C-B-s10-N10-r1////",
+   "r1/R1a/C-B-s10-N100-r1////",
+   "r1/R1a/C-B-s10-N1000-r1////",
+   "r1/R1a/C-B-s10-N1000-r2////",
+   "r1/R1a/C-B-s10-N1000-r3////",
+   "r1/R1a/C-B-s10-N1000-r4////",
+   "r1/R1a/C-B-s10-N1000-r5////",
+   "r1/R1a/C-B-s2-N0-r1////",
+   "r1/R1a/C-B-s2-N1-r1////",
+   "r1/R1a/C-B-s2-N10-r1////",
+   "r1/R1a/C-B-s2-N100-r1////",
+   "r1/R1a/C-B-s2-N1000-r1////",
+   "r1/R1a/C-B-s2-N1000-r2////",
+   "r1/R1a/C-B-s2-N1000-r3////",
+   "r1/R1a/C-B-s2-N1000-r4////",
+   "r1/R1a/C-B-s2-N1000-r5////",
+   "r1/R1a/C-B-s3-N0-r1////",
+   "r1/R1a/C-B-s3-N1-r1////",
+   "r1/R1a/C-B-s3-N10-r1////",
+   "r1/R1a/C-B-s3-N100-r1////",
+   "r1/R1a/C-B-s3-N1000-r1////",
+   "r1/R1a/C-B-s3-N1000-r2////",
+   "r1/R1a/C-B-s3-N1000-r3////",
+   "r1/R1a/C-B-s3-N1000-r4////",
+   "r1/R1a/C-B-s3-N1000-r5////",
+   "r1/R1a/C-B-s4-N0-r1////",
+   "r1/R1a/C-B-s4-N1-r1////",
+   "r1/R1a/C-B-s4-N10-r1////",
+   "r1/R1a/C-B-s4-N100-r1////",
+   "r1/R1a/C-B-s4-N1000-r1////",
+   "r1/R1a/C-B-s4-N1000-r2////",
+   "r1/R1a/C-B-s4-N1000-r3////",
+   "r1/R1a/C-B-s4-N1000-r4////",
+   "r1/R1a/C-B-s4-N1000-r5////",
+   "r1/R1a/C-B-s5-N0-r1////",
+   "r1/R1a/C-B-s5-N1-r1////",
+   "r1/R1a/C-B-s5-N10-r1////",
+   "r1/R1a/C-B-s5-N100-r1////",
+   "r1/R1a/C-B-s5-N1000-r1////",
+   "r1/R1a/C-B-s5-N1000-r2////",
+   "r1/R1a/C-B-s5-N1000-r3////",
+   "r1/R1a/C-B-s5-N1000-r4////",
+   "r1/R1a/C-B-s5-N1000-r5////",
+   "r1/R1a/C-B-s6-N0-r1////",
+   "r1/R1a/C-B-s6-N1-r1////",
+   "r1/R1a/C-B-s6-N10-r1////",
+   "r1/R1a/C-B-s6-N100-r1////",
+   "r1/R1a/C-B-s6-N1000-r1////",
+   "r1/R1a/C-B-s6-N1000-r2////",
+   "r1/R1a/C-B-s6-N1000-r3////",
+   "r1/R1a/C-B-s6-N1000-r4////",
+   "r1/R1a/C-B-s6-N1000-r5////",
+   "r1/R1a/C-B-s7-N0-r1////",
+   "r1/R1a/C-B-s7-N1-r1////",
+   "r1/R1a/C-B-s7-N10-r1////",
+   "r1/R1a/C-B-s7-N100-r1////",
+   "r1/R1a/C-B-s7-N1000-r1////",
+   "r1/R1a/C-B-s7-N1000-r2////",
+   "r1/R1a/C-B-s7-N1000-r3////",
+   "r1/R1a/C-B-s7-N1000-r4////",
+   "r1/R1a/C-B-s7-N1000-r5////",
+   "r1/R1a/C-B-s8-N0-r1////",
+   "r1/R1a/C-B-s8-N1-r1////",
+   "r1/R1a/C-B-s8-N10-r1////",
+   "r1/R1a/C-B-s8-N100-r1////",
+   "r1/R1a/C-B-s8-N1000-r1////",
+   "r1/R1a/C-B-s8-N1000-r2////",
+   "r1/R1a/C-B-s8-N1000-r3////",
+   "r1/R1a/C-B-s8-N1000-r4////",
+   "r1/R1a/C-B-s8-N1000-r5////",
+   "r1/R1a/C-B-s9-N0-r1////",
+   "r1/R1a/C-B-s9-N1-r1////",
+   "r1/R1a/C-B-s9-N10-r1////",
+   "r1/R1a/C-B-s9-N100-r1////",
+   "r1/R1a/C-B-s9-N1000-r1////",
+   "r1/R1a/C-B-s9-N1000-r2////",
+   "r1/R1a/C-B-s9-N1000-r3////",
+   "r1/R1a/C-B-s9-N1000-r4////",
+   "r1/R1a/C-B-s9-N1000-r5////",
+   "r1/R1a/C-C-s1-N0-r1////",
+   "r1/R1a/C-C-s1-N1-r1////",
+   "r1/R1a/C-C-s1-N10-r1////",
+   "r1/R1a/C-C-s1-N100-r1////",
+   "r1/R1a/C-C-s1-N1000-r1////",
+   "r1/R1a/C-C-s1-N1000-r2////",
+   "r1/R1a/C-C-s1-N1000-r3////",
+   "r1/R1a/C-C-s1-N1000-r4////",
+   "r1/R1a/C-C-s1-N1000-r5////",
+   "r1/R1a/C-C-s10-N0-r1////",
+   "r1/R1a/C-C-s10-N1-r1////",
+   "r1/R1a/C-C-s10-N10-r1////",
+   "r1/R1a/C-C-s10-N100-r1////",
+   "r1/R1a/C-C-s10-N1000-r1////",
+   "r1/R1a/C-C-s10-N1000-r2////",
+   "r1/R1a/C-C-s10-N1000-r3////",
+   "r1/R1a/C-C-s10-N1000-r4////",
+   "r1/R1a/C-C-s10-N1000-r5////",
+   "r1/R1a/C-C-s2-N0-r1////",
+   "r1/R1a/C-C-s2-N1-r1////",
+   "r1/R1a/C-C-s2-N10-r1////",
+   "r1/R1a/C-C-s2-N100-r1////",
+   "r1/R1a/C-C-s2-N1000-r1////",
+   "r1/R1a/C-C-s2-N1000-r2////",
+   "r1/R1a/C-C-s2-N1000-r3////",
+   "r1/R1a/C-C-s2-N1000-r4////",
+   "r1/R1a/C-C-s2-N1000-r5////",
+   "r1/R1a/C-C-s3-N0-r1////",
+   "r1/R1a/C-C-s3-N1-r1////",
+   "r1/R1a/C-C-s3-N10-r1////",
+   "r1/R1a/C-C-s3-N100-r1////",
+   "r1/R1a/C-C-s3-N1000-r1////",
+   "r1/R1a/C-C-s3-N1000-r2////",
+   "r1/R1a/C-C-s3-N1000-r3////",
+   "r1/R1a/C-C-s3-N1000-r4////",
+   "r1/R1a/C-C-s3-N1000-r5////",
+   "r1/R1a/C-C-s4-N0-r1////",
+   "r1/R1a/C-C-s4-N1-r1////",
+   "r1/R1a/C-C-s4-N10-r1////",
+   "r1/R1a/C-C-s4-N100-r1////",
+   "r1/R1a/C-C-s4-N1000-r1////",
+   "r1/R1a/C-C-s4-N1000-r2////",
+   "r1/R1a/C-C-s4-N1000-r3////",
+   "r1/R1a/C-C-s4-N1000-r4////",
+   "r1/R1a/C-C-s4-N1000-r5////",
+   "r1/R1a/C-C-s5-N0-r1////",
+   "r1/R1a/C-C-s5-N1-r1////",
+   "r1/R1a/C-C-s5-N10-r1////",
+   "r1/R1a/C-C-s5-N100-r1////",
+   "r1/R1a/C-C-s5-N1000-r1////",
+   "r1/R1a/C-C-s5-N1000-r2////",
+   "r1/R1a/C-C-s5-N1000-r3////",
+   "r1/R1a/C-C-s5-N1000-r4////",
+   "r1/R1a/C-C-s5-N1000-r5////",
+   "r1/R1a/C-C-s6-N0-r1////",
+   "r1/R1a/C-C-s6-N1-r1////",
+   "r1/R1a/C-C-s6-N10-r1////",
+   "r1/R1a/C-C-s6-N100-r1////",
+   "r1/R1a/C-C-s6-N1000-r1////",
+   "r1/R1a/C-C-s6-N1000-r2////",
+   "r1/R1a/C-C-s6-N1000-r3////",
+   "r1/R1a/C-C-s6-N1000-r4////",
+   "r1/R1a/C-C-s6-N1000-r5////",
+   "r1/R1a/C-C-s7-N0-r1////",
+   "r1/R1a/C-C-s7-N1-r1////",
+   "r1/R1a/C-C-s7-N10-r1////",
+   "r1/R1a/C-C-s7-N100-r1////",
+   "r1/R1a/C-C-s7-N1000-r1////",
+   "r1/R1a/C-C-s7-N1000-r2////",
+   "r1/R1a/C-C-s7-N1000-r3////",
+   "r1/R1a/C-C-s7-N1000-r4////",
+   "r1/R1a/C-C-s7-N1000-r5////",
+   "r1/R1a/C-C-s8-N0-r1////",
+   "r1/R1a/C-C-s8-N1-r1////",
+   "r1/R1a/C-C-s8-N10-r1////",
+   "r1/R1a/C-C-s8-N100-r1////",
+   "r1/R1a/C-C-s8-N1000-r1////",
+   "r1/R1a/C-C-s8-N1000-r2////",
+   "r1/R1a/C-C-s8-N1000-r3////",
+   "r1/R1a/C-C-s8-N1000-r4////",
+   "r1/R1a/C-C-s8-N1000-r5////",
+   "r1/R1a/C-C-s9-N0-r1////",
+   "r1/R1a/C-C-s9-N1-r1////",
+   "r1/R1a/C-C-s9-N10-r1////",
+   "r1/R1a/C-C-s9-N100-r1////",
+   "r1/R1a/C-C-s9-N1000-r1////",
+   "r1/R1a/C-C-s9-N1000-r2////",
+   "r1/R1a/C-C-s9-N1000-r3////",
+   "r1/R1a/C-C-s9-N1000-r4////",
+   "r1/R1a/C-C-s9-N1000-r5////",
+   "r1/R1b/hot-A-r0.1-s1////",
+   "r1/R1b/hot-A-r0.1-s10////",
+   "r1/R1b/hot-A-r0.1-s2////",
+   "r1/R1b/hot-A-r0.1-s3////",
+   "r1/R1b/hot-A-r0.1-s4////",
+   "r1/R1b/hot-A-r0.1-s5////",
+   "r1/R1b/hot-A-r0.1-s6////",
+   "r1/R1b/hot-A-r0.1-s7////",
+   "r1/R1b/hot-A-r0.1-s8////",
+   "r1/R1b/hot-A-r0.1-s9////",
+   "r1/R1b/hot-A-r0.25-s1////",
+   "r1/R1b/hot-A-r0.25-s10////",
+   "r1/R1b/hot-A-r0.25-s2////",
+   "r1/R1b/hot-A-r0.25-s3////",
+   "r1/R1b/hot-A-r0.25-s4////",
+   "r1/R1b/hot-A-r0.25-s5////",
+   "r1/R1b/hot-A-r0.25-s6////",
+   "r1/R1b/hot-A-r0.25-s7////",
+   "r1/R1b/hot-A-r0.25-s8////",
+   "r1/R1b/hot-A-r0.25-s9////",
+   "r1/R1b/hot-A-r0.5-s1////",
+   "r1/R1b/hot-A-r0.5-s10////",
+   "r1/R1b/hot-A-r0.5-s2////",
+   "r1/R1b/hot-A-r0.5-s3////",
+   "r1/R1b/hot-A-r0.5-s4////",
+   "r1/R1b/hot-A-r0.5-s5////",
+   "r1/R1b/hot-A-r0.5-s6////",
+   "r1/R1b/hot-A-r0.5-s7////",
+   "r1/R1b/hot-A-r0.5-s8////",
+   "r1/R1b/hot-A-r0.5-s9////",
+   "r1/R1b/hot-A-r1.0-s1////",
+   "r1/R1b/hot-A-r1.0-s10////",
+   "r1/R1b/hot-A-r1.0-s2////",
+   "r1/R1b/hot-A-r1.0-s3////",
+   "r1/R1b/hot-A-r1.0-s4////",
+   "r1/R1b/hot-A-r1.0-s5////",
+   "r1/R1b/hot-A-r1.0-s6////",
+   "r1/R1b/hot-A-r1.0-s7////",
+   "r1/R1b/hot-A-r1.0-s8////",
+   "r1/R1b/hot-A-r1.0-s9////",
+   "r1/R1b/sens-T300-A-r0.1-s1////",
+   "r1/R1b/sens-T300-A-r0.1-s10////",
+   "r1/R1b/sens-T300-A-r0.1-s2////",
+   "r1/R1b/sens-T300-A-r0.1-s3////",
+   "r1/R1b/sens-T300-A-r0.1-s4////",
+   "r1/R1b/sens-T300-A-r0.1-s5////",
+   "r1/R1b/sens-T300-A-r0.1-s6////",
+   "r1/R1b/sens-T300-A-r0.1-s7////",
+   "r1/R1b/sens-T300-A-r0.1-s8////",
+   "r1/R1b/sens-T300-A-r0.1-s9////",
+   "r1/R1b/sens-anon512-A-r0.1-s1////",
+   "r1/R1b/sens-anon512-A-r0.1-s10////",
+   "r1/R1b/sens-anon512-A-r0.1-s2////",
+   "r1/R1b/sens-anon512-A-r0.1-s3////",
+   "r1/R1b/sens-anon512-A-r0.1-s4////",
+   "r1/R1b/sens-anon512-A-r0.1-s5////",
+   "r1/R1b/sens-anon512-A-r0.1-s6////",
+   "r1/R1b/sens-anon512-A-r0.1-s7////",
+   "r1/R1b/sens-anon512-A-r0.1-s8////",
+   "r1/R1b/sens-anon512-A-r0.1-s9////",
+   "r1/R1b/sens-turnover4-A-r0.1-s1////",
+   "r1/R1b/sens-turnover4-A-r0.1-s10////",
+   "r1/R1b/sens-turnover4-A-r0.1-s2////",
+   "r1/R1b/sens-turnover4-A-r0.1-s3////",
+   "r1/R1b/sens-turnover4-A-r0.1-s4////",
+   "r1/R1b/sens-turnover4-A-r0.1-s5////",
+   "r1/R1b/sens-turnover4-A-r0.1-s6////",
+   "r1/R1b/sens-turnover4-A-r0.1-s7////",
+   "r1/R1b/sens-turnover4-A-r0.1-s8////",
+   "r1/R1b/sens-turnover4-A-r0.1-s9////",
+   "r1/R1b/stream-A-r0.1-s1////",
+   "r1/R1b/stream-A-r0.1-s10////",
+   "r1/R1b/stream-A-r0.1-s2////",
+   "r1/R1b/stream-A-r0.1-s3////",
+   "r1/R1b/stream-A-r0.1-s4////",
+   "r1/R1b/stream-A-r0.1-s5////",
+   "r1/R1b/stream-A-r0.1-s6////",
+   "r1/R1b/stream-A-r0.1-s7////",
+   "r1/R1b/stream-A-r0.1-s8////",
+   "r1/R1b/stream-A-r0.1-s9////",
+   "r1/R1b/stream-A-r0.25-s1////",
+   "r1/R1b/stream-A-r0.25-s10////",
+   "r1/R1b/stream-A-r0.25-s2////",
+   "r1/R1b/stream-A-r0.25-s3////",
+   "r1/R1b/stream-A-r0.25-s4////",
+   "r1/R1b/stream-A-r0.25-s5////",
+   "r1/R1b/stream-A-r0.25-s6////",
+   "r1/R1b/stream-A-r0.25-s7////",
+   "r1/R1b/stream-A-r0.25-s8////",
+   "r1/R1b/stream-A-r0.25-s9////",
+   "r1/R1b/stream-A-r0.5-s1////",
+   "r1/R1b/stream-A-r0.5-s10////",
+   "r1/R1b/stream-A-r0.5-s2////",
+   "r1/R1b/stream-A-r0.5-s3////",
+   "r1/R1b/stream-A-r0.5-s4////",
+   "r1/R1b/stream-A-r0.5-s5////",
+   "r1/R1b/stream-A-r0.5-s6////",
+   "r1/R1b/stream-A-r0.5-s7////",
+   "r1/R1b/stream-A-r0.5-s8////",
+   "r1/R1b/stream-A-r0.5-s9////",
+   "r1/R1b/stream-A-r1.0-s1////",
+   "r1/R1b/stream-A-r1.0-s10////",
+   "r1/R1b/stream-A-r1.0-s2////",
+   "r1/R1b/stream-A-r1.0-s3////",
+   "r1/R1b/stream-A-r1.0-s4////",
+   "r1/R1b/stream-A-r1.0-s5////",
+   "r1/R1b/stream-A-r1.0-s6////",
+   "r1/R1b/stream-A-r1.0-s7////",
+   "r1/R1b/stream-A-r1.0-s8////",
+   "r1/R1b/stream-A-r1.0-s9////",
+   "r1/R1b/stream-A-rinf-s1////",
+   "r1/R1b/stream-A-rinf-s10////",
+   "r1/R1b/stream-A-rinf-s2////",
+   "r1/R1b/stream-A-rinf-s3////",
+   "r1/R1b/stream-A-rinf-s4////",
+   "r1/R1b/stream-A-rinf-s5////",
+   "r1/R1b/stream-A-rinf-s6////",
+   "r1/R1b/stream-A-rinf-s7////",
+   "r1/R1b/stream-A-rinf-s8////",
+   "r1/R1b/stream-A-rinf-s9////",
+   "r1/R1b/stream-B-r0.1-s1////",
+   "r1/R1b/stream-B-r0.1-s10////",
+   "r1/R1b/stream-B-r0.1-s2////",
+   "r1/R1b/stream-B-r0.1-s3////",
+   "r1/R1b/stream-B-r0.1-s4////",
+   "r1/R1b/stream-B-r0.1-s5////",
+   "r1/R1b/stream-B-r0.1-s6////",
+   "r1/R1b/stream-B-r0.1-s7////",
+   "r1/R1b/stream-B-r0.1-s8////",
+   "r1/R1b/stream-B-r0.1-s9////",
+   "r1/R1b/stream-B-r0.25-s1////",
+   "r1/R1b/stream-B-r0.25-s10////",
+   "r1/R1b/stream-B-r0.25-s2////",
+   "r1/R1b/stream-B-r0.25-s3////",
+   "r1/R1b/stream-B-r0.25-s4////",
+   "r1/R1b/stream-B-r0.25-s5////",
+   "r1/R1b/stream-B-r0.25-s6////",
+   "r1/R1b/stream-B-r0.25-s7////",
+   "r1/R1b/stream-B-r0.25-s8////",
+   "r1/R1b/stream-B-r0.25-s9////",
+   "r1/R1b/stream-B-r0.5-s1////",
+   "r1/R1b/stream-B-r0.5-s10////",
+   "r1/R1b/stream-B-r0.5-s2////",
+   "r1/R1b/stream-B-r0.5-s3////",
+   "r1/R1b/stream-B-r0.5-s4////",
+   "r1/R1b/stream-B-r0.5-s5////",
+   "r1/R1b/stream-B-r0.5-s6////",
+   "r1/R1b/stream-B-r0.5-s7////",
+   "r1/R1b/stream-B-r0.5-s8////",
+   "r1/R1b/stream-B-r0.5-s9////",
+   "r1/R1b/stream-B-r1.0-s1////",
+   "r1/R1b/stream-B-r1.0-s10////",
+   "r1/R1b/stream-B-r1.0-s2////",
+   "r1/R1b/stream-B-r1.0-s3////",
+   "r1/R1b/stream-B-r1.0-s4////",
+   "r1/R1b/stream-B-r1.0-s5////",
+   "r1/R1b/stream-B-r1.0-s6////",
+   "r1/R1b/stream-B-r1.0-s7////",
+   "r1/R1b/stream-B-r1.0-s8////",
+   "r1/R1b/stream-B-r1.0-s9////",
+   "r1/R1b/stream-B-rinf-s1////",
+   "r1/R1b/stream-B-rinf-s10////",
+   "r1/R1b/stream-B-rinf-s2////",
+   "r1/R1b/stream-B-rinf-s3////",
+   "r1/R1b/stream-B-rinf-s4////",
+   "r1/R1b/stream-B-rinf-s5////",
+   "r1/R1b/stream-B-rinf-s6////",
+   "r1/R1b/stream-B-rinf-s7////",
+   "r1/R1b/stream-B-rinf-s8////",
+   "r1/R1b/stream-B-rinf-s9////",
+   "r1/R1b/stream-C-r0.1-s1////",
+   "r1/R1b/stream-C-r0.1-s10////",
+   "r1/R1b/stream-C-r0.1-s2////",
+   "r1/R1b/stream-C-r0.1-s3////",
+   "r1/R1b/stream-C-r0.1-s4////",
+   "r1/R1b/stream-C-r0.1-s5////",
+   "r1/R1b/stream-C-r0.1-s6////",
+   "r1/R1b/stream-C-r0.1-s7////",
+   "r1/R1b/stream-C-r0.1-s8////",
+   "r1/R1b/stream-C-r0.1-s9////",
+   "r1/R1b/stream-C-r0.25-s1////",
+   "r1/R1b/stream-C-r0.25-s10////",
+   "r1/R1b/stream-C-r0.25-s2////",
+   "r1/R1b/stream-C-r0.25-s3////",
+   "r1/R1b/stream-C-r0.25-s4////",
+   "r1/R1b/stream-C-r0.25-s5////",
+   "r1/R1b/stream-C-r0.25-s6////",
+   "r1/R1b/stream-C-r0.25-s7////",
+   "r1/R1b/stream-C-r0.25-s8////",
+   "r1/R1b/stream-C-r0.25-s9////",
+   "r1/R1b/stream-C-r0.5-s1////",
+   "r1/R1b/stream-C-r0.5-s10////",
+   "r1/R1b/stream-C-r0.5-s2////",
+   "r1/R1b/stream-C-r0.5-s3////",
+   "r1/R1b/stream-C-r0.5-s4////",
+   "r1/R1b/stream-C-r0.5-s5////",
+   "r1/R1b/stream-C-r0.5-s6////",
+   "r1/R1b/stream-C-r0.5-s7////",
+   "r1/R1b/stream-C-r0.5-s8////",
+   "r1/R1b/stream-C-r0.5-s9////",
+   "r1/R1b/stream-C-r1.0-s1////",
+   "r1/R1b/stream-C-r1.0-s10////",
+   "r1/R1b/stream-C-r1.0-s2////",
+   "r1/R1b/stream-C-r1.0-s3////",
+   "r1/R1b/stream-C-r1.0-s4////",
+   "r1/R1b/stream-C-r1.0-s5////",
+   "r1/R1b/stream-C-r1.0-s6////",
+   "r1/R1b/stream-C-r1.0-s7////",
+   "r1/R1b/stream-C-r1.0-s8////",
+   "r1/R1b/stream-C-r1.0-s9////",
+   "r1/R1b/stream-C-rinf-s1////",
+   "r1/R1b/stream-C-rinf-s10////",
+   "r1/R1b/stream-C-rinf-s2////",
+   "r1/R1b/stream-C-rinf-s3////",
+   "r1/R1b/stream-C-rinf-s4////",
+   "r1/R1b/stream-C-rinf-s5////",
+   "r1/R1b/stream-C-rinf-s6////",
+   "r1/R1b/stream-C-rinf-s7////",
+   "r1/R1b/stream-C-rinf-s8////",
+   "r1/R1b/stream-C-rinf-s9////"
+  ],
+  "ram_pressure": []
+ },
+ "b_restricted_diff": [],
+ "b_restricted_error": "",
+ "b_restricted_identical": true,
+ "full_fingerprint": {
+  "figures/out/16_ram_pressure_sweep.png": "b19418c3962be2ac27d8a9588d778a61c920f4785240543a9a3eea95b3c28cd4",
+  "figures/out/20_lambda_residency.png": "f390d5f92d86e4b01bdd90f2410313604882f0444cf5e6e227044bb9ae2d6a8a",
+  "log": "24a9d224acb7259abb4624d16a12c85163bb5e4baa4bcf0411e62496d8d47b7b",
+  "paper/figures/00_problem.pdf": "e0817c8bd077389b567a22cffbd09242caf7c5aca4adc1343322ac25fbbfdecb",
+  "paper/figures/00_problem.svg": "bd2c639703091c85ade97f5994a705bfe3b9eebadf887912167ceb9aecd10b66",
+  "paper/figures/01_page_distribution.png": "7c9b1b72a0c34b6bd82f03288da27d278bacf39d02b6f2c681f832ff24251165",
+  "paper/figures/02_headline.pdf": "e3393577829b573f58d02f74a84080ec5e396852a35c2ca0e9934a2bec584c9e",
+  "paper/figures/13_strategy_firstq_bars.png": "23419e32246a7ce2307eb9528b4a43e2b9405a90d039bece8ac25abe61bcd42d",
+  "paper/figures/14_strategy_endtoend_stacked.png": "da23fe65c9189886314733fd15540b4853aac2bcab1e902191b607fa5a86b3c0",
+  "paper/figures/16_ram_pressure_sweep.png": "b19418c3962be2ac27d8a9588d778a61c920f4785240543a9a3eea95b3c28cd4",
+  "paper/figures/17_lever_ablation.png": "2bc40f0d7b9c05fed858dde63af9276308fb84c8ac0286322ad09d31643f324c",
+  "paper/figures/18_capability_matrix.png": "eca6acb259d314ad05e420e98337c5805b8c76814c4ed2f40a3444de13b4bea1",
+  "paper/figures/19_openwhisk_effectiveness_bars.png": "5066f62a252dd42d340d4c817a5e86d5ac546f099df98cda04654871891076d4",
+  "paper/figures/20_lambda_residency.png": "f390d5f92d86e4b01bdd90f2410313604882f0444cf5e6e227044bb9ae2d6a8a",
+  "paper/figures/21_reversal.pdf": "8655bac0938e21921f845a75dd18c38ace18b21e89634826b10fb33dcf3ce315",
+  "paper/figures/22_portability_scatter.pdf": "5cf0278a8932d94e8ec55068b768050f11bf7911425985d005664ecadcc1be76",
+  "paper/figures/23_boundary.pdf": "f408d3dc4abf0fb8e9d51c5c04912565086aaa817d9ae315ff020e209eed737e",
+  "paper/tables/ablation.tex": "b6a828a3bb3231a324b792325bd14cfd4121cf294c334a8d1434cde3a7c4ef27",
+  "paper/tables/matched_budget.tex": "9e2ee988d7f02786d8a1ef9c448ce0655433a0512f31f7aa41b541b61ae8210f",
+  "paper/tables/r1_macros.tex": "db5d5aec4c81216e4a04e4281897203e29d4f51b0cee47c160698b4244e04f79",
+  "paper/tables/r2_fsdiag_macros.tex": "cd5b35ea2f7f877caec76503ae61fea076c6e1e23df5c3ed5dd4b6d4a571617e",
+  "rc": "0",
+  "results/matched_budget/unified_v7.csv": "566fdf965c7597f8ae0764a3a3153f73820115e72a29354c94b3e999c55e2451",
+  "results/matched_budget/unified_v7.md": "fd82bf3c449d2940d89eb60f6d1f5678ee3d5a97b84d38aae65456e08dc68aee",
+  "results/ow_native_e2e/host_comparison.csv": "129d88700ccad2b22caf0e31258896e04e6aa2bbcc953acf6299af8b806ce818",
+  "results/ow_native_e2e/host_comparison.json": "3d93344b6375ef769efdc43f0818f866af903fae319aa7395bad179ecc854474",
+  "results/ow_native_e2e/host_comparison.md": "bb13b5250857e868303b62e7e1858ac67bdc9b2e8fc26eeec2da75acb008a1b0"
+ },
+ "generator": "tools/regenerate_paper.sh",
+ "generators_hash": "e6ff741846b0466287eb5fdc0f7b9d25c0376b6edf0f59744cab816f6814a5aa",
+ "partial": false,
+ "plan_hash": "3617489aeb76aeaab57dbba8219fae65c634ab16d8fba69f22ca98857f6fd00b"
+}

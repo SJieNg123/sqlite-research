@@ -78,6 +78,8 @@ MUT = {
     "coverage: a generator changes": (COV, T_COV, "GENERATOR_FILES = (GENERATOR,", "GENERATOR_FILES = ("),
     "coverage: an unread group is taken as read": (COV, T_COV, 'return {k for k, v in rec["a_groups"].items() if not v["read"]}', 'return {k for k, v in rec["a_groups"].items() if not v["read"] and "pread" not in k}'),
     "coverage: (b) may differ": (COV, T_COV, 'if not rec["b_restricted_identical"]:', "if False:"),
+    "coverage: a partial record passes": (COV, T_COV, '    if rec["partial"]:', "    if False:"),
+    "coverage: a record of another plan passes": (COV, T_COV, '    if rec["plan_hash"] != P.plan_hash(P.build()):', "    if False:"),
 }
 
 
