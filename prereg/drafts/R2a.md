@@ -128,7 +128,7 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 - 環境之間的差異（例如落在不同主機）進入每一對的變異，由 seed 層級的 bootstrap 吸收。
 
 **次要指標（只描述，不判定）**：
-- **invocation 層級**：每一對的 client round trip（`client_rtt_us`）差與 REPORT `Duration` 差，以及主要指標的效果占 baseline 中位 round trip 的比例。這回答「API Gateway 的 overhead 以 ms 計，200 µs 有沒有意義」。
+- **invocation 層級**：每一對的 client round trip（`client_rtt_us`）差與 REPORT `Duration` 差，以及主要指標的效果占 baseline 中位 round trip 的比例。這回答「呼叫端看到的 overhead 以 ms 計，200 µs 有沒有意義」。client 是與函式同一個區域（ap-southeast-2）的 EC2，driver 直接呼叫 Lambda 的 Invoke API，不經過 API Gateway，所以 `client_rtt_us` 是區域內的 round trip：不含使用者到 AWS 的網路，也不含 API Gateway。論文引用它時要寫明這一點。
 - **REPORT 的 `Init Duration`**：分布。lead arm 的 init 包含提前量的等待。
 - **lead arm 的實際提前量 `lead_actual_us`**：與登記的 L 並列。
 - **hint list 建立時間（c_init，描述值，不進判定）**：
@@ -264,7 +264,11 @@ R2a 只判定方向：每一格是增加、降低、落在 margin 內，還是�
 - **身分**：
   - `make_bundle.py` 拒絕 sha256 不是上面那個值的 DB，也拒絕和 HEAD 不同的輸入檔。
   - handler、driver 與打包工具釘在〈要跑的程式〉的 commit。打包後，`build_gate.py --stage` 確認 staged 的程式碼、bundle 的每個來源檔與 test.db 都等於那個 commit 的內容（test.db 以 Git LFS pointer 的 oid 比對）。
-- **序列化**：所有量測都在 AWS 上。本機只跑 driver，driver 一次只跑一個點，所以 `scripts/bench_lock.sh` 不適用。driver 執行期間本機不跑其他 benchmark。
+- **driver 執行的地方**：driver 在 ap-southeast-2 的一台 EC2 上，用 tmux 執行。CloudShell 閒置 20 到 30 分鐘就會結束 session，撐不了整批，所以不用。
+  - EC2 用 instance role 取得權限，權限只開這 4 個函式（`r2-package-m128`、`r2-package-m256`、`r2-tmp-m128`、`r2-tmp-m256`）的 `GetFunctionConfiguration`、`GetFunction`（waiter 用）、`UpdateFunctionConfiguration` 與 `InvokeFunction`。範本是 `deployment/lambda/r2/ec2-driver-policy.json`，不含帳號 ID。部署、刪除函式與其他 AWS 操作不在這個 role 裡。
+  - driver 的輸出（OUT.jsonl）寫在 EC2 的本機磁碟，tmux 中斷後以同一個指令續跑（見上面的續跑規則）。跑完後把排程、OUT.jsonl、`MANIFEST.txt` 與 `CodeSha256` 複製回 `results/`。
+  - EC2 的 instance type、AMI 與 driver 的 Python、boto3 版本記在結果目錄的 `env.txt`。
+- **序列化**：所有量測都在 AWS 上。driver 一次只跑一個點，所以 `scripts/bench_lock.sh` 不適用。
 - **有效樣本數**是 10（workload instance），不是 pair 數，也不是 rep 數。
 
 ## Lambda 計時 batch 的費用估算（2026-12-21，推估，不是量測）
@@ -296,6 +300,21 @@ R2a 與 R2b 在同一個 Lambda 計時 batch 裡交錯執行，費用一起估�
   - `UpdateFunctionConfiguration`，不收費。
 - 前提：同一個月沒有其他 Lambda 用量。fsdiag 與 HC1 的費用都在免費額度內。
 - 開跑前要在 AWS 的定價頁確認 ap-southeast-2 的單價，並確認帳號的免費額度。2025-07-15 之後開的帳號，free plan 與 paid plan 的規則可能不同。
+- EC2 的費用另計：一台小型 instance 跑完整批的時數（見下一節），以 ap-southeast-2 的 on-demand 單價計，開跑前確認。
+
+## Lambda 計時 batch 的時間估算（2026-12-22，推估，不是量測）
+
+這個估算沒有讀任何 Lambda latency。fsdiag 與 HC1 的紀錄刻意不存時間（`hintcap_ingest.py` 拒絕任何時間欄位），結果目錄裡也沒有 driver 的 log，所以沒有 driver 迴圈的牆鐘時間可以引用。下面是每個點的組成，各段的範圍是推估：
+
+| 段落 | 依據 | 每點 |
+|---|---|---|
+| `UpdateFunctionConfiguration` 加 waiter | waiter `FunctionUpdatedV2` 每 1 s 以 `GetFunction` 查一次（botocore 的 `waiters-2.json`）；更新通常在幾秒內完成（推估） | 1 到 4 s |
+| 冷啟動與 init | runtime 啟動、讀 bundle、開 handle；R2b 另外複製 103 MB 到 /tmp（推估） | 0.5 到 3 s |
+| 提前量的等待 | 登記的 L 網格，全批合計 0.73 h（package 0.72 h，/tmp 0.01 h），由排程直接算出 | 平均 0.1 s |
+| invoke | 前景 delivery 加 100 個 query 加區域內的網路；delivery 的尺度取 #4 已 commit 的 t_deliver 預測（最長約 2.6 s） | 0.1 到 3 s |
+| **合計** | | **約 2 到 11 s** |
+
+27,000 點依序跑，約 15 到 83 小時。範圍的上半段超過 48 小時。若要縮短，見 PI 決定（本節只估算，不改設計）。
 
 ## 判定規則
 

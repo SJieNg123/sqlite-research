@@ -1,0 +1,21 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "R2DriverOnTheFourTimedFunctions",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetFunctionConfiguration",
+        "lambda:GetFunction",
+        "lambda:UpdateFunctionConfiguration",
+        "lambda:InvokeFunction"
+      ],
+      "Resource": [
+        "arn:aws:lambda:ap-southeast-2:*:function:r2-package-m128",
+        "arn:aws:lambda:ap-southeast-2:*:function:r2-package-m256",
+        "arn:aws:lambda:ap-southeast-2:*:function:r2-tmp-m128",
+        "arn:aws:lambda:ap-southeast-2:*:function:r2-tmp-m256"
+      ]
+    }
+  ]
+}
