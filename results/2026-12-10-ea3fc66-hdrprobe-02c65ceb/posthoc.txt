@@ -1,0 +1,13 @@
+2026-12-10-ea3fc66-hdrprobe-02c65ceb: 1980 cells (post-hoc, in sample)
+1. hints in pages 1-4 exactly {2}:
+   108 cells: pages 3-4 not resident after, no cold access after the header pread
+   432 cells: pages 3-4 resident after, a cold access after the header pread
+2. first-op cold events, rule prediction equal to observed:
+   kernel: 1980/1980
+   readaround: 1944/1980
+     A seed 1 2d: predicted 1, observed 2 (6 cells)
+     A seed 1 2e_K10: predicted 1, observed 2 (6 cells)
+     A seed 1 2f_top14: predicted 1, observed 2 (6 cells)
+     A seed 1 2f_top28: predicted 1, observed 2 (6 cells)
+     A seed 1 layers_5: predicted 1, observed 2 (6 cells)
+     A seed 1 layers_92: predicted 1, observed 2 (6 cells)
