@@ -12,16 +12,19 @@ test function that does nothing (pilot/noop.py), never on the R2 functions, hand
       Refuses the four R2 function names. Appends to --out and resumes after the rows already there.
 
   timing_pilot.py estimate pilot.jsonl
-      The decision rule registered in R2a (time estimate section):
-        total = sum over memory sizes of (R2 points at that size x mean pilot (update + waiter + invoke))
-                + R2 points x (EXTRA_INIT_UB_S + INVOKE_UB_S) + the schedule's total lead time
-      One driver if total <= LIMIT_H hours; otherwise four drivers, one per function.
-      The R2 point counts and lead time come from driver.registered_schedule().
+      The decision rule in R2a (time estimate section). Each R2 point costs
+        p90 at its memory size of the pilot's update + waiter + cold-start invoke
+        + its registered L (bg_lead_us)
+        + its invoke time, bounded by the largest t_deliver hi #4 predicts for its storage, memory
+          and workload (17927e6:predictions/summary.txt, the source of lead_grid.json)
+      and the batch is the sum over the registered schedule. One driver if the sum is <= LIMIT_H
+      hours; otherwise four drivers, one per function. p90 is the nearest-rank value,
+      the ceil(0.9 n)-th smallest of the valid rows at that size.
 """
 import argparse
 import json
+import math
 import os
-import statistics
 import sys
 import time
 import uuid
@@ -31,8 +34,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 
 MEMS = (128, 256)
 R2_FUNCTIONS = {"r2-package-m128", "r2-package-m256", "r2-tmp-m128", "r2-tmp-m256"}
-EXTRA_INIT_UB_S = 3.0   # R2 init beyond a no-op (bundle, DB prep, /tmp copy, handle): R2a table's upper end
-INVOKE_UB_S = 3.0       # R2 invoke work (fg delivery + 100 queries + network): R2a table's upper end
+PRED_REV = "17927e6"
 LIMIT_H = 48.0
 SEGMENTS = ("update_s", "waiter_s", "invoke_s")
 
@@ -87,33 +89,41 @@ def run(function, points, out_path, lam=None):
 
 
 def r2_plan():
-    """(R2 points per memory size, total lead seconds) from the registered schedule."""
+    """(R2 points per memory size, total lead seconds, total invoke bound seconds) from the registered
+    schedule; the invoke bound of a point is the largest t_deliver hi of its storage, memory and workload."""
     import driver
+    sys.path.insert(0, os.path.join(HERE, "../../../../prereg/design"))
+    import r2_lead_grid
+    hi = {}
+    for (st, mem, w, _plan), (_lo, h) in r2_lead_grid.intervals(PRED_REV).items():
+        hi[(st, mem, w)] = max(hi.get((st, mem, w), 0.0), h / 1000)
     pts = driver.registered_schedule()["points"]
     per_mem = {m: sum(1 for e in pts if e["function"].endswith(f"-m{m}")) for m in MEMS}
     lead_s = sum(e["point"]["plan"]["bg_lead_us"] for e in pts) / 1e6
-    return per_mem, lead_s
+    invoke_s = sum(hi[(driver.GRID_STORAGE[e["point"]["storage"]], e["function"].rsplit("-", 1)[1],
+                       e["point"]["workload"])] for e in pts)
+    return per_mem, lead_s, invoke_s
 
 
-def estimate(rows, per_mem, lead_s):
+def p90(xs):
+    return sorted(xs)[math.ceil(0.9 * len(xs)) - 1]
+
+
+def estimate(rows, per_mem, lead_s, invoke_s):
     good = [r for r in rows if r["fresh_environment"] is True and r["point_matches"]
             and not r["function_error"] and r["retry_attempts"] == 0]
     out = {"rows": len(rows), "valid": len(good), "per_mem": {}}
-    total_s = 0.0
+    cold_total = 0.0
     for m in MEMS:
-        mine = [r for r in good if r["mem"] == m]
-        if not mine:
+        cold = [sum(r[k] for k in SEGMENTS) for r in good if r["mem"] == m]
+        if not cold:
             raise SystemExit(f"no valid pilot row at {m} MB")
-        cold = [sum(r[k] for k in SEGMENTS) for r in mine]
-        seg = {k: statistics.mean(r[k] for r in mine) for k in SEGMENTS}
-        out["per_mem"][m] = {"n": len(mine), "mean_cold_path_s": statistics.mean(cold),
-                             "p90_cold_path_s": sorted(cold)[max(0, int(0.9 * len(cold)) - 1)], **seg}
-        total_s += per_mem[m] * statistics.mean(cold)
-    n = sum(per_mem.values())
-    total_s += n * (EXTRA_INIT_UB_S + INVOKE_UB_S) + lead_s
-    out.update(r2_points=n, lead_h=lead_s / 3600, other_ub_h=n * (EXTRA_INIT_UB_S + INVOKE_UB_S) / 3600,
-               total_h=total_s / 3600, limit_h=LIMIT_H,
-               decision="one driver" if total_s / 3600 <= LIMIT_H else "four drivers, one per function")
+        out["per_mem"][m] = {"n": len(cold), "p90_cold_path_s": p90(cold), "r2_points": per_mem[m]}
+        cold_total += per_mem[m] * p90(cold)
+    total_h = (cold_total + lead_s + invoke_s) / 3600
+    out.update(r2_points=sum(per_mem.values()), cold_path_h=cold_total / 3600, lead_h=lead_s / 3600,
+               invoke_bound_h=invoke_s / 3600, total_h=total_h, limit_h=LIMIT_H,
+               decision="one driver" if total_h <= LIMIT_H else "four drivers, one per function")
     return out
 
 

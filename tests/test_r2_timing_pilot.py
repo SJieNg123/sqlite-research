@@ -87,23 +87,46 @@ class Estimate(unittest.TestCase):
                             "function_error": None, "retry_attempts": 0})
         return out
 
-    def test_the_registered_rule(self):
-        per_mem, lead = {128: 12600, 256: 14400}, 0.73 * 3600
-        e = T.estimate(self.rows(cold=2.0), per_mem, lead)
-        want_h = (27000 * 2.0 + 27000 * (T.EXTRA_INIT_UB_S + T.INVOKE_UB_S) + lead) / 3600
+    def test_the_registered_rule_is_p90_cold_path_plus_lead_plus_invoke_bound(self):
+        rows = self.rows(cold=2.0)
+        for r in rows:
+            if r["mem"] == 256:
+                r["update_s"] = 1.0 + r["i"] / 10        # cold path 2.0 + i/10, i = 0..29: p90 is i = 26
+        per_mem, lead, inv = {128: 12600, 256: 14400}, 0.73 * 3600, 6.4 * 3600
+        e = T.estimate(rows, per_mem, lead, inv)
+        self.assertAlmostEqual(e["per_mem"][128]["p90_cold_path_s"], 2.0)
+        self.assertAlmostEqual(e["per_mem"][256]["p90_cold_path_s"], 2.0 + 2.6)
+        want_h = (12600 * 2.0 + 14400 * 4.6 + lead + inv) / 3600
         self.assertAlmostEqual(e["total_h"], want_h)
-        self.assertEqual(e["decision"], "one driver" if want_h <= 48 else "four drivers, one per function")
-        small = T.estimate(self.rows(cold=0.01), {128: 1000, 256: 1000}, 0)
-        self.assertEqual(small["decision"], "one driver")
+        self.assertEqual(e["decision"], "one driver")
+        big = T.estimate(self.rows(cold=6.0), per_mem, lead, inv)
+        self.assertGreater(big["total_h"], 48)
+        self.assertEqual(big["decision"], "four drivers, one per function")
+
+    def test_p90_is_the_nearest_rank_value(self):
+        self.assertEqual(T.p90(list(range(1, 31))), 27)
+        self.assertEqual(T.p90(list(range(1, 11))), 9)
+        self.assertEqual(T.p90([5.0]), 5.0)
 
     def test_rows_that_were_not_a_fresh_environment_do_not_count(self):
-        e = T.estimate(self.rows(stale={(128, 0), (128, 1)}), {128: 1, 256: 1}, 0)
+        e = T.estimate(self.rows(stale={(128, 0), (128, 1)}), {128: 1, 256: 1}, 0, 0)
         self.assertEqual((e["valid"], e["per_mem"][128]["n"]), (58, 28))
 
-    def test_the_plan_counts_come_from_the_registered_schedule(self):
-        per_mem, lead = T.r2_plan()
+    def test_the_plan_comes_from_the_registered_schedule_and_the_committed_t_deliver(self):
+        per_mem, lead, inv = T.r2_plan()
         self.assertEqual(per_mem, {128: 12600, 256: 14400})
         self.assertAlmostEqual(lead / 3600, 0.73, places=2)
+        import driver
+        sys.path.insert(0, str(ROOT / "prereg/design"))
+        import r2_lead_grid
+        iv = r2_lead_grid.intervals("17927e6")
+        import collections
+        n = collections.Counter((driver.GRID_STORAGE[e["point"]["storage"]], e["function"].rsplit("-", 1)[1],
+                                 e["point"]["workload"]) for e in driver.registered_schedule()["points"])
+        self.assertEqual(len(n), 12)
+        want = sum(k * max(h for (s, m, w, _), (_, h) in iv.items() if (s, m, w) == key) / 1000
+                   for key, k in n.items())
+        self.assertAlmostEqual(inv, want, places=6)
 
 
 if __name__ == "__main__":

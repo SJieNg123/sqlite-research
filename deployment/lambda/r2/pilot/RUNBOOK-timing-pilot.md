@@ -56,7 +56,7 @@ AWS_DEFAULT_REGION=ap-southeast-2 python3 deployment/lambda/r2/pilot/timing_pilo
 python3 -I deployment/lambda/r2/pilot/timing_pilot.py estimate pilot.jsonl
 ```
 
-輸出每個記憶體大小的各段平均，與決定（`one driver` 或 `four drivers, one per function`）。只有新環境、point id 相符、沒有 function error、沒有重試的點才計入。
+輸出每個記憶體大小「update 加 waiter 加冷啟動」的 p90、提前量與 invoke 上界的合計、整批小時數，與決定（`one driver` 或 `four drivers, one per function`）。只有新環境、point id 相符、沒有 function error、沒有重試的點才計入。
 
 ## 5. CloudShell：刪除測試函式與暫時權限
 
