@@ -36,7 +36,7 @@ The two-way coverage proof (`tools/final_batch_coverage.py`, record `config/fina
 - **Kept and listed in `config/final_batch_unread.tsv`, each with its reason.**
   - Warmup-only cells (85 groups, 256 runs): the runner launches the pread and async warmup at 0 reps.
   - The head-to-head's pread arm (36 groups, 3,960 runs, 1.1 h): the scripts have no flag for it.
-  - Middle aging checkpoints (55 groups, 5,500 runs, 0.8 h): the runner measures every checkpoint on the way to the last.
+  - Not the middle aging checkpoints any more. They were unread (55 groups, 5,500 runs) until the Hotspot Drift macros took the largest departure from the initial effect over every checkpoint (PI decision 3 of 2026-12-22, second round). The proof was rerun on 2026-12-22: all 66 aging groups are read, 370 groups are unread (425 before), and the only output that changed is `paper/tables/aging_macros.tex`.
   - Cells whose arm is read for another cell of the same invocation (249 groups, 21,090 runs, 4.3 h). Removing them needs new invocations. Two splits would keep every comparison inside one invocation and are proposed to the PI, not made: a pread-only invocation for `Skel+10` on Tail-Mixed under both layouts (then families A and C run `--pread-reps 0`), and family C as one invocation per database. The other cells (window-chunked delivery of strategies that are only read per-page) could go only by taking those strategies out of the invocation that holds their baseline.
 - **Totals now:** 96,710 runs, about 31.3 h. LG1 calibration run C4 at this scope: 7,178 runs, about 1.44 h. `python3 tools/final_batch_plan.py summary` and `lg1` print them.
 

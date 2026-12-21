@@ -6,61 +6,6 @@
 # head-to-head: tools/native_headtohead*.sh have no flag for it: with PREAD_REPS=0 Run-B leaves no summary row and the fold fails its own check
 # aging: the runner measures every checkpoint on the way to the last; no flag skips one
 # shared arm: its arm is read for another cell of the same invocation; removing the cell needs a second invocation, which takes strategies out of the rotation with the baseline and the strategies they are compared with
-aging/aging/YD/orig/2e_K10_static/ckpt01/	100	aging
-aging/aging/YD/orig/2e_K10_static/ckpt02/	100	aging
-aging/aging/YD/orig/2e_K10_static/ckpt03/	100	aging
-aging/aging/YD/orig/2e_K10_static/ckpt04/	100	aging
-aging/aging/YD/orig/2e_K10_static/ckpt05/	100	aging
-aging/aging/YD/orig/2e_K10_static/ckpt06/	100	aging
-aging/aging/YD/orig/2e_K10_static/ckpt07/	100	aging
-aging/aging/YD/orig/2e_K10_static/ckpt08/	100	aging
-aging/aging/YD/orig/2e_K10_static/ckpt09/	100	aging
-aging/aging/YD/orig/baseline/ckpt01/	100	aging
-aging/aging/YD/orig/baseline/ckpt02/	100	aging
-aging/aging/YD/orig/baseline/ckpt03/	100	aging
-aging/aging/YD/orig/baseline/ckpt04/	100	aging
-aging/aging/YD/orig/baseline/ckpt05/	100	aging
-aging/aging/YD/orig/baseline/ckpt06/	100	aging
-aging/aging/YD/orig/baseline/ckpt07/	100	aging
-aging/aging/YD/orig/baseline/ckpt08/	100	aging
-aging/aging/YD/orig/baseline/ckpt09/	100	aging
-aging/aging/YD/orig/layers_92_static/ckpt00/	100	aging
-aging/aging/YD/orig/layers_92_static/ckpt01/	100	aging
-aging/aging/YD/orig/layers_92_static/ckpt02/	100	aging
-aging/aging/YD/orig/layers_92_static/ckpt03/	100	aging
-aging/aging/YD/orig/layers_92_static/ckpt04/	100	aging
-aging/aging/YD/orig/layers_92_static/ckpt05/	100	aging
-aging/aging/YD/orig/layers_92_static/ckpt06/	100	aging
-aging/aging/YD/orig/layers_92_static/ckpt07/	100	aging
-aging/aging/YD/orig/layers_92_static/ckpt08/	100	aging
-aging/aging/YD/orig/layers_92_static/ckpt09/	100	aging
-aging/aging/YE/orig/2e_K10_static/ckpt01/	100	aging
-aging/aging/YE/orig/2e_K10_static/ckpt02/	100	aging
-aging/aging/YE/orig/2e_K10_static/ckpt03/	100	aging
-aging/aging/YE/orig/2e_K10_static/ckpt04/	100	aging
-aging/aging/YE/orig/2e_K10_static/ckpt05/	100	aging
-aging/aging/YE/orig/2e_K10_static/ckpt06/	100	aging
-aging/aging/YE/orig/2e_K10_static/ckpt07/	100	aging
-aging/aging/YE/orig/2e_K10_static/ckpt08/	100	aging
-aging/aging/YE/orig/2e_K10_static/ckpt09/	100	aging
-aging/aging/YE/orig/baseline/ckpt01/	100	aging
-aging/aging/YE/orig/baseline/ckpt02/	100	aging
-aging/aging/YE/orig/baseline/ckpt03/	100	aging
-aging/aging/YE/orig/baseline/ckpt04/	100	aging
-aging/aging/YE/orig/baseline/ckpt05/	100	aging
-aging/aging/YE/orig/baseline/ckpt06/	100	aging
-aging/aging/YE/orig/baseline/ckpt07/	100	aging
-aging/aging/YE/orig/baseline/ckpt08/	100	aging
-aging/aging/YE/orig/baseline/ckpt09/	100	aging
-aging/aging/YE/orig/layers_92_static/ckpt01/	100	aging
-aging/aging/YE/orig/layers_92_static/ckpt02/	100	aging
-aging/aging/YE/orig/layers_92_static/ckpt03/	100	aging
-aging/aging/YE/orig/layers_92_static/ckpt04/	100	aging
-aging/aging/YE/orig/layers_92_static/ckpt05/	100	aging
-aging/aging/YE/orig/layers_92_static/ckpt06/	100	aging
-aging/aging/YE/orig/layers_92_static/ckpt07/	100	aging
-aging/aging/YE/orig/layers_92_static/ckpt08/	100	aging
-aging/aging/YE/orig/layers_92_static/ckpt09/	100	aging
 batch/A/A/orig/2d/pread/	60	shared arm
 batch/A/A/orig/2e_K10/pread/	60	shared arm
 batch/A/A/orig/2e_K500/pread/	60	shared arm

@@ -4,19 +4,26 @@
 Reads seedNN/aging_evolution.csv under the manifest's `aging` directory (run_experiment.py aging:
 workload, layout, checkpoint, strategy, first_query_us; one row per instance, the median of its
 reps). For a strategy at a checkpoint the reduction is 1 - mean(strategy) / mean(baseline), the
-means over the ten instances at that checkpoint, in percent, rounded half up.
+means over the ten instances at that checkpoint, in percent. Call it R(k) at checkpoint k,
+k = 0..K. The paragraph reports R, rounded half up to a whole percent:
 
-  AgingCheckpointsWord            the number of checkpoints, as a word
-  AgingLatestSkelTenStartPct      Latest-Aging (YD), Skel+10-static, first checkpoint
-  AgingLatestSkelTenEndPct        ... last checkpoint
-  AgingLatestSkelNinetyTwoEndPct  Latest-Aging, Skel-92-static, last checkpoint
-  AgingScanEndDriftPointsWord     Short-Scan Aging (YE): the larger of the two sets' |last - first|
-                                  reductions in percentage points, rounded up, as a word
+  AgingCheckpointsWord            the number of checkpoints, K + 1, as a word
+  AgingLatestSkelTenStartPct      Latest-Aging (YD), Skel+10-static, R(0)
+  AgingLatestSkelTenEndPct        ... R(K)
+  AgingLatestSkelNinetyTwoEndPct  Latest-Aging, Skel-92-static, R(K)
+
+Its stability claims use two statistics of R, in percentage points, rounded half up to one
+decimal, for each workload (Latest = YD, Scan = YE) and each set (SkelTen = Skel+10-static,
+SkelNinetyTwo = Skel-92-static). They are computed from the unrounded R:
+
+  Aging<Workload><Set>MaxDepartPoints  max over k of |R(k) - R(0)|: the largest departure from
+                                       the initial effect at any checkpoint
+  Aging<Workload><Set>EndDriftPoints   R(K) - R(0), signed: the drift from the first checkpoint to
+                                       the last
 
 Usage: python3 -I scripts/aging_paper_macros.py
 """
 import csv
-import math
 import os
 import sys
 from decimal import ROUND_HALF_UP, Decimal
@@ -28,6 +35,8 @@ import results_manifest  # noqa: E402
 
 SEEDS = range(1, 11)
 STRATEGIES = ("baseline", "2e_K10_static", "layers_92_static")
+WORKLOADS = {"Latest": "YD", "Scan": "YE"}
+SETS = {"SkelTen": "2e_K10_static", "SkelNinetyTwo": "layers_92_static"}
 WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve",
          "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty")
 
@@ -56,17 +65,33 @@ def pct(x):
     return str(int(Decimal(repr(x)).quantize(Decimal(1), rounding=ROUND_HALF_UP)))
 
 
+def points(x):
+    """Percentage points with one decimal, rounded half up; no negative zero."""
+    d = Decimal(repr(x)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    return str(abs(d) if d == 0 else d)
+
+
+def stability(cells, w, strategy, last):
+    """(max over k of |R(k) - R(0)|, R(K) - R(0)) of one set under one workload, in percentage points."""
+    r = [reduction(cells, w, ck, strategy) for ck in range(last + 1)]
+    return max(abs(x - r[0]) for x in r), r[last] - r[0]
+
+
 def macros(cells):
     last = {w: max(c for ww, c, _ in cells if ww == w) for w in ("YD", "YE")}
     assert last["YD"] == last["YE"], last
-    drift = max(abs(reduction(cells, "YE", last["YE"], st) - reduction(cells, "YE", 0, st)) for st in STRATEGIES[1:])
-    return {
+    out = {
         "AgingCheckpointsWord": WORDS[last["YD"] + 1],
         "AgingLatestSkelTenStartPct": pct(reduction(cells, "YD", 0, "2e_K10_static")),
         "AgingLatestSkelTenEndPct": pct(reduction(cells, "YD", last["YD"], "2e_K10_static")),
         "AgingLatestSkelNinetyTwoEndPct": pct(reduction(cells, "YD", last["YD"], "layers_92_static")),
-        "AgingScanEndDriftPointsWord": WORDS[math.ceil(drift)],
     }
+    for wname, w in WORKLOADS.items():
+        for sname, strategy in SETS.items():
+            depart, drift = stability(cells, w, strategy, last[w])
+            out[f"Aging{wname}{sname}MaxDepartPoints"] = points(depart)
+            out[f"Aging{wname}{sname}EndDriftPoints"] = points(drift)
+    return out
 
 
 def main():

@@ -120,7 +120,7 @@ class Record(unittest.TestCase):
         listed = declared_unread()
         self.assertEqual({k for k, (_, why) in listed.items() if why == "warmup"}, {k for k in self.rec["a_groups"] if kept[k] == 0})
         self.assertEqual({k.split("/")[0] for k, (_, why) in listed.items() if why == "head-to-head"}, {"ycsb"})
-        self.assertEqual({k.split("/")[0] for k, (_, why) in listed.items() if why == "aging"}, {"aging"})
+        self.assertEqual({k for k, (_, why) in listed.items() if why == "aging"}, set(), "every aging checkpoint is read")
 
     def test_a_groups_without_data_today(self):
         """K's async_win arm was never run, and the head-to-head lp arms' async cell is its warmup
@@ -138,11 +138,13 @@ class Record(unittest.TestCase):
         self.assertEqual(self.rec["a_dataset_without_generator"], {})
         self.assertEqual({ds.dataset for ds in C.DATASETS}, set(C.DATASET_OF.values()))
 
-    def test_a_the_aging_cells_the_paragraph_quotes_are_read(self):
+    def test_a_every_aging_cell_is_read(self):
+        """The Hotspot Drift macros take the largest departure from the initial effect over every checkpoint."""
         read = {k for k, v in self.rec["a_groups"].items() if k.startswith("aging/") and v["read"]}
         ck = lambda w, s, n: f"aging/aging/{w}/orig/{s}/ckpt{n:02d}/"     # noqa: E731
-        want = {ck(w, s, n) for w in ("YD", "YE") for s in ("baseline", "2e_K10_static", "layers_92_static") for n in (0, 10)} - {ck("YD", "layers_92_static", 0)}
+        want = {ck(w, s, n) for w in ("YD", "YE") for s in ("baseline", "2e_K10_static", "layers_92_static") for n in range(P.AGING_CHECKPOINTS + 1)}
         self.assertEqual(read, want)
+        self.assertEqual(len(want), 66)
 
 
 FIELDS = ("workload", "db", "strategy", "arm", "value")

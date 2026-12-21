@@ -14,66 +14,111 @@
    "runs": 100
   },
   "aging/aging/YD/orig/2e_K10_static/ckpt01/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 1, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/2e_K10_static/ckpt02/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 2, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/2e_K10_static/ckpt03/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 3, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/2e_K10_static/ckpt04/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 4, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/2e_K10_static/ckpt05/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 5, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/2e_K10_static/ckpt06/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 6, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/2e_K10_static/ckpt07/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 7, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/2e_K10_static/ckpt08/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 8, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/2e_K10_static/ckpt09/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 9, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/2e_K10_static/ckpt10/": {
@@ -101,66 +146,111 @@
    "runs": 100
   },
   "aging/aging/YD/orig/baseline/ckpt01/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 1, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/baseline/ckpt02/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 2, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/baseline/ckpt03/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 3, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/baseline/ckpt04/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 4, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/baseline/ckpt05/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 5, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/baseline/ckpt06/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 6, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/baseline/ckpt07/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 7, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/baseline/ckpt08/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 8, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/baseline/ckpt09/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 9, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/baseline/ckpt10/": {
@@ -176,73 +266,123 @@
    "runs": 100
   },
   "aging/aging/YD/orig/layers_92_static/ckpt00/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 0, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/layers_92_static/ckpt01/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 1, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/layers_92_static/ckpt02/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 2, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/layers_92_static/ckpt03/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 3, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/layers_92_static/ckpt04/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 4, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/layers_92_static/ckpt05/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 5, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/layers_92_static/ckpt06/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 6, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/layers_92_static/ckpt07/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 7, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/layers_92_static/ckpt08/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 8, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/layers_92_static/ckpt09/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YD', 9, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YD/orig/layers_92_static/ckpt10/": {
@@ -270,66 +410,111 @@
    "runs": 100
   },
   "aging/aging/YE/orig/2e_K10_static/ckpt01/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 1, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/2e_K10_static/ckpt02/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 2, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/2e_K10_static/ckpt03/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 3, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/2e_K10_static/ckpt04/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 4, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/2e_K10_static/ckpt05/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 5, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/2e_K10_static/ckpt06/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 6, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/2e_K10_static/ckpt07/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 7, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/2e_K10_static/ckpt08/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 8, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/2e_K10_static/ckpt09/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 9, '2e_K10_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/2e_K10_static/ckpt10/": {
@@ -357,66 +542,111 @@
    "runs": 100
   },
   "aging/aging/YE/orig/baseline/ckpt01/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 1, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/baseline/ckpt02/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 2, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/baseline/ckpt03/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 3, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/baseline/ckpt04/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 4, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/baseline/ckpt05/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 5, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/baseline/ckpt06/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 6, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/baseline/ckpt07/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 7, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/baseline/ckpt08/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 8, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/baseline/ckpt09/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 9, 'baseline'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/baseline/ckpt10/": {
@@ -444,66 +674,111 @@
    "runs": 100
   },
   "aging/aging/YE/orig/layers_92_static/ckpt01/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 1, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/layers_92_static/ckpt02/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 2, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/layers_92_static/ckpt03/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 3, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/layers_92_static/ckpt04/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 4, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/layers_92_static/ckpt05/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 5, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/layers_92_static/ckpt06/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 6, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/layers_92_static/ckpt07/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 7, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/layers_92_static/ckpt08/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 8, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/layers_92_static/ckpt09/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
    "data": [
     "aging"
    ],
-   "read": false,
+   "failed": "AssertionError: ('YE', 9, 'layers_92_static'): not 10 instances",
+   "read": true,
    "runs": 100
   },
   "aging/aging/YE/orig/layers_92_static/ckpt10/": {
@@ -8522,7 +8797,7 @@
   "paper/figures/22_portability_scatter.pdf": "5cf0278a8932d94e8ec55068b768050f11bf7911425985d005664ecadcc1be76",
   "paper/figures/23_boundary.pdf": "f408d3dc4abf0fb8e9d51c5c04912565086aaa817d9ae315ff020e209eed737e",
   "paper/tables/ablation.tex": "b6a828a3bb3231a324b792325bd14cfd4121cf294c334a8d1434cde3a7c4ef27",
-  "paper/tables/aging_macros.tex": "bdcc3b1702dbcb9805bdf6562a78e2a8b9d4477863d90fdca98ae0b288546b56",
+  "paper/tables/aging_macros.tex": "cedaf83d8cbd23f23041e61ecea0574752eb2bd0b8ce61b67eec5203cbfccffc",
   "paper/tables/matched_budget.tex": "9e2ee988d7f02786d8a1ef9c448ce0655433a0512f31f7aa41b541b61ae8210f",
   "paper/tables/portability.tex": "c744e6fa3a72b7861d15e9c8c27bc91f0ca194b075096b36410fd0a11014fc31",
   "paper/tables/r1_macros.tex": "db5d5aec4c81216e4a04e4281897203e29d4f51b0cee47c160698b4244e04f79",
@@ -8536,7 +8811,7 @@
   "results/ow_native_e2e/host_comparison.md": "bb13b5250857e868303b62e7e1858ac67bdc9b2e8fc26eeec2da75acb008a1b0"
  },
  "generator": "tools/regenerate_paper.sh",
- "generators_hash": "874c42c579c464c0567baf14d65ea3006a7b2b85573c6c27d4499ac995161f4d",
+ "generators_hash": "ade14f3afb92b1ec9770a6d60ff932108b42e15c81c4e3af90a919bf062aed63",
  "partial": false,
  "plan_hash": "bb95ceefcea749617295e59c3697bee9f318f479881a9be7324c79d7246529a0"
 }

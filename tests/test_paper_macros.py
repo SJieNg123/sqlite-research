@@ -22,8 +22,8 @@ sys.path.insert(0, str(REPO / "tools"))
 import results_manifest  # noqa: E402
 
 HAND_TYPED_AGING = ("We freeze each profile before eleven aging checkpoints. Under Latest-Aging, the read hotspot follows newly "
-                    "inserted keys. The first-query reduction from \\strat{Skel+10-static} falls from 50\\% to 33\\%, while the "
-                    "all-interior \\strat{Skel-92-static} remains at 53\\%.")
+                    "inserted keys. The first-query reduction from \\strat{Skel+10-static} falls from 50\\% to 33\\%.")
+STABILITY_MACROS = [f"Aging{w}{s}{k}Points" for w in ("Latest", "Scan") for s in ("SkelTen", "SkelNinetyTwo") for k in ("MaxDepart", "EndDrift")]
 HAND_TYPED_READAHEAD = "so it is capped at $W$ pages and in a pilot delivered 32."
 
 
@@ -67,11 +67,28 @@ class Aging(unittest.TestCase):
         line = next(l for l in tex.splitlines() if l.startswith("We freeze each profile"))
         expanded, macros = expand(line, "paper/tables/aging_macros.tex")
         self.assertTrue(expanded.startswith(HAND_TYPED_AGING), expanded)
-        for used in ("AgingCheckpointsWord", "AgingLatestSkelTenStartPct", "AgingLatestSkelTenEndPct", "AgingLatestSkelNinetyTwoEndPct"):
+        for used in ("AgingCheckpointsWord", "AgingLatestSkelTenStartPct", "AgingLatestSkelTenEndPct"):
             self.assertIn("\\" + used, line)
             self.assertIn(used, macros)
-        before = line.split("Under Short-Scan Aging")[0]
-        self.assertFalse(re.findall(r"(?<![-+\w])\d+", before), "a number typed by hand is left in the Latest-Aging sentences")
+        self.assertFalse(re.findall(r"(?<![-+\w])\d+", line), "a number typed by hand is left in the Hotspot Drift paragraph")
+        outside = re.sub(r"\\todo\{.*\} A leaf profile", "A leaf profile", line)
+        self.assertNotIn("\\todo", outside)
+        for claim in ("remain", "four", "percentage points"):
+            self.assertNotIn(claim, outside, "a stability sentence is worded before the final batch's numbers exist")
+
+    def test_the_stability_sentences_are_a_todo_that_names_the_macros_they_will_use(self):
+        """PI, 2026-12-22: `within four percentage points` contradicts the data; the wording waits for the final batch."""
+        tex = (REPO / "paper/main.tex").read_text()
+        line = next(l for l in tex.splitlines() if l.startswith("We freeze each profile"))
+        todo = re.search(r"\\todo\{(.*)\} A leaf profile", line).group(1)
+        generated = dict(re.findall(r"\\newcommand\{\\(\w+)\}\{(.*)\}", (REPO / "paper/tables/aging_macros.tex").read_text()))
+        named = re.findall(r"\\textbackslash (Aging\w+)", todo)
+        self.assertEqual(sorted(named), sorted(STABILITY_MACROS + ["AgingLatestSkelNinetyTwoEndPct"]))
+        self.assertLessEqual(set(named), set(generated))
+        self.assertEqual(set(generated) - set(named), {"AgingCheckpointsWord", "AgingLatestSkelTenStartPct", "AgingLatestSkelTenEndPct"},
+                         "every generated macro is used by the paragraph or named for the sentences to come")
+        self.assertFalse(re.findall(r"(?<![-+\w])\d+", todo), "no number in the todo: the sentence is worded from the final batch's macros")
+        self.assertNotIn("AgingScanEndDriftPointsWord", tex + "".join(generated))
 
     def batch(self, value, checkpoints=3, seeds=range(1, 11)):
         """A synthetic batch: value(workload, checkpoint, strategy, seed) -> first_query_us."""
@@ -89,31 +106,48 @@ class Aging(unittest.TestCase):
                                 w.writerow([wl, "orig", ck, st, v])
         return str(d)
 
-    def test_the_reduction_is_of_the_instance_means_at_the_same_checkpoint_rounded_half_up(self):
-        def value(wl, ck, st, s):
-            if st == "baseline":
-                return 1000 * (ck + 1) + (s - 5.5) * 100          # mean 1000, 2000, 3000
-            if wl == "YD":      # reductions 50.5 -> 51 at the start, 12.5 -> 13 at the end; Skel-92 99.5 -> 100
-                return {("2e_K10_static", 0): 495, ("2e_K10_static", 1): 1, ("2e_K10_static", 2): 2625,
-                        ("layers_92_static", 0): 1, ("layers_92_static", 1): 1, ("layers_92_static", 2): 15}[(st, ck)] + (0.5 if s % 2 else -0.5) * 2
-            return {("2e_K10_static", 0): 500, ("2e_K10_static", 1): 1, ("2e_K10_static", 2): 1410,          # 50 -> 53
-                    ("layers_92_static", 0): 500, ("layers_92_static", 1): 1999, ("layers_92_static", 2): 1806}[(st, ck)]   # 50 -> 39.8
-        m = self.mod.macros(self.mod.load(self.batch(value)))
-        self.assertEqual(m, {"AgingCheckpointsWord": "three", "AgingLatestSkelTenStartPct": "51", "AgingLatestSkelTenEndPct": "13",
-                             "AgingLatestSkelNinetyTwoEndPct": "100", "AgingScanEndDriftPointsWord": "eleven"})
+    @staticmethod
+    def synthetic(wl, ck, st, s):
+        """Baseline means 1000, 2000, 3000. R(k), unrounded:
+        YD Skel+10 50.5, 5.0, 12.5; YD Skel-92 99.0, 95.0, 99.5; YE Skel+10 50.0, 80.0, 53.0; YE Skel-92 50.0, 0.5, 39.8."""
+        if st == "baseline":
+            return 1000 * (ck + 1) + (s - 5.5) * 100
+        v = {("YD", "2e_K10_static"): (495, 1900, 2625), ("YD", "layers_92_static"): (10, 100, 15),
+             ("YE", "2e_K10_static"): (500, 400, 1410), ("YE", "layers_92_static"): (500, 1990, 1806)}[(wl, st)][ck]
+        return v + (1 if s % 2 else -1) * (wl == "YD")
 
-    def test_a_cell_a_macro_uses_must_hold_every_instance(self):
-        for cell in (("YE", 2, "baseline"), ("YD", 0, "2e_K10_static"), ("YD", 2, "layers_92_static"), ("YE", 0, "layers_92_static")):
-            with self.subTest(cell=cell), self.assertRaises(AssertionError):
-                self.mod.macros(self.mod.load(self.batch(lambda wl, ck, st, s: None if (wl, ck, st, s) == cell + (7,) else 100)))
+    def test_the_reduction_is_of_the_instance_means_at_the_same_checkpoint_rounded_half_up(self):
+        m = self.mod.macros(self.mod.load(self.batch(self.synthetic)))
+        self.assertEqual({k: v for k, v in m.items() if not k.endswith("Points")},
+                         {"AgingCheckpointsWord": "three", "AgingLatestSkelTenStartPct": "51", "AgingLatestSkelTenEndPct": "13",
+                          "AgingLatestSkelNinetyTwoEndPct": "100"})
+
+    def test_the_stability_statistics_are_the_largest_departure_and_the_signed_end_drift_in_points(self):
+        m = self.mod.macros(self.mod.load(self.batch(self.synthetic)))
+        self.assertEqual({k: v for k, v in m.items() if k.endswith("Points")},
+                         {"AgingLatestSkelTenMaxDepartPoints": "45.5", "AgingLatestSkelTenEndDriftPoints": "-38.0",
+                          "AgingLatestSkelNinetyTwoMaxDepartPoints": "4.0", "AgingLatestSkelNinetyTwoEndDriftPoints": "0.5",
+                          "AgingScanSkelTenMaxDepartPoints": "30.0", "AgingScanSkelTenEndDriftPoints": "3.0",
+                          "AgingScanSkelNinetyTwoMaxDepartPoints": "49.5", "AgingScanSkelNinetyTwoEndDriftPoints": "-10.2"})
+        self.assertEqual(sorted(k for k in m if k.endswith("Points")), sorted(STABILITY_MACROS))
+
+    def test_points_round_half_up_to_one_decimal_and_have_no_negative_zero(self):
+        self.assertEqual([self.mod.points(x) for x in (12.49, 0.25, -0.25, 0.75, -1.35, -0.04, 0.04, 5.0)],
+                         ["12.5", "0.3", "-0.3", "0.8", "-1.4", "0.0", "0.0", "5.0"])
+
+    def test_a_flat_series_has_no_departure_and_no_drift(self):
+        m = self.mod.macros(self.mod.load(self.batch(lambda wl, ck, st, s: 1000 if st == "baseline" else 400)))
+        self.assertEqual({v for k, v in m.items() if k.endswith("Points")}, {"0.0"})
+
+    def test_every_cell_must_hold_every_instance(self):
+        """The largest departure looks at every checkpoint, so no cell of the batch is unread."""
+        for wl in ("YD", "YE"):
+            for ck in range(3):
+                for st in self.mod.STRATEGIES:
+                    with self.subTest(cell=(wl, ck, st)), self.assertRaises(AssertionError):
+                        self.mod.macros(self.mod.load(self.batch(lambda w, c, t, s: None if (w, c, t, s) == (wl, ck, st, 7) else 100)))
         with self.assertRaises(FileNotFoundError):
             self.mod.load(self.batch(lambda *a: 100, seeds=range(1, 10)))
-
-    def test_cells_no_macro_uses_are_not_read(self):
-        """The middle checkpoints and Latest-Aging's first Skel-92 cell: the coverage proof lists them as unread."""
-        unused = lambda wl, ck, st: ck == 1 or (wl, ck, st) == ("YD", 0, "layers_92_static")      # noqa: E731
-        full = self.mod.macros(self.mod.load(self.batch(lambda wl, ck, st, s: 100 + s)))
-        self.assertEqual(self.mod.macros(self.mod.load(self.batch(lambda wl, ck, st, s: 7 if unused(wl, ck, st) and s > 3 else 100 + s))), full)
 
 
 class Readahead(unittest.TestCase):
