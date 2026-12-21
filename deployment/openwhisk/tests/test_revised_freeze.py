@@ -321,6 +321,11 @@ class InputLock(unittest.TestCase):
     def test_an_edited_table_is_refused(self):
         self.refuses("FAIL-CLOSED", "SHA256 differs", table=self.TABLE + b"YC,2d\n")
 
+    def test_a_sources_file_for_another_table_is_refused(self):
+        self.doc["table"] = "other.csv"
+        self.write()
+        self.refuses("sources file is for 'other.csv'")
+
     def test_a_missing_sources_file_is_refused(self):
         (self.root / "sources.json").unlink()
         self.refuses("FAIL-CLOSED", "compare_effectiveness.py first")

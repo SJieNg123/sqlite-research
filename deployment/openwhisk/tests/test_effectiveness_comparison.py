@@ -140,6 +140,27 @@ class ReadsThroughTheManifest(unittest.TestCase):
                          {"dir": "results/final_rws_chit", "build_sha": "abc1234", "files": {"summary.csv": digest}})
         self.assertEqual(doc["sources"]["rws_seeds"]["files"], {})
 
+    def test_main_writes_the_table_the_provenance_and_the_sources_file_from_the_manifest(self):
+        root = self.world()
+        self.put(root, "rws_ycsb_zipf", "summary.csv",
+                 [("YC", "orig", "baseline", "", 100, 1), ("YC", "orig", "async", "2d", 60, 1),
+                  ("YC", "orig", "async", "2e_K10", 90, 1)])
+        ow = {("YC", "2d"): {"R": 0.5, "n": 10, "tgt_first": 5, "base_first": 5, "n_seeds": 3},
+              ("YC", "2e_K10"): {"R": 0.2, "n": 10, "tgt_first": 5, "base_first": 5, "n_seeds": 3}}
+        out = root / "comparison"
+        with mock.patch.object(C, "REPO", root), mock.patch.object(C, "load_ow", lambda: ow), \
+                mock.patch.object(C, "OUT_DIR", out), mock.patch.object(C, "TABLE", out / "t.csv"), \
+                mock.patch.object(C, "SOURCES", out / "s.json"), \
+                mock.patch.dict(C._READ, {n: {} for n in C.SOURCE_ENTRIES}), \
+                mock.patch("sys.stdout", new=open(os.devnull, "w")):
+            C.main()
+        doc = json.loads((out / "s.json").read_text())
+        self.assertEqual(doc["table_sha256"], hashlib.sha256((out / "t.csv").read_bytes()).hexdigest())
+        self.assertEqual(list(doc["sources"]["rws_ycsb_zipf"]["files"]), ["summary.csv"])
+        prov = _rows(out / "ws_provenance.csv")
+        self.assertEqual({r["workstation_source"] for r in prov}, {"results/final_rws_ycsb_zipf/summary.csv"})
+        self.assertEqual([r["strategy"] for r in _rows(out / "t.csv")], ["2d", "2e_K10"])
+
     def test_an_entry_the_manifest_lacks_is_an_error_not_a_default(self):
         root = self.world([n for n in C.SOURCE_ENTRIES if n != "rws_chit"])
         with mock.patch.object(C, "REPO", root):

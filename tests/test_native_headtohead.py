@@ -156,6 +156,14 @@ class NativeHeadToHead(unittest.TestCase):
             self.assertNotIn("/home/u03", text)
             self.assertIn('BASH_SOURCE[0]', text)
 
+    def test_multi_output_directory_can_be_chosen_and_defaults_to_the_old_one(self):
+        d, r, calls = self.run_script("native_headtohead_multi.sh", self.new("native_headtohead_multi.sh"),
+                                      ("YCu",), env_extra={"NATIVE_H2H_OUT": "results/final_y"})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue((d / "results/final_y/seed1/summary.csv").is_file())
+        d, r, calls = self.run_script("native_headtohead_multi.sh", self.new("native_headtohead_multi.sh"), ("YCu",))
+        self.assertTrue((d / "results/native_headtohead_YCu/seed1/summary.csv").is_file())
+
     def test_the_output_directory_can_be_chosen_and_defaults_to_the_old_one(self):
         d, r, calls = self.run_script("native_headtohead.sh", self.new("native_headtohead.sh"),
                                       env_extra={"NATIVE_H2H_OUT": "results/final_x"})
