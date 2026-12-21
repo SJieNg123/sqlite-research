@@ -29,7 +29,9 @@ class Status(unittest.TestCase):
 
     def status(self):
         r = subprocess.run(["bash", str(LOCK_SH), "--status"], env=self.env, capture_output=True, text=True)
-        return r.stdout.strip(), r.returncode
+        verdict, line = r.stdout.splitlines()
+        self.assertEqual(line, f"{verdict} {self.lock}")
+        return verdict, r.returncode
 
     def test_a_missing_lock_file_is_free_and_is_not_created(self):
         self.assertEqual(self.status(), ("free", 0))
