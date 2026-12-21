@@ -540,7 +540,7 @@ cpu_guard = _load_cpu_guard()
 
 def require_bench_lock():
     """Measuring commands run only under scripts/bench_lock.sh. The lock counts as held when the
-    inherited fd 9 is the lock file and flock(LOCK_EX|LOCK_NB) on it succeeds
+    inherited fd 9 is the lock file and the kernel lists bench_lock.sh's FLOCK on that fd
     (scripts/bench_lock_held.py); `bench_lock.sh --status` cannot tell the holder from anyone
     else. Each subcommand calls this after its planning-only exits (--list, --dry-run,
     --regen-hotsets without --yes) and before its first directory, environment pin, cache drop

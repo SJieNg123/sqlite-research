@@ -6,13 +6,14 @@ so the command and its children inherit fd 9 with the lock. `bench_lock.sh --sta
 answer this question: it says "held" when any process holds the lock, so a command started
 with only `taskset -c 8-15` passes it while another benchmark runs, and a check followed by a
 separate run is not atomic. Here the lock counts as held only when fd 9 is the lock file and
-flock(LOCK_EX | LOCK_NB) on that fd succeeds; flock belongs to the open file description, so
-it succeeds for the holder and fails for anyone else.
+the kernel lists an exclusive FLOCK on that fd's open file description (the "lock:" lines of
+/proc/self/fdinfo/9). flock belongs to the open file description, so the lines are there for
+bench_lock.sh's fd 9 and its children, and absent for a fd 9 the caller opened itself, whether
+the lock is free or held by someone else. The check reads only; it never takes the lock.
 
   from bench_lock_held import require_bench_lock; require_bench_lock("my_probe.py")
   python3 scripts/bench_lock_held.py        exit 0 if held through fd 9, else 1 (for shell)
 """
-import fcntl
 import os
 import sys
 
@@ -33,10 +34,12 @@ def holds_bench_lock(fd=LOCK_FD):
     if (mine.st_dev, mine.st_ino) != (lock.st_dev, lock.st_ino):
         return False
     try:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        with open(f"/proc/self/fdinfo/{fd}") as f:
+            locks = [line.split() for line in f if line.startswith("lock:")]
     except OSError:
         return False
-    return True
+    return any(len(l) > 6 and l[2] == "FLOCK" and l[4] == "WRITE" and l[6].endswith(f":{mine.st_ino}")
+               for l in locks)
 
 
 def require_bench_lock(prog):
