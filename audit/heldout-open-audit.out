@@ -1,0 +1,28 @@
+# open() audit of one model/heldout.py run; paths relative to the repository
+distinct non-code repository files opened: 161
+     1  pipeline
+     2  results/2026-12-11-46e7a4a-235199cd
+     2  results/2026-12-13-053827e-219acba9
+     2  results/2026-12-18-0a4d402-d6786cb9
+     2  results/2026-12-18-5c9fb41-23daead3
+     2  results/2026-12-19-57dee0e-e523dd4d
+   120  results/unified_v7
+    30  workloads
+unified_v7 hotset files: 120
+raw.csv files opened: []
+result files that are not hotset page lists:
+  results/2026-12-11-46e7a4a-235199cd/calibration.tsv
+  results/2026-12-11-46e7a4a-235199cd/env.txt
+  results/2026-12-13-053827e-219acba9/calibration.tsv
+  results/2026-12-13-053827e-219acba9/env.txt
+  results/2026-12-18-0a4d402-d6786cb9/calibration.tsv
+  results/2026-12-18-0a4d402-d6786cb9/env.txt
+  results/2026-12-18-5c9fb41-23daead3/calibration.tsv
+  results/2026-12-18-5c9fb41-23daead3/env.txt
+  results/2026-12-19-57dee0e-e523dd4d/calibration.tsv
+  results/2026-12-19-57dee0e-e523dd4d/env.txt
+other files:
+  pipeline/preparation/layout_rewriter/runs/test.db
+  workloads/workload_*.txt: 30 files
+output heldout.json byte-identical to predictions/heldout.json: True
+output summary.txt byte-identical to predictions/summary.txt: True

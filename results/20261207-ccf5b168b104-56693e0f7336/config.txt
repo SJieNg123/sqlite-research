@@ -1,0 +1,14 @@
+git ccf5b168b1041eabb4379f7a97f42a9f59075014
+platform aws-lambda
+kind fsdiag
+REGION ap-southeast-2
+RUNTIME python3.12
+ARCH x86_64
+TIMEOUT_S 300
+EPHEMERAL_MB 512
+MEMS "128 256"
+fsdiag.py 3e5898d687a5eb6e0bd867a2345a5cca6de71c29c28df3a6b1c1688b330ced03
+libr2deliver.so 416ee195d263cb70aa1907cdeafa78570e959555f58e3f059dc7b9aab36f45ac
+test.db 2504a6b15f4b202b11234549ab1d46e22eb808e0b03a5731236083122237fdd1
+code_sha256 XGCBrhHs1u+2OL0nCTbtB0H0zVRfTvEDiw/Gkb7gy14=
+config_hash 56693e0f7336

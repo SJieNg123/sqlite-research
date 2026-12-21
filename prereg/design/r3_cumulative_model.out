@@ -1,0 +1,293 @@
+# calibration: major faults over the whole 100,000-op trace, model vs unified_v7 baseline median
+workload	model	predicted(min/med/max)	measured(min/med/max)
+A	page	3325/3326/3327	178/186/190
+A	readaround	199/202/205	178/186/190
+B	page	3327/3327/3327	181/188/195
+B	readaround	199/202/207	181/188/195
+C	page	337/337/337	18/19/24
+C	readaround	20/21/25	18/19/24
+
+# calibration 2: first-query latency (us) of each plan under per-page delivery, model vs unified_v7
+workload	plan	predicted(min/med/max)	measured(min/med/max)	median |pred/meas - 1|
+A	Skel	306/628/723	362/562/666	0.16
+A	Skel+10	306/598/723	180/488/594	0.19
+A	Dump-N	306/598/723	181/493/595	0.19
+A	Dump	99/99/100	99/99/100	0.00
+B	Skel	530/645/744	411/552/663	0.17
+B	Skel+10	530/645/744	410/558/665	0.16
+B	Dump-N	530/645/744	412/547/666	0.18
+B	Dump	99/99/100	99/99/100	0.00
+C	Skel	601/643/748	443/511/657	0.24
+C	Skel+10	347/392/748	177/180/630	0.97
+C	Dump-N	347/392/748	177/182/619	0.97
+C	Dump	93/96/97	93/96/97	0.00
+
+# cumulative latency (us), median over seeds, c_miss scale 1
+setting	workload	arm	M=1	M=2	M=5	M=10	M=20	M=50	M=100
+harness	A	baseline	892	1400	2601	4314	6741	11603	18485
+harness	A	Skel serial-perpage	714	979	1777	3106	5236	10523	17483
+harness	A	Skel serial-chunked	712	978	1775	3105	5235	10521	17481
+harness	A	Skel overlap@lo	628	893	1691	3020	5150	10436	17396
+harness	A	Skel overlap@hi	892	1400	2601	4314	6741	11603	18485
+harness	A	Skel+10 serial-perpage	700	871	1559	2545	4358	9501	16478
+harness	A	Skel+10 serial-chunked	698	869	1556	2543	4356	9499	16476
+harness	A	Skel+10 overlap@lo	598	770	1458	2445	4258	9400	16377
+harness	A	Skel+10 overlap@hi	892	1400	2601	4314	6741	11603	18485
+harness	A	Dump serial-perpage	7185	7186	7191	7199	7215	7262	7340
+harness	A	Dump serial-chunked	2517	2518	2523	2531	2547	2594	2673
+harness	A	Dump overlap@lo	99	101	105	113	129	176	254
+harness	A	Dump overlap@hi	892	1400	2601	4314	6741	11603	18485
+harness	A	Dump-N serial-perpage	700	762	1505	2412	4230	9269	15615
+harness	A	Dump-N serial-chunked	700	763	1505	2413	4229	9269	15615
+harness	A	Dump-N overlap@lo	598	662	1407	2313	4129	9169	15514
+harness	A	Dump-N overlap@hi	892	1400	2601	4314	6741	11603	18485
+harness	A	Dump hybrid@lo	186	187	192	200	216	263	341
+harness	A	Dump hybrid@hi	714	979	1777	3106	5236	10523	17483
+harness	B	baseline	918	1458	3069	4726	7479	13683	21946
+harness	B	Skel serial-perpage	733	1007	1830	3181	5723	11933	20261
+harness	B	Skel serial-chunked	731	1005	1829	3181	5722	11931	20259
+harness	B	Skel overlap@lo	645	919	1743	3094	5636	11845	20173
+harness	B	Skel overlap@hi	918	1458	3069	4726	7479	13683	21946
+harness	B	Skel+10 serial-perpage	748	1023	1846	3196	5737	11931	20140
+harness	B	Skel+10 serial-chunked	745	1019	1842	3193	5734	11930	20136
+harness	B	Skel+10 overlap@lo	645	919	1743	3094	5636	11832	20036
+harness	B	Skel+10 overlap@hi	918	1458	3069	4726	7479	13683	21946
+harness	B	Dump serial-perpage	7194	7196	7201	7209	7225	7274	7355
+harness	B	Dump serial-chunked	2494	2496	2501	2509	2525	2574	2656
+harness	B	Dump overlap@lo	99	100	105	113	130	179	260
+harness	B	Dump overlap@hi	918	1458	3069	4726	7479	13683	21946
+harness	B	Dump-N serial-perpage	746	1017	1836	3196	5738	11932	20138
+harness	B	Dump-N serial-chunked	748	1018	1837	3197	5737	11932	20139
+harness	B	Dump-N overlap@lo	645	915	1734	3094	5636	11832	20036
+harness	B	Dump-N overlap@hi	918	1458	3069	4726	7479	13683	21946
+harness	B	Dump hybrid@lo	187	188	193	201	217	266	347
+harness	B	Dump hybrid@hi	733	1007	1830	3181	5723	11933	20261
+harness	C	baseline	916	1182	1405	1869	2748	4162	5063
+harness	C	Skel serial-perpage	713	981	1181	1645	2690	4184	5144
+harness	C	Skel serial-chunked	713	980	1181	1645	2691	4184	5144
+harness	C	Skel overlap@lo	643	911	1112	1576	2621	4114	5074
+harness	C	Skel overlap@hi	916	1182	1405	1869	2748	4162	5063
+harness	C	Skel+10 serial-perpage	474	721	952	1475	2406	3900	4968
+harness	C	Skel+10 serial-chunked	473	719	951	1474	2405	3898	4966
+harness	C	Skel+10 overlap@lo	392	640	872	1395	2325	3819	4886
+harness	C	Skel+10 overlap@hi	916	1182	1405	1869	2748	4162	5063
+harness	C	Dump serial-perpage	887	888	893	900	916	962	1039
+harness	C	Dump serial-chunked	437	438	443	450	466	512	589
+harness	C	Dump overlap@lo	96	98	102	110	125	171	248
+harness	C	Dump overlap@hi	916	1182	1405	1869	2748	4162	5063
+harness	C	Dump-N serial-perpage	474	721	953	1397	2407	3900	4873
+harness	C	Dump-N serial-chunked	473	720	951	1395	2406	3899	4871
+harness	C	Dump-N overlap@lo	392	640	872	1315	2325	3819	4790
+harness	C	Dump-N overlap@hi	916	1182	1405	1869	2748	4162	5063
+harness	C	Dump hybrid@lo	165	166	171	179	194	240	317
+harness	C	Dump hybrid@hi	713	981	1181	1645	2690	4184	5144
+sqlite_default	A	baseline	892	1422	2658	4628	7519	14208	24963
+sqlite_default	A	Skel serial-perpage	714	979	1777	3106	5500	12115	22671
+sqlite_default	A	Skel serial-chunked	712	978	1775	3105	5499	12114	22669
+sqlite_default	A	Skel overlap@lo	628	893	1691	3020	5414	12028	22585
+sqlite_default	A	Skel overlap@hi	892	1422	2658	4628	7519	14208	24963
+sqlite_default	A	Skel+10 serial-perpage	700	871	1559	2554	4593	10552	20879
+sqlite_default	A	Skel+10 serial-chunked	698	869	1556	2552	4591	10550	20877
+sqlite_default	A	Skel+10 overlap@lo	598	770	1458	2456	4492	10451	20779
+sqlite_default	A	Skel+10 overlap@hi	892	1422	2658	4628	7519	14208	24963
+sqlite_default	A	Dump serial-perpage	7185	7186	7191	7199	7215	7262	7340
+sqlite_default	A	Dump serial-chunked	2517	2518	2523	2531	2547	2594	2673
+sqlite_default	A	Dump overlap@lo	99	101	105	113	129	176	254
+sqlite_default	A	Dump overlap@hi	892	1422	2658	4628	7519	14208	24963
+sqlite_default	A	Dump-N serial-perpage	700	762	1505	2412	4358	9984	19804
+sqlite_default	A	Dump-N serial-chunked	700	763	1505	2413	4357	9984	19803
+sqlite_default	A	Dump-N overlap@lo	598	662	1407	2313	4258	9883	19703
+sqlite_default	A	Dump-N overlap@hi	892	1422	2658	4628	7519	14208	24963
+sqlite_default	A	Dump hybrid@lo	186	187	192	200	216	263	341
+sqlite_default	A	Dump hybrid@hi	714	979	1777	3106	5500	12115	22671
+sqlite_default	B	baseline	918	1458	3069	4997	8042	16186	29992
+sqlite_default	B	Skel serial-perpage	733	1007	1830	3186	5916	14086	27716
+sqlite_default	B	Skel serial-chunked	731	1005	1829	3185	5914	14085	27715
+sqlite_default	B	Skel overlap@lo	645	919	1743	3098	5828	13999	27629
+sqlite_default	B	Skel overlap@hi	918	1458	3069	4997	8042	16186	29992
+sqlite_default	B	Skel+10 serial-perpage	748	1023	1846	3202	5931	13983	27460
+sqlite_default	B	Skel+10 serial-chunked	745	1019	1842	3199	5928	13980	27457
+sqlite_default	B	Skel+10 overlap@lo	645	919	1743	3098	5828	13880	27358
+sqlite_default	B	Skel+10 overlap@hi	918	1458	3069	4997	8042	16186	29992
+sqlite_default	B	Dump serial-perpage	7194	7196	7201	7209	7225	7274	7355
+sqlite_default	B	Dump serial-chunked	2494	2496	2501	2509	2525	2574	2656
+sqlite_default	B	Dump overlap@lo	99	100	105	113	130	179	260
+sqlite_default	B	Dump overlap@hi	918	1458	3069	4997	8042	16186	29992
+sqlite_default	B	Dump-N serial-perpage	746	1017	1836	3200	5930	13982	27460
+sqlite_default	B	Dump-N serial-chunked	748	1018	1837	3202	5931	13983	27460
+sqlite_default	B	Dump-N overlap@lo	645	915	1734	3098	5828	13880	27358
+sqlite_default	B	Dump-N overlap@hi	918	1458	3069	4997	8042	16186	29992
+sqlite_default	B	Dump hybrid@lo	187	188	193	201	217	266	347
+sqlite_default	B	Dump hybrid@hi	733	1007	1830	3186	5916	14086	27716
+sqlite_default	C	baseline	916	1182	1405	2125	3749	7317	14154
+sqlite_default	C	Skel serial-perpage	713	981	1198	1924	3515	7061	13920
+sqlite_default	C	Skel serial-chunked	713	980	1198	1924	3515	7061	13920
+sqlite_default	C	Skel overlap@lo	643	911	1129	1855	3445	6992	13850
+sqlite_default	C	Skel overlap@hi	916	1182	1405	2125	3749	7317	14154
+sqlite_default	C	Skel+10 serial-perpage	474	721	952	1667	3104	6748	13502
+sqlite_default	C	Skel+10 serial-chunked	473	719	951	1665	3102	6747	13500
+sqlite_default	C	Skel+10 overlap@lo	392	640	872	1585	3022	6667	13421
+sqlite_default	C	Skel+10 overlap@hi	916	1182	1405	2125	3749	7317	14154
+sqlite_default	C	Dump serial-perpage	887	888	893	900	916	962	1039
+sqlite_default	C	Dump serial-chunked	437	438	443	450	466	512	589
+sqlite_default	C	Dump overlap@lo	96	98	102	110	125	171	248
+sqlite_default	C	Dump overlap@hi	916	1182	1405	2125	3749	7317	14154
+sqlite_default	C	Dump-N serial-perpage	474	721	953	1603	2997	6748	13502
+sqlite_default	C	Dump-N serial-chunked	473	720	951	1601	2996	6747	13501
+sqlite_default	C	Dump-N overlap@lo	392	640	872	1521	2915	6667	13421
+sqlite_default	C	Dump-N overlap@hi	916	1182	1405	2125	3749	7317	14154
+sqlite_default	C	Dump hybrid@lo	165	166	171	179	194	240	317
+sqlite_default	C	Dump hybrid@hi	713	981	1198	1924	3515	7061	13920
+
+# registered classes (R vs reference, all 10 seeds, margin 0.10)
+setting	workload	reference	arm	M=1	M=2	M=5	M=10	M=20	M=50	M=100	crossover M (min/med/max over seeds and scales, '>100' = none; bracketed arms give both ends)
+harness	A	baseline	Skel serial-perpage	decrease	decrease	decrease	decrease	decrease	undetermined	undetermined	1/1/1
+harness	A	baseline	Skel serial-chunked	decrease	decrease	decrease	decrease	decrease	undetermined	undetermined	1/1/1
+harness	A	baseline	Skel overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+harness	A	baseline	Skel+10 serial-perpage	decrease	decrease	decrease	decrease	decrease	decrease	undetermined	1/1/1
+harness	A	baseline	Skel+10 serial-chunked	decrease	decrease	decrease	decrease	decrease	decrease	undetermined	1/1/1
+harness	A	baseline	Skel+10 overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+harness	A	baseline	Dump serial-perpage	increase	increase	increase	increase	undetermined	decrease	decrease	20/25/34
+harness	A	baseline	Dump serial-chunked	increase	increase	undetermined	decrease	decrease	decrease	decrease	5/6/8
+harness	A	baseline	Dump overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+harness	A	baseline	Dump-N serial-perpage	decrease	decrease	decrease	decrease	decrease	decrease	undetermined	1/1/1
+harness	A	baseline	Dump-N serial-chunked	decrease	decrease	decrease	decrease	decrease	decrease	undetermined	1/1/1
+harness	A	baseline	Dump-N overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+harness	A	baseline	Dump hybrid	decrease	decrease	decrease	decrease	decrease	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi 1/1/1
+harness	A	Skel serial-perpage	Skel serial-chunked	within margin	within margin	within margin	within margin	within margin	within margin	within margin	1/1/1
+harness	A	Skel serial-perpage	Skel overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+harness	A	Skel serial-perpage	Skel+10 serial-perpage	undetermined	undetermined	undetermined	undetermined	undetermined	undetermined	undetermined	1/3/12
+harness	A	Skel serial-perpage	Skel+10 serial-chunked	undetermined	undetermined	undetermined	undetermined	undetermined	undetermined	undetermined	1/3/12
+harness	A	Skel serial-perpage	Skel+10 overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined	undetermined	bracket lo 1/1/1, hi >100/>100/>100
+harness	A	Skel serial-perpage	Dump serial-perpage	increase	increase	increase	increase	increase	undetermined	decrease	28/32/49
+harness	A	Skel serial-perpage	Dump serial-chunked	increase	increase	increase	undetermined	decrease	decrease	decrease	7/9/14
+harness	A	Skel serial-perpage	Dump overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+harness	A	Skel serial-perpage	Dump-N serial-perpage	undetermined	undetermined	undetermined	undetermined	undetermined	undetermined	undetermined	1/3/12
+harness	A	Skel serial-perpage	Dump-N serial-chunked	undetermined	undetermined	undetermined	undetermined	undetermined	undetermined	undetermined	1/3/12
+harness	A	Skel serial-perpage	Dump-N overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined	bracket lo 1/1/1, hi >100/>100/>100
+harness	A	Skel serial-perpage	Dump hybrid	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+harness	B	baseline	Skel serial-perpage	undetermined	decrease	decrease	decrease	decrease	undetermined	within margin	1/1/2
+harness	B	baseline	Skel serial-chunked	undetermined	decrease	decrease	decrease	decrease	undetermined	within margin	1/1/2
+harness	B	baseline	Skel overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/1/2, hi >100/>100/>100
+harness	B	baseline	Skel+10 serial-perpage	undetermined	decrease	decrease	decrease	decrease	undetermined	within margin	1/1/2
+harness	B	baseline	Skel+10 serial-chunked	undetermined	decrease	decrease	decrease	decrease	undetermined	within margin	1/1/2
+harness	B	baseline	Skel+10 overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/1/2, hi >100/>100/>100
+harness	B	baseline	Dump serial-perpage	increase	increase	increase	increase	undetermined	decrease	decrease	15/20/33
+harness	B	baseline	Dump serial-chunked	increase	increase	undetermined	decrease	decrease	decrease	decrease	4/4/8
+harness	B	baseline	Dump overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+harness	B	baseline	Dump-N serial-perpage	undetermined	decrease	decrease	decrease	decrease	undetermined	within margin	1/1/2
+harness	B	baseline	Dump-N serial-chunked	undetermined	decrease	decrease	decrease	decrease	undetermined	within margin	1/1/2
+harness	B	baseline	Dump-N overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/1/2, hi >100/>100/>100
+harness	B	baseline	Dump hybrid	undetermined (model)	decrease	decrease	decrease	decrease	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi 1/1/2
+harness	B	Skel serial-perpage	Skel serial-chunked	within margin	within margin	within margin	within margin	within margin	within margin	within margin	1/1/1
+harness	B	Skel serial-perpage	Skel overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/1/1, hi >100/>100/>100
+harness	B	Skel serial-perpage	Skel+10 serial-perpage	within margin	within margin	within margin	within margin	within margin	within margin	within margin	39/>100/>100
+harness	B	Skel serial-perpage	Skel+10 serial-chunked	within margin	within margin	within margin	within margin	within margin	within margin	within margin	39/>100/>100
+harness	B	Skel serial-perpage	Skel+10 overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/1/1, hi >100/>100/>100
+harness	B	Skel serial-perpage	Dump serial-perpage	increase	increase	increase	increase	undetermined	decrease	decrease	22/28/39
+harness	B	Skel serial-perpage	Dump serial-chunked	increase	increase	increase	undetermined	decrease	decrease	decrease	7/8/11
+harness	B	Skel serial-perpage	Dump overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+harness	B	Skel serial-perpage	Dump-N serial-perpage	within margin	undetermined	undetermined	within margin	within margin	within margin	within margin	39/>100/>100
+harness	B	Skel serial-perpage	Dump-N serial-chunked	within margin	undetermined	undetermined	within margin	within margin	within margin	within margin	39/>100/>100
+harness	B	Skel serial-perpage	Dump-N overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/1/1, hi >100/>100/>100
+harness	B	Skel serial-perpage	Dump hybrid	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+harness	C	baseline	Skel serial-perpage	decrease	decrease	decrease	undetermined	within margin	within margin	within margin	1/>100/>100
+harness	C	baseline	Skel serial-chunked	decrease	decrease	decrease	undetermined	within margin	within margin	within margin	1/>100/>100
+harness	C	baseline	Skel overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	within margin	bracket lo 1/>100/>100, hi >100/>100/>100
+harness	C	baseline	Skel+10 serial-perpage	decrease	decrease	decrease	decrease	undetermined	undetermined	within margin	1/56/>100
+harness	C	baseline	Skel+10 serial-chunked	decrease	decrease	decrease	decrease	undetermined	undetermined	within margin	1/56/>100
+harness	C	baseline	Skel+10 overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/31/>100, hi >100/>100/>100
+harness	C	baseline	Dump serial-perpage	undetermined	undetermined	undetermined	decrease	decrease	decrease	decrease	1/1/8
+harness	C	baseline	Dump serial-chunked	decrease	decrease	decrease	decrease	decrease	decrease	decrease	1/1/1
+harness	C	baseline	Dump overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+harness	C	baseline	Dump-N serial-perpage	decrease	decrease	decrease	decrease	undetermined	undetermined	within margin	1/53/>100
+harness	C	baseline	Dump-N serial-chunked	decrease	decrease	decrease	decrease	undetermined	undetermined	within margin	1/53/>100
+harness	C	baseline	Dump-N overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/31/>100, hi >100/>100/>100
+harness	C	baseline	Dump hybrid	decrease	decrease	decrease	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi 1/>100/>100
+harness	C	Skel serial-perpage	Skel serial-chunked	within margin	within margin	within margin	within margin	within margin	within margin	within margin	1/1/>100
+harness	C	Skel serial-perpage	Skel overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	within margin	bracket lo 1/1/1, hi 7/35/>100
+harness	C	Skel serial-perpage	Skel+10 serial-perpage	undetermined	decrease	undetermined	undetermined	undetermined	within margin	within margin	1/2/>100
+harness	C	Skel serial-perpage	Skel+10 serial-chunked	undetermined	decrease	undetermined	undetermined	undetermined	within margin	within margin	1/2/>100
+harness	C	Skel serial-perpage	Skel+10 overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined	undetermined	undetermined (model)	within margin	bracket lo 1/1/1, hi 7/35/>100
+harness	C	Skel serial-perpage	Dump serial-perpage	undetermined	undetermined	undetermined	decrease	decrease	decrease	decrease	2/2/8
+harness	C	Skel serial-perpage	Dump serial-chunked	decrease	decrease	decrease	decrease	decrease	decrease	decrease	1/1/1
+harness	C	Skel serial-perpage	Dump overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi 7/35/>100
+harness	C	Skel serial-perpage	Dump-N serial-perpage	undetermined	decrease	undetermined	undetermined	undetermined	within margin	within margin	1/2/>100
+harness	C	Skel serial-perpage	Dump-N serial-chunked	undetermined	decrease	undetermined	undetermined	undetermined	within margin	within margin	1/2/>100
+harness	C	Skel serial-perpage	Dump-N overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined	undetermined	undetermined (model)	within margin	bracket lo 1/1/1, hi 7/35/>100
+harness	C	Skel serial-perpage	Dump hybrid	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	A	baseline	Skel serial-perpage	undetermined (model)	undetermined (model)	decrease	decrease	decrease	decrease	undetermined	1/1/1
+sqlite_default	A	baseline	Skel serial-chunked	undetermined (model)	undetermined (model)	decrease	decrease	decrease	decrease	undetermined	1/1/1
+sqlite_default	A	baseline	Skel overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	A	baseline	Skel+10 serial-perpage	undetermined (model)	decrease	decrease	decrease	decrease	decrease	decrease	1/1/1
+sqlite_default	A	baseline	Skel+10 serial-chunked	undetermined (model)	decrease	decrease	decrease	decrease	decrease	decrease	1/1/1
+sqlite_default	A	baseline	Skel+10 overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	A	baseline	Dump serial-perpage	increase	increase	increase	undetermined (model)	undetermined (model)	undetermined (model)	decrease	7/20/80
+sqlite_default	A	baseline	Dump serial-chunked	increase	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	decrease	decrease	2/6/18
+sqlite_default	A	baseline	Dump overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	A	baseline	Dump-N serial-perpage	undetermined (model)	decrease	decrease	decrease	decrease	decrease	decrease	1/1/1
+sqlite_default	A	baseline	Dump-N serial-chunked	undetermined (model)	decrease	decrease	decrease	decrease	decrease	decrease	1/1/1
+sqlite_default	A	baseline	Dump-N overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	A	baseline	Dump hybrid	undetermined (model)	undetermined (model)	decrease	decrease	decrease	decrease	undetermined (model)	bracket lo 1/1/1, hi 1/1/1
+sqlite_default	A	Skel serial-perpage	Skel serial-chunked	within margin	within margin	within margin	within margin	within margin	within margin	within margin	1/1/1
+sqlite_default	A	Skel serial-perpage	Skel overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	A	Skel serial-perpage	Skel+10 serial-perpage	undetermined	undetermined	undetermined	undetermined	undetermined	undetermined	undetermined	1/3/12
+sqlite_default	A	Skel serial-perpage	Skel+10 serial-chunked	undetermined	undetermined	undetermined	undetermined	undetermined	undetermined	undetermined	1/3/12
+sqlite_default	A	Skel serial-perpage	Skel+10 overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	A	Skel serial-perpage	Dump serial-perpage	increase	increase	increase	undetermined (model)	undetermined (model)	undetermined (model)	decrease	11/28/89
+sqlite_default	A	Skel serial-perpage	Dump serial-chunked	increase	increase	undetermined (model)	undetermined (model)	undetermined (model)	decrease	decrease	3/8/25
+sqlite_default	A	Skel serial-perpage	Dump overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	A	Skel serial-perpage	Dump-N serial-perpage	undetermined	undetermined	undetermined	undetermined	undetermined	decrease	decrease	1/3/12
+sqlite_default	A	Skel serial-perpage	Dump-N serial-chunked	undetermined	undetermined	undetermined	undetermined	undetermined	decrease	decrease	1/3/12
+sqlite_default	A	Skel serial-perpage	Dump-N overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	A	Skel serial-perpage	Dump hybrid	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	B	baseline	Skel serial-perpage	undetermined (model)	undetermined (model)	decrease	decrease	decrease	decrease	within margin	1/1/1
+sqlite_default	B	baseline	Skel serial-chunked	undetermined (model)	undetermined (model)	decrease	decrease	decrease	decrease	within margin	1/1/1
+sqlite_default	B	baseline	Skel overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	B	baseline	Skel+10 serial-perpage	undetermined (model)	undetermined (model)	decrease	decrease	decrease	decrease	within margin	1/1/1
+sqlite_default	B	baseline	Skel+10 serial-chunked	undetermined (model)	undetermined (model)	decrease	decrease	decrease	decrease	within margin	1/1/1
+sqlite_default	B	baseline	Skel+10 overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	B	baseline	Dump serial-perpage	increase	increase	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	decrease	5/18/59
+sqlite_default	B	baseline	Dump serial-chunked	increase	undetermined (model)	undetermined (model)	undetermined (model)	decrease	decrease	decrease	2/4/16
+sqlite_default	B	baseline	Dump overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	B	baseline	Dump-N serial-perpage	undetermined (model)	undetermined (model)	decrease	decrease	decrease	decrease	within margin	1/1/1
+sqlite_default	B	baseline	Dump-N serial-chunked	undetermined (model)	undetermined (model)	decrease	decrease	decrease	decrease	within margin	1/1/1
+sqlite_default	B	baseline	Dump-N overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	B	baseline	Dump hybrid	undetermined (model)	undetermined (model)	decrease	decrease	decrease	decrease	undetermined (model)	bracket lo 1/1/1, hi 1/1/1
+sqlite_default	B	Skel serial-perpage	Skel serial-chunked	within margin	within margin	within margin	within margin	within margin	within margin	within margin	1/1/1
+sqlite_default	B	Skel serial-perpage	Skel overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	B	Skel serial-perpage	Skel+10 serial-perpage	within margin	within margin	within margin	within margin	within margin	within margin	within margin	27/78/>100
+sqlite_default	B	Skel serial-perpage	Skel+10 serial-chunked	within margin	within margin	within margin	within margin	within margin	within margin	within margin	27/78/>100
+sqlite_default	B	Skel serial-perpage	Skel+10 overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	B	Skel serial-perpage	Dump serial-perpage	increase	increase	increase	undetermined (model)	undetermined (model)	undetermined (model)	decrease	10/25/66
+sqlite_default	B	Skel serial-perpage	Dump serial-chunked	increase	increase	undetermined (model)	undetermined (model)	undetermined (model)	decrease	decrease	3/8/21
+sqlite_default	B	Skel serial-perpage	Dump overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	B	Skel serial-perpage	Dump-N serial-perpage	within margin	undetermined	undetermined	within margin	within margin	within margin	within margin	2/72/>100
+sqlite_default	B	Skel serial-perpage	Dump-N serial-chunked	within margin	undetermined	undetermined	within margin	within margin	within margin	within margin	2/72/>100
+sqlite_default	B	Skel serial-perpage	Dump-N overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	B	Skel serial-perpage	Dump hybrid	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	C	baseline	Skel serial-perpage	decrease	undetermined (model)	undetermined (model)	undetermined (model)	within margin	within margin	within margin	1/1/1
+sqlite_default	C	baseline	Skel serial-chunked	decrease	undetermined (model)	undetermined (model)	undetermined (model)	within margin	within margin	within margin	1/1/1
+sqlite_default	C	baseline	Skel overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	within margin	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	C	baseline	Skel+10 serial-perpage	decrease	decrease	decrease	decrease	decrease	undetermined	undetermined	1/1/1
+sqlite_default	C	baseline	Skel+10 serial-chunked	decrease	decrease	decrease	decrease	decrease	undetermined	undetermined	1/1/1
+sqlite_default	C	baseline	Skel+10 overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	C	baseline	Dump serial-perpage	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	decrease	decrease	decrease	1/1/14
+sqlite_default	C	baseline	Dump serial-chunked	undetermined (model)	undetermined (model)	undetermined (model)	decrease	decrease	decrease	decrease	1/1/1
+sqlite_default	C	baseline	Dump overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	C	baseline	Dump-N serial-perpage	decrease	decrease	decrease	decrease	decrease	undetermined	undetermined	1/1/1
+sqlite_default	C	baseline	Dump-N serial-chunked	decrease	decrease	decrease	decrease	decrease	undetermined	undetermined	1/1/1
+sqlite_default	C	baseline	Dump-N overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	C	baseline	Dump hybrid	decrease	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi 1/1/1
+sqlite_default	C	Skel serial-perpage	Skel serial-chunked	within margin	within margin	within margin	within margin	within margin	within margin	within margin	1/1/>100
+sqlite_default	C	Skel serial-perpage	Skel overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	within margin	within margin	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	C	Skel serial-perpage	Skel+10 serial-perpage	undetermined	decrease	decrease	decrease	undetermined	undetermined	undetermined	1/1/2
+sqlite_default	C	Skel serial-perpage	Skel+10 serial-chunked	undetermined	decrease	decrease	decrease	undetermined	undetermined	undetermined	1/1/2
+sqlite_default	C	Skel serial-perpage	Skel+10 overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	C	Skel serial-perpage	Dump serial-perpage	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	decrease	decrease	decrease	1/2/14
+sqlite_default	C	Skel serial-perpage	Dump serial-chunked	undetermined (model)	undetermined (model)	undetermined (model)	decrease	decrease	decrease	decrease	1/1/7
+sqlite_default	C	Skel serial-perpage	Dump overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	C	Skel serial-perpage	Dump-N serial-perpage	undetermined	decrease	decrease	decrease	undetermined	undetermined	undetermined	1/1/2
+sqlite_default	C	Skel serial-perpage	Dump-N serial-chunked	undetermined	decrease	decrease	decrease	undetermined	undetermined	undetermined	1/1/2
+sqlite_default	C	Skel serial-perpage	Dump-N overlap	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100
+sqlite_default	C	Skel serial-perpage	Dump hybrid	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	undetermined (model)	bracket lo 1/1/1, hi >100/>100/>100

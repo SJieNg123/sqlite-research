@@ -1,0 +1,7 @@
+Amendment 7, first run attempt (2026-12-17T19:56:10Z, commit 7b0d126): stopped before any sample.
+run_calib.py cmd_run raised KeyError: 'chunk_pages' in handler_calib.Handler.command, which read
+run_calib.DESIGN from its own import of run_calib (still design A) while run_calib ran as __main__
+with design amend7. No calib process started; raw.csv holds the header only (0 of 2400 samples);
+calibration.tsv here is summarize's output on that empty file. Kept as recorded, not used.
+Fixed by reading run_calib.AMEND7 in Handler.command (measurement method, design and config hash
+unchanged); rerun in a new results directory.
