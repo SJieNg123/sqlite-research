@@ -2,8 +2,7 @@
  "a_dataset_without_generator": {
   "aging": 6600,
   "r3": 42240,
-  "readahead": 2,
-  "ycsb": 7650
+  "readahead": 2
  },
  "a_groups": {
   "batch/A/A/orig/2d/async/": {
@@ -18,6 +17,11 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
    ],
    "failed": "KeyError: ('A', '2d', 'async', 'e2e_warm_us')",
    "read": true,
@@ -36,11 +40,19 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('A', '2d', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/2d/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -56,6 +68,12 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds",
+    "rws_learned"
    ],
    "failed": "KeyError: ('seed01', 'A', '2e_K10', 'async')",
    "read": true,
@@ -74,11 +92,20 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('seed01', 'A', '2e_K10', 'async_win')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/2e_K10/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
@@ -95,6 +122,11 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "KeyError: ('A', 'orig', '2e_K500', 'async')",
    "read": true,
    "runs": 110
@@ -105,11 +137,19 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL fig-rev-cap: KeyError: ('A', 'orig', '2e_K500', 'async_win', 'first_query_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/2e_K500/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -125,6 +165,11 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
    ],
    "failed": "KeyError: ('A', '2f_slru', 'async', 'e2e_warm_us')",
    "read": true,
@@ -143,11 +188,19 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('A', '2f_slru', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/2f_slru/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -156,15 +209,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s5-open-within: KeyError: (1, 'A', 'orig', '2f_top100', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/2f_top100/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/A/orig/2f_top100/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -180,6 +242,10 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_learned"
    ],
    "failed": "KeyError: ('A', '2f_top14', 'async', 'e2e_warm_us')",
    "read": true,
@@ -198,11 +264,18 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('A', '2f_top14', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/2f_top14/pread/": {
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
@@ -217,6 +290,10 @@
     "rc",
     "results/matched_budget/unified_v7.csv",
     "results/matched_budget/unified_v7.md"
+   ],
+   "data": [
+    "batch",
+    "rws_learned"
    ],
    "failed": "TypeError: cannot unpack non-iterable NoneType object",
    "read": true,
@@ -235,11 +312,18 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('seed01', 'A', '2f_top28', 'async_win')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/2f_top28/pread/": {
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
@@ -248,6 +332,9 @@
     "log",
     "paper/figures/21_reversal.pdf",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s5-small-dispatch: KeyError: (1, 'A', 'orig', '2f_top500', 'async')",
    "read": true,
@@ -259,11 +346,17 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s6-mechanism: KeyError: ('A', 'orig', '2f_top500', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/2f_top500/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -279,6 +372,12 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds",
+    "rws_learned"
    ],
    "failed": "KeyError: ('seed01', 'A', 'baseline', 'baseline')",
    "read": true,
@@ -296,6 +395,11 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "TypeError: 'NoneType' object is not iterable",
    "read": true,
    "runs": 110
@@ -306,11 +410,19 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-chunked: KeyError: ('A', 'orig', 'layers_5', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/layers_5/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -319,15 +431,28 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "FAIL tab-strat-skelN: KeyError: (1, 'A', 'orig', 'layers_92', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/layers_92/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/A/orig/layers_92/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -336,15 +461,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s5-small-dispatch: KeyError: (1, 'A', 'orig', 'leaf_freq_K10', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/leaf_freq_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/A/orig/leaf_freq_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -353,15 +487,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s5-small-dispatch: KeyError: (1, 'A', 'orig', 'leaf_rand_K10', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/leaf_rand_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/A/orig/leaf_rand_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -370,15 +513,26 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "failed": "FAIL s5-small-dispatch: KeyError: (1, 'A', 'orig', 'learned_markov_14', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/learned_markov_14/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/A/orig/learned_markov_14/pread/": {
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
@@ -387,15 +541,26 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "failed": "FAIL s5-small-dispatch: KeyError: (1, 'A', 'orig', 'learned_markov_28', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/A/orig/learned_markov_28/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/A/orig/learned_markov_28/pread/": {
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
@@ -411,6 +576,11 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
    ],
    "failed": "KeyError: ('B', '2d', 'async', 'e2e_warm_us')",
    "read": true,
@@ -429,11 +599,19 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('B', '2d', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/2d/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -449,6 +627,12 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds",
+    "rws_learned"
    ],
    "failed": "KeyError: ('seed01', 'B', '2e_K10', 'async')",
    "read": true,
@@ -467,11 +651,20 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('seed01', 'B', '2e_K10', 'async_win')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/2e_K10/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
@@ -480,6 +673,11 @@
     "log",
     "paper/figures/21_reversal.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
    ],
    "failed": "FAIL s5-small-dispatch: KeyError: (1, 'B', 'orig', '2e_K500', 'async')",
    "read": true,
@@ -491,11 +689,19 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL fig-rev-cap: KeyError: ('B', 'orig', '2e_K500', 'async_win', 'first_query_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/2e_K500/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -511,6 +717,11 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
    ],
    "failed": "KeyError: ('B', '2f_slru', 'async', 'e2e_warm_us')",
    "read": true,
@@ -529,11 +740,19 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('B', '2f_slru', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/2f_slru/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -542,15 +761,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s5-open-within: KeyError: (1, 'B', 'orig', '2f_top100', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/2f_top100/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/B/orig/2f_top100/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -566,6 +794,10 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_learned"
    ],
    "failed": "KeyError: ('B', '2f_top14', 'async', 'e2e_warm_us')",
    "read": true,
@@ -584,11 +816,18 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('B', '2f_top14', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/2f_top14/pread/": {
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
@@ -603,6 +842,10 @@
     "rc",
     "results/matched_budget/unified_v7.csv",
     "results/matched_budget/unified_v7.md"
+   ],
+   "data": [
+    "batch",
+    "rws_learned"
    ],
    "failed": "TypeError: cannot unpack non-iterable NoneType object",
    "read": true,
@@ -621,11 +864,18 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('seed01', 'B', '2f_top28', 'async_win')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/2f_top28/pread/": {
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
@@ -634,6 +884,9 @@
     "log",
     "paper/figures/21_reversal.pdf",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s5-small-dispatch: KeyError: (1, 'B', 'orig', '2f_top500', 'async')",
    "read": true,
@@ -645,11 +898,17 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s6-mechanism: KeyError: ('B', 'orig', '2f_top500', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/2f_top500/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -665,6 +924,12 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds",
+    "rws_learned"
    ],
    "failed": "KeyError: ('seed01', 'B', 'baseline', 'baseline')",
    "read": true,
@@ -682,6 +947,11 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "TypeError: 'NoneType' object is not iterable",
    "read": true,
    "runs": 110
@@ -692,11 +962,19 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-chunked: KeyError: ('B', 'orig', 'layers_5', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/layers_5/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -705,15 +983,28 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "FAIL tab-strat-skelN: KeyError: (1, 'B', 'orig', 'layers_92', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/layers_92/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/B/orig/layers_92/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -722,15 +1013,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s5-small-dispatch: KeyError: (1, 'B', 'orig', 'leaf_freq_K10', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/leaf_freq_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/B/orig/leaf_freq_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -739,15 +1039,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s5-small-dispatch: KeyError: (1, 'B', 'orig', 'leaf_rand_K10', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/leaf_rand_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/B/orig/leaf_rand_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -756,15 +1065,26 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "failed": "FAIL s5-small-dispatch: KeyError: (1, 'B', 'orig', 'learned_markov_14', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/learned_markov_14/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/B/orig/learned_markov_14/pread/": {
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
@@ -773,15 +1093,26 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "failed": "FAIL s5-small-dispatch: KeyError: (1, 'B', 'orig', 'learned_markov_28', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/B/orig/learned_markov_28/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/B/orig/learned_markov_28/pread/": {
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
@@ -797,6 +1128,12 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_ablation",
+    "rws_matrix",
+    "rws_seeds"
    ],
    "failed": "KeyError: ('C', '2d', 'async', 'e2e_warm_us')",
    "read": true,
@@ -815,11 +1152,20 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('C', '2d', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/C/orig/2d/pread/": {
+   "data": [
+    "batch",
+    "rws_ablation",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -835,6 +1181,13 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_ablation",
+    "rws_matrix",
+    "rws_seeds",
+    "rws_learned"
    ],
    "failed": "KeyError: ('seed01', 'C', '2e_K10', 'async')",
    "read": true,
@@ -853,6 +1206,9 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('seed01', 'C', '2e_K10', 'async_win')",
    "read": true,
    "runs": 110
@@ -862,17 +1218,34 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_ablation",
+    "rws_matrix",
+    "rws_seeds",
+    "rws_learned"
+   ],
    "failed": "FAIL s7-layout-floor: KeyError: (1, 'C', 'orig', '2e_K10', 'pread')",
    "read": true,
    "runs": 60
   },
   "batch/A/C/orig/2e_K500/async/": {
    "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
     "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
     "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
-   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C', 'orig', '2e_K500', 'async')",
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
    "read": true,
    "runs": 110
   },
@@ -882,11 +1255,19 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL fig-rev-cap: KeyError: ('C', 'orig', '2e_K500', 'async_win', 'first_query_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/C/orig/2e_K500/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -902,6 +1283,12 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_ablation",
+    "rws_matrix",
+    "rws_seeds"
    ],
    "failed": "KeyError: ('C', '2f_slru', 'async', 'e2e_warm_us')",
    "read": true,
@@ -920,11 +1307,20 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('C', '2f_slru', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/C/orig/2f_slru/pread/": {
+   "data": [
+    "batch",
+    "rws_ablation",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -933,15 +1329,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s5-open-within: KeyError: (1, 'C', 'orig', '2f_top100', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/C/orig/2f_top100/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C/orig/2f_top100/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -960,6 +1365,11 @@
     "results/matched_budget/unified_v7.csv",
     "results/matched_budget/unified_v7.md"
    ],
+   "data": [
+    "batch",
+    "rws_ablation",
+    "rws_learned"
+   ],
    "failed": "KeyError: ('C', '2f_top14', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
@@ -977,28 +1387,54 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('seed01', 'C', '2f_top14', 'async_win')",
    "read": true,
    "runs": 110
   },
   "batch/A/C/orig/2f_top14/pread/": {
+   "data": [
+    "batch",
+    "rws_ablation",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/A/C/orig/2f_top28/async/": {
    "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
     "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
-   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C', 'orig', '2f_top28', 'async')",
+   "data": [
+    "batch",
+    "rws_ablation",
+    "rws_learned"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
    "read": true,
    "runs": 110
   },
   "batch/A/C/orig/2f_top28/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C/orig/2f_top28/pread/": {
+   "data": [
+    "batch",
+    "rws_ablation",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1007,6 +1443,9 @@
     "log",
     "paper/figures/21_reversal.pdf",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C', 'orig', '2f_top500', 'async')",
    "read": true,
@@ -1018,11 +1457,17 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s6-mechanism: KeyError: ('C', 'orig', '2f_top500', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/C/orig/2f_top500/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1038,6 +1483,13 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_ablation",
+    "rws_matrix",
+    "rws_seeds",
+    "rws_learned"
    ],
    "failed": "KeyError: ('seed01', 'C', 'baseline', 'baseline')",
    "read": true,
@@ -1055,6 +1507,11 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "TypeError: 'NoneType' object is not iterable",
    "read": true,
    "runs": 110
@@ -1065,28 +1522,54 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-chunked: KeyError: ('C', 'orig', 'layers_5', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/C/orig/layers_5/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/A/C/orig/layers_92/async/": {
    "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
     "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
-   "failed": "FAIL tab-strat-skelN: KeyError: (1, 'C', 'orig', 'layers_92', 'async')",
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
    "read": true,
    "runs": 110
   },
   "batch/A/C/orig/layers_92/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C/orig/layers_92/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1100,15 +1583,26 @@
     "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_ablation"
+   ],
    "failed": "TypeError: cannot unpack non-iterable NoneType object",
    "read": true,
    "runs": 110
   },
   "batch/A/C/orig/leaf_freq_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C/orig/leaf_freq_K10/pread/": {
+   "data": [
+    "batch",
+    "rws_ablation"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1122,49 +1616,92 @@
     "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_ablation"
+   ],
    "failed": "TypeError: cannot unpack non-iterable NoneType object",
    "read": true,
    "runs": 110
   },
   "batch/A/C/orig/leaf_rand_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C/orig/leaf_rand_K10/pread/": {
+   "data": [
+    "batch",
+    "rws_ablation"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/A/C/orig/learned_markov_14/async/": {
    "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
     "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
-   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C', 'orig', 'learned_markov_14', 'async')",
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
    "read": true,
    "runs": 110
   },
   "batch/A/C/orig/learned_markov_14/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C/orig/learned_markov_14/pread/": {
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/A/C/orig/learned_markov_28/async/": {
    "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
     "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
-   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C', 'orig', 'learned_markov_28', 'async')",
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
    "read": true,
    "runs": 110
   },
   "batch/A/C/orig/learned_markov_28/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C/orig/learned_markov_28/pread/": {
+   "data": [
+    "batch",
+    "rws_learned"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1180,6 +1717,10 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
    "failed": "TypeError: 'NoneType' object is not iterable",
    "read": true,
    "runs": 110
@@ -1190,11 +1731,18 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-chunked: KeyError: ('C_hit', 'orig', '2d', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/2d/pread/": {
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1210,6 +1758,11 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_chit",
+    "rws_chit_k40_k92"
    ],
    "failed": "KeyError: ('seed01', 'C_hit', '2e_K10', 'async')",
    "read": true,
@@ -1228,21 +1781,39 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('seed01', 'C_hit', '2e_K10', 'async_win')",
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/2e_K10/pread/": {
+   "data": [
+    "batch",
+    "rws_chit",
+    "rws_chit_k40_k92"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/A/C_hit/orig/2e_K500/async/": {
    "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
     "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
     "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
-   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C_hit', 'orig', '2e_K500', 'async')",
+   "data": [
+    "batch",
+    "rws_chit",
+    "rws_chit_k40_k92"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
    "read": true,
    "runs": 110
   },
@@ -1251,10 +1822,18 @@
     "log",
     "paper/figures/21_reversal.pdf"
    ],
+   "data": [
+    "batch"
+   ],
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/2e_K500/pread/": {
+   "data": [
+    "batch",
+    "rws_chit",
+    "rws_chit_k40_k92"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1270,6 +1849,11 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_chit",
+    "rws_chit_k40_k92"
+   ],
    "failed": "TypeError: 'NoneType' object is not iterable",
    "read": true,
    "runs": 110
@@ -1280,11 +1864,19 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s8-tail: KeyError: ('C_hit', 'orig', '2f_slru', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/2f_slru/pread/": {
+   "data": [
+    "batch",
+    "rws_chit",
+    "rws_chit_k40_k92"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1293,25 +1885,43 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s5-open-within: KeyError: (1, 'C_hit', 'orig', '2f_top100', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/2f_top100/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C_hit/orig/2f_top100/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/A/C_hit/orig/2f_top14/async/": {
    "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
     "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
     "paper/figures/21_reversal.pdf",
+    "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
-   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C_hit', 'orig', '2f_top14', 'async')",
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
    "read": true,
    "runs": 110
   },
@@ -1321,28 +1931,51 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-chunked: KeyError: ('C_hit', 'orig', '2f_top14', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/2f_top14/pread/": {
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/A/C_hit/orig/2f_top28/async/": {
    "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
     "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
-   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C_hit', 'orig', '2f_top28', 'async')",
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/2f_top28/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C_hit/orig/2f_top28/pread/": {
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1351,6 +1984,9 @@
     "log",
     "paper/figures/21_reversal.pdf",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C_hit', 'orig', '2f_top500', 'async')",
    "read": true,
@@ -1362,11 +1998,17 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s6-mechanism: KeyError: ('C_hit', 'orig', '2f_top500', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/2f_top500/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1382,6 +2024,11 @@
     "paper/figures/22_portability_scatter.pdf",
     "paper/figures/23_boundary.pdf",
     "rc"
+   ],
+   "data": [
+    "batch",
+    "rws_chit",
+    "rws_chit_k40_k92"
    ],
    "failed": "KeyError: ('seed01', 'C_hit', 'baseline', 'baseline')",
    "read": true,
@@ -1399,6 +2046,9 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "TypeError: 'NoneType' object is not iterable",
    "read": true,
    "runs": 110
@@ -1409,28 +2059,50 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-chunked: KeyError: ('C_hit', 'orig', 'layers_5', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/layers_5/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/A/C_hit/orig/layers_92/async/": {
    "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
     "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
-   "failed": "FAIL tab-strat-skelN: KeyError: (1, 'C_hit', 'orig', 'layers_92', 'async')",
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/layers_92/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C_hit/orig/layers_92/pread/": {
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1444,15 +2116,24 @@
     "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "TypeError: cannot unpack non-iterable NoneType object",
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/leaf_freq_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C_hit/orig/leaf_freq_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1466,53 +2147,97 @@
     "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "TypeError: cannot unpack non-iterable NoneType object",
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/leaf_rand_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C_hit/orig/leaf_rand_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/A/C_hit/orig/learned_markov_14/async/": {
    "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
     "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
-   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C_hit', 'orig', 'learned_markov_14', 'async')",
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/learned_markov_14/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C_hit/orig/learned_markov_14/pread/": {
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/A/C_hit/orig/learned_markov_28/async/": {
    "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
     "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
     "rc"
    ],
-   "failed": "FAIL s5-small-dispatch: KeyError: (1, 'C_hit', 'orig', 'learned_markov_28', 'async')",
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
    "read": true,
    "runs": 110
   },
   "batch/A/C_hit/orig/learned_markov_28/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/A/C_hit/orig/learned_markov_28/pread/": {
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/B/A/orig/lp_shuf/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
@@ -1521,11 +2246,17 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL lp-ratio: KeyError: (1, 'A', 'orig', 'lp_shuf', 'pread')",
    "read": true,
    "runs": 60
   },
   "batch/B/A/orig/lp_sorted/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
@@ -1534,11 +2265,17 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL lp-ratio: KeyError: (1, 'A', 'orig', 'lp_sorted', 'pread')",
    "read": true,
    "runs": 60
   },
   "batch/B/B/orig/lp_shuf/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
@@ -1547,11 +2284,17 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL lp-ratio: KeyError: (1, 'B', 'orig', 'lp_shuf', 'pread')",
    "read": true,
    "runs": 60
   },
   "batch/B/B/orig/lp_sorted/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
@@ -1560,11 +2303,17 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL lp-ratio: KeyError: (1, 'B', 'orig', 'lp_sorted', 'pread')",
    "read": true,
    "runs": 60
   },
   "batch/B/C/orig/lp_shuf/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
@@ -1573,11 +2322,17 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL lp-ratio: KeyError: (1, 'C', 'orig', 'lp_shuf', 'pread')",
    "read": true,
    "runs": 60
   },
   "batch/B/C/orig/lp_sorted/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
@@ -1586,23 +2341,40 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL lp-ratio: KeyError: (1, 'C', 'orig', 'lp_sorted', 'pread')",
    "read": true,
    "runs": 60
   },
   "batch/B/C_hit/orig/lp_shuf/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
   "batch/B/C_hit/orig/lp_shuf/pread/": {
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/B/C_hit/orig/lp_sorted/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
   "batch/B/C_hit/orig/lp_sorted/pread/": {
+   "data": [
+    "batch",
+    "rws_chit"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1610,6 +2382,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2d', 'async', 'e2e_warm_us')",
    "read": true,
@@ -1620,11 +2395,17 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2d', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/1gb/2d/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1632,6 +2413,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2e_K10', 'async', 'e2e_warm_us')",
    "read": true,
@@ -1642,11 +2426,17 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2e_K10', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/1gb/2e_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1655,15 +2445,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2e_K500', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/1gb/2e_K500/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/1gb/2e_K500/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1672,15 +2471,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2f_slru', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/1gb/2f_slru/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/1gb/2f_slru/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1689,15 +2497,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2f_top100', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/1gb/2f_top100/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/1gb/2f_top100/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1706,15 +2523,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2f_top14', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/1gb/2f_top14/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/1gb/2f_top14/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1723,15 +2549,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2f_top28', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/1gb/2f_top28/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/1gb/2f_top28/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1740,15 +2575,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', '2f_top500', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/1gb/2f_top500/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/1gb/2f_top500/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1756,6 +2600,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', 'layers_5', 'async', 'e2e_warm_us')",
    "read": true,
@@ -1766,15 +2613,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', 'layers_5', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/1gb/layers_5/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/1gb/layers_5/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1783,15 +2639,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', 'layers_92', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/1gb/layers_92/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/1gb/layers_92/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1800,15 +2665,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', 'leaf_freq_K10', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/1gb/leaf_freq_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/1gb/leaf_freq_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1817,15 +2691,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('A', '1gb', 'leaf_rand_K10', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/1gb/leaf_rand_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/1gb/leaf_rand_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1834,15 +2717,28 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "FAIL s7-layout-best: KeyError: (1, 'A', 'ta', '2d', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/ta/2d/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2d/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1851,139 +2747,263 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "FAIL s7-layout-best: KeyError: (1, 'A', 'ta', '2e_K10', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/C/A/ta/2e_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2e_K10/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/A/ta/2e_K500/async/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2e_K500/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2e_K500/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/A/ta/2f_slru/async/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2f_slru/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2f_slru/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/A/ta/2f_top100/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2f_top100/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2f_top100/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/A/ta/2f_top14/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2f_top14/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2f_top14/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/A/ta/2f_top28/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2f_top28/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2f_top28/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/A/ta/2f_top500/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2f_top500/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/2f_top500/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/A/ta/baseline/baseline/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/layers_5/async/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/layers_5/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/layers_5/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/A/ta/layers_92/async/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/layers_92/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/layers_92/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/A/ta/leaf_freq_K10/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/leaf_freq_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/leaf_freq_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/A/ta/leaf_rand_K10/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/leaf_rand_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/A/ta/leaf_rand_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -1991,6 +3011,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2d', 'async', 'e2e_warm_us')",
    "read": true,
@@ -2001,11 +3024,17 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2d', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/1gb/2d/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2013,6 +3042,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2e_K10', 'async', 'e2e_warm_us')",
    "read": true,
@@ -2023,11 +3055,17 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2e_K10', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/1gb/2e_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2036,15 +3074,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2e_K500', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/1gb/2e_K500/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/1gb/2e_K500/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2053,15 +3100,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2f_slru', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/1gb/2f_slru/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/1gb/2f_slru/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2070,15 +3126,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2f_top100', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/1gb/2f_top100/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/1gb/2f_top100/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2087,15 +3152,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2f_top14', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/1gb/2f_top14/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/1gb/2f_top14/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2104,15 +3178,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2f_top28', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/1gb/2f_top28/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/1gb/2f_top28/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2121,15 +3204,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', '2f_top500', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/1gb/2f_top500/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/1gb/2f_top500/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2137,6 +3229,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', 'layers_5', 'async', 'e2e_warm_us')",
    "read": true,
@@ -2147,15 +3242,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', 'layers_5', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/1gb/layers_5/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/1gb/layers_5/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2164,15 +3268,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', 'layers_92', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/1gb/layers_92/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/1gb/layers_92/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2181,15 +3294,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', 'leaf_freq_K10', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/1gb/leaf_freq_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/1gb/leaf_freq_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2198,15 +3320,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('B', '1gb', 'leaf_rand_K10', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/1gb/leaf_rand_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/1gb/leaf_rand_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2215,15 +3346,28 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "FAIL s7-layout-best: KeyError: (1, 'B', 'ta', '2d', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/ta/2d/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2d/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2232,139 +3376,263 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "FAIL s7-layout-best: KeyError: (1, 'B', 'ta', '2e_K10', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/C/B/ta/2e_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2e_K10/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/B/ta/2e_K500/async/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2e_K500/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2e_K500/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/B/ta/2f_slru/async/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2f_slru/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2f_slru/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/B/ta/2f_top100/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2f_top100/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2f_top100/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/B/ta/2f_top14/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2f_top14/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2f_top14/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/B/ta/2f_top28/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2f_top28/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2f_top28/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/B/ta/2f_top500/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2f_top500/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/2f_top500/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/B/ta/baseline/baseline/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/layers_5/async/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/layers_5/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/layers_5/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/B/ta/layers_92/async/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/layers_92/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/layers_92/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/B/ta/leaf_freq_K10/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/leaf_freq_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/leaf_freq_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/B/ta/leaf_rand_K10/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/leaf_rand_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/B/ta/leaf_rand_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2372,6 +3640,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s8-10x: KeyError: (1, 'C', '1gb', '2d', 'async')",
    "read": true,
@@ -2382,11 +3653,17 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2d', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/1gb/2d/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2394,6 +3671,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2e_K10', 'async', 'e2e_warm_us')",
    "read": true,
@@ -2404,11 +3684,17 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2e_K10', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/1gb/2e_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2417,15 +3703,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2e_K500', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/1gb/2e_K500/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/1gb/2e_K500/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2433,6 +3728,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s7-finding-10x: KeyError: ('C', '1gb', '2f_slru', 'async', 'e2e_warm_us')",
    "read": true,
@@ -2443,11 +3741,17 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s8-10x: KeyError: ('C', '1gb', '2f_slru', 'async_win', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/1gb/2f_slru/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2456,15 +3760,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2f_top100', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/1gb/2f_top100/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/1gb/2f_top100/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2473,15 +3786,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2f_top14', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/1gb/2f_top14/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/1gb/2f_top14/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2490,15 +3812,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2f_top28', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/1gb/2f_top28/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/1gb/2f_top28/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2507,15 +3838,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('C', '1gb', '2f_top500', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/1gb/2f_top500/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/1gb/2f_top500/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2523,6 +3863,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL s7-finding-10x: KeyError: ('C', '1gb', '2f_slru', 'async', 'e2e_warm_us')",
    "read": true,
@@ -2533,15 +3876,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('C', '1gb', 'layers_5', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/1gb/layers_5/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/1gb/layers_5/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2550,15 +3902,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('C', '1gb', 'layers_92', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/1gb/layers_92/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/1gb/layers_92/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2567,15 +3928,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('C', '1gb', 'leaf_freq_K10', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/1gb/leaf_freq_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/1gb/leaf_freq_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2584,15 +3954,24 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL s7-10x: KeyError: ('C', '1gb', 'leaf_rand_K10', 'async', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/1gb/leaf_rand_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/1gb/leaf_rand_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2601,15 +3980,28 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "FAIL s7-layout-best: KeyError: (1, 'C', 'ta', '2d', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/ta/2d/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/2d/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2618,11 +4010,19 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "FAIL s7-layout-best: KeyError: (1, 'C', 'ta', '2e_K10', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/ta/2e_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
@@ -2631,95 +4031,180 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "FAIL s7-layout-floor: KeyError: (1, 'C', 'ta', '2e_K10', 'pread')",
    "read": true,
    "runs": 60
   },
   "batch/C/C/ta/2e_K500/async/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/2e_K500/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/2e_K500/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/C/ta/2f_slru/async/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/2f_slru/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/2f_slru/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/C/ta/2f_top100/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/2f_top100/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/2f_top100/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/C/ta/2f_top14/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/2f_top14/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/2f_top14/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/C/ta/2f_top28/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/2f_top28/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/2f_top28/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/C/ta/2f_top500/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/2f_top500/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/2f_top500/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/C/ta/baseline/baseline/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/layers_5/async/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/layers_5/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/layers_5/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2728,39 +4213,70 @@
     "log",
     "rc"
    ],
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "failed": "FAIL s7-layout: KeyError: (1, 'C', 'ta', 'layers_92', 'async')",
    "read": true,
    "runs": 110
   },
   "batch/C/C/ta/layers_92/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/layers_92/pread/": {
+   "data": [
+    "batch",
+    "rws_matrix",
+    "rws_seeds"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/C/ta/leaf_freq_K10/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/leaf_freq_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/leaf_freq_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/C/C/ta/leaf_rand_K10/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/leaf_rand_K10/async_win/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 110
   },
   "batch/C/C/ta/leaf_rand_K10/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
@@ -2775,6 +4291,9 @@
     "rc",
     "results/matched_budget/unified_v7.csv",
     "results/matched_budget/unified_v7.md"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "TypeError: cannot unpack non-iterable NoneType object",
    "read": true,
@@ -2793,15 +4312,24 @@
     "paper/figures/23_boundary.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "KeyError: ('seed01', 'C_hit', '2f_top15', 'async_win')",
    "read": true,
    "runs": 110
   },
   "batch/D/C_hit/orig/2f_top15/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 60
   },
   "batch/E/A/orig/whole_file/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
@@ -2810,6 +4338,9 @@
     "log",
     "paper/figures/21_reversal.pdf",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL guid-wholefile: KeyError: ('A', 'orig', 'whole_file', 'async_win', 'e2e_warm_us')",
    "read": true,
@@ -2821,15 +4352,24 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL guid-wholefile: KeyError: ('A', 'orig', 'whole_file', 'populate', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/E/A/orig/whole_file/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
   "batch/E/B/orig/whole_file/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
@@ -2838,6 +4378,9 @@
     "log",
     "paper/figures/21_reversal.pdf",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL guid-wholefile: KeyError: ('B', 'orig', 'whole_file', 'async_win', 'e2e_warm_us')",
    "read": true,
@@ -2849,15 +4392,24 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL guid-wholefile: KeyError: ('B', 'orig', 'whole_file', 'populate', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/E/B/orig/whole_file/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
   "batch/E/C/orig/whole_file/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
@@ -2866,6 +4418,9 @@
     "log",
     "paper/figures/21_reversal.pdf",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL guid-wholefile: KeyError: ('C', 'orig', 'whole_file', 'async_win', 'e2e_warm_us')",
    "read": true,
@@ -2877,15 +4432,24 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL guid-wholefile: KeyError: ('C', 'orig', 'whole_file', 'populate', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/E/C/orig/whole_file/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
   "batch/E/C_hit/orig/whole_file/async/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
   },
@@ -2894,6 +4458,9 @@
     "log",
     "paper/figures/21_reversal.pdf",
     "rc"
+   ],
+   "data": [
+    "batch"
    ],
    "failed": "FAIL guid-wholefile: KeyError: ('C_hit', 'orig', 'whole_file', 'async_win', 'e2e_warm_us')",
    "read": true,
@@ -2905,18 +4472,123 @@
     "paper/figures/21_reversal.pdf",
     "rc"
    ],
+   "data": [
+    "batch"
+   ],
    "failed": "FAIL guid-wholefile: KeyError: ('C_hit', 'orig', 'whole_file', 'populate', 'e2e_warm_us')",
    "read": true,
    "runs": 110
   },
   "batch/E/C_hit/orig/whole_file/pread/": {
+   "data": [
+    "batch"
+   ],
    "read": false,
    "runs": 10
+  },
+  "batch/K/C/orig/2e_K40/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_matrix"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "batch/K/C/orig/2e_K40/pread/": {
+   "data": [
+    "rws_matrix"
+   ],
+   "read": false,
+   "runs": 60
+  },
+  "batch/K/C/orig/2e_K92/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_matrix"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "batch/K/C/orig/2e_K92/pread/": {
+   "data": [
+    "rws_matrix"
+   ],
+   "read": false,
+   "runs": 60
+  },
+  "batch/K/C_hit/orig/2e_K40/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_chit_k40_k92"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "batch/K/C_hit/orig/2e_K40/pread/": {
+   "data": [
+    "rws_chit_k40_k92"
+   ],
+   "read": false,
+   "runs": 60
+  },
+  "batch/K/C_hit/orig/2e_K92/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_chit_k40_k92"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "batch/K/C_hit/orig/2e_K92/pread/": {
+   "data": [
+    "rws_chit_k40_k92"
+   ],
+   "read": false,
+   "runs": 60
   },
   "grace_check/grace/A/orig/2f_slru/async/sleep0ms": {
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "grace_check"
    ],
    "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [96.83, 99.24, 98.25, 97.06, 96.77, 97.44, 97.0, 97.02, 97.27, 97.38, 97.75]",
    "read": true,
@@ -2927,6 +4599,9 @@
     "log",
     "rc"
    ],
+   "data": [
+    "grace_check"
+   ],
    "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 96.77, 97.44, 97.0, 97.27, 97.38, 97.75]",
    "read": true,
    "runs": 11
@@ -2935,6 +4610,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "grace_check"
    ],
    "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 96.77, 97.44, 97.0, 97.02, 97.27, 97.38, 97.75]",
    "read": true,
@@ -2945,6 +4623,9 @@
     "log",
     "rc"
    ],
+   "data": [
+    "grace_check"
+   ],
    "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 99.24, 98.25, 97.06, 96.77, 97.44, 97.0, 97.02, 97.27, 97.38, 97.75]",
    "read": true,
    "runs": 11
@@ -2953,6 +4634,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "grace_check"
    ],
    "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 96.77, 97.44, 97.0, 97.02, 97.38, 97.75]",
    "read": true,
@@ -2963,19 +4647,31 @@
     "log",
     "rc"
    ],
+   "data": [
+    "grace_check"
+   ],
    "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 97.44, 97.0, 97.02, 97.27, 97.38, 97.75]",
    "read": true,
    "runs": 11
   },
   "grace_check/grace/A/orig/2f_slru/pread/sleep0ms": {
+   "data": [
+    "grace_check"
+   ],
    "read": false,
    "runs": 1
   },
   "grace_check/grace/A/orig/2f_slru/pread/sleep20ms": {
+   "data": [
+    "grace_check"
+   ],
    "read": false,
    "runs": 1
   },
   "grace_check/grace/A/orig/2f_slru/pread/sleep5ms": {
+   "data": [
+    "grace_check"
+   ],
    "read": false,
    "runs": 1
   },
@@ -2983,6 +4679,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "grace_check"
    ],
    "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 98.25, 97.06, 96.77, 97.44, 97.0, 97.02, 97.27, 97.38, 97.75]",
    "read": true,
@@ -2993,6 +4692,9 @@
     "log",
     "rc"
    ],
+   "data": [
+    "grace_check"
+   ],
    "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 96.77, 97.44, 97.0, 97.02, 97.27, 97.75]",
    "read": true,
    "runs": 11
@@ -3001,6 +4703,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "grace_check"
    ],
    "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 96.77, 97.0, 97.02, 97.27, 97.38, 97.75]",
    "read": true,
@@ -3011,6 +4716,9 @@
     "log",
     "rc"
    ],
+   "data": [
+    "grace_check"
+   ],
    "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 97.06, 96.77, 97.44, 97.0, 97.02, 97.27, 97.38, 97.75]",
    "read": true,
    "runs": 11
@@ -3019,6 +4727,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "grace_check"
    ],
    "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 96.77, 97.44, 97.0, 97.02, 97.27, 97.38]",
    "read": true,
@@ -3029,19 +4740,31 @@
     "log",
     "rc"
    ],
+   "data": [
+    "grace_check"
+   ],
    "failed": "FAIL s3-grace: AssertionError: first query not about 100 us: [97.13, 96.83, 99.24, 98.25, 97.06, 96.77, 97.44, 97.02, 97.27, 97.38, 97.75]",
    "read": true,
    "runs": 11
   },
   "grace_check/grace/B/orig/2f_slru/pread/sleep0ms": {
+   "data": [
+    "grace_check"
+   ],
    "read": false,
    "runs": 1
   },
   "grace_check/grace/B/orig/2f_slru/pread/sleep20ms": {
+   "data": [
+    "grace_check"
+   ],
    "read": false,
    "runs": 1
   },
   "grace_check/grace/B/orig/2f_slru/pread/sleep5ms": {
+   "data": [
+    "grace_check"
+   ],
    "read": false,
    "runs": 1
   },
@@ -3049,6 +4772,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "r1"
    ],
    "failed": "AssertionError: A: 0 seeds, 0 runs",
    "read": true,
@@ -3059,6 +4785,9 @@
     "log",
     "rc"
    ],
+   "data": [
+    "r1"
+   ],
    "failed": "AssertionError: B: 0 seeds, 0 runs",
    "read": true,
    "runs": 50
@@ -3067,6 +4796,9 @@
    "changed": [
     "log",
     "rc"
+   ],
+   "data": [
+    "r1"
    ],
    "failed": "AssertionError: C: 0 seeds, 0 runs",
    "read": true,
@@ -3077,6 +4809,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3084,6 +4819,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3093,6 +4831,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3100,6 +4841,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3109,26 +4853,44 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
   "ram_pressure/ram/A/orig/2d/pread/cap_12M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2d/pread/cap_16M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2d/pread/cap_6M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2d/pread/cap_8M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2d/pread/cap_unlimited": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
@@ -3136,6 +4898,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3145,6 +4910,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3152,6 +4920,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3161,6 +4932,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3169,26 +4943,44 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
   "ram_pressure/ram/A/orig/2e_K10/pread/cap_12M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2e_K10/pread/cap_16M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2e_K10/pread/cap_6M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2e_K10/pread/cap_8M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2e_K10/pread/cap_unlimited": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
@@ -3196,6 +4988,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3205,6 +5000,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3212,6 +5010,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3221,6 +5022,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3229,26 +5033,44 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
   "ram_pressure/ram/A/orig/2e_K500/pread/cap_12M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2e_K500/pread/cap_16M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2e_K500/pread/cap_6M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2e_K500/pread/cap_8M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2e_K500/pread/cap_unlimited": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
@@ -3256,6 +5078,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3265,6 +5090,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3272,6 +5100,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3281,6 +5112,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3289,26 +5123,44 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
   "ram_pressure/ram/A/orig/2f_slru/pread/cap_12M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2f_slru/pread/cap_16M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2f_slru/pread/cap_6M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2f_slru/pread/cap_8M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/2f_slru/pread/cap_unlimited": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
@@ -3316,6 +5168,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 4
@@ -3325,6 +5180,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 4
   },
@@ -3332,6 +5190,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 4
@@ -3341,6 +5202,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 4
   },
@@ -3348,6 +5212,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 4
@@ -3357,6 +5224,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3364,6 +5234,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3373,6 +5246,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3380,6 +5256,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3389,26 +5268,44 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
   "ram_pressure/ram/A/orig/layers_5/pread/cap_12M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/layers_5/pread/cap_16M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/layers_5/pread/cap_6M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/layers_5/pread/cap_8M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/layers_5/pread/cap_unlimited": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
@@ -3416,6 +5313,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3425,6 +5325,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3432,6 +5335,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3441,6 +5347,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3449,26 +5358,44 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
   "ram_pressure/ram/A/orig/layers_92/pread/cap_12M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/layers_92/pread/cap_16M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/layers_92/pread/cap_6M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/layers_92/pread/cap_8M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/A/orig/layers_92/pread/cap_unlimited": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
@@ -3476,6 +5403,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3485,6 +5415,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3492,6 +5425,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3501,6 +5437,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3509,26 +5448,44 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
   "ram_pressure/ram/B/orig/2d/pread/cap_12M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2d/pread/cap_16M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2d/pread/cap_6M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2d/pread/cap_8M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2d/pread/cap_unlimited": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
@@ -3536,6 +5493,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3545,6 +5505,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3552,6 +5515,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3561,6 +5527,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3569,26 +5538,44 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
   "ram_pressure/ram/B/orig/2e_K10/pread/cap_12M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2e_K10/pread/cap_16M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2e_K10/pread/cap_6M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2e_K10/pread/cap_8M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2e_K10/pread/cap_unlimited": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
@@ -3596,6 +5583,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3605,6 +5595,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3612,6 +5605,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3621,6 +5617,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3629,26 +5628,44 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
   "ram_pressure/ram/B/orig/2e_K500/pread/cap_12M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2e_K500/pread/cap_16M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2e_K500/pread/cap_6M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2e_K500/pread/cap_8M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2e_K500/pread/cap_unlimited": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
@@ -3656,6 +5673,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3665,6 +5685,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3672,6 +5695,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3681,6 +5707,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3689,26 +5718,44 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
   "ram_pressure/ram/B/orig/2f_slru/pread/cap_12M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2f_slru/pread/cap_16M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2f_slru/pread/cap_6M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2f_slru/pread/cap_8M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/2f_slru/pread/cap_unlimited": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
@@ -3716,6 +5763,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 4
@@ -3725,6 +5775,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 4
   },
@@ -3732,6 +5785,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 4
@@ -3741,6 +5797,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 4
   },
@@ -3748,6 +5807,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 4
@@ -3757,6 +5819,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3764,6 +5829,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3773,6 +5841,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3780,6 +5851,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3789,26 +5863,44 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
   "ram_pressure/ram/B/orig/layers_5/pread/cap_12M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/layers_5/pread/cap_16M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/layers_5/pread/cap_6M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/layers_5/pread/cap_8M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/layers_5/pread/cap_unlimited": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
@@ -3816,6 +5908,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3825,6 +5920,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3832,6 +5930,9 @@
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
+   ],
+   "data": [
+    "ram_pressure"
    ],
    "read": true,
    "runs": 6
@@ -3841,6 +5942,9 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
@@ -3849,43 +5953,872 @@
     "figures/out/16_ram_pressure_sweep.png",
     "paper/figures/16_ram_pressure_sweep.png"
    ],
+   "data": [
+    "ram_pressure"
+   ],
    "read": true,
    "runs": 6
   },
   "ram_pressure/ram/B/orig/layers_92/pread/cap_12M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/layers_92/pread/cap_16M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/layers_92/pread/cap_6M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/layers_92/pread/cap_8M": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
   },
   "ram_pressure/ram/B/orig/layers_92/pread/cap_unlimited": {
+   "data": [
+    "ram_pressure"
+   ],
    "read": false,
    "runs": 3
+  },
+  "ycsb/ycsb/YC/orig/2d/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/2d/pread/": {
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/2e_K10/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/2e_K10/pread/": {
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/2e_K500/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/2e_K500/pread/": {
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/2f_slru/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/2f_slru/pread/": {
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/2f_top14/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/2f_top14/pread/": {
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/2f_top28/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/2f_top28/pread/": {
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/baseline/baseline/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 45",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/layers_5/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/layers_5/pread/": {
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/layers_92/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/layers_92/pread/": {
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/learned_markov_14/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/learned_markov_14/pread/": {
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/learned_markov_28/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/learned_markov_28/pread/": {
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/lp_shuf/pread/": {
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YC/orig/lp_sorted/pread/": {
+   "data": [
+    "rws_ycsb_zipf"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/2d/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/2d/pread/": {
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/2e_K10/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/2e_K10/pread/": {
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/2e_K500/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/2e_K500/pread/": {
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/2f_slru/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/2f_slru/pread/": {
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/2f_top14/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/2f_top14/pread/": {
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/2f_top28/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/2f_top28/pread/": {
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/baseline/baseline/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 45",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/layers_5/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/layers_5/pread/": {
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/layers_92/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/layers_92/pread/": {
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/learned_markov_14/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/learned_markov_14/pread/": {
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/learned_markov_28/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/learned_markov_28/pread/": {
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/lp_shuf/pread/": {
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCh01/orig/lp_sorted/pread/": {
+   "data": [
+    "rws_ycsb_h01"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/2d/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/2d/pread/": {
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/2e_K10/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/2e_K10/pread/": {
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/2e_K500/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/2e_K500/pread/": {
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/2f_slru/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/2f_slru/pread/": {
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/2f_top14/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/2f_top14/pread/": {
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/2f_top28/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/2f_top28/pread/": {
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/baseline/baseline/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 45",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/layers_5/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/layers_5/pread/": {
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/layers_92/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/layers_92/pread/": {
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/learned_markov_14/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/learned_markov_14/pread/": {
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/learned_markov_28/async/": {
+   "changed": [
+    "figures/out/16_ram_pressure_sweep.png",
+    "figures/out/20_lambda_residency.png",
+    "log",
+    "paper/figures/16_ram_pressure_sweep.png",
+    "paper/figures/20_lambda_residency.png",
+    "paper/figures/22_portability_scatter.pdf",
+    "rc"
+   ],
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "failed": "FAIL-CLOSED: expected 55 historical cells, got 54",
+   "read": true,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/learned_markov_28/pread/": {
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/lp_shuf/pread/": {
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "read": false,
+   "runs": 110
+  },
+  "ycsb/ycsb/YCu/orig/lp_sorted/pread/": {
+   "data": [
+    "rws_ycsb_uniform"
+   ],
+   "read": false,
+   "runs": 110
   }
  },
  "a_no_data_today": {
-  "batch/K/C/orig/2e_K40/async/": 110,
   "batch/K/C/orig/2e_K40/async_win/": 110,
-  "batch/K/C/orig/2e_K40/pread/": 60,
-  "batch/K/C/orig/2e_K92/async/": 110,
   "batch/K/C/orig/2e_K92/async_win/": 110,
-  "batch/K/C/orig/2e_K92/pread/": 60,
-  "batch/K/C_hit/orig/2e_K40/async/": 110,
   "batch/K/C_hit/orig/2e_K40/async_win/": 110,
-  "batch/K/C_hit/orig/2e_K40/pread/": 60,
-  "batch/K/C_hit/orig/2e_K92/async/": 110,
   "batch/K/C_hit/orig/2e_K92/async_win/": 110,
-  "batch/K/C_hit/orig/2e_K92/pread/": 60
+  "ycsb/ycsb/YC/orig/lp_shuf/async/": 10,
+  "ycsb/ycsb/YC/orig/lp_sorted/async/": 10,
+  "ycsb/ycsb/YCh01/orig/lp_shuf/async/": 10,
+  "ycsb/ycsb/YCh01/orig/lp_sorted/async/": 10,
+  "ycsb/ycsb/YCu/orig/lp_shuf/async/": 10,
+  "ycsb/ycsb/YCu/orig/lp_sorted/async/": 10
  },
  "b_removed_as_outside_plan": {
   "batch": [
@@ -4563,7 +7496,128 @@
    "r1/R1b/stream-C-rinf-s8////",
    "r1/R1b/stream-C-rinf-s9////"
   ],
-  "ram_pressure": []
+  "ram_pressure": [],
+  "rws_ablation": [],
+  "rws_chit": [],
+  "rws_chit_k40_k92": [],
+  "rws_learned": [],
+  "rws_matrix": [
+   "batch/-/A/orig/2e_K40/async/",
+   "batch/-/A/orig/2e_K40/pread/",
+   "batch/-/A/orig/2e_K92/async/",
+   "batch/-/A/orig/2e_K92/pread/",
+   "batch/-/A/ta/2e_K40/async/",
+   "batch/-/A/ta/2e_K40/pread/",
+   "batch/-/A/ta/2e_K92/async/",
+   "batch/-/A/ta/2e_K92/pread/",
+   "batch/-/A/vacuum/2d/async/",
+   "batch/-/A/vacuum/2d/pread/",
+   "batch/-/A/vacuum/2e_K10/async/",
+   "batch/-/A/vacuum/2e_K10/pread/",
+   "batch/-/A/vacuum/2e_K40/async/",
+   "batch/-/A/vacuum/2e_K40/pread/",
+   "batch/-/A/vacuum/2e_K500/async/",
+   "batch/-/A/vacuum/2e_K500/pread/",
+   "batch/-/A/vacuum/2e_K92/async/",
+   "batch/-/A/vacuum/2e_K92/pread/",
+   "batch/-/A/vacuum/2f_slru/async/",
+   "batch/-/A/vacuum/2f_slru/pread/",
+   "batch/-/A/vacuum/baseline/baseline/",
+   "batch/-/A/vacuum/layers_5/async/",
+   "batch/-/A/vacuum/layers_5/pread/",
+   "batch/-/A/vacuum/layers_92/async/",
+   "batch/-/A/vacuum/layers_92/pread/",
+   "batch/-/B/orig/2e_K40/async/",
+   "batch/-/B/orig/2e_K40/pread/",
+   "batch/-/B/orig/2e_K92/async/",
+   "batch/-/B/orig/2e_K92/pread/",
+   "batch/-/B/ta/2e_K40/async/",
+   "batch/-/B/ta/2e_K40/pread/",
+   "batch/-/B/ta/2e_K92/async/",
+   "batch/-/B/ta/2e_K92/pread/",
+   "batch/-/B/vacuum/2d/async/",
+   "batch/-/B/vacuum/2d/pread/",
+   "batch/-/B/vacuum/2e_K10/async/",
+   "batch/-/B/vacuum/2e_K10/pread/",
+   "batch/-/B/vacuum/2e_K40/async/",
+   "batch/-/B/vacuum/2e_K40/pread/",
+   "batch/-/B/vacuum/2e_K500/async/",
+   "batch/-/B/vacuum/2e_K500/pread/",
+   "batch/-/B/vacuum/2e_K92/async/",
+   "batch/-/B/vacuum/2e_K92/pread/",
+   "batch/-/B/vacuum/2f_slru/async/",
+   "batch/-/B/vacuum/2f_slru/pread/",
+   "batch/-/B/vacuum/baseline/baseline/",
+   "batch/-/B/vacuum/layers_5/async/",
+   "batch/-/B/vacuum/layers_5/pread/",
+   "batch/-/B/vacuum/layers_92/async/",
+   "batch/-/B/vacuum/layers_92/pread/",
+   "batch/-/C/ta/2e_K40/async/",
+   "batch/-/C/ta/2e_K40/pread/",
+   "batch/-/C/ta/2e_K92/async/",
+   "batch/-/C/ta/2e_K92/pread/",
+   "batch/-/C/vacuum/2d/async/",
+   "batch/-/C/vacuum/2d/pread/",
+   "batch/-/C/vacuum/2e_K10/async/",
+   "batch/-/C/vacuum/2e_K10/pread/",
+   "batch/-/C/vacuum/2e_K40/async/",
+   "batch/-/C/vacuum/2e_K40/pread/",
+   "batch/-/C/vacuum/2e_K500/async/",
+   "batch/-/C/vacuum/2e_K500/pread/",
+   "batch/-/C/vacuum/2e_K92/async/",
+   "batch/-/C/vacuum/2e_K92/pread/",
+   "batch/-/C/vacuum/2f_slru/async/",
+   "batch/-/C/vacuum/2f_slru/pread/",
+   "batch/-/C/vacuum/baseline/baseline/",
+   "batch/-/C/vacuum/layers_5/async/",
+   "batch/-/C/vacuum/layers_5/pread/",
+   "batch/-/C/vacuum/layers_92/async/",
+   "batch/-/C/vacuum/layers_92/pread/"
+  ],
+  "rws_seeds": [
+   "batch/-/A/vacuum/2d/async/",
+   "batch/-/A/vacuum/2d/pread/",
+   "batch/-/A/vacuum/2e_K10/async/",
+   "batch/-/A/vacuum/2e_K10/pread/",
+   "batch/-/A/vacuum/2e_K500/async/",
+   "batch/-/A/vacuum/2e_K500/pread/",
+   "batch/-/A/vacuum/2f_slru/async/",
+   "batch/-/A/vacuum/2f_slru/pread/",
+   "batch/-/A/vacuum/baseline/baseline/",
+   "batch/-/A/vacuum/layers_5/async/",
+   "batch/-/A/vacuum/layers_5/pread/",
+   "batch/-/A/vacuum/layers_92/async/",
+   "batch/-/A/vacuum/layers_92/pread/",
+   "batch/-/B/vacuum/2d/async/",
+   "batch/-/B/vacuum/2d/pread/",
+   "batch/-/B/vacuum/2e_K10/async/",
+   "batch/-/B/vacuum/2e_K10/pread/",
+   "batch/-/B/vacuum/2e_K500/async/",
+   "batch/-/B/vacuum/2e_K500/pread/",
+   "batch/-/B/vacuum/2f_slru/async/",
+   "batch/-/B/vacuum/2f_slru/pread/",
+   "batch/-/B/vacuum/baseline/baseline/",
+   "batch/-/B/vacuum/layers_5/async/",
+   "batch/-/B/vacuum/layers_5/pread/",
+   "batch/-/B/vacuum/layers_92/async/",
+   "batch/-/B/vacuum/layers_92/pread/",
+   "batch/-/C/vacuum/2d/async/",
+   "batch/-/C/vacuum/2d/pread/",
+   "batch/-/C/vacuum/2e_K10/async/",
+   "batch/-/C/vacuum/2e_K10/pread/",
+   "batch/-/C/vacuum/2e_K500/async/",
+   "batch/-/C/vacuum/2e_K500/pread/",
+   "batch/-/C/vacuum/2f_slru/async/",
+   "batch/-/C/vacuum/2f_slru/pread/",
+   "batch/-/C/vacuum/baseline/baseline/",
+   "batch/-/C/vacuum/layers_5/async/",
+   "batch/-/C/vacuum/layers_5/pread/",
+   "batch/-/C/vacuum/layers_92/async/",
+   "batch/-/C/vacuum/layers_92/pread/"
+  ],
+  "rws_ycsb_h01": [],
+  "rws_ycsb_uniform": [],
+  "rws_ycsb_zipf": []
  },
  "b_restricted_diff": [],
  "b_restricted_error": "",
@@ -4571,7 +7625,7 @@
  "full_fingerprint": {
   "figures/out/16_ram_pressure_sweep.png": "b19418c3962be2ac27d8a9588d778a61c920f4785240543a9a3eea95b3c28cd4",
   "figures/out/20_lambda_residency.png": "f390d5f92d86e4b01bdd90f2410313604882f0444cf5e6e227044bb9ae2d6a8a",
-  "log": "24a9d224acb7259abb4624d16a12c85163bb5e4baa4bcf0411e62496d8d47b7b",
+  "log": "ba5f229d2a4bf78dca3d590cadea6420e8faf9f3d5e6e0c254c3dfbcaab29019",
   "paper/figures/00_problem.pdf": "e0817c8bd077389b567a22cffbd09242caf7c5aca4adc1343322ac25fbbfdecb",
   "paper/figures/00_problem.svg": "bd2c639703091c85ade97f5994a705bfe3b9eebadf887912167ceb9aecd10b66",
   "paper/figures/01_page_distribution.png": "7c9b1b72a0c34b6bd82f03288da27d278bacf39d02b6f2c681f832ff24251165",
@@ -4588,6 +7642,7 @@
   "paper/figures/23_boundary.pdf": "f408d3dc4abf0fb8e9d51c5c04912565086aaa817d9ae315ff020e209eed737e",
   "paper/tables/ablation.tex": "b6a828a3bb3231a324b792325bd14cfd4121cf294c334a8d1434cde3a7c4ef27",
   "paper/tables/matched_budget.tex": "9e2ee988d7f02786d8a1ef9c448ce0655433a0512f31f7aa41b541b61ae8210f",
+  "paper/tables/portability.tex": "c744e6fa3a72b7861d15e9c8c27bc91f0ca194b075096b36410fd0a11014fc31",
   "paper/tables/r1_macros.tex": "db5d5aec4c81216e4a04e4281897203e29d4f51b0cee47c160698b4244e04f79",
   "paper/tables/r2_fsdiag_macros.tex": "cd5b35ea2f7f877caec76503ae61fea076c6e1e23df5c3ed5dd4b6d4a571617e",
   "rc": "0",
@@ -4598,7 +7653,7 @@
   "results/ow_native_e2e/host_comparison.md": "bb13b5250857e868303b62e7e1858ac67bdc9b2e8fc26eeec2da75acb008a1b0"
  },
  "generator": "tools/regenerate_paper.sh",
- "generators_hash": "e6ff741846b0466287eb5fdc0f7b9d25c0376b6edf0f59744cab816f6814a5aa",
+ "generators_hash": "216e081631cbd9c7cdf012658a723419936fd29ed1a592c9992ebc508a904086",
  "partial": false,
  "plan_hash": "3617489aeb76aeaab57dbba8219fae65c634ab16d8fba69f22ca98857f6fd00b"
 }

@@ -36,7 +36,10 @@ mf() { python3 tools/results_manifest.py relpath "$1"; }
 D=$(mf "$B")
 OW=$(mf ow_native)
 GRACE=$(mf grace_check)
-FAMILIES="main lp layout top15 whole"
+# k4092 is the final batch's family K (C and C_hit, 2e_K40 and 2e_K92). It has no baseline of its
+# own; merged here, its rows sit beside family A's same-seed baseline in seedNN/summary.csv, where
+# a per-seed reader finds both. unified_v7 has no such directory.
+FAMILIES="main lp layout top15 whole k4092"
 export SOURCE_DATE_EPOCH=0          # PDF figures carry no build time, so reruns are byte-stable
 
 aggregate() {   # aggregate <dir> <glob>: summary.csv beside every raw.csv, with run_experiment.aggregate
