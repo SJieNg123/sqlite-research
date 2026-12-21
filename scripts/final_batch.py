@@ -42,7 +42,11 @@ runner ever writes into a directory an earlier attempt wrote.
 `finalize` needs every block done at --commit. It links the completed attempts under view/ in the
 layout the generators read, and prints the results-manifest entries, each with the batch's commit
 as build_sha; --write-manifest adds them to results/manifest.json under final_* names. Pointing
-the generators' names (`batch`, `r1`, ...) at them is a separate, deliberate edit.
+the generators' names (`batch`, `r1`, ...) at them is a separate, deliberate edit
+(tools/repoint_manifest.py, on its own branch).
+finalize also stages the R1 run logs of the completed attempts with `git add -f`:
+scripts/r1_paper_macros.py reads them and *.log is gitignored. It stages exactly those
+r1/R1a/<run>/attempt-N/run-*.log files, nothing else that is ignored, and commits nothing.
 """
 import argparse
 import datetime
@@ -392,6 +396,11 @@ def view_links(batch, plan):
     return links
 
 
+def r1_run_logs(batch):
+    """The R1 run logs of the completed attempts, the only ignored files finalize stages."""
+    return sorted(p for seed in P.SEEDS for p in (batch.done_attempt(seed) / "r1" / "R1a").glob("*/attempt-*/run-*.log"))
+
+
 def manifest_entries(batch, meta, links, root=ROOT):
     rel = batch.dir.relative_to(root.resolve()).as_posix()
     tops = sorted({k.split("/")[0] for k in links})
@@ -427,6 +436,10 @@ def cmd_finalize(a):
             continue
         link.parent.mkdir(parents=True, exist_ok=True)
         link.symlink_to(want)
+    logs = [str(p) for p in r1_run_logs(batch)]
+    for i in range(0, len(logs), 500):
+        subprocess.run(["git", "-C", str(ROOT), "add", "-f", "--", *logs[i:i + 500]], check=True)
+    print(f"final_batch: staged {len(logs)} R1 run logs (git add -f); nothing is committed", file=sys.stderr)
     entries = manifest_entries(batch, meta, links)
     print(json.dumps(entries, indent=2))
     if a.write_manifest:

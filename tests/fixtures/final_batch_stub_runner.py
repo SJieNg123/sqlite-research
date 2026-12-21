@@ -12,7 +12,8 @@ wronghotset, nohotset, extrahotset (see below).
 A `run` of run_experiment.py delivers work/hotset_stub.csv and a head-to-head script
 seed<SEEDS>/main/work/hotset_stub.csv; the content is the output directory's path below its
 attempt directory, which is what the test's frozen list expects. `aging` delivers
-work/hotset_aging.csv, which no list freezes.
+work/hotset_aging.csv, which no list freezes. run_r1.sh leaves three run directories, each with a
+run log, another log and a trace.
 """
 import json
 import os
@@ -87,6 +88,9 @@ if (head_to_head or (script == "run_experiment.py" and argv[:1] == ["run"])) and
 if argv[:1] == ["aging"]:
     work.mkdir(parents=True)
     (work / "hotset_aging.csv").write_text("built by the run\n")
-if "R1_OUT" in os.environ:
+if "R1_OUT" in os.environ:           # a run directory as scripts/run_r1.sh leaves it, all of it gitignored
     for w in "ABC":
-        (out / "R1a" / f"B-{w}-s{os.environ['R1_SEEDS']}-N1000-r1").mkdir(parents=True)
+        a = out / "R1a" / f"B-{w}-s{os.environ['R1_SEEDS']}-N1000-r1" / "attempt-1"
+        a.mkdir(parents=True)
+        for name in ("run-20261222T000000Z.log", "guard.log", "ops.csv.gz"):
+            (a / name).write_text("stub\n")

@@ -185,6 +185,23 @@ class WholeBatch(EntryCase):
         self.assertEqual(len(list(v.glob("aging/seed[0-9][0-9]/stub.json"))), 10)
         del again
 
+    def test_finalize_stages_the_r1_run_logs_of_the_completed_attempts_and_nothing_else(self):
+        s = self.s
+        r = s.run(control={"seed02/attempt-1/r3": "fail"})
+        self.assertEqual(r.returncode, 1)
+        self.ok(s.run())
+        ignored = s.git("status", "--porcelain", "--ignored", "--", "results")
+        self.assertIn("!! results/", ignored, "the batch directory is gitignored in this repository")
+        self.ok(s.run(cmd="finalize"))
+        staged = s.git("diff", "--cached", "--name-only").splitlines()
+        rel = s.batch.relative_to(s.wt).as_posix()
+        want = sorted(f"{rel}/blocks/seed{n:02d}/attempt-{2 if n == 2 else 1}/r1/R1a/B-{w}-s{n}-N1000-r1/attempt-1/run-20261222T000000Z.log"
+                      for n in P.SEEDS for w in "ABC")
+        self.assertEqual(sorted(staged), want)
+        self.assertEqual(s.git("rev-parse", "HEAD"), s.commit, "finalize commits nothing")
+        self.ok(s.run(cmd="finalize"))
+        self.assertEqual(sorted(s.git("diff", "--cached", "--name-only").splitlines()), want, "a second finalize stages the same files")
+
     def test_max_blocks_pauses_at_a_block_boundary(self):
         s = self.s
         self.ok(s.run("--max-blocks", "2"))
