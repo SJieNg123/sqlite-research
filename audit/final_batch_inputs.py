@@ -7,15 +7,20 @@ file it opens. Nothing is measured, no cache is dropped and no lock is taken.
               head-to-head runs are made by their own command builders on the frozen hotsets with a
               recorder in place of the harness (tests/fixtures/record_runs.py): the files the runner
               opens, plus the files its harness and warmer commands name. run_r3.py is its `plan`
-              call plus final_batch_plan.r3_inputs; run_r1.sh is its dry run plus the workloads and
-              the database its plan names; check_readahead.py reads the database. The entry script
-              itself is its frozen-hotset check (tools/final_batch_hotsets.py check).
+              call plus its workloads, the database and its frozen page lists; run_r1.sh is its
+              dry run plus the workloads and the database its plan names; check_readahead.py is
+              not traced (it drops caches) and reads the database its command names. The entry
+              script itself is its frozen-hotset check (tools/final_batch_hotsets.py check).
   generators  tools/regenerate_paper.sh in tools/final_batch_coverage.py's sandbox
   prediction  model/heldout.py, by audit/heldout-open-audit.py
 
 A file counts as read when its first open is read-only and it was there before the reader ran.
 Code (*.py, *.sh, *.pyc, *.c, *.h), .git and files outside the repository are left out. The
 harness binaries are listed as built files: the batch builds them at its commit.
+
+A reader that fails is an error: its trace would be short. run_r1.sh's dry run stops on a tracked
+file with uncommitted changes and on a missing harness binary, so the audit runs in a clean
+checkout that has the binaries of final_batch_plan.HARNESS_BINARIES.
 
 Usage, from the repository root, with scripts/bench_lock.sh --status free:
     python3 audit/final_batch_inputs.py <out.tsv> [--data-root DIR] [--readers batch,generators,prediction]
@@ -41,14 +46,15 @@ OPEN = re.compile(r'^\d+\s+open(?:at)?\((?:AT_FDCWD(?:<[^>]*>)?, )?"(?:[^"\\]|\\
 CPUS = "0-7,16-23"
 
 
-def traced(argv, cwd, env, check=True):
-    """[(resolved path, read only?)] in order, for every file the command and its children opened."""
+def traced(argv, cwd, env):
+    """[(resolved path, read only?)] in order, for every file the command and its children opened.
+    A command that fails stops the audit."""
     with tempfile.TemporaryDirectory() as t:
         log = Path(t) / "trace"
         r = subprocess.run(["taskset", "-c", CPUS, "strace", "-f", "-y", "-e", "trace=open,openat", "-o", str(log), *argv],
                            cwd=cwd, env=env, capture_output=True, text=True)
-        if check and r.returncode != 0:
-            sys.exit(f"{' '.join(map(str, argv))} failed:\n{r.stderr[-2000:]}")
+        if r.returncode != 0:
+            sys.exit(f"{' '.join(map(str, argv))} failed ({r.returncode}), so its trace is short:\n{(r.stderr or r.stdout)[-2000:]}")
         out = []
         for line in log.read_text(errors="replace").splitlines():
             m = OPEN.match(line)
@@ -92,7 +98,7 @@ def batch(data):
     read = collections.defaultdict(set)
     record = REPO / "tests/fixtures/record_runs.py"
     plan = P.build()
-    cfg = P.r3_config()
+    cfg, lst = P.r3_config(), H.load()
     for inv in plan:
         label = {"run_experiment": "run_experiment.py", "ycsb": "head-to-head", "aging": "aging", "run_r3": "run_r3.py",
                  "run_r1": "run_r1.sh", "check_readahead": "check_readahead.py"}[inv.runner]
@@ -115,16 +121,19 @@ def batch(data):
                                          "--outdir", f"{out}/seed{n}/learned"])):
                     opens, r = traced([sys.executable, str(record), str(REPO), "ycsb", str(out), *opts, "--", *argv], REPO, env)
                     files |= inputs(opens, roots) | named_files(json.loads(r.stdout)["runs"])
-            elif inv.runner == "run_r3":
+            elif inv.runner == "run_r3":       # on the frozen hotsets it copies its page lists from the store
                 opens, _ = traced([a.replace("{out}", str(out)) for a in inv.dry_argv], REPO, env)
-                files |= inputs(opens, roots) | set(P.r3_inputs(inv.block, cfg))
+                files |= inputs(opens, roots) | {f for f in P.r3_inputs(inv.block, cfg) if "/work/hotset_" not in f} | {H.LIST}
+                files |= {H.F.store_path(d, "").as_posix() for d in lst["delivered"][inv.id].values()}
             elif inv.runner == "run_r1":
-                # the dry run stops on uncommitted tracked changes; the plan's cells name the workloads either way
-                opens, r = traced(list(inv.argv), REPO, dict(env, **{k: v.replace("{out}", str(out)) for k, v in inv.env + inv.dry_argv}), check=False)
+                opens, r = traced(list(inv.argv), REPO, dict(env, **{k: v.replace("{out}", str(out)) for k, v in inv.env + inv.dry_argv}))
                 files |= inputs(opens, roots) | {w for w in re.findall(r"workloads/workload_\w+\.txt", r.stdout)}
                 files |= {f"workloads/workload_{c.workload.lower()}_{inv.block}.txt" for c in inv.cells} | {"pipeline/preparation/layout_rewriter/runs/test.db"}
             else:
-                files.add(inv.argv[3])
+                script, db = inv.argv[1:3]
+                if script != "scripts/check_readahead.py" or not (REPO / db).is_file() and not (Path(data) / db).is_file():
+                    sys.exit(f"{inv.id}: {' '.join(inv.argv)} does not name a database as its first argument")
+                files.add(db)
         files = {f for f in files if not f.startswith("results/tmp") and ((REPO / f).is_file() or (Path(data) / f).is_file())}
         for f in files:
             read[f].add(f"batch: {label}")
@@ -141,8 +150,7 @@ def generators(data):
     with tempfile.TemporaryDirectory() as t:
         sb = C.make_sandbox(Path(t) / "sb", data=Path(data))
         before = {p.relative_to(sb).as_posix() for p in sb.rglob("*") if p.is_file()}
-        opens, r = traced(["bash", C.GENERATOR], sb, clean_env(SOURCE_DATE_EPOCH="0", MPLBACKEND="Agg"), check=False)
-        print(f"generators: {C.GENERATOR} exit code {r.returncode} (its last step lists files that differ from the committed ones)", file=sys.stderr)
+        opens, _ = traced(["bash", C.GENERATOR], sb, clean_env(SOURCE_DATE_EPOCH="0", MPLBACKEND="Agg"))
         roots = [(sb, REPO), (REPO, REPO), (Path(data), REPO)]
         for f in inputs(opens, roots):
             if f in before or (REPO / f).is_file() or (Path(data) / f).is_file():

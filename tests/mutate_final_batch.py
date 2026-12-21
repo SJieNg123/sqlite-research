@@ -19,7 +19,7 @@ H2H, H2M = "tools/native_headtohead.sh", "tools/native_headtohead_multi.sh"
 T_FRZ, T_H2H = "tests.test_frozen_hotsets", "tests.test_native_headtohead"
 T_FH = "tests.test_final_batch_entry.FrozenHotsets tests.test_final_batch_entry.DeliveredHotsets"      # the entry tests of the frozen hotsets
 T_VOID, T_WHOLE, T_GEN = "tests.test_final_batch_entry.VoidBlocks", "tests.test_final_batch_entry.WholeBatch", "tests.test_frozen_hotsets.Generation"
-R3, LEAVES = "scripts/run_r3.py", "strategies/access/runs/gen_hotleaves.py"
+R3, LEAVES, INP, T_INP = "scripts/run_r3.py", "strategies/access/runs/gen_hotleaves.py", "audit/final_batch_inputs.py", "tests.test_final_batch_inputs"
 MUT = {
     "r3: lower includes a CI that ends on the margin": (R3A, T_R3A, "    if hi < -MARGIN:", "    if hi <= -MARGIN:"),
     "r3: higher includes a CI that starts on the margin": (R3A, T_R3A, "    if lo > MARGIN:", "    if lo >= MARGIN:"),
@@ -133,6 +133,9 @@ MUT = {
     "entry: finalize takes the files it wrote and staged for changes": (ENTRY, T_ENTRY, "    if finalize_of is None:\n        return lines\n", "    return lines\n"),
     "entry: finalize overlooks any staged file": (ENTRY, T_VOID, 'if not (l[:2] == "A " and logs.fullmatch(l[3:]))', 'if not (l[:2] == "A ")'),
     "entry: finalize overlooks any modified file": (ENTRY, T_VOID, 'and not (l[:2] == " M" and l[3:] in FINALIZE_WRITES)]', 'and not (l[:2] == " M")]'),
+    "inputs: a reader that fails is traced as if it had run": (INP, T_INP, "        if r.returncode != 0:\n            sys.exit(f\"{' '.join(map(str, argv))} failed", "        if False:\n            sys.exit(f\"{' '.join(map(str, argv))} failed"),
+    "inputs: the readahead check's database is the word after --out": (INP, T_INP, "script, db = inv.argv[1:3]", "script, db = inv.argv[1], inv.argv[3]"),
+    "inputs: a readahead command that names no database passes": (INP, T_INP, "                    sys.exit(f\"{inv.id}: {' '.join(inv.argv)} does not name", "                    (f\"{inv.id}: {' '.join(inv.argv)} does not name"),
     "entry: the runners are not put on the frozen hotsets": (ENTRY, T_FH, "    if H.frozen(inv):\n        env.update", "    if False:\n        env.update"),
     "entry: a FROZEN_HOTSETS of the caller reaches a runner that reads none": (ENTRY, T_FH, 'for k in ("EXPERIMENT_ROOT", H.F.ENV_ID, H.F.ENV_OUT):', 'for k in ("EXPERIMENT_ROOT",):'),
     "entry: the runner is told another output directory": (ENTRY, T_FH, "env.update({H.F.ENV_ID: inv.id, H.F.ENV_OUT: str(out)})", "env.update({H.F.ENV_ID: inv.id, H.F.ENV_OUT: str(out.parent)})"),
