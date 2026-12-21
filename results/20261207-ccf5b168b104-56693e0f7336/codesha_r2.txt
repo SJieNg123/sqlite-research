@@ -1,0 +1,4 @@
+r2-fsdiag-m128 CodeSha256 expected=XGCBrhHs1u+2OL0nCTbtB0H0zVRfTvEDiw/Gkb7gy14= zip=XGCBrhHs1u+2OL0nCTbtB0H0zVRfTvEDiw/Gkb7gy14= deployed=XGCBrhHs1u+2OL0nCTbtB0H0zVRfTvEDiw/Gkb7gy14=
+r2-fsdiag-m128 settings python3.12 x86_64 300 128 512
+r2-fsdiag-m256 CodeSha256 expected=XGCBrhHs1u+2OL0nCTbtB0H0zVRfTvEDiw/Gkb7gy14= zip=XGCBrhHs1u+2OL0nCTbtB0H0zVRfTvEDiw/Gkb7gy14= deployed=XGCBrhHs1u+2OL0nCTbtB0H0zVRfTvEDiw/Gkb7gy14=
+r2-fsdiag-m256 settings python3.12 x86_64 300 256 512

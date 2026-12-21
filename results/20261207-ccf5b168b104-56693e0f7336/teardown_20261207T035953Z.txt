@@ -1,0 +1,8 @@
+teardown PREFIX=r2 region=ap-southeast-2 account=<account-redacted>
+deleted function r2-fsdiag-m256
+deleted function r2-fsdiag-m128
+deleted log group /aws/lambda/r2-fsdiag-m128 (not downloaded, not read)
+deleted log group /aws/lambda/r2-fsdiag-m256 (not downloaded, not read)
+deleted role r2-lambda
+deleted bucket r2-<account-redacted>-ap-southeast-2
+left: 0 log groups, 0 functions
