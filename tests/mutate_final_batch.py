@@ -1,0 +1,113 @@
+"""Apply each mutation of the final-batch plan, entry script, manifest loader and run_r1.sh, run
+the tests, restore. Every mutation must make the tests fail.
+Run from the repo root: python3 -I tests/mutate_final_batch.py [substring of a mutation name]"""
+import os
+import subprocess
+import sys
+
+PLAN, ENTRY, MAN, R1, COV = ("tools/final_batch_plan.py", "scripts/final_batch.py", "tools/results_manifest.py",
+                             "scripts/run_r1.sh", "tools/final_batch_coverage.py")
+T_PLAN, T_ENTRY, T_MAN, T_COV = ("tests.test_final_batch_plan", "tests.test_final_batch_entry",
+                                 "tests.test_final_batch_manifest", "tests.test_final_batch_coverage")
+MUT = {
+    "plan: vacuum stays in family C": (PLAN, T_PLAN, "PI = Scope(vacuum=False,", "PI = Scope(vacuum=True,"),
+    "plan: async_bulk stays in families A and D": (PLAN, T_PLAN, "async_bulk=False, k40_k92=True", "async_bulk=True, k40_k92=True"),
+    "plan: the K40 and K92 cells are missing": (PLAN, T_PLAN, "k40_k92=True, r1_full=False)", "k40_k92=False, r1_full=False)"),
+    "plan: R1 runs its whole registration": (PLAN, T_PLAN, "k40_k92=True, r1_full=False)", "k40_k92=True, r1_full=True)"),
+    "plan: the harness CPU is 2": (PLAN, T_PLAN, "CPU = 10\n", "CPU = 2\n"),
+    "plan: the block order is not shuffled": (PLAN, T_PLAN, '    random.Random(f"{ORDER_SEED}:{seed}").shuffle(inv)\n', ""),
+    "plan: every block gets the same order": (PLAN, T_PLAN, 'random.Random(f"{ORDER_SEED}:{seed}")', 'random.Random(f"{ORDER_SEED}")'),
+    "plan: the order seed changes": (PLAN, T_PLAN, "ORDER_SEED = 20261221", "ORDER_SEED = 1"),
+    "plan: baseline warmups are not counted": (PLAN, T_PLAN, "setting, seed, baseline, baseline + 1))", "setting, seed, baseline, baseline))"),
+    "plan: warmup-only arms are not counted": (PLAN, T_PLAN, 'if k > 0 or a in ("pread", "async")}', "if k > 0}"),
+    "plan: the R1 filter lets every N through": (PLAN, T_PLAN, "-N1000-r[0-9]+$", "-N[0-9]+-r[0-9]+$"),
+    "plan: the R1 filter lets group C through": (PLAN, T_PLAN, "^R1a/B-[ABC]-s", "^R1a/[BC]-[ABC]-s"),
+    "plan: the grace check and RAM pressure run in every block": (PLAN, T_PLAN, "        if s == 1:\n", "        if True:\n"),
+    "plan: the guard's time is left out": (PLAN, T_PLAN, "else PER_RUN_S[cell.family]) + GUARD_S", "else PER_RUN_S[cell.family])"),
+    "plan: K runs on all four workloads": (PLAN, T_PLAN, 'WL_K = ("C", "C_hit")', "WL_K = WL_A"),
+    "plan: family C loses the 1gb database": (PLAN, T_PLAN, '+ ("ta", "1gb")', '+ ("ta",)'),
+    "plan: family E loses the populate arm": (PLAN, T_PLAN, '"populate": REPS["populate"]}, 0', "}, 0"),
+    "plan: aging runs 3 reps": (PLAN, T_PLAN, "AGING_REPS = 10", "AGING_REPS = 3"),
+    "plan: the readahead check runs only at the start": (PLAN, T_PLAN, '    return out + [_readahead("end")]', "    return out"),
+    "plan: two families share an output directory": (PLAN, T_PLAN, '"unified/k4092"', '"unified/main"'),
+    "plan: the YCSB lp arms lose their async warmup": (PLAN, T_PLAN, 'STRATS_LP, {"pread": YCSB_REPS}, 0, runner="ycsb")', 'STRATS_LP, {"pread": YCSB_REPS, "async": -1}, 0, runner="ycsb")[:2]'),
+    "plan: LG1 C4 takes family C from two seeds": (PLAN, T_PLAN, '"B": (1, 2), "C": (1,)', '"B": (1, 2), "C": (1, 2)'),
+    "run_r1: R1_ONLY is not applied": (R1, T_PLAN, '  PLAN=("${KEPT[@]}")\n', "  :\n"),
+    "run_r1: R1_OUT is ignored": (R1, T_PLAN, 'OUT="${R1_OUT:-${EXISTING:-results/$(date +%Y%m%d)-$SHA-$CONFIG_HASH}}"', 'OUT="${EXISTING:-results/$(date +%Y%m%d)-$SHA-$CONFIG_HASH}"'),
+    "run_r1: R1_SEEDS is ignored": (R1, T_PLAN, "SEEDS=${R1_SEEDS:-$(seq 1 10)}", "SEEDS=$(seq 1 10)"),
+    "run_r1: an empty filter result runs nothing silently": (R1, T_PLAN, '  [ "${#KEPT[@]}" -gt 0 ] || die "R1_ONLY=$ONLY matches no run"\n', ""),
+    "entry: the end-of-block check is skipped": (ENTRY, T_ENTRY, "    end = build_state()\n    bad = build_mismatch(meta, end)", "    end = build_state()\n    bad = []"),
+    "entry: the start-of-block check is skipped": (ENTRY, T_ENTRY, "    start = build_state()\n    bad = build_mismatch(meta, start)", "    start = build_state()\n    bad = []"),
+    "entry: HEAD is not compared": (ENTRY, T_ENTRY, '    if state["head"] != batch["commit"]:', "    if False:"),
+    "entry: the binaries are not compared": (ENTRY, T_ENTRY, 'if state["binaries"].get(b) != h]', "if False]"),
+    "entry: only the first binary is hashed": (ENTRY, T_ENTRY, "    for b in P.HARNESS_BINARIES:\n        if not (root / b)", "    for b in P.HARNESS_BINARIES[:1]:\n        if not (root / b)"),
+    "entry: the main checkout is accepted": (ENTRY, T_ENTRY, 'git("rev-parse", "--path-format=absolute", "--git-common-dir", root=root):', 'git("rev-parse", "--path-format=absolute", "--git-common-dir", root=root) + "x":'),
+    "entry: a worktree on a branch is accepted": (ENTRY, T_ENTRY, '"symbolic-ref", "-q", "HEAD"], capture_output=True).returncode == 0:', '"symbolic-ref", "-q", "HEAD"], capture_output=True).returncode == -1:'),
+    "entry: another HEAD is accepted at the start": (ENTRY, T_ENTRY, '    if git("rev-parse", "HEAD", root=root) != commit:', "    if False:"),
+    "entry: a short sha is accepted": (ENTRY, T_ENTRY, '    if not re.fullmatch(r"[0-9a-f]{40}", commit):', "    if False:"),
+    "entry: a changed tracked file is accepted": (ENTRY, T_ENTRY, '    if git("status", "--porcelain", "--untracked-files=no", root=root):', "    if False:"),
+    "entry: a missing binary is accepted": (ENTRY, T_ENTRY, "        if not (root / b).is_file():\n            raise Refused", "        if not (root / b).is_file():\n            continue\n            raise Refused"),
+    "entry: the runners do not inherit the lock": (ENTRY, T_ENTRY, "pass_fds=(LOCK_FD,)", "pass_fds=()"),
+    "entry: the lock is not taken": (ENTRY, T_ENTRY, "    if not holds_bench_lock():\n        if os.environ", "    if False:\n        if os.environ"),
+    "entry: a redone block reuses attempt-1": (ENTRY, T_ENTRY, "(int(prior[-1].name.split('-')[1]) + 1) if prior else 1", "1"),
+    "entry: a killed attempt stays `running`": (ENTRY, T_ENTRY, '            if rec["state"] == "running":', "            if False:"),
+    "entry: the batch goes on after a void block": (ENTRY, T_ENTRY, '        if state == "void":\n            return VOID_EXIT\n', ""),
+    "entry: a void block counts as done": (ENTRY, T_ENTRY, '        state, rec["void_reason"] = "void", "end: "', '        state, rec["void_reason"] = state, "end: "'),
+    "entry: a void attempt is taken as the completed one": (ENTRY, T_ENTRY, '["state"] == "done"]', '["state"] in ("done", "void")]'),
+    "entry: the block runs in plan order": (ENTRY, T_ENTRY, "    order = P.block_order(plan, seed)", "    order = sorted(P.block(plan, seed), key=lambda i: i.id)"),
+    "entry: the recorded order is not the order run": (ENTRY, T_ENTRY, "    for inv in order:\n        t0 = now()", "    for inv in reversed(order):\n        t0 = now()"),
+    "entry: a failed invocation is ignored": (ENTRY, T_ENTRY, '        if rc != 0:\n            state = "failed"\n            break\n', ""),
+    "entry: the batch goes on after a failed block": (ENTRY, T_ENTRY, '        if state != "done":\n            return 1\n', ""),
+    "entry: the input gate is skipped": (ENTRY, T_ENTRY, "    gate(plan, batch)\n", ""),
+    "entry: the R3 inputs are not checked": (ENTRY, T_ENTRY, "            if missing:\n", "            if False:\n"),
+    "entry: a batch directory continues at another commit": (ENTRY, T_ENTRY, "            if diff:\n                raise Refused", "            if False:\n                raise Refused"),
+    "entry: --max-blocks is ignored": (ENTRY, T_ENTRY, "        if a.max_blocks is not None and ran >= a.max_blocks:", "        if False:"),
+    "entry: the readahead check does not run at the end": (ENTRY, T_ENTRY, '    run_readahead(batch, meta, plan, "end")\n', ""),
+    "entry: the readahead check reruns on resume": (ENTRY, T_ENTRY, "    if out.exists() and out.read_text().strip():\n        return\n", ""),
+    "entry: finalize accepts a batch with a missing block": (ENTRY, T_ENTRY, '            raise Refused(f"block seed{seed:02d} has no done attempt")', "            continue"),
+    "entry: the manifest entries say unknown": (ENTRY, T_ENTRY, '"dir": f"{rel}/view/{t}", "build_sha": meta["commit"]', '"dir": f"{rel}/view/{t}", "build_sha": "unknown"'),
+    "entry: the readahead entry has no build sha": (ENTRY, T_MAN, '"dir": f"{rel}/readahead", "build_sha": meta["commit"]', '"dir": f"{rel}/readahead", "build_sha": "unknown"'),
+    "entry: the R1 runs are not linked": (ENTRY, T_ENTRY, 'links[f"r1/R1a/{run.name}"] = f"{arel}/r1/R1a/{run.name}"', "pass"),
+    "entry: the manifest is not written": (ENTRY, T_ENTRY, '        path.write_text(json.dumps({**manifest, **entries}, indent=2) + "\\n")\n', ""),
+    "entry: the invocation runs outside the worktree": (ENTRY, T_ENTRY, "p = subprocess.Popen(argv, cwd=ROOT, env=env", "p = subprocess.Popen(argv, cwd='/', env=env"),
+    "manifest: any build sha loads": (MAN, T_MAN, '            if not re.fullmatch(r"[0-9a-f]{40}", e["build_sha"]):', "            if False:"),
+    "manifest: only the name marks a final-batch entry": (MAN, T_MAN, '        if "batch" in e or name.startswith("final_"):', '        if name.startswith("final_"):'),
+    "manifest: only the batch key marks a final-batch entry": (MAN, T_MAN, '        if "batch" in e or name.startswith("final_"):', '        if "batch" in e:'),
+    "manifest: a dir outside the batch loads": (MAN, T_MAN, 'or not e["dir"].startswith(e["batch"] + "/"):', "or False:"),
+    "coverage: a plan cell group leaves the plan": (PLAN, T_COV, 'RAM_STRATS = ("layers_5", "2d",', 'RAM_STRATS = ("layers_5",'),
+    "coverage: a generator changes": (COV, T_COV, "GENERATOR_FILES = (GENERATOR,", "GENERATOR_FILES = ("),
+    "coverage: an unread group is taken as read": (COV, T_COV, 'return {k for k, v in rec["a_groups"].items() if not v["read"]}', 'return {k for k, v in rec["a_groups"].items() if not v["read"] and "pread" not in k}'),
+    "coverage: (b) may differ": (COV, T_COV, 'if not rec["b_restricted_identical"]:', "if False:"),
+}
+
+
+def tests(module):
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    return subprocess.run([sys.executable, "-m", "unittest", module], capture_output=True, text=True, env=env)
+
+
+def main():
+    want = sys.argv[1] if len(sys.argv) > 1 else ""
+    mods = sorted({m for name, (_, m, _, _) in MUT.items() if want in name})
+    for m in mods:
+        if tests(m).returncode != 0:
+            sys.exit(f"{m} fails without any mutation")
+    missed = 0
+    for name, (path, module, old, new) in MUT.items():
+        if want not in name:
+            continue
+        orig = open(path).read()
+        assert orig.count(old) == 1, (name, orig.count(old))
+        try:
+            open(path, "w").write(orig.replace(old, new))
+            r = tests(module)
+        finally:
+            open(path, "w").write(orig)
+        tail = r.stderr.strip().splitlines()[-1] if r.stderr.strip() else ""
+        missed += r.returncode == 0
+        print(f"{'MISSED' if r.returncode == 0 else 'caught'}  {name}: {tail}", flush=True)
+    return 1 if missed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

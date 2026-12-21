@@ -213,7 +213,9 @@ def wait_quiet(version, batch, label, sleep=time.sleep):
 
 # ------------------------------------------------------------------------------ running
 def launch(inv, out, logdir):
-    """Run one invocation with the lock fd inherited. rc, or raises on a signal after stopping it."""
+    """Run one invocation; rc, or raises on a signal after stopping it. pass_fds keeps fd 9, the
+    lock scripts/bench_lock.sh took: subprocess closes every other descriptor by default, and a
+    runner without it fails require_bench_lock."""
     argv = [a.replace("{out}", str(out)) for a in inv.argv]
     env = dict(os.environ, **{k: v.replace("{out}", str(out)) for k, v in inv.env})
     out.parent.mkdir(parents=True, exist_ok=True)
@@ -375,10 +377,10 @@ def cmd_finalize(a):
     meta, plan = batch.meta(), P.build()
     if meta["commit"] != a.commit or meta["plan_hash"] != P.plan_hash(plan):
         raise Refused("batch.json was made at another commit or plan")
+    links = view_links(batch, plan)
     for when in ("start", "end"):
         if not (batch.dir / "readahead" / f"{when}.jsonl").exists():
             raise Refused(f"the readahead check ({when}) has not run")
-    links = view_links(batch, plan)
     for seed in P.SEEDS:
         rec = json.loads((batch.done_attempt(seed) / "block.json").read_text())
         for when in ("start", "end"):

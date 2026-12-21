@@ -113,12 +113,16 @@ class WholeBatch(EntryCase):
                 want = [a.replace("{out}", str(s.batch / "blocks" / f"seed{seed:02d}" / "attempt-1" / inv.outdir)) for a in inv.argv[1:]]
                 self.assertEqual(got["argv"], want[1:] if inv.argv[0] == "python3" else want)
                 self.assertEqual(got["cwd"], str(s.wt))
+                self.assertEqual((got["fd9_is_lock_file"], got["lock_status"]), (True, "held"),
+                                 f"{inv.id} did not get fd 9 holding the bench lock")
         for when in ("start", "end"):
             self.assertEqual(len((s.batch / "readahead" / f"{when}.jsonl").read_text().splitlines()), 1)
         self.assertNotEqual(P.block_order(plan, 1), sorted(P.block(plan, 1), key=lambda i: i.id), "the order is shuffled")
 
         again = self.ok(s.run())
         self.assertEqual(s.attempts(3), ["attempt-1"], "a finished batch reruns nothing")
+        for when in ("start", "end"):
+            self.assertEqual(len((s.batch / "readahead" / f"{when}.jsonl").read_text().splitlines()), 1)
 
         fin = self.ok(s.run("--write-manifest", cmd="finalize"))
         entries = json.loads(fin.stdout)
@@ -146,7 +150,7 @@ class WholeBatch(EntryCase):
         self.ok(s.run("--max-blocks", "2"))
         self.assertEqual([bool(s.attempts(n)) for n in (1, 2, 3)], [True, True, False])
         self.assertFalse((s.batch / "readahead/end.jsonl").exists())
-        self.assertNotEqual(s.run(cmd="finalize").returncode, 0, "finalize needs every block")
+        self.assertIn("block seed03 has no done attempt", s.run(cmd="finalize").stderr)
         self.ok(s.run())
         self.assertEqual(s.state(10)["state"], "done")
         self.assertEqual(s.attempts(1), ["attempt-1"])
