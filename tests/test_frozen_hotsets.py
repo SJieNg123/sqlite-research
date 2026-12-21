@@ -123,7 +123,7 @@ class BeforeAfter(unittest.TestCase):
                 self.assertEqual(new["runs"], old["runs"], f"{inv.id}: a harness command, its delivery script or the order changed")
                 self.assertEqual(new["hotsets"], old["hotsets"], f"{inv.id}: a hotset file's bytes changed")
                 self.assertEqual(new["hotsets"], LST["delivered"][inv.id], f"{inv.id}: the files are the list's")
-                measured = [r for r in new["runs"] if r[0] != "age"]
+                measured = [r for r in new["runs"] if r[0] not in ("age", "drop-caches")]
                 self.assertEqual(len(measured), sum(c.runs for c in inv.cells), f"{inv.id}: every run of the plan was recorded")
                 self.assertTrue(all("--verify-hotset" not in r[1] or r[1][r[1].index("--verify-hotset") + 1].startswith("{out}/") for r in measured))
                 runs += len(measured)

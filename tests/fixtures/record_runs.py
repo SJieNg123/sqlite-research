@@ -8,10 +8,11 @@ can compare two versions of the runners. The runner's own main() builds every co
 measured, no cache is dropped and no lock is taken. Printed as JSON:
   runs     [[tag, harness argv, delivery script]] in the order the runner launched them. The
            script's file name is random, so its content stands in for it. For aging the list
-           also holds the harness calls that age the database (tag "age").
+           also holds the harness calls that age the database (tag "age") and the drop-caches
+           calls (tag "drop-caches", recorded, not run).
   hotsets  {path under <out>: sha256} of the hotset files the runner left (work/*.csv)
 --trace is the head-to-head scripts' shim: WORKLOADS[W] = ROOT / <path> before main().
---t0 (aging, a runner that builds its t = 0 hotsets): drop-caches, the warm-up harness run and
+--t0 (aging, a runner that builds its t = 0 hotsets): the warm-up harness run and
 residency_checker are skipped, and gen_hotleaves' output marks the pages of <dir>/aging_2e_<w>_<layout>.csv
 as resident. The runner's own code turns that into the hotset it delivers.
 """
@@ -76,6 +77,8 @@ else:
                 Path(cmd[-1]).write_text("page_number,is_resident\n" + "".join(f"{p},1\n" for p in pages))
             elif cmd[0] == str(R.BH) and "--readonly" not in cmd:
                 runs.append(["age", [clean(a) for a in cmd], None])
+            elif cmd == [str(R.DROP_CACHES)]:
+                runs.append(["drop-caches", cmd, None])
             return FAKE
         churn.subprocess = types.SimpleNamespace(run=run, SubprocessError=Exception)
 sys.argv = [f"run_experiment{'_ycsb' if kind == 'ycsb' else ''}.py", *argv]

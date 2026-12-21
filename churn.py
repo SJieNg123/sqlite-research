@@ -228,10 +228,7 @@ def _build_t0_hotsets(workdb, w, layout, classify, probe, workdir):
                    classify, hot_l92)
 
     warm_rec = workdir / f"aging_warm_{w}_{layout}"; warm_rec.mkdir(exist_ok=True)
-    try:
-        subprocess.run([R.DROP_CACHES], check=True, timeout=120)
-    except (subprocess.SubprocessError, OSError) as e:
-        sys.stderr.write(f"  WARN aging t=0: drop-caches failed ({e}); residency may be warm\n")
+    _drop_caches("residency may be warm")
     subprocess.run(
         [str(R.BH), "--db", str(workdb), "--workload", str(probe),
          "--output", str(warm_rec / "warm_ops.csv"), "--record-dir", str(warm_rec),
@@ -249,6 +246,13 @@ def _build_t0_hotsets(workdb, w, layout, classify, probe, workdir):
         capture_output=True, text=True, timeout=600)
     R.build_hotset(R._resident_pages(hot2e_raw), classify, hot_2e)
     return hot_2e, hot_l92
+
+
+def _drop_caches(consequence):
+    try:
+        subprocess.run([R.DROP_CACHES], check=True, timeout=120)
+    except (subprocess.SubprocessError, OSError) as e:
+        sys.stderr.write(f"  WARN aging t=0: drop-caches failed ({e}); {consequence}\n")
 
 
 def _aging_setup(workdir, db0, w, layout, seed, n_ckpt):
@@ -314,6 +318,9 @@ def cmd_aging(args):
                 hot_2e, hot_l92 = _t0_paths(workdir, w, layout)
                 R.frozen_hotsets.install(hot_2e)
                 R.frozen_hotsets.install(hot_l92)
+                # _build_t0_hotsets' drop-caches synced the fresh DB copy before ck0's first timed run;
+                # without it that run's own sync writes the dirty 102 MiB copy just before its cold read
+                _drop_caches("the DB copy may still be dirty at ck0")
             else:
                 hot_2e, hot_l92 = _build_t0_hotsets(workdb, w, layout, classify, probes[0], workdir)
             sys.stderr.write(f"[aging] {w}/{layout}: {len(probes)} per-checkpoint probes, "
