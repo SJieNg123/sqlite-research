@@ -74,7 +74,8 @@ GENERATOR_FILES = (GENERATOR, f"{ANALYSIS}/compare_effectiveness.py", f"{ANALYSI
                    f"{ANALYSIS}/revised_effectiveness_stats.py",
                    "tools/results_manifest.py", "tools/stats_uncertainty.py", "tools/matched_budget.py",
                    "tools/compare_hosts_e2e.py", "tools/paper_refresh.py", "tools/paper_refresh_claims.py",
-                   "run_experiment.py", "scripts/r1_paper_macros.py", "prereg/design/pager_lru_sim.py",
+                   "run_experiment.py", "scripts/r1_paper_macros.py", "scripts/aging_paper_macros.py",
+                   "scripts/readahead_paper_macros.py", "prereg/design/pager_lru_sim.py",
                    "figures/16_ram_pressure_sweep.py", "figures/20_lambda_residency.py", "figures/plot_utils.py",
                    "figures/pub_style.py")
 

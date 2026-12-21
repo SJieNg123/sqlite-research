@@ -126,6 +126,9 @@ LEGACY = {
     # R3's guardrail-4 check and its follow-up diagnostic: both compare a rerun with unified_v7
     # itself (its CIs, its commit's harness), so they keep reading it when `batch` is repointed
     "scripts/r3_oldconfig_check.py", "scripts/r3_io_drift_diag.py",
+    # the frozen hotsets are unified_v7's own delivered files (the page lists the predictions read),
+    # whatever `batch` points at
+    "tools/final_batch_hotsets.py",
 }
 SCANNED_DIRS = ("tools", "scripts", "figures", "paper/figures", "paper/tables")
 
