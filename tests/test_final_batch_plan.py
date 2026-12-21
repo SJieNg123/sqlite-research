@@ -110,7 +110,7 @@ class AgainstTheRunners(unittest.TestCase):
             if i.runner == "run_experiment":
                 self.assertEqual(i.argv[i.argv.index("--cpu") + 1], "10", i.id)
             if i.runner == "ycsb":
-                self.assertEqual(dict(i.env)["H2H_CPU"], "10")
+                self.assertEqual(sorted(dict(i.env)), ["NATIVE_H2H_OUT", "SEEDS"])
 
 
 class Scope(unittest.TestCase):

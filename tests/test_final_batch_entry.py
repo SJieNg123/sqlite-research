@@ -204,6 +204,20 @@ class Refusals(EntryCase):
             holder.stderr.close()
 
 
+class OneBatchOneCommit(EntryCase):
+    def test_a_batch_directory_is_not_continued_at_another_commit(self):
+        s = self.s
+        self.ok(s.run("--max-blocks", "1"))
+        old = s.batch
+        s.git("commit", "-q", "--allow-empty", "-m", "later", cwd=s.origin)
+        later = s.git("rev-parse", "HEAD", cwd=s.origin)
+        s.git("checkout", "-q", "--detach", later)
+        r = s.run("--batch-dir", str(old), commit=later)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("another commit", r.stderr)
+        self.assertEqual(sorted(p.name for p in (old / "blocks").iterdir()), ["seed01"])
+
+
 class OnABranch(EntryCase):
     branch = True
 

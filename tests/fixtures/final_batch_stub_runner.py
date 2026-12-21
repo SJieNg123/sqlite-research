@@ -21,7 +21,7 @@ from bench_lock_held import holds_bench_lock  # noqa: E402
 
 argv = sys.argv[1:]
 out = next((argv[i + 1] for i, a in enumerate(argv[:-1]) if a in ("--outdir", "--out")), None) \
-    or os.environ.get("R1_OUT") or os.environ.get("H2H_OUT") or ""
+    or os.environ.get("R1_OUT") or os.environ.get("NATIVE_H2H_OUT") or ""
 control = json.loads(Path(os.environ["STUB_CONTROL"]).read_text()) if os.environ.get("STUB_CONTROL") else {}
 planning = "--dry-run" in argv or argv[:1] == ["plan"] or os.environ.get("R1_DRY_RUN") == "1"
 me = f"{Path(sys.argv[0]).name} {' '.join(argv)} {out}"
@@ -41,14 +41,14 @@ if action == "mutate":
 if action == "commit":
     subprocess.run(["git", "-C", str(ROOT), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "moved"], check=True)
 record = {"script": Path(sys.argv[0]).name, "argv": argv, "cwd": os.getcwd(),
-          "env": {k: v for k, v in os.environ.items() if k.startswith(("R1_", "H2H_", "SEEDS"))}}
+          "env": {k: v for k, v in os.environ.items() if k.startswith(("R1_", "NATIVE_H2H_", "SEEDS"))}}
 if "--out" in argv:
     with open(out, "a") as f:
         f.write(json.dumps(record) + "\n")
     sys.exit(0)
 out = Path(out)
-if (out / "stub.json").exists():
-    sys.exit(96)
+if (out / "stub.json").exists() or ("NATIVE_H2H_OUT" in os.environ and out.exists()):
+    sys.exit(96)         # the head-to-head scripts refuse an output directory that exists
 out.mkdir(parents=True, exist_ok=True)
 (out / "stub.json").write_text(json.dumps(record))
 if "R1_OUT" in os.environ:

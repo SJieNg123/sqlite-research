@@ -182,8 +182,9 @@ def r3_inputs(seed, cfg):
 def _ycsb(seed):
     """The native head-to-head protocol (tools/native_headtohead*.sh): per workload and fold, Run-A
     ours with the baseline, Run-B the lp arms pread-only, Run-C the learned arms. Runs A and B read
-    the master hotsets against the fold's trace (H2H_SEEDS); Run-C is --seed. The scripts are run
-    one fold at a time, with the output directory and the lock mode from the environment."""
+    the master hotsets against the fold's trace; Run-C is --seed. Each script is run one fold at a
+    time (SEEDS) into NATIVE_H2H_OUT, a new directory per invocation, one per workload. The scripts
+    themselves use the inherited bench lock and pin the harness to CPU 10."""
     out = []
     for w in YCSB_WORKLOADS:
         both = {"pread": YCSB_REPS, "async": YCSB_REPS}
@@ -191,7 +192,7 @@ def _ycsb(seed):
                  + _run_cells("ycsb", seed, (w,), ("orig",), STRATS_LP, {"pread": YCSB_REPS}, 0, runner="ycsb")
                  + _run_cells("ycsb", seed, (w,), ("orig",), YCSB_LEARNED, both, 0, runner="ycsb"))
         argv = ("tools/native_headtohead.sh",) if w == "YC" else ("tools/native_headtohead_multi.sh", w)
-        env = (("SEEDS", str(seed)), ("H2H_OUT", "{out}"), ("H2H_CPU", str(CPU)), ("H2H_INHERIT_LOCK", "1"))
+        env = (("SEEDS", str(seed)), ("NATIVE_H2H_OUT", "{out}"))
         out.append(Invocation(f"s{seed:02d}/ycsb_{w}", "ycsb", seed, argv, env, CPU, f"ycsb/{w}", cells, None))
     return out
 
