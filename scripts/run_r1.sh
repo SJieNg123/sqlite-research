@@ -17,6 +17,11 @@
 # the next attempt gets attempt-(N+1).
 #
 # R1_SCRATCH       R1b competitor files (default ~/r1-scratch; never inside results/)
+# The final batch runs one seed's part of the registration at a time (scripts/final_batch.py):
+# R1_SEEDS         seeds to run (default "1 2 3 4 5 6 7 8 9 10")
+# R1_ONLY          extended regex; only the runs whose id matches it are planned
+# R1_OUT           output directory (default results/<date>-<git-sha>-<config-hash>)
+# A subset is part of the configuration: config.txt and the config hash record it.
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$REPO"
@@ -26,7 +31,8 @@ DROP=/usr/local/sbin/drop-caches
 SCRATCH="${R1_SCRATCH:-$HOME/r1-scratch}"
 SHM="/dev/shm/r1-$(id -u)"            # per-op CSVs land in tmpfs, then go gzipped into results/
 DRY="${R1_DRY_RUN:-0}"
-SEEDS=$(seq 1 10)
+SEEDS=${R1_SEEDS:-$(seq 1 10)}
+ONLY="${R1_ONLY:-}"
 
 die() { echo "run_r1: $*" >&2; exit 1; }
 
@@ -47,10 +53,11 @@ CONFIG=$(printf '%s\n' \
   "prereg/design/R1a_probe_predictions.csv $(hash_of prereg/design/R1a_probe_predictions.csv)" \
   "benchmark_harness $(hash_of "$BH")" \
   "test.db $(hash_of "$DB")")
+[ -z "${R1_SEEDS:-}$ONLY" ] || CONFIG+=$'\n'"subset seeds=$(echo $SEEDS) only=$ONLY"
 CONFIG_HASH=$(printf '%s\n' "$CONFIG" | sha256sum | cut -c1-12)
 SHA=$(git rev-parse --short=12 HEAD)
 EXISTING=$(ls -d results/*-"$SHA"-"$CONFIG_HASH" 2>/dev/null | tail -1)
-OUT="${EXISTING:-results/$(date +%Y%m%d)-$SHA-$CONFIG_HASH}"
+OUT="${R1_OUT:-${EXISTING:-results/$(date +%Y%m%d)-$SHA-$CONFIG_HASH}}"
 [ -e "$OUT/DONE" ] && { echo "run_r1: $OUT is already complete"; exit 0; }
 
 # ---- plan --------------------------------------------------------------------
@@ -89,6 +96,11 @@ for s in $SEEDS; do
   done
 done
 
+if [ -n "$ONLY" ]; then
+  KEPT=(); for p in "${PLAN[@]}"; do [[ "${p%%|*}" =~ $ONLY ]] && KEPT+=("$p"); done
+  [ "${#KEPT[@]}" -gt 0 ] || die "R1_ONLY=$ONLY matches no run"
+  PLAN=("${KEPT[@]}")
+fi
 n_r1a=$(printf '%s\n' "${PLAN[@]}" | grep -c '^R1a/'); n_r1b=$(printf '%s\n' "${PLAN[@]}" | grep -c '^R1b/')
 echo "run_r1: output $OUT"
 echo "run_r1: ${#PLAN[@]} runs (R1a $n_r1a, R1b $n_r1b)"
