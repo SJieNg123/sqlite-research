@@ -1,0 +1,108 @@
+2026-12-10-ea3fc66-hdrprobe-02c65ceb: 1980 cells
+cases (by hints in pages 1-4): N: 120, O: 180, T m=2: 1680
+V0 hinted pages resident before the query: 1980/1980
+H1: 1800/1800 cells consistent
+H2: 120/120 cells consistent
+H3: 1860/1860 cells consistent
+H3_after: 1404/1824 cells consistent
+  H3_after not consistent, workload A plan 2f_top14 delivery coalesce: 24 cells
+    seed 9 rep 1 id 1340: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 7 rep 3 id 51017: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 4 rep 2 id 85483: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload A plan 2f_top14 delivery perpage: 24 cells
+    seed 3 rep 3 id 47539: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 3 rep 1 id 47539: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 5 rep 3 id 46074: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload A plan 2f_top28 delivery coalesce: 18 cells
+    seed 9 rep 1 id 1340: head resident after [1, 2, 3, 4, 7], predicted [1, 2, 7]
+    seed 8 rep 3 id 976: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 2 rep 2 id 20648: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload A plan 2f_top28 delivery perpage: 18 cells
+    seed 2 rep 1 id 20648: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 4 rep 3 id 85483: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 4 rep 2 id 85483: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload B plan 2f_top14 delivery coalesce: 30 cells
+    seed 4 rep 3 id 30940: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 3 rep 1 id 31191: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 10 rep 3 id 74895: head resident after [1, 2, 3, 4, 12], predicted [1, 2, 12]
+  H3_after not consistent, workload B plan 2f_top14 delivery perpage: 30 cells
+    seed 9 rep 3 id 60688: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 3 rep 2 id 31191: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 10 rep 1 id 74895: head resident after [1, 2, 3, 4, 12], predicted [1, 2, 12]
+  H3_after not consistent, workload B plan 2f_top28 delivery coalesce: 30 cells
+    seed 8 rep 2 id 29715: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 6 rep 2 id 75212: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 7 rep 3 id 42446: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload B plan 2f_top28 delivery perpage: 30 cells
+    seed 1 rep 1 id 6864: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 8 rep 1 id 29715: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 7 rep 1 id 42446: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload C plan 2f_top14 delivery coalesce: 12 cells
+    seed 6 rep 2 id 597782: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 7 rep 3 id 596567: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 2 rep 1 id 593119: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload C plan 2f_top14 delivery perpage: 12 cells
+    seed 5 rep 2 id 590664: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 7 rep 3 id 596567: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 6 rep 3 id 597782: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload C plan 2f_top28 delivery coalesce: 9 cells
+    seed 6 rep 2 id 597782: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 6 rep 3 id 597782: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 2 rep 3 id 593119: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload C plan 2f_top28 delivery perpage: 9 cells
+    seed 2 rep 1 id 593119: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 6 rep 2 id 597782: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 7 rep 2 id 596567: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload C_hit plan 2f_top14 delivery coalesce: 30 cells
+    seed 8 rep 1 id 596289: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 9 rep 2 id 596725: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 6 rep 3 id 587783: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload C_hit plan 2f_top14 delivery perpage: 30 cells
+    seed 8 rep 3 id 596289: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 10 rep 2 id 596699: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 7 rep 1 id 586568: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload C_hit plan 2f_top15 delivery coalesce: 30 cells
+    seed 4 rep 3 id 592279: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 10 rep 3 id 596699: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 8 rep 2 id 596289: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload C_hit plan 2f_top15 delivery perpage: 30 cells
+    seed 9 rep 3 id 596725: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 10 rep 1 id 596699: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 1 rep 1 id 583230: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload C_hit plan 2f_top28 delivery coalesce: 27 cells
+    seed 4 rep 3 id 592279: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 7 rep 2 id 586568: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 1 rep 3 id 583230: head resident after [1, 2, 3, 4], predicted [1, 2]
+  H3_after not consistent, workload C_hit plan 2f_top28 delivery perpage: 27 cells
+    seed 9 rep 3 id 596725: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 3 rep 3 id 599878: head resident after [1, 2, 3, 4], predicted [1, 2]
+    seed 9 rep 2 id 596725: head resident after [1, 2, 3, 4], predicted [1, 2]
+repetitions that differ (access sequence or head residency after): 0/660 (workload, plan, delivery, seed)
+cold_reads() rules, first-op miss count equal to observed cold events:
+  page: 1842/1980
+    C baseline -: predicted 4, observed 3 (30 cells)
+    A baseline -: predicted 4, observed 3 (27 cells)
+    B baseline -: predicted 4, observed 3 (27 cells)
+    C_hit baseline -: predicted 4, observed 3 (24 cells)
+    C_hit baseline -: predicted 4, observed 2 (6 cells)
+    C_hit layers_5 coalesce: predicted 3, observed 2 (6 cells)
+    C_hit layers_5 perpage: predicted 3, observed 2 (6 cells)
+    A baseline -: predicted 4, observed 2 (3 cells)
+  readaround: 1944/1980
+    A 2d coalesce: predicted 1, observed 2 (3 cells)
+    A 2d perpage: predicted 1, observed 2 (3 cells)
+    A 2e_K10 coalesce: predicted 1, observed 2 (3 cells)
+    A 2e_K10 perpage: predicted 1, observed 2 (3 cells)
+    A 2f_top14 coalesce: predicted 1, observed 2 (3 cells)
+    A 2f_top14 perpage: predicted 1, observed 2 (3 cells)
+    A 2f_top28 coalesce: predicted 1, observed 2 (3 cells)
+    A 2f_top28 perpage: predicted 1, observed 2 (3 cells)
+  head12: 1917/1980
+    C_hit baseline -: predicted 3, observed 2 (6 cells)
+    C_hit layers_5 coalesce: predicted 3, observed 2 (6 cells)
+    C_hit layers_5 perpage: predicted 3, observed 2 (6 cells)
+    A 2d coalesce: predicted 1, observed 2 (3 cells)
+    A 2d perpage: predicted 1, observed 2 (3 cells)
+    A 2e_K10 coalesce: predicted 1, observed 2 (3 cells)
+    A 2e_K10 perpage: predicted 1, observed 2 (3 cells)
+    A 2f_top14 coalesce: predicted 1, observed 2 (3 cells)

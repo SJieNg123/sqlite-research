@@ -250,5 +250,7 @@ strategies/access/runs/legacy_same_trace_first_seen_tiebreak/hot2e_*.csv
 results/*/R1a/**/*.csv.gz
 results/*/R1b/**/*.csv.gz
 
+# model/microbench build output (rebuild with run_calib.py build)
+model/microbench/build/
 # compiled harness builds inside result dirs (rebuild from the recorded git rev; sha256 in env.txt)
 results/*/build/*/benchmark_harness

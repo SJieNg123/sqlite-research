@@ -90,11 +90,11 @@ cadence, cadence_ycsb, churn and churn_ycsb are not in the paper, not in the fin
 | C1 | run_r3 | 4 CPU configurations × 16 arms × 2 settings × 3 workloads × seeds 1–10 × (1 warmup + 2 reps) = 11,520 runs | 5.4 h |
 | C2 | run_r3 smoke | `--configs b100,b14,u_w200 --arms "Dump lead L=0us,Skel lead L=0us,Dump hybrid" --seeds 1,2` = 3 configurations × 3 arms × 2 settings × 3 workloads × 2 seeds × 11 = 1,188 runs | 0.6 h |
 | C3 | run_r3 (guardrail 4, below) | 4 configurations × 2 settings × 3 workloads × 4 arms × seeds 1–10 × 5 reps × old and new runner = 9,600 runs; the new runner's 4,800 go into the halves by rep parity | 4.1 h |
-| C4 | run_experiment `run` | family A seeds 1–2, family C seed 1, families B and D seeds 1–2, family E seeds 1–10, grace check ×3, RAM pressure ×5; about 8,700 runs | 1.8 h |
+| C4 | run_experiment `run` | the final batch's scope (no family C vacuum, no async_bulk in families A and D): families A and K (C and C_hit × 2e_K40, 2e_K92) seeds 1–2, family C (ta, 1gb) seed 1, families B and D seeds 1–2, family E seeds 1–10, grace check ×3, RAM pressure ×5; 7,376 runs (`tools/final_batch_plan.py`, `lg1_c4`) | 1.5 h |
 | C5 | run_experiment `aging` | seeds 1–2, about 1,320 runs | 0.2 h |
 | C6 | run_experiment_ycsb | native head-to-head YC (one of the three workloads; YCSB's arms are pooled across workloads), all seeds, about 2,550 runs | 0.7 h |
 | C7 | positive controls | P1–P4 | 0.3 h |
-| | | **total** | **about 13.1 h** |
+| | | **total** | **about 12.8 h** |
 
 How the times were estimated (an estimate, not a measurement):
 - **run_r3.**
@@ -107,7 +107,7 @@ How the times were estimated (an estimate, not a measurement):
 - **YCSB:** the log time spans of the three native head-to-head directories, about 0.73 s per row, plus 0.3 s for the guard.
 
 The total is longer than one night, so it splits into two quiet periods under the rule above:
-- period 1 runs C1, C4, C5, C6 and C7 (about 8.4 h);
+- period 1 runs C1, C4, C5, C6 and C7 (about 8.1 h);
 - period 2 runs C2 and C3 (about 4.8 h).
 
 The positive controls (C7) can run only after the thresholds exist. If the two periods' data have not been merged by the end of period 1, C7 moves to the end of period 2.
@@ -117,7 +117,7 @@ The positive controls (C7) can run only after the thresholds exist. If the two p
   - each arm needs at least 200 runs in both the calibration half and the validation half.
   
   What counts as an arm:
-  - for run_experiment, a delivery method (baseline, async, async_win, async_bulk, pread, populate, and RAM pressure's mem-limit runs), pooled across families;
+  - for run_experiment, a delivery method (baseline, async, async_win, pread, populate, and RAM pressure's mem-limit runs; async_bulk is not in the final batch), pooled across families;
   - for aging, each of its three strategies;
   - for YCSB, each of its delivery methods.
 - **Halves:** run_r3 (the smoke run and guardrail 4's new-runner runs included) splits by rep parity: odd reps (and odd warmups) form the calibration half, even ones the validation half. The other runners split by the parity of their own rep numbers. The split is fixed before the data.

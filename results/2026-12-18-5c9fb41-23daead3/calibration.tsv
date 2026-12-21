@@ -1,0 +1,83 @@
+# raw.csv holds 1200 of the design's 1200 samples: complete
+quantity	storage	config	k or N	valid	invalid (reason:count)	median us	CI lo	CI hi	hw/median	meets 5%	p10	p90	throttled share	window resident median	MHz after spin	MHz before timed	MHz after timed	idle ms	per-call us at checkpoints j
+cinit_handler	chunked	b100	1	50	0	86.152	83.888	92.394	0.049	yes	64.209	108.336	0.00		624	624	2925	193.2	
+cinit_handler	chunked	b100	2	50	0	91.758	90.029	102.939	0.070	no	73.639	118.108	0.00		624	624	3166	193.1	
+cinit_handler	chunked	b100	3	50	0	92.184	88.957	97.363	0.046	yes	68.982	119.223	0.00		624	624	624	192.9	
+cinit_handler	chunked	b100	4	50	0	1081.159	1050.356	1130.236	0.037	yes	217.684	1208.607	0.00		624	624	3654	193.2	
+cinit_handler	chunked	b14	1	50	0	84.434	73.263	85.711	0.074	no	59.670	99.783	0.00		3634	624	624	113.9	
+cinit_handler	chunked	b14	2	50	0	89.994	79.394	91.332	0.066	no	63.339	115.396	0.00		3766	624	624	126.4	
+cinit_handler	chunked	b14	3	50	0	90.300	84.829	91.928	0.039	yes	64.925	109.800	0.00		3684	624	624	126.2	
+cinit_handler	chunked	b14	4	50	0	1077.236	1061.462	1107.048	0.021	yes	209.797	1202.658	0.26		3632	624	3625	126.2	
+cinit_handler	chunked	u	1	50	0	47.174	46.072	48.326	0.024	yes	42.315	55.347	0.00		5370	5370	5370	0.1	
+cinit_handler	chunked	u	2	50	0	50.380	49.443	51.937	0.025	yes	45.616	56.882	0.00		5371	5371	5371	0.1	
+cinit_handler	chunked	u	3	50	0	49.980	49.008	50.750	0.017	yes	45.969	53.882	0.00		5371	5371	5371	0.1	
+cinit_handler	chunked	u	4	50	0	807.258	801.227	809.092	0.005	yes	131.875	816.222	0.00		5370	5370	5370	0.1	
+cinit_handler	perpage	b100	1	50	0	74.340	72.952	76.404	0.023	yes	46.037	94.935	0.00		624	624	624	193.0	
+cinit_handler	perpage	b100	2	50	0	75.427	74.580	80.942	0.042	yes	48.554	96.009	0.00		624	624	624	193.2	
+cinit_handler	perpage	b100	3	50	0	75.181	73.569	76.779	0.021	yes	50.080	100.514	0.00		624	624	624	193.3	
+cinit_handler	perpage	b100	4	50	0	552.719	532.326	580.371	0.043	yes	126.820	737.765	0.00		624	624	3616	193.0	
+cinit_handler	perpage	b14	1	50	0	73.162	66.927	73.929	0.048	yes	48.162	76.915	0.00		3632	624	624	126.1	
+cinit_handler	perpage	b14	2	50	0	74.320	71.279	75.322	0.027	yes	51.917	92.737	0.00		3631	624	624	126.4	
+cinit_handler	perpage	b14	3	50	0	74.179	72.090	74.846	0.019	yes	50.619	89.002	0.00		3648	624	624	126.2	
+cinit_handler	perpage	b14	4	50	0	539.765	178.285	550.626	0.345	no	108.826	591.002	0.00		3640	624	3616	126.0	
+cinit_handler	perpage	u	1	50	0	39.414	38.968	39.974	0.013	yes	36.775	41.522	0.00		5371	5371	5371	0.1	
+cinit_handler	perpage	u	2	50	0	39.795	39.479	40.311	0.010	yes	38.098	44.259	0.00		5371	5371	5371	0.1	
+cinit_handler	perpage	u	3	50	0	39.264	38.853	40.075	0.016	yes	37.670	41.733	0.00		5372	5372	5372	0.1	
+cinit_handler	perpage	u	4	50	0	377.214	374.735	378.542	0.005	yes	74.422	383.650	0.00		5372	5372	5372	0.1	
+
+# saving per avoided cold read: L_miss - c_warm, c_warm = first touch of a page already in the cache
+cold kind	storage	config	L_miss median us	c_warm kind	c_warm median us	c_warm CI lo	c_warm CI hi	saved median us	saved CI lo	saved CI hi	rounds used (cold, warm)
+
+# immediate repeat (described only): the same read repeated at once after the cold read
+quantity	storage	config	valid	L_miss median us	repeat median us	CI lo	CI hi	t_ns - repeat median us	CI lo	CI hi
+
+# scaling_cur_freq per configuration over valid samples: count per 500 MHz bin, p10 p50 p90 (MHz)
+config	point	n	p10	p50	p90	bins (lower MHz:count)
+b100	after spin	400	624	624	3618	500:287 2000:3 2500:6 3000:9 3500:87 4000:8
+b100	before timed	400	624	624	3617	500:314 2000:4 2500:2 3000:5 3500:75
+b100	after timed	400	624	3121	3636	500:176 2000:9 2500:8 3000:21 3500:176 4000:10
+b14	after spin	400	3613	3635	4358	500:1 2000:3 2500:11 3000:8 3500:260 4000:92 4500:11 5000:14
+b14	before timed	400	624	624	3618	500:294 2000:2 2500:4 3000:10 3500:84 4000:5 5000:1
+b14	after timed	400	624	624	3634	500:202 2000:8 2500:8 3000:14 3500:160 4000:8
+u	after spin	400	5360	5371	5376	4000:16 5000:384
+u	before timed	400	5359	5371	5376	4000:16 5000:384
+u	after timed	400	5358	5371	5375	4000:16 5000:384
+
+# throttle counters per configuration over valid samples
+config	section	n	share nr_throttled>0	total nr_throttled	total throttled_usec	median throttled_usec
+b100	wait	400	1.000	400	37156552	93098
+b100	timed	400	0.000	0	0	0
+b14	wait	400	1.000	680	8417096	26060
+b14	timed	400	0.033	13	163238	0
+u	wait	400	0.000	0	0	0
+u	timed	400	0.000	0	0	0
+
+# c_dispatch fit per (storage, config): per-call us = a + b * k over the cell medians
+storage	config	a (us per call)	b (us per page)
+
+# c_init per (label, form, config): median us over valid samples; c_init is the build of the hint list (the pinned handler's hint_build lap: each set's offsets once, bounds check, integer check, Hints); read and parse of bundle.json are harness artefacts, not c_init
+label	form	config	valid	pages median	calls median	c_init median us	build: offsets median us	build: bounds check median us	build: integer check median us	build: Hints median us	not c_init: read median us	not c_init: parse median us
+Skel	perpage	b100	50	18	18	74.340	5.490	8.056	6.296	54.593	1156.491	96352.852
+Skel	perpage	b14	50	18	18	73.162	5.450	7.769	6.106	53.476	13829.598	57539.626
+Skel	perpage	u	50	18	18	39.414	2.300	5.500	4.624	26.670	1133.472	3532.700
+Skel	chunked	b100	50	18	13	86.152	5.520	7.800	6.292	65.713	1159.230	96589.816
+Skel	chunked	b14	50	18	13	84.434	5.661	7.660	6.066	64.561	13954.498	64244.757
+Skel	chunked	u	50	18	13	47.174	2.354	5.385	4.639	34.640	1126.409	3578.055
+Skel+10	perpage	b100	50	28	28	75.427	5.736	8.150	6.277	54.919	1129.474	96700.351
+Skel+10	perpage	b14	50	28	28	74.320	5.631	8.316	6.197	53.811	13876.686	58143.741
+Skel+10	perpage	u	50	28	28	39.795	2.314	5.696	4.644	27.066	1125.032	3557.782
+Skel+10	chunked	b100	50	28	23	91.758	5.641	8.261	6.422	70.623	1159.351	96290.215
+Skel+10	chunked	b14	50	28	23	89.994	5.801	8.161	6.242	69.410	13815.932	57341.351
+Skel+10	chunked	u	50	28	23	50.380	2.369	5.785	4.729	37.550	1132.030	3567.256
+Dump-N	perpage	b100	50	28	28	75.181	5.486	8.311	6.372	54.898	1141.713	96421.015
+Dump-N	perpage	b14	50	28	28	74.179	5.471	8.255	6.232	54.087	13936.414	57498.609
+Dump-N	perpage	u	50	28	28	39.264	2.269	5.726	4.619	26.941	1122.502	3530.827
+Dump-N	chunked	b100	50	28	27	92.183	5.626	8.251	6.397	71.039	1156.921	96607.470
+Dump-N	chunked	b14	50	28	27	90.300	5.691	8.306	6.397	69.876	13841.681	58005.075
+Dump-N	chunked	u	50	28	27	49.980	2.289	5.790	4.638	36.955	1128.157	3539.367
+Dump	perpage	b100	50	4392.5	4392.5	552.719	5.780	217.359	43.888	278.870	1143.861	96578.796
+Dump	perpage	b14	50	4390.5	4390.5	539.765	5.515	214.594	38.407	264.592	13822.134	57810.380
+Dump	perpage	u	50	4395	4395	377.214	2.355	144.362	30.332	199.285	1124.996	3546.856
+Dump	chunked	b100	50	4406	138	1081.159	5.395	217.089	44.158	813.740	1162.422	96336.015
+Dump	chunked	b14	50	4392	138	1077.236	5.691	216.488	44.153	811.456	14075.076	57638.912
+Dump	chunked	u	50	4404	138	807.258	2.284	144.506	30.457	629.574	1136.668	3553.704

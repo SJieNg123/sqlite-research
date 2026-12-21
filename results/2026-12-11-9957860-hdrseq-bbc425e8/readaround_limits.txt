@@ -1,0 +1,19 @@
+held-out: 228/115950 pairs (0.20%) where readaround's cold-read count differs
+   B, queries 11-29, rule below observed, differing pages in pages 1-12: 21
+   B, queries 2-10, rule below observed, differing pages in pages 1-12: 18
+   B, queries 30-100, rule above observed, differing pages in pages > 12: 3
+   B, queries 30-100, rule below observed, differing pages in pages 1-12: 21
+   B, queries 30-100, rule below observed, differing pages in pages > 12: 9
+   C, queries 30-100, rule above observed, differing pages in pages > 12: 66
+   C_hit, queries 30-100, rule above observed, differing pages in pages > 12: 90
+in-sample: 18/1050 pairs (1.71%) where readaround's cold-read count differs
+   A, query 1, rule below observed, differing pages in pages 1-12: 18
+
+error in K = (baseline - plan) cold reads over queries 1..M, rule minus observed, per plan cell vs the same repetition of its baseline (> 0: K too large, the saving overestimated; < 0: underestimated)
+   M=1: exact 1032/1050; A +1: 18
+   M=2: exact 1032/1050; A +1: 18
+   M=5: exact 1032/1050; A +1: 18
+   M=10: exact 1014/1050; A +1: 18, B +1: 18
+   M=20: exact 1014/1050; A +1: 18, B +1: 18
+   M=50: exact 972/1050; A +1: 18, B +1: 57, B +2: 3
+   M=100: exact 928/1050; A +1: 18, B +1: 60, B +2: 3, C -2: 16, C -1: 13, C +1: 12
