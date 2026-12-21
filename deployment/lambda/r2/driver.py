@@ -1,12 +1,16 @@
 """R2 schedule and runner.
 
-  driver.py schedule OUT.json --seed N --reps R [--storages package,tmp] [--tmp-cold dontneed|none]
-      Paired schedule over every function, workload, seed, strategy and pragma
-      set. --tmp-cold is the R2b state chosen from fsdiag before the prereg is
-      committed. Each pair is one baseline point and one strategy point; within every
-      (function, workload, label, pragmas, rep) stratum exactly half the seeds
-      run the baseline first. Pairs run in a seeded shuffle with their two arms
-      adjacent. The schedule is written in full before anything runs.
+  driver.py schedule OUT.json --seed N --reps R --tmp-cold dontneed|none [--storages package,tmp]
+                     [--lead-grid lead_grid.json]
+      Paired schedule of R3 dispatch-plan points (handler dispatch "plan", m = M_MAX) over every
+      function, workload, seed, arm and pragma set. The arms are ARMS: four serial perpage plans,
+      Dump serial chunked, Dump hybrid, and the Dump and Skel lead arms at every L of the lead grid
+      for that storage, memory and workload (rule B, prereg/design/r2_lead_grid.py from #4's
+      t_deliver; L = 0 is bg_start request, L > 0 is bg_start init with bg_lead_us = L in us).
+      Each pair is one baseline plan point (no fg, no bg) and one arm point; within every
+      (function, workload, arm, pragmas, rep) stratum exactly half the seeds run the baseline
+      first. Pairs run in a seeded shuffle with their two points adjacent. --tmp-cold is the R2b
+      state chosen from fsdiag. The schedule is written in full before anything runs.
 
   driver.py run SCHEDULE.json OUT.jsonl --bundle-sha256 H --code-sha256 Z
       Refuses unless every function's deployed CodeSha256 is Z (base64 sha256 of
@@ -32,7 +36,6 @@ import time
 
 WORKLOADS = ("A", "B", "C")
 SEEDS = range(1, 11)
-LABELS = ("Skel", "Skel+10", "Dump-N", "Dump")
 PRAGMAS = ("harness", "sqlite_default")
 MEMS = (128, 256)
 FUNCTION_TIMEOUT_S = int(next(l.split("=", 1)[1] for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lambda.conf"))
@@ -49,22 +52,51 @@ def functions(storages, tmp_cold):
             for m in MEMS for s in storages]
 
 
-def schedule(seed, reps, prefix, functions):
+CHUNK_PAGES = 32   # pages per chunked hint on both platforms (prereg/HC1-amend1.md)
+M_MAX = 100        # one invocation runs the first 100 queries; M in {1, 10, 100} come from its t_end_us
+GRID_STORAGE = {"package": "squashfs", "tmp": "tmp"}
+NO_PLAN = {"fg": None, "fg_hint": None, "bg": None, "bg_hint": None, "bg_start": None, "bg_lead_us": 0,
+           "chunk_pages": CHUNK_PAGES}
+SERIAL = [(f"{s} serial-perpage", {"fg": s, "fg_hint": "perpage"}) for s in ("Skel", "Skel+10", "Dump-N", "Dump")]
+ARMS = SERIAL + [
+    ("Dump serial-chunked", {"fg": "Dump", "fg_hint": "chunked"}),
+    ("Dump hybrid", {"fg": "Skel", "fg_hint": "perpage", "bg": "Dump-Skel", "bg_hint": "chunked",
+                     "bg_start": "request"}),
+]
+LEAD_PLANS = ("Dump", "Skel")
+
+
+def lead_arms(grid, f, w):
+    """(name, plan) of the Dump and Skel lead arms at every L of the grid for this function and workload."""
+    out = []
+    for plan in LEAD_PLANS:
+        for L in grid["L_ms"][f"{GRID_STORAGE[f['storage']]}/m{f['mem']}/{w}/{plan}"]:
+            us = round(L * 1000)
+            out.append((f"{plan} lead@{L}ms", {"bg": plan, "bg_hint": "chunked",
+                                               "bg_start": "init" if us else "request", "bg_lead_us": us}))
+    return out
+
+
+def schedule(seed, reps, prefix, functions, grid):
     rng = random.Random(seed)
     pairs = []
-    for f, w, label, prag, rep in itertools.product(functions, WORKLOADS, LABELS, PRAGMAS, range(reps)):
-        ab = set(rng.sample(list(SEEDS), len(SEEDS) // 2))
-        for s in SEEDS:
-            pair_id = f"{function_name(prefix, f)}|{w}|{s}|{label}|{prag}|{rep}"
-            arms = ["baseline", label] if s in ab else [label, "baseline"]
-            pairs.append([{"function": function_name(prefix, f), "pair_id": pair_id, "position": i + 1,
-                           "point": {"point_id": hashlib.sha256(f"{pair_id}|{a}".encode()).hexdigest()[:16],
-                                     "workload": w, "seed": s, "label": a, "pragmas": prag,
-                                     "dispatch": "perpage_madvise", "storage": f["storage"],
-                                     "tmp_cold": f["tmp_cold"]}}
-                          for i, a in enumerate(arms)])
+    for f, w in itertools.product(functions, WORKLOADS):
+        for (arm, plan), prag, rep in itertools.product(ARMS + lead_arms(grid, f, w), PRAGMAS, range(reps)):
+            ab = set(rng.sample(list(SEEDS), len(SEEDS) // 2))
+            for s in SEEDS:
+                pair_id = f"{function_name(prefix, f)}|{w}|{s}|{arm}|{prag}|{rep}"
+                arms = [("baseline", NO_PLAN), (arm, dict(NO_PLAN, **plan))]
+                if s not in ab:
+                    arms.reverse()
+                pairs.append([{"function": function_name(prefix, f), "pair_id": pair_id, "position": i + 1,
+                               "point": {"point_id": hashlib.sha256(f"{pair_id}|{a}".encode()).hexdigest()[:16],
+                                         "workload": w, "seed": s, "label": a, "pragmas": prag,
+                                         "dispatch": "plan", "plan": pl, "m": M_MAX, "storage": f["storage"],
+                                         "tmp_cold": f["tmp_cold"]}}
+                              for i, (a, pl) in enumerate(arms)])
     rng.shuffle(pairs)
-    return {"seed": seed, "reps": reps, "prefix": prefix, "points": [p for pair in pairs for p in pair]}
+    return {"seed": seed, "reps": reps, "prefix": prefix, "lead_grid": grid["source"],
+            "points": [p for pair in pairs for p in pair]}
 
 
 def parse_report(log_b64):
@@ -131,6 +163,7 @@ def main():
     s.add_argument("--prefix", default="r2")
     s.add_argument("--storages", default="package,tmp")
     s.add_argument("--tmp-cold", choices=("dontneed", "none"), required=True)
+    s.add_argument("--lead-grid", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "lead_grid.json"))
     r = sub.add_parser("run")
     r.add_argument("schedule")
     r.add_argument("out")
@@ -138,7 +171,9 @@ def main():
     r.add_argument("--code-sha256", required=True)
     a = ap.parse_args()
     if a.cmd == "schedule":
-        sched = schedule(a.seed, a.reps, a.prefix, functions(a.storages.split(","), a.tmp_cold))
+        with open(a.lead_grid) as f:
+            grid = json.load(f)
+        sched = schedule(a.seed, a.reps, a.prefix, functions(a.storages.split(","), a.tmp_cold), grid)
         with open(a.out, "w") as f:
             json.dump(sched, f, indent=1)
         print(f"{len(sched['points'])} points -> {a.out}")

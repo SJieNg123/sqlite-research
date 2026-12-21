@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Lambda L grid for R2's lead-L arms from #4's committed t_deliver (prereg preparation, not a registration).
 
-  python3 -I prereg/design/r2_lead_grid.py [PRED_REV]   (default 17927e6, r4-predictions)
+  python3 -I prereg/design/r2_lead_grid.py [PRED_REV] [--json PATH]   (default 17927e6, r4-predictions)
 
 Reads predictions/summary.txt at PRED_REV through git, section "t_deliver (us, seed mean; Lambda [lo, hi]...)",
 and takes the interval [lo, hi] of each lead plan (Dump lead, Skel lead) per storage, memory and workload.
@@ -10,7 +10,10 @@ below the smallest delivery time and one above the largest. A grid from one end 
 0.5 e < lo and 2 e > hi. Taking e = hi does that iff hi / lo < 2. Otherwise no single end covers both,
 and the grid is the union of the lo grid and the hi grid. Values in ms, rounded to 0.001 ms. No Lambda
 timing is read: t_deliver is a model prediction.
+--json also writes rule B's grid as {"source", "rule", "L_ms": {"<storage>/<mem>/<workload>/<plan>": [...]}},
+the file deployment/lambda/r2/driver.py schedules the lead arms from.
 """
+import json
 import re
 import subprocess
 import sys
@@ -39,8 +42,20 @@ def grid(ends):
 
 
 def main():
-    rev = sys.argv[1] if len(sys.argv) > 1 else "17927e6"
+    args = sys.argv[1:]
+    out_json = None
+    if "--json" in args:
+        i = args.index("--json")
+        out_json = args[i + 1]
+        del args[i:i + 2]
+    rev = args[0] if args else "17927e6"
     iv = intervals(rev)
+    if out_json:
+        b_grid = {f"{st}/{mem}/{w}/{plan}": grid([hi] if hi / lo < 2 else [lo, hi])
+                  for (st, mem, w, plan), (lo, hi) in sorted(iv.items())}
+        with open(out_json, "w") as f:
+            json.dump({"source": f"{rev}:predictions/summary.txt", "rule": "B", "L_ms": b_grid}, f, indent=1)
+            f.write("\n")
     print(f"# t_deliver from {rev}:predictions/summary.txt; L in ms")
     print("storage/mem/workload/plan\tlo\thi\thi/lo\tA: hi only\tB: rule (hi if hi/lo < 2, else lo and hi)")
     extra_b = 0

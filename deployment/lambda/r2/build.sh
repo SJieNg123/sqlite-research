@@ -4,10 +4,11 @@
 #   build.sh fsdiag   fsdiag.py + libr2deliver.so + test.db: the no-latency diagnostic
 #   build.sh hintcap  hintcap.py + libr2deliver.so + test.db: pages one WILLNEED hint brings in,
 #                     residency only (prereg/HC1.md, RUNBOOK-hintcap.md)
-#   build.sh r2       the timed R2 handler. Refused unless HEAD holds a non-empty Lambda
-#                     prediction under predictions/ (CLAUDE.md: Lambda is the held-out
-#                     platform for #4) and a registered prereg/R2*.md, both unmodified
-#                     in the working tree.
+#   build.sh r2       the timed R2 handler. Refused unless build_gate.py passes: HEAD holds
+#                     #4's Lambda predictions (predictions/heldout.json; CLAUDE.md: Lambda is
+#                     the held-out platform for #4) and registered prereg/R2*.md naming one
+#                     handler commit (R2_HANDLER_COMMIT=), and the handler files equal that
+#                     commit, all unmodified in the working tree.
 #
 # Writes build/<kind>.zip with a MANIFEST.txt (git commit, sha256 of every file).
 set -euo pipefail
@@ -21,14 +22,9 @@ STAGE="$HERE/build/$KIND"
 OUT="$HERE/build/$KIND.zip"
 
 refuse() { echo "refused: $*"; exit 1; }
+PIN=""
 if [ "$KIND" = r2 ]; then
-  preds=$(git -C "$ROOT" ls-tree -r --name-only HEAD -- predictions | grep -i lambda || true)
-  [ -n "$preds" ] || refuse "HEAD has no Lambda prediction under predictions/ (Lambda is held out for #4)"
-  for f in $preds; do [ "$(git -C "$ROOT" cat-file -s "HEAD:$f")" -gt 0 ] || refuse "$f is empty in HEAD"; done
-  regs=$(git -C "$ROOT" ls-tree -r --name-only HEAD -- prereg | grep -E '^prereg/R2[^/]*\.md$' || true)
-  [ -n "$regs" ] || refuse "HEAD has no prereg/R2*.md"
-  for f in $regs; do git -C "$ROOT" show "HEAD:$f" | grep -q '未登記' && refuse "$f in HEAD is still marked 未登記"; done
-  [ -z "$(git -C "$ROOT" status --porcelain -- predictions prereg)" ] || refuse "predictions/ or prereg/ differ from HEAD"
+  PIN=$(python3 -I "$HERE/build_gate.py" "$ROOT") || refuse "build_gate.py (reason above)"
 fi
 
 rm -rf "$STAGE" "$OUT"
@@ -53,6 +49,7 @@ dirty=$(git -C "$ROOT" status --porcelain -- deployment/lambda/r2 "$OW" | head -
   echo "kind        $KIND"
   echo "built_utc   $(date -u +%FT%TZ)"
   echo "git_head    $(git -C "$ROOT" rev-parse HEAD)${dirty:+ (uncommitted changes in deployment/lambda/r2 or the OpenWhisk action)}"
+  [ -z "$PIN" ] || echo "pinned      $PIN (R2_HANDLER_COMMIT of the registered R2 preregs)"
   grep -E '^[A-Z_]+=' "$HERE/lambda.conf" | sed 's/^/lambda      /'
   ( cd "$STAGE" && sha256sum -- * )
 } > "$HERE/build/MANIFEST.$KIND.txt"
@@ -62,7 +59,7 @@ chmod 644 "$STAGE"/*
 [ "$KIND" != r2 ] || [ "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["db"]["sha256"])' "$STAGE/bundle.json")" = \
   "$(sha256sum "$STAGE/test.db" | cut -d' ' -f1)" ] || refuse "bundle db sha256 differs from the packaged test.db"
 cp "$HERE/deploy.sh" "$HERE/lambda.conf" "$HERE/build/"
-[ "$KIND" != r2 ] || cp "$HERE/driver.py" "$HERE/build/"
+[ "$KIND" != r2 ] || cp "$HERE/driver.py" "$HERE/lead_grid.json" "$HERE/build/"
 
 echo "wrote $OUT ($(( $(stat -c %s "$OUT") / 1048576 )) MB)"
 echo "EXPECT_CODE_SHA256=$(openssl dgst -sha256 -binary "$OUT" | base64)"
