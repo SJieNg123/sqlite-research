@@ -114,13 +114,15 @@ import dataclasses
 import json
 import os
 import pwd
-import re
 import resource
 import subprocess
 import sys
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bench_lock_held import cpu_list as _cpu_list, lock_cpus  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 BENCH_LOCK = ROOT / "scripts" / "bench_lock.sh"
@@ -145,20 +147,10 @@ LOAD_REASONS = ("load_before", "load_during")
 SETTLE_S = 0.001
 
 
-def _cpu_list(text):
-    """"8-15" or "8,24" -> [8, ..., 15] or [8, 24]."""
-    out = []
-    for part in text.strip().split(","):
-        lo, _, hi = part.partition("-")
-        out.extend(range(int(lo), int(hi or lo) + 1))
-    return out
-
-
 def measurement_cpus(lock_sh=BENCH_LOCK, sysfs=SYSFS):
     """The CPUs of bench_lock.sh's CPUS= line and their SMT siblings, sorted."""
-    mask = re.search(r"^CPUS=(\S+)$", Path(lock_sh).read_text(), re.M)[1]
     cpus = set()
-    for n in _cpu_list(mask):
+    for n in sorted(lock_cpus(lock_sh)):
         siblings = (Path(sysfs) / f"cpu{n}" / "topology" / "thread_siblings_list").read_text()
         cpus.update(_cpu_list(siblings))
     return tuple(sorted(cpus))
@@ -649,7 +641,6 @@ def record_main(argv, guard=None, pin=None, require=None):
     if not cmd:
         ap.error("no command after --")
     if require is None:
-        sys.path.insert(0, str(Path(__file__).resolve().parent))
         from bench_lock_held import require_bench_lock as require
     require("cpu_guard.py record")
     (pin or pin_runner)(set(a.harness_cpu))

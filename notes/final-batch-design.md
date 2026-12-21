@@ -5,7 +5,7 @@ Status: design for the user's review, 2026-12-21. Nothing here is implemented ye
 ## What the batch must guarantee
 
 - **One build, one batch.** Every runner runs from the same commit and the same harness binary, inside one batch, with the settings rotated (CLAUDE.md, Decisions). The batch records the commit and the harness sha256 once, and every runner records them again per run (the fingerprint already does).
-- **One lock.** The entry script runs entirely under one `scripts/bench_lock.sh` call, started with `BENCH_LOCK_WAIT` set (`flock -w`), so it queues behind another holder instead of failing. Every runner it starts inherits fd 9, so `require_bench_lock` passes without taking the lock again.
+- **One lock.** The entry script runs entirely under one `scripts/bench_lock.sh` call, started with `BENCH_LOCK_WAIT` set (`flock -w`), so it queues behind another holder instead of failing. Every runner it starts inherits fd 9, so `require_bench_lock` passes without taking the lock again. bash passes fd 9 on by itself; a Python launcher does not, because `subprocess` closes every fd above 2 by default (`close_fds=True`), so it must pass `pass_fds=(9,)`, as `cpu_guard.py record` does. `require_bench_lock` also refuses a runner that started outside bench_lock.sh's CPU set, so no launcher may widen the mask with its own `taskset`.
 - **CPU 10.** Every runner passes `--cpu 10` (R3's helper is on 11 in configuration a). Each runner pins itself off its harness's cores (`cpu_guard.pin_runner`).
 - **The load guard and retries** apply as registered in LG1. R1 and the readahead check record only.
 
@@ -85,6 +85,8 @@ Traced 2026-12-21, read-only. All 55 current cells reproduce from today's chain.
   - rely on a trace shim with SEED=None (master hotsets).
   
   The entry script must reproduce that protocol.
+
+  Done on branch rws-chain: both scripts find the repo from their own path, require the inherited bench lock and pass `--cpu 10`. They have no default output directory any more. `NATIVE_H2H_OUT` is required and must name a directory that does not exist yet; the script creates it, writes the workload into its `WORKLOAD` file and never truncates or overwrites a file there. A fold fails unless each of its three runs (main, lp, learned) left a summary row. The scripts do not resume inside a directory: the entry script gives each workload's invocation its own new directory, and reruns an interrupted block into another new one.
 
 ## Duration (an estimate, not a measurement; same method as LG1)
 

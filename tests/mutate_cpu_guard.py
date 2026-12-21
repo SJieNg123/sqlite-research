@@ -50,7 +50,7 @@ MUT = {
     "SMT siblings not measured":
         (GUARD, "cpus.update(_cpu_list(siblings))", "cpus.add(n)"),
     "the mask is hardcoded":
-        (GUARD, "for n in _cpu_list(mask):", "for n in range(8, 16):"),
+        (GUARD, "for n in sorted(lock_cpus(lock_sh)):", "for n in range(8, 16):"),
     "limit ignores the per-second part":
         (GUARD, "return a + b * T_s", "return a"),
     "limit ignores the constant part":
@@ -384,11 +384,11 @@ MUT = {
     "run_experiment run: the runner is not pinned":
         (RUN, "        require_bench_lock()\n        cpu_guard.pin_runner({args.cpu})\n", "        require_bench_lock()\n"),
     "run_experiment regen: the runner is not pinned":
-        (RUN, "        return 0\n    require_bench_lock()\n    cpu_guard.pin_runner({args.cpu})\n", "        return 0\n    require_bench_lock()\n"),
+        (RUN, "    harness_cpu = cpu_flag(args.cpu)\n    cpu_guard.pin_runner({args.cpu})\n", "    harness_cpu = cpu_flag(args.cpu)\n"),
     "ycsb run: the runner is not pinned":
         (YCSB, "        require_bench_lock()\n        cpu_guard.pin_runner({args.cpu})\n", "        require_bench_lock()\n"),
     "ycsb regen: the runner is not pinned":
-        (YCSB, "        return 0\n    require_bench_lock()\n    cpu_guard.pin_runner({args.cpu})\n", "        return 0\n    require_bench_lock()\n"),
+        (YCSB, "    harness_cpu = cpu_flag(args.cpu)\n    cpu_guard.pin_runner({args.cpu})\n", "    harness_cpu = cpu_flag(args.cpu)\n"),
     "cadence: the runner is not pinned":
         (CAD, "    R.cpu_guard.pin_runner({_HARNESS_ARGS.cpu})\n", ""),
     "ycsb cadence: the runner is not pinned":

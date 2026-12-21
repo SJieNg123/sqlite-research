@@ -76,6 +76,7 @@ RESIDENCY_CHECKER = ROOT / "pipeline/engine/residency_checker/residency_checker"
 GEN_HOTLEAVES     = ROOT / "strategies/access/runs/gen_hotleaves.py"
 SLRU_RUNS         = ROOT / "strategies/slru/runs"      # canonical base residency (2f/2d source)
 ACCESS_RUNS       = ROOT / "strategies/access/runs"    # hot2e curated files (2e source)
+LEARNED_RUNS      = ACCESS_RUNS                         # learned_markov/frequency hotsets; run --learned-dir
 FREEZE_PATH       = ROOT / "results/main/hotset_freeze.sha256"
 
 DBS = {
@@ -337,8 +338,8 @@ def select_pages(strat, w, layout, classify):
         # keyed by the TEST seed being measured (master == seed 1). No-leakage is enforced against
         # the sidecar metadata's train_seeds -- never measure a seed the model trained on.
         test = SEED if SEED is not None else 1
-        src = ACCESS_RUNS / f"{kind}_{w}_{layout}_N{strat['n']}_test{test}.csv"
-        meta = ACCESS_RUNS / f"learned_markov_{w}_{layout}_N{strat['n']}_test{test}.meta.json"
+        src = LEARNED_RUNS / f"{kind}_{w}_{layout}_N{strat['n']}_test{test}.csv"
+        meta = LEARNED_RUNS / f"learned_markov_{w}_{layout}_N{strat['n']}_test{test}.meta.json"
         if meta.exists():
             import json as _json
             tr = _json.loads(meta.read_text()).get("train_seeds", [])
@@ -687,6 +688,7 @@ def regen_hotsets(args):
         print(f"  {FREEZE_PATH}. Re-run with --yes during the announced window.")
         return 0
     require_bench_lock()
+    harness_cpu = cpu_flag(args.cpu)
     cpu_guard.pin_runner({args.cpu})
 
     # sanity: tools present
@@ -718,7 +720,7 @@ def regen_hotsets(args):
                     [str(BH), "--db", str(db), "--workload", str(wl),
                      "--output", str(workdir / "warmup_ops.csv"),
                      "--record-dir", str(workdir / "warmup_rec"),
-                     "--cold-advice", "none", "--mmap-size", str(Path(db).stat().st_size)],
+                     "--cold-advice", "none", "--mmap-size", str(Path(db).stat().st_size)] + harness_cpu,
                     capture_output=True, text=True, timeout=600, check=True)
                 subprocess.run([str(RESIDENCY_CHECKER), str(db), str(resolve_pointer(base))],
                                capture_output=True, text=True, timeout=300, check=True)
@@ -877,11 +879,16 @@ def add_run_parser(sub):
                     help="actually perform --regen-hotsets (full-machine drop-caches per cell)")
     ap.add_argument("--verify-frozen", action="store_true",
                     help="re-hash hotsets against the freeze manifest and exit (master-batch gate)")
+    ap.add_argument("--learned-dir", help="read the learned_markov_N/frequency_N hotsets and the model's "
+                                          "sidecar from this directory instead of strategies/access/runs")
     ap.set_defaults(func=cmd_run)
 
 
 def cmd_run(args):
+    global LEARNED_RUNS
     apply_seed(args)          # --seed N: repoint workloads/outdir/freeze/hotsets (no-op if unset)
+    if args.learned_dir:
+        LEARNED_RUNS = Path(args.learned_dir)
     if args.verify_frozen:
         return verify_frozen(args)
     if args.regen_hotsets:
@@ -905,6 +912,7 @@ def cmd_run(args):
 
     if not args.dry_run:
         require_bench_lock()
+        cpu_flag(args.cpu)
         cpu_guard.pin_runner({args.cpu})
     outdir = Path(args.outdir)
     workdir = outdir / "work"

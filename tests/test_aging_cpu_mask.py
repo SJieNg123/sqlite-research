@@ -78,7 +78,7 @@ class AgingCpuMask(unittest.TestCase):
             with self.subTest(case=case):
                 rc, _out, err = run_case(case)
                 self.assertEqual(rc, 1)
-                self.assertIn("--cpu 2 is outside this process's CPU mask", err)
+                self.assertIn("--cpu 2 is outside bench_lock.sh's CPUs", err)
 
 
 if __name__ == "__main__":

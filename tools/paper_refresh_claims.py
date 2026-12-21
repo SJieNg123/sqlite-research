@@ -541,7 +541,6 @@ UNCHANGED = [
     (r"^We freeze each profile before eleven aging checkpoints", ALL, "results/aging_v2 (separate batch)"),
     (r"^This experiment compares relative first-query reduction", ALL, "OpenWhisk campaigns"),
     (r"First-query effectiveness on the workstation versus OpenWhisk", ALL, "OpenWhisk campaigns"),
-    (r"^(Scattered-Zipf-600K|Uniform-600K|Hotspot-1|Tail-Mixed +&|Tail-Hit +&|\\textbf\{All\})", ALL, "OpenWhisk table"),
     (r"\\includegraphics|\\cmidrule|& \\textbf\{|\\text\{e2e\}", ALL, "figure/table layout; the '2' of 'e2e'"),
     # -- spans inside lines that also hold batch numbers
     (r".", r"128~MB|1\{,\}024~MB|31\\%|19~ms|30\\% uncached", "Lambda batch coldprobe-b2"),

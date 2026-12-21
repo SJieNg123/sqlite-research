@@ -16,13 +16,17 @@
 #   4b. results/ow_native_e2e: summaries, uncertainty and host_comparison (the second host)
 #   4c. results/grace_check_v7: summaries of the grace-period check (v7 code)
 #   5. the data figures in paper/figures/ and the two generated tables in paper/tables/
+#   5b. the portability chain: the workstation side of the OpenWhisk comparison from the
+#      manifest's rws_* entries, the revised freeze (refuses unless it is built from exactly
+#      those directories), its statistics, then Figure portability and Table portability
 #   6. every number in the text and tables           tools/paper_refresh.py check + inventory
 #
 # Every output is a committed file, so after a run `git status` lists exactly what did not
 # reproduce. Figure 1 is a conceptual drawing with no data (paper/figures/gen_problem.py
 # writes its SVG). Figures 16 and 20 come from their own batches (results/ram_pressure,
-# results/lambda/b2), and Figure portability from the OpenWhisk comparison table, each read
-# from its committed file.
+# results/lambda/b2), and Figure and Table portability from the chain of step 5b.
+# REQUIRE_BUILD_SHA=1 makes step 5b refuse a manifest entry whose build sha is "unknown" (the final
+# batch runs with it; the historical directories behind today's table record none).
 # Needs Python 3 with matplotlib and the Linux Libertine O fonts. Standard library otherwise.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -90,7 +94,15 @@ python3 paper/figures/gen_headline.py "$B"
 python3 paper/figures/gen_reversal.py "$B"
 python3 paper/figures/gen_boundary.py "$B"
 python3 paper/tables/gen_tables.py "$B"     # Tables matched and ablation, tabular bodies
-python3 paper/figures/gen_portability_scatter.py    # OpenWhisk comparison table, not the batch
+
+echo "== 5b. portability chain"
+python3 deployment/openwhisk/analysis/compare_effectiveness.py > /dev/null
+python3 deployment/openwhisk/analysis/build_revised_freeze.py ${REQUIRE_BUILD_SHA:+--require-build-sha} > /dev/null
+python3 deployment/openwhisk/analysis/revised_effectiveness_stats.py > /dev/null
+python3 paper/figures/gen_portability_scatter.py
+python3 paper/tables/gen_portability_table.py
+
+echo "== 5c. the other figures"
 python3 figures/16_ram_pressure_sweep.py && cp figures/out/16_ram_pressure_sweep.png paper/figures/
 python3 figures/20_lambda_residency.py && cp figures/out/20_lambda_residency.png paper/figures/
 python3 -I scripts/r1_paper_macros.py   # R1 macros, registered R1a runs of the manifest's r1
@@ -100,5 +112,5 @@ python3 tools/paper_refresh.py check "$B"
 python3 tools/paper_refresh.py inventory "$B" | tail -1
 
 echo "== files that did not reproduce (empty = all reproduced)"
-git status --short -- results figures
-git -C paper status --short -- figures
+git status --short -- results figures deployment/openwhisk/analysis/comparison
+git -C paper status --short -- figures tables
