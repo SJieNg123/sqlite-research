@@ -7,7 +7,12 @@ EXPERIMENT_ROOT in its environment, `run` without --cpu 10, and for the head-to-
 NATIVE_H2H_OUT whose parent is missing or a SEEDS that is not plain decimals.
 A planning call (--dry-run, `plan`, R1_DRY_RUN) writes nothing. STUB_CONTROL names
 a JSON file {substring of the output path: action}; actions: fail (exit 1), gatefail (a planning
-call exits 1), kill (SIGKILL the entry script), mutate (change a harness binary), commit (move HEAD).
+call exits 1), kill (SIGKILL the entry script), mutate (change a harness binary), commit (move HEAD),
+wronghotset, nohotset, extrahotset (see below).
+A `run` of run_experiment.py delivers work/hotset_stub.csv and a head-to-head script
+seed<SEEDS>/main/work/hotset_stub.csv; the content is the output directory's path below its
+attempt directory, which is what the test's frozen list expects. `aging` delivers
+work/hotset_aging.csv, which no list freezes.
 """
 import json
 import os
@@ -72,6 +77,16 @@ if (out / "stub.json").exists() or ("NATIVE_H2H_OUT" in os.environ and out.exist
     sys.exit(96)         # the head-to-head scripts refuse an output directory that exists
 out.mkdir(parents=True, exist_ok=True)
 (out / "stub.json").write_text(json.dumps(record))
+rel = out.as_posix().split("/attempt-")[-1].partition("/")[2]
+work = (out / f"seed{os.environ.get('SEEDS')}/main/work") if head_to_head else out / "work"
+if (head_to_head or (script == "run_experiment.py" and argv[:1] == ["run"])) and action != "nohotset":
+    work.mkdir(parents=True)
+    (work / "hotset_stub.csv").write_text(rel + ("-wrong" if action == "wronghotset" else "") + "\n")
+    if action == "extrahotset":
+        (work / "hotset_extra.csv").write_text("x\n")
+if argv[:1] == ["aging"]:
+    work.mkdir(parents=True)
+    (work / "hotset_aging.csv").write_text("built by the run\n")
 if "R1_OUT" in os.environ:
     for w in "ABC":
         (out / "R1a" / f"B-{w}-s{os.environ['R1_SEEDS']}-N1000-r1").mkdir(parents=True)

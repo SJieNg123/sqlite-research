@@ -7,6 +7,7 @@ lock is never taken (BENCH_LOCK_FILE).
 
 Run: python3 -m unittest tests.test_final_batch_entry
 """
+import hashlib
 import json
 import os
 import shutil
@@ -18,13 +19,29 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
+import final_batch_hotsets as H  # noqa: E402
 import final_batch_plan as P  # noqa: E402
 
 REAL = ("scripts/final_batch.py", "tools/final_batch_plan.py", "scripts/bench_lock.sh", "scripts/bench_lock_held.py",
-        "config/r3_dispatch.json", "tools/results_manifest.py", "tools/gen_provenance.py")
+        "config/r3_dispatch.json", "tools/results_manifest.py", "tools/gen_provenance.py", "tools/final_batch_hotsets.py")
 STUBS = ("run_experiment.py", "scripts/run_r3.py", "scripts/run_r1.sh", "scripts/check_readahead.py",
          "tools/native_headtohead.sh", "tools/native_headtohead_multi.sh")
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+
+
+SOURCE = "strategies/access/runs/hot2e_stub.csv"
+
+
+def frozen_list(files, cfg):
+    """The scratch repository's frozen hotsets: R3's page lists are the prediction path, one source
+    file, and for each invocation that delivers hotsets the file the stub runner writes. Returns
+    the new files and the list, which the caller completes with the prediction commit."""
+    sha = lambda b: hashlib.sha256(b).hexdigest()  # noqa: E731
+    files = dict(files, **{SOURCE: b"page_number,is_resident\n"})
+    pred = {f: sha(files[f]) for s in P.SEEDS for f in P.r3_inputs(s, cfg) if "/work/hotset_" in f}
+    delivered = {i.id: {(f"seed{i.block}/main/" if i.runner == "ycsb" else "") + "work/hotset_stub.csv": sha(f"{i.outdir}\n".encode())}
+                 for i in P.build() if H.frozen(i)}
+    return {SOURCE: files[SOURCE]}, {"prediction_path": pred, "sources": {SOURCE: sha(files[SOURCE])}, "delivered": delivered}
 
 
 class Scratch:
@@ -43,12 +60,18 @@ class Scratch:
         files.update({f: (REPO / "tests/fixtures/final_batch_stub_runner.py").read_bytes() for f in STUBS})
         files.update({f: b"x\n" for s in P.SEEDS for f in P.r3_inputs(s, cfg)})
         files["results/manifest.json"] = b"{}\n"
+        more, lst = frozen_list(files, cfg)
+        files.update(more)
         files[".gitignore"] = b"pipeline/engine/\nresults/final-*/\n__pycache__/\n"
         for f, data in files.items():
             (self.origin / f).parent.mkdir(parents=True, exist_ok=True)
             (self.origin / f).write_bytes(data)
             (self.origin / f).chmod(0o755)
         self.git("init", "-q", "-b", "main", cwd=self.origin)
+        self.git("add", "-A", cwd=self.origin)
+        self.git("commit", "-q", "-m", "the predictions' commit", cwd=self.origin)
+        self.prediction_commit = self.git("rev-parse", "HEAD", cwd=self.origin)
+        (self.origin / H.LIST).write_text(json.dumps(dict(lst, prediction_commit=self.prediction_commit)))
         self.git("add", "-A", cwd=self.origin)
         self.git("commit", "-q", "-m", "batch commit", cwd=self.origin)
         self.commit = self.git("rev-parse", "HEAD", cwd=self.origin)
@@ -71,6 +94,19 @@ class Scratch:
         if cmd == "run":
             argv += ["--quiet-check", "off"]
         return subprocess.run(argv, env=self.env, capture_output=True, text=True)
+
+    def recommit(self, changes):
+        """Commit {path: new bytes, or None to delete} in origin and move the worktree there."""
+        for f, data in changes.items():
+            (self.origin / f).write_bytes(data) if data is not None else (self.origin / f).unlink()
+        self.git("add", "-A", cwd=self.origin)
+        self.git("commit", "-q", "-m", "changed", cwd=self.origin)
+        self.commit = self.git("rev-parse", "HEAD", cwd=self.origin)
+        self.git("checkout", "-q", "--detach", self.commit)
+        return self.commit
+
+    def frozen(self):
+        return json.loads((self.origin / H.LIST).read_text())
 
     @property
     def batch(self):
@@ -190,10 +226,7 @@ class Refusals(EntryCase):
 
     def test_a_missing_r3_input(self):
         cfg = P.r3_config()
-        self.s.git("rm", "-q", P.r3_inputs(7, cfg)[0], cwd=self.s.origin)
-        self.s.git("commit", "-q", "-m", "drop", cwd=self.s.origin)
-        commit = self.s.git("rev-parse", "HEAD", cwd=self.s.origin)
-        self.s.git("checkout", "-q", "--detach", commit)
+        commit = self.s.recommit({next(f for f in P.r3_inputs(7, cfg) if f.startswith("workloads/")): None})
         r = self.s.run(commit=commit)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("input gate: s07/r3 lacks", r.stderr)
@@ -210,6 +243,122 @@ class Refusals(EntryCase):
             holder.kill()
             holder.wait()
             holder.stderr.close()
+
+
+class FrozenHotsets(EntryCase):
+    """PI decision 3 of 2026-12-22: the batch runs on the hotsets the predictions used, or not at all."""
+    refused = Refusals.refused
+
+    def hotset(self):
+        return next(f for f in P.r3_inputs(4, P.r3_config()) if "/work/hotset_" in f)
+
+    def test_a_page_list_that_is_not_the_one_the_predictions_read(self):
+        self.s.recommit({self.hotset(): b"another page list\n"})
+        self.refused(self.s.run(), f"frozen hotsets: 1 frozen hotset file(s) differ from {H.LIST}: {self.hotset()} has sha256")
+
+    def test_a_missing_page_list(self):
+        self.s.recommit({self.hotset(): None})
+        self.refused(self.s.run(), f"{self.hotset()} is missing")
+
+    def test_a_changed_source(self):
+        self.s.recommit({SOURCE: b"page_number,is_resident\n7,1\n"})
+        self.refused(self.s.run(), f"{SOURCE} has sha256")
+
+    def test_a_list_and_a_page_list_that_agree_with_each_other_but_not_with_the_prediction_commit(self):
+        lst = self.s.frozen()
+        lst["prediction_path"][self.hotset()] = hashlib.sha256(b"another page list\n").hexdigest()
+        self.s.recommit({self.hotset(): b"another page list\n", H.LIST: json.dumps(lst).encode()})
+        self.refused(self.s.run(), f"{self.hotset()} is not the file of the prediction commit {self.s.prediction_commit[:7]}")
+
+    def test_a_prediction_commit_this_repository_does_not_have(self):
+        self.s.recommit({H.LIST: json.dumps(dict(self.s.frozen(), prediction_commit="1" * 40)).encode()})
+        self.refused(self.s.run(), f"the prediction commit {'1' * 40} is not in this repository")
+
+    def test_a_page_list_run_r3_reads_that_the_predictions_did_not(self):
+        lst = self.s.frozen()
+        del lst["prediction_path"][self.hotset()]
+        self.s.recommit({H.LIST: json.dumps(lst).encode()})
+        self.refused(self.s.run(), f"run_r3 would read page lists the predictions did not: {self.hotset()}")
+
+    def test_a_list_made_for_another_plan(self):
+        lst = self.s.frozen()
+        del lst["delivered"]["s03/K"]
+        self.s.recommit({H.LIST: json.dumps(lst).encode()})
+        self.refused(self.s.run(), "does not match the plan: s03/K")
+
+    def test_no_list(self):
+        self.s.recommit({H.LIST: None})
+        self.refused(self.s.run(), f"{H.LIST} does not exist")
+
+    def test_the_refusal_does_not_wait_for_the_lock(self):
+        self.s.recommit({SOURCE: b"changed\n"})
+        holder = subprocess.Popen([str(self.s.wt / "scripts/bench_lock.sh"), "sleep", "30"], env=dict(self.s.env, BENCH_LOCK_WAIT="0"),
+                                  stderr=subprocess.PIPE, text=True)
+        try:
+            holder.stderr.readline()
+            r = self.s.run()
+            self.assertNotEqual(r.returncode, 75, "it waited for the lock first")
+            self.refused(r, "frozen hotsets")
+        finally:
+            holder.kill()
+            holder.wait()
+            holder.stderr.close()
+
+
+class DeliveredHotsets(EntryCase):
+    def failed(self, control, inv, why):
+        s = self.s
+        r = s.run(control=control)
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        rec = s.state(1)
+        self.assertEqual(rec["state"], "failed")
+        self.assertEqual(rec["invocations"][inv]["rc"], 0)
+        self.assertIn(why, rec["invocations"][inv]["hotsets_not_frozen"][0])
+        self.assertEqual(list(rec["invocations"])[-1], inv, "the block stopped there")
+        self.assertFalse(s.attempts(2), "no later block started")
+        self.ok(s.run())
+        self.assertEqual(s.state(1, 2)["state"], "done")
+
+    def test_another_hotset_fails_the_block(self):
+        self.failed({"seed01/attempt-1/unified/main": "wronghotset"}, "s01/A", "work/hotset_stub.csv has sha256")
+
+    def test_a_missing_hotset_fails_the_block(self):
+        self.failed({"seed01/attempt-1/ram/cap_8M": "nohotset"}, "s01/ram_8M", "work/hotset_stub.csv was not delivered")
+
+    def test_a_hotset_outside_the_list_fails_the_block(self):
+        self.failed({"seed01/attempt-1/ycsb/YCu": "extrahotset"}, "s01/ycsb_YCu", "seed1/main/work/hotset_extra.csv is not a frozen hotset")
+
+    def test_every_delivered_hotset_is_recorded_and_the_list_is_part_of_the_batch(self):
+        s = self.s
+        self.ok(s.run("--max-blocks", "1"))
+        inv = s.state(1)["invocations"]
+        want = s.frozen()["delivered"]
+        for i in P.block(P.build(), 1):
+            self.assertEqual(inv[i.id]["hotsets"], want.get(i.id, {"work/hotset_aging.csv": hashlib.sha256(b"built by the run\n").hexdigest()}
+                                                            if i.runner == "aging" else {}), i.id)
+            self.assertNotIn("hotsets_not_frozen", inv[i.id])
+        self.assertEqual(json.loads((s.batch / "batch.json").read_text())["hotsets_sha256"],
+                         hashlib.sha256((s.wt / H.LIST).read_bytes()).hexdigest())
+
+    def test_a_source_that_changes_between_blocks_voids_the_next_block_at_its_start(self):
+        s = self.s
+        self.ok(s.run("--max-blocks", "1"))
+        (s.wt / SOURCE).write_text("changed\n")
+        r = s.run()
+        self.assertEqual(r.returncode, 1, "the changed file is refused before the lock")
+        sys.path.insert(0, str(REPO / "scripts"))
+        import final_batch
+        batch = final_batch.Batch.__new__(final_batch.Batch)
+        batch.dir = s.batch
+        old = final_batch.ROOT
+        final_batch.ROOT = s.wt
+        try:
+            state = final_batch.run_block(batch, batch.meta(), P.build(), 2, "off")
+        finally:
+            final_batch.ROOT = old
+        self.assertEqual(state, "void")
+        self.assertIn(f"frozen hotsets: 1 frozen hotset file(s) differ from {H.LIST}: {SOURCE}", s.state(2)["void_reason"])
+        self.assertFalse(list((s.batch / "blocks/seed02/attempt-1").rglob("stub.json")), "no invocation ran")
 
 
 class OneBatchOneCommit(EntryCase):

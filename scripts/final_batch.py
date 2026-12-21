@@ -9,6 +9,13 @@
 itself through scripts/bench_lock.sh with BENCH_LOCK_WAIT (default 7 days, so it queues behind a
 holder). Every runner inherits the lock on fd 9.
 
+Frozen hotsets. `run` refuses to start, before it waits for the lock, unless every file of
+config/final_batch_hotsets.json is in the checkout with its sha256 and every prediction-path
+file is the file of the prediction commit, `git show 17927e6:<path>` (tools/final_batch_hotsets.py). The files are checked again at
+the start of every block. Each invocation's delivered hotsets (work/hotset_*.csv) are hashed into
+block.json; an invocation of run_experiment.py or of the head-to-head scripts that delivered
+anything but its frozen set fails the block.
+
 One build. `run` refuses to start unless the checkout is a linked git worktree with a detached
 HEAD at --commit and no change to a tracked file. batch.json records the commit and the sha256 of
 the harness binaries (final_batch_plan.HARNESS_BINARIES) when the batch is created. HEAD and the
@@ -52,6 +59,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "scripts"))
+import final_batch_hotsets as H  # noqa: E402
 import final_batch_plan as P  # noqa: E402
 from bench_lock_held import LOCK_FD, holds_bench_lock  # noqa: E402
 
@@ -96,6 +104,13 @@ def check_worktree(commit, root=ROOT):
         raise Refused("tracked files have uncommitted changes; the commit must describe the code")
 
 
+def frozen_hotsets(plan):
+    try:
+        return H.check_inputs(plan, ROOT)
+    except H.HotsetError as e:
+        raise Refused(f"frozen hotsets: {e}") from None
+
+
 def build_state(root=None):
     """What every block must run on: HEAD and the harness binaries."""
     root, binaries = root or ROOT, {}
@@ -131,7 +146,8 @@ class Batch:
 
     def create_or_check(self, commit, plan, quiet):
         """batch.json is written once. A rerun must match it: same commit, same plan."""
-        want = {"commit": commit, "plan_hash": P.plan_hash(plan), "order_seed": P.ORDER_SEED, "scope": P.PI._asdict()}
+        want = {"commit": commit, "plan_hash": P.plan_hash(plan), "order_seed": P.ORDER_SEED, "scope": P.PI._asdict(),
+                "hotsets_sha256": sha256(ROOT / H.LIST)}
         if (self.dir / "batch.json").exists():
             have = self.meta()
             diff = [k for k, v in want.items() if have.get(k) != v]
@@ -266,6 +282,10 @@ def run_block(batch, meta, plan, seed, quiet):
            "order": [i.id for i in order], "invocations": {}}
     start = build_state()
     bad = build_mismatch(meta, start)
+    try:
+        hotsets = frozen_hotsets(plan)
+    except Refused as e:
+        bad.append(str(e))
     if bad:
         write_json(a / "block.json", dict(rec, state="void", void_reason="start: " + "; ".join(bad), start={"utc": now(), **start}))
         batch.log("void", f"seed{seed:02d}", a.name, "start: " + "; ".join(bad))
@@ -279,10 +299,12 @@ def run_block(batch, meta, plan, seed, quiet):
     for inv in order:
         t0 = now()
         rc = launch(inv, a / inv.outdir, a / "logs")
-        rec["invocations"][inv.id] = {"rc": rc, "start_utc": t0, "end_utc": now(), "outdir": inv.outdir}
+        delivered, wrong = H.check_delivered(inv, a / inv.outdir, hotsets) if rc == 0 else ({}, [])
+        rec["invocations"][inv.id] = {"rc": rc, "start_utc": t0, "end_utc": now(), "outdir": inv.outdir, "hotsets": delivered,
+                                      **({"hotsets_not_frozen": wrong} if wrong else {})}
         write_json(a / "block.json", rec)
-        batch.log("invocation", inv.id, a.name, f"rc={rc}")
-        if rc != 0:
+        batch.log("invocation", inv.id, a.name, f"rc={rc}", *([f"hotsets not frozen: {'; '.join(wrong[:3])}"] if wrong else []))
+        if rc != 0 or wrong:
             state = "failed"
             break
     end = build_state()
@@ -310,6 +332,8 @@ def run_readahead(batch, meta, plan, when):
 
 
 def cmd_run(a):
+    plan = P.build()
+    frozen_hotsets(plan)                    # before the lock: a batch that cannot start does not queue
     if not holds_bench_lock():
         if os.environ.get("FINAL_BATCH_LOCKED"):
             sys.exit("final_batch.py: scripts/bench_lock.sh ran but this process does not hold the lock")
@@ -317,7 +341,6 @@ def cmd_run(a):
         os.execve(str(ROOT / "scripts/bench_lock.sh"), [str(ROOT / "scripts/bench_lock.sh"), sys.executable, *sys.argv], env)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
     check_worktree(a.commit)
-    plan = P.build()
     batch = Batch(a.batch_dir or ROOT / "results" / f"final-{a.commit[:12]}")
     meta = batch.create_or_check(a.commit, plan, a.quiet_check)
     bad = build_mismatch(meta, build_state())

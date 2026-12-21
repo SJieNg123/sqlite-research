@@ -7,9 +7,32 @@ import sys
 
 PLAN, ENTRY, MAN, R1, COV = ("tools/final_batch_plan.py", "scripts/final_batch.py", "tools/results_manifest.py",
                              "scripts/run_r1.sh", "tools/final_batch_coverage.py")
+HOT = "tools/final_batch_hotsets.py"
 T_PLAN, T_ENTRY, T_MAN, T_COV = ("tests.test_final_batch_plan", "tests.test_final_batch_entry",
                                  "tests.test_final_batch_manifest", "tests.test_final_batch_coverage")
+T_HOT = "tests.test_final_batch_hotsets"
 MUT = {
+    "entry: the frozen hotsets are not checked before the lock": (ENTRY, T_ENTRY, "    frozen_hotsets(plan)                    # before", "    pass                    # before"),
+    "entry: a block does not check the frozen hotsets at its start": (ENTRY, T_ENTRY, "    try:\n        hotsets = frozen_hotsets(plan)\n    except Refused as e:\n        bad.append(str(e))\n", "    hotsets = H.load(ROOT)\n"),
+    "entry: an invocation that delivered other hotsets passes": (ENTRY, T_ENTRY, "        if rc != 0 or wrong:", "        if rc != 0:"),
+    "entry: the delivered hotsets are not recorded": (ENTRY, T_ENTRY, '"outdir": inv.outdir, "hotsets": delivered,', '"outdir": inv.outdir, "hotsets": {},'),
+    "entry: the hotset list is not part of batch.json": (ENTRY, T_ENTRY, '                "hotsets_sha256": sha256(ROOT / H.LIST)}', "                }"),
+    "hotsets: a page list need not be the prediction commit's": (HOT, T_ENTRY, "    if moved:\n", "    if False:\n"),
+    "hotsets: a prediction commit that is not in the repository passes": (HOT, T_ENTRY, 'f"{commit}^{{commit}}"], capture_output=True).returncode != 0:', 'f"{commit}^{{commit}}"], capture_output=True).returncode == -1:'),
+    "hotsets: the list names another prediction commit": (HOT, T_HOT, 'PREDICTION_COMMIT = "17927e6c', 'PREDICTION_COMMIT = "b65ebd0c'),
+    "hotsets: run_r3 may read a page list the predictions did not": (HOT, T_ENTRY, "    if outside:\n", "    if False:\n"),
+    "hotsets: a list for another plan passes": (HOT, T_ENTRY, '    if set(lst["delivered"]) != want:', "    if False:"),
+    "hotsets: a missing file passes": (HOT, T_ENTRY, "        if not p.is_file():\n            bad.append", "        if not p.is_file():\n            continue\n            bad.append"),
+    "hotsets: a file with other bytes passes": (HOT, T_ENTRY, "        elif sha256(p) != digest:", "        elif False:"),
+    "hotsets: the prediction-path files are not hashed": (HOT, T_ENTRY, 'sorted({**lst["sources"], **lst["prediction_path"]}.items()):', 'sorted(lst["sources"].items()):'),
+    "hotsets: the sources are not hashed": (HOT, T_ENTRY, 'sorted({**lst["sources"], **lst["prediction_path"]}.items()):', 'sorted(lst["prediction_path"].items()):'),
+    "hotsets: a hotset that was not delivered passes": (HOT, T_ENTRY, '    bad += [f"{f} was not delivered" for f in sorted(set(want) - set(found))]\n', ""),
+    "hotsets: a delivered hotset outside the list passes": (HOT, T_ENTRY, '    bad += [f"{f} is not a frozen hotset" for f in sorted(set(found) - set(want))]\n', ""),
+    "hotsets: a delivered hotset with other bytes passes": (HOT, T_ENTRY, "if found[f] != want[f]]", "if False]"),
+    "hotsets: the head-to-head hotsets are not frozen": (HOT, T_ENTRY, '    return inv.runner in ("run_experiment", "ycsb")', '    return inv.runner in ("run_experiment",)'),
+    "hotsets: only hotsets directly in the output directory are seen": (HOT, T_ENTRY, 'sorted(out.rglob("hotset_*.csv"))', 'sorted(out.glob("work/hotset_*.csv"))'),
+    "hotsets: lp_shuf is built in offset order": (HOT, T_HOT, '        if st["kind"] == "lp":', '        if False:'),
+    "hotsets: every block is built with seed 1": (HOT, T_HOT, "                    rx.SEED = inv.block\n                    got = {", "                    rx.SEED = 1\n                    got = {"),
     "plan: vacuum stays in family C": (PLAN, T_PLAN, "PI = Scope(vacuum=False,", "PI = Scope(vacuum=True,"),
     "plan: async_bulk stays in families A and D": (PLAN, T_PLAN, "async_bulk=False, k40_k92=True", "async_bulk=True, k40_k92=True"),
     "plan: the K40 and K92 cells are missing": (PLAN, T_PLAN, "k40_k92=True, r1_full=False)", "k40_k92=False, r1_full=False)"),
