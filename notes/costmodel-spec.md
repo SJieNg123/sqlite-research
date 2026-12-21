@@ -174,8 +174,88 @@ counts as an independent check of it.
 | Platform | Unit | U_sync | L_miss | c_dispatch | CPU |
 |---|---|---|---|---|---|
 | Workstation | from Section 3 | 0 | microbenchmark | microbenchmark | as registered |
-| Lambda squashfs (R2a) | 128 KiB block | cold blocks touched (H-sync) | **open item 1** | CPUQuota 7% microbenchmark | 128 MB and 256 MB functions |
-| Lambda /tmp (R2b) | 4 KiB page | 0 | **open item 1** | CPUQuota 7% microbenchmark | as above |
+| Lambda squashfs (R2a) | 128 KiB block | cold blocks touched (H-sync) | published probe values, see below | interval, see below | 128 MB and 256 MB functions |
+| Lambda /tmp (R2b) | 4 KiB page | 0 | not published; interval, see below | interval, see below | as above |
+
+Lambda L_miss (open item 1, decided: the published probe values are platform
+inputs; source `notes/lambda-lmiss-input.md`). The probe reports, for reads in an
+environment's first invocation, a cheap first miss (L_first, 0.9 ms at every
+memory size) and a dearer cost for each later miss (L_later, 19 ms at 128 MB).
+The model maps them per invocation: the first cold block event of an invocation
+costs L_first, and every later one costs L_later, whether a hint or a query
+caused it. For 256 MB, L_later is not published and no unpublished Lambda timing
+may be read. The 256 MB predictions therefore treat L_later as unknown within
+[L_first, L_later at 128 MB], the two published values, on the stated assumption
+that twice the CPU does not make decompression slower. A 256 MB cell whose
+predicted class is the same across that whole range is registered; a cell whose
+class changes within it is registered as "undetermined (model)". R4 states this
+assumption.
+
+The published probe read the package's squashfs, so it gives no L_miss for
+Lambda's /tmp (ext4). For R2b, L_miss is likewise treated as unknown, within
+[the workstation's pread L_miss in configuration u, L_later at 128 MB], with the
+same rule: a cell is registered only where its predicted class does not change
+across that range, otherwise "undetermined (model)". R4 states that this range is
+an assumption, not a measurement.
+
+No workstation configuration is known to match the CPU state of a Lambda
+function: calibration A showed that the quota configurations differ from the
+unrestricted one mainly through idle frequency scaling, and that b14 throttles
+inside the timed section. So for Lambda, c_dispatch, c_warm and c_fixed are not
+taken from one configuration. Each is an interval whose ends are the smallest and
+largest calibrated value across the workstation configurations u, b100 and b14,
+for the matching storage and hint form, and the Lambda prediction is the interval
+these imply. The hint cap on Lambda is the value measured there by the residency
+probe (no timing), not the workstation's read_ahead_kb. That probe (HC1, results
+in r2-lambda `results/20261212-1f9096479050-163031abaf6c/`) found no cap up to
+128 pages, the largest size tested, on both squashfs and /tmp.
+
+Window-chunked delivery uses W = 32 pages per hint on both platforms. On Lambda
+this is one squashfs block per hint, it lies inside the measured no-cap range,
+and it keeps every hint inside the calibrated range of c_dispatch (k ≤ 32). A
+Lambda hint longer than the measured no-cap range (128 pages) is refused, not
+predicted with a cap or a partial read.
+
+The two platforms send hints with different system calls: the workstation uses
+`posix_fadvise(POSIX_FADV_WILLNEED)` on a file descriptor (warmer and harness),
+and Lambda uses `madvise(MADV_WILLNEED)` on a shared read-only mapping (R2
+handler and HC1). c_dispatch for Lambda therefore comes from a workstation
+calibration of `madvise(MADV_WILLNEED)` on a mapping, with the same method, k
+values and CPU configurations as the posix_fadvise calibration, not from the
+posix_fadvise values. Whether the two calls reach the same readahead path in the
+kernel is checked against the kernel source for both kernels (the workstation's
+and Lambda's 5.10), with file and line cited; until then the model makes no use
+of that claim.
+
+c_fixed for Lambda follows the same rule as on the workstation: it is measured on
+the code path that actually delivers, which on Lambda is the R2 handler's
+(`handler.py` loading the plan's page list and calling `deliver.c`), not the
+workstation warmer. It is calibrated on the workstation by running that handler
+code at a pinned commit of r2-lambda, in the configurations u, b100 and b14, and
+the Lambda interval is the min and max across them. Lambda's /tmp is ext4, as
+fsdiag recorded (`results/20261207-ccf5b168b104-56693e0f7336/`).
+
+The model predicts what the held-out measurement measures. The R2 handler times
+the request from t0, so Lambda's c_fixed covers only the request path from t0 to
+the return of the delivery call. Loading the plan during init (reading and
+parsing the bundle, building the hint list) is not part of c_fixed. The plan-specific part of it is still a
+cost a cold start pays and the baseline does not, so it is calibrated as a
+separate descriptive value (c_init), reported beside the predictions, and the R2
+handler records it per point with its own timer during init (not from Lambda's
+Init Duration, which also contains the runtime's own startup).
+
+c_init is only the plan-specific part, and only the work a plan actually needs:
+computing the plan's offsets once, checking their bounds (including that each
+offset is an integer), and building the hint objects. Work the harness does for other reasons is excluded: the offset array
+used only by the legacy path, and any second computation of the same offsets. Reading the
+bundle, checking its hash and parsing it are not part of c_init: the test bundle
+holds the plans and queries of every workload and seed, and baseline points read
+and parse it too, so that time is an artifact of the harness, not a cost of the
+plan. Slicing the queries for the M axis belongs to the workload, not the plan.
+The handler records all three parts separately (read, parse, build), and only the
+build part is c_init. The workstation
+warmer reads its page list inside the timed region, so the two platforms draw
+the boundary of the timed region differently; the paper states this.
 
 ## 6. Held-out set and outputs
 

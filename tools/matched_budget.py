@@ -7,8 +7,8 @@ medians in <batch>/seedNN/main/summary.csv. Mean over instances with the paper's
 CI (tools/stats_uncertainty.bootstrap_ci). Primary metric e2e_warm_median, secondary
 e2e_median; arms async and async_win.
 
-Usage: tools/matched_budget.py results/unified_v6
-Writes results/matched_budget/<batch name>.csv and .md.
+Usage: tools/matched_budget.py [manifest name]     (default `batch`)
+Writes <manifest dir of matched_budget>/<batch dir name>.csv and .md.
 """
 import csv
 import importlib.util
@@ -17,6 +17,8 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+import results_manifest  # noqa: E402
 MARGIN = 5.0
 PAIRS = {"A": ("2e_K10", "2f_top28", 28), "B": ("2e_K10", "2f_top28", 28),
          "C": ("2e_K10", "2f_top14", 14),
@@ -61,9 +63,9 @@ def pairs(rows, sd):
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) > 2:
         raise SystemExit(__doc__)
-    batch = Path(sys.argv[1])
+    batch = results_manifest.dir(sys.argv[1] if len(sys.argv) == 2 else "batch")
     seeds = sorted(p for p in batch.glob("seed[0-9][0-9]") if p.is_dir())
     rows = {}
     checked = 0
@@ -97,14 +99,14 @@ def main():
                             "verdict": verdict(lo, hi),
                             "per_seed": ";".join(f"{x:.1f}" for x in d)})
 
-    dest = ROOT / "results/matched_budget"
+    dest = results_manifest.dir("matched_budget")
     dest.mkdir(parents=True, exist_ok=True)
     with open(dest / f"{batch.name}.csv", "w", newline="") as f:
         w_ = csv.DictWriter(f, fieldnames=list(out[0]))
         w_.writeheader()
         w_.writerows(out)
     md = [f"# Matched budget, {batch.name}",
-          f"\nRule: results/matched_budget/PREREG.md. d = Skel+10 minus Dump-N, in % of the "
+          f"\nRule: {results_manifest.relpath('matched_budget')}/PREREG.md. d = Skel+10 minus Dump-N, in % of the "
           f"same-seed baseline; negative = Skel+10 faster. Mean over {len(seeds)} instances, "
           f"95% bootstrap CI. Page counts asserted on {checked} of {len(seeds) * len(active)} "
           f"seed-workload pairs.\n"]

@@ -1,0 +1,116 @@
+# Final batch: entry-script design (not implemented)
+
+Status: design for the user's review, 2026-12-21. Nothing here is implemented yet.
+
+## What the batch must guarantee
+
+- **One build, one batch.** Every runner runs from the same commit and the same harness binary, inside one batch, with the settings rotated (CLAUDE.md, Decisions). The batch records the commit and the harness sha256 once, and every runner records them again per run (the fingerprint already does).
+- **One lock.** The entry script runs entirely under one `scripts/bench_lock.sh` call, started with `BENCH_LOCK_WAIT` set (`flock -w`), so it queues behind another holder instead of failing. Every runner it starts inherits fd 9, so `require_bench_lock` passes without taking the lock again.
+- **CPU 10.** Every runner passes `--cpu 10` (R3's helper is on 11 in configuration a). Each runner pins itself off its harness's cores (`cpu_guard.pin_runner`).
+- **The load guard and retries** apply as registered in LG1. R1 and the readahead check record only.
+
+## Runners in the batch
+
+| # | runner | seeded? |
+|---|---|---|
+| 1–5 | `run_experiment.py run`, families A–E (`tools/unified_v7_matrix.sh`) | yes, seeds 1–10 |
+| 6 | grace check, 3 invocations | seed 1 only |
+| 7 | RAM pressure, 5 invocations | seed 1 only |
+| 8 | `run_experiment.py aging` | yes, seeds 1–10 |
+| 9 | `run_r3.py run` | yes (`--seeds`) |
+| 10 | `run_experiment_ycsb.py`, native head-to-head YC, YCu and YCh01 | yes, seeds 1–10 |
+| R1 | `scripts/run_r1.sh` | yes (`$SEEDS`), plus three seed-free sensitivity cells |
+| L206 | `scripts/check_readahead.py` (mechanism check) | no |
+
+## Rotation unit and order
+
+**The unit is a seed block.** For each seed s in 1..10, one block runs the seed-s part of every seeded runner:
+- families A–E;
+- run_r3 `--seeds s`;
+- aging seed s;
+- YCSB seed s;
+- R1 seed s.
+
+Within a block, the runners run in an order shuffled with a registered seed. The order is written to the batch manifest before the block starts. The blocks run in seed order 1..10.
+
+Seed-free work:
+- **Block 1** also holds the grace check and the RAM pressure invocations. They use seed 1, so they belong with the other seed-1 runs. They take their place in block 1's shuffled order.
+- **The readahead check** runs at the start of the batch and again at the end, so a kernel or device change during the batch shows up.
+- **R1's three sensitivity cells** go in block 10, after its seed-10 part, as run_r1.sh orders them now.
+
+Why the seed block:
+- **The seed is the analysis unit.** It is the workload instance: the CIs bootstrap over seeds, and R3, R2 and the strategies pair within a seed. A block holds every runner's runs for one instance close together in time, so slow machine drift lands on all runners of that instance alike rather than on one runner.
+- **Runs stay paired as the runners assume.** Each runner already rotates its own cells rep-major inside an invocation (run_experiment, run_r3, aging). The block keeps that and adds rotation between runners.
+- **Families B, D and E use family A's same-seed baseline**, so they must run near family A. A block guarantees it.
+- **Blocks are the safe place to pause.** The batch is long (see durations), so it will span several sessions. A block either completes or is redone.
+
+**A finer unit was considered: (seed, rep) across runners.** It would interleave runners at the rep level. It needs every runner refactored to run one rep at a time from outside, and it breaks run_experiment's per-invocation aggregation. The seed block gets most of the drift protection without that change, so it is the proposal. If the PI wants rep-level rotation, it is a separate implementation task.
+
+## Pausing and resuming without overwriting
+
+- **Progress.** A progress file in the batch directory records each block's state: not started, running, done. Rerunning the entry script skips finished blocks.
+- **run_r3.** It resumes inside its outdir (`.done` per run).
+- **The per-seed runners** (run_experiment, aging, YCSB, R1). Results are append-only, so an interrupted per-seed invocation is not overwritten. The rerun of that block writes the invocation into a new directory, `…/seedNN/attempt-2/` or similar, and the batch manifest points the generators at the completed one. The partial directory stays, marked incomplete in the manifest.
+- **Quiet-machine conditions.** They are checked at the start of each block (LG1 version a or b). A block does not start while they fail, and the wait is recorded. Inside a block the load guard handles each run.
+
+## Changes needed before the batch can run (not done yet)
+
+- **v7 launchers.** `tools/run_unified_v7.sh` and `tools/check_unified_v7_inputs.sh` `cd` to `/home/u03/…`, which does not exist, do not use bench_lock, and default to CPU 2. The entry script replaces them, and they stay only as a record of how v7 ran.
+- **run_r1.sh takes bench_lock per run.** Under the entry script's lock that would block on itself. It needs a mode that uses the inherited lock: `require_bench_lock` instead of calling bench_lock.sh.
+- **Per-seed selection.** Add a seed filter where a runner lacks one. run_r1.sh has `$SEEDS`; the YCSB head-to-head script loops seeds itself.
+- **Generators read the results manifest** (in progress, branch `manifest`). The batch writes its directories into the manifest, with build sha.
+- **R_ws cells.** Each one must map to a runner and arm of this batch. Cells no runner can produce are listed separately.
+
+## R_ws (the portability table and figure): what the final batch can produce
+
+Traced 2026-12-21, read-only. All 55 current cells reproduce from today's chain.
+
+- **Producible: 51 of the 55 workstation cells.**
+  - YC, YCu and YCh01 × 10 strategies come from the YCSB native head-to-head (`run_experiment_ycsb.py`, arms async and baseline).
+  - Tail-Mixed (C) × 12 strategies and Tail-Hit (C_hit) × 9 strategies come from family A (arms async and baseline).
+  - For C × 2e_K500, the aggregation changes from one old batch (n = 1) to a 10-seed median.
+- **Not producible: 4 cells.** C × 2e_K40, C × 2e_K92, C_hit × 2e_K40 and C_hit × 2e_K92. No final-batch invocation includes K40 or K92.
+  - For C_hit, the per-seed hotsets exist (10/10).
+  - For C, only the master hotsets exist, and the old values used the pre-tie-break-fix selection.
+  - Reported to the user, not changed.
+- **The chain needs changes before it can read the final batch.**
+  - `deployment/openwhisk/analysis/compare_effectiveness.py` `ws_source_spec` hard-codes the old directories.
+  - `build_revised_freeze.py` refuses to run unless the historical CSV's SHA256 equals `d7cc7673…`, and its tests pin that SHA and the counts 41/41 and 46/55.
+  - The table in main.tex (L422–428) is typed by hand and exempted from the number check. That conflicts with CLAUDE.md's rule that main.tex numbers come only from generated macros.
+  - The figure, the caption, and L272 and L411 also depend on R_ws.
+- **The native head-to-head scripts.** `tools/native_headtohead.sh` and `native_headtohead_multi.sh`:
+  - `cd` to the missing `/home/u03/…`;
+  - pass no `--cpu` (default 2);
+  - do not hold the bench lock, which `run_experiment_ycsb.py` now requires;
+  - rely on a trace shim with SEED=None (master hotsets).
+  
+  The entry script must reproduce that protocol.
+
+## Duration (an estimate, not a measurement; same method as LG1)
+
+Each runner's time = its runs × (past per-run time + 0.3 s for the guard).
+
+| runner | runs | past per-run time (source) | estimate |
+|---|---|---|---|
+| family A | 19,480 | 0.42 s (unified_v7 raw.csv `ts`) | 3.9 h |
+| family B | 560 | 0.44 s | 0.1 h |
+| family C (orig layouts ta, 1gb, vacuum) | 31,230 | 0.43 s | 6.3 h |
+| family C without vacuum (no generator reads it) | about 20,800 | 0.43 s | 4.2 h |
+| family D | 340 | 0.37 s | 0.1 h |
+| family E | 960 | 0.44 s | 0.2 h |
+| grace check | 138 | 0.28 s | < 0.1 h |
+| RAM pressure | about 510 (counted from its flags; no raw.csv kept) | about 0.42 s | 0.1 h |
+| aging | about 6,600 | 0.25 s (aging_v2 driver.log) | 1.0 h |
+| run_r3 | 42,240 | per config: a 0.7 s, u_w200 0.9 s, b14 1.9 s, b100 2.1 s (functional checks, plus 0.5 s runner overhead) | 19.9 h |
+| YCSB head-to-head | about 7,650 | 0.73 s (log time spans) | 2.2 h |
+| R1, full plan | 760 | median 1 s, p90 301 s, total 21.75 h (R1 index; the R1b pressure and competitor cells are long) | 21.8 h |
+| R1, only what the paper reads (R1a group B, N = 1000) | 150 | median 1 s | about 0.1 h |
+| readahead check | 2 | — | < 0.1 h |
+
+Totals:
+- everything as listed (family C with vacuum, the full R1 plan): about 55.6 h;
+- dropping vacuum (read by no generator) and running only the R1 runs the paper reads: about 31.8 h.
+
+That second figure sits within the range of a long weekend in two or three sessions, with pauses at block boundaries. Further savings, if wanted:
+- family A's async_bulk arm and family D's async_bulk arm are read by no generator;
+- run_r3 is the largest single runner (42,240 runs, R3's registered grid).
