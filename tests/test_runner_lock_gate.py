@@ -1,8 +1,9 @@
 """Every measuring subcommand of the runners stops unless bench_lock.sh started it.
 
-For each entry point, four cases on a private BENCH_LOCK_FILE (the real lock is never taken):
+For each entry point, five cases on a private BENCH_LOCK_FILE (the real lock is never taken):
   plain          no bench_lock.sh, no fd 9                          -> stops at the lock check
   taskset        taskset -c 8-15 only (what --status used to pass)  -> stops
+  hand-opened    fd 9 is the free lock file, opened by the caller    -> stops
   other holder   another process holds the lock; fd 9 is the lock
                  file but opened by the caller                      -> stops
   bench_lock     started by scripts/bench_lock.sh                   -> passes the check
@@ -61,6 +62,7 @@ class RunnerLockGate(unittest.TestCase):
 
     def assert_stops(self, name, script, args):
         cases = {"plain": [], "taskset": ["taskset", "-c", "8-15"],
+                 "hand-opened fd 9": ["bash", "-c", 'exec 9>"$BENCH_LOCK_FILE"; exec "$@"', "_"],
                  "other holder": ["bash", "-c", 'exec 9>"$BENCH_LOCK_FILE"; exec "$@"', "_"]}
         for case, prefix in cases.items():
             if case == "other holder":

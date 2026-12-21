@@ -45,6 +45,18 @@ class BenchLockHeld(unittest.TestCase):
         other = os.path.join(self.dir.name, "other")
         self.assertEqual(self.rc(["bash", "-c", f'exec 9>"{other}"; exec "$@"', "_"] + CHECK), 1)
 
+    def test_not_held_when_fd_9_is_opened_by_hand_on_a_free_lock(self):
+        """No taskset -c 8-15 ran here: opening the lock file is not holding the lock."""
+        Path(self.lock).touch()
+        self.assertEqual(self.rc(["bash", "-c", 'exec 9>"$BENCH_LOCK_FILE"; exec "$@"', "_"] + CHECK), 1)
+
+    def test_the_check_takes_no_lock(self):
+        Path(self.lock).touch()
+        r = subprocess.run(["bash", "-c", 'exec 9>"$BENCH_LOCK_FILE"; "$@"; exec "$0" --status', LOCK] + CHECK,
+                           env=self.env, capture_output=True, text=True)
+        self.assertEqual(r.stdout.strip(), "free")
+        self.assertEqual(r.returncode, 0)
+
     def test_not_held_when_another_process_holds_it(self):
         self.hold_elsewhere()
         self.assertEqual(self.rc(["bash", "-c", 'exec 9>"$BENCH_LOCK_FILE"; exec "$@"', "_"] + CHECK), 1)
