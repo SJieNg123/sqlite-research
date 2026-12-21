@@ -53,7 +53,7 @@ MUT = {
     "multi: the harness CPU is dropped from run A": (NM, "'--cpu','$CPU','--outdir','$OUT/seed${N}/main'", "'--outdir','$OUT/seed${N}/main'"),
     "multi: the harness CPU is dropped from run C": (NM, '--cpu "$CPU" --outdir', "--outdir"),
     "multi: the bench lock is not required": (NM, 'python3 scripts/bench_lock_held.py 2>/dev/null || {', "true || {"),
-    "multi: the output directory is fixed": (NM, 'OUT="${NATIVE_H2H_OUT:-results/native_headtohead_${W}}"', 'OUT="results/native_headtohead_${W}"'),
+    "multi: the output directory is fixed": (NM, 'OUT="$NATIVE_H2H_OUT"\n', 'OUT="results/native_headtohead_${W}"\n'),
 }
 SUITES = [["-m", "unittest", "tests.test_portability_table", "tests.test_native_headtohead", "tests.test_results_manifest"],
           ["-m", "unittest", "discover", "-s", "deployment/openwhisk/tests", "-p", "test_revised_freeze.py"],

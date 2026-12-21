@@ -1,0 +1,96 @@
+"""Apply each mutation of the final batch's runner gates (the harness CPU check, the bench-lock
+check, the native head-to-head output directory), run the tests that cover them, restore. Every
+mutation must make a test fail, and the tests must pass without one.
+Run from the repo root: python3 -I tests/mutate_runner_gates.py [name-prefix ...]"""
+import os
+import subprocess
+import sys
+
+RUN = "run_experiment.py"
+HELD = "scripts/bench_lock_held.py"
+NH = "tools/native_headtohead.sh"
+NM = "tools/native_headtohead_multi.sh"
+FLOCK = '''    try:
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        return False
+    return True
+'''
+FDINFO = '''    try:
+        with open(f"/proc/self/fdinfo/{fd}") as f:
+            locks = [line.split() for line in f if line.startswith("lock:")]
+    except OSError:
+        return False
+    return any(len(l) > 4 and l[2] == "FLOCK" and l[4] == "WRITE" for l in locks)
+'''
+REQUIRED = ('[[ -n "${NATIVE_H2H_OUT:-}" ]] || { echo "$0: set NATIVE_H2H_OUT to a directory that does not exist yet" >&2; exit 1; }\n'
+            'OUT="$NATIVE_H2H_OUT"\n')
+
+
+def native(tag, path, default, workload):
+    return {
+        f"{tag}: the default directory is back": (path, REQUIRED, f'OUT="${{NATIVE_H2H_OUT:-{default}}}"\n'),
+        f"{tag}: an existing directory is reused": (path, 'mkdir -- "$OUT" 2>/dev/null ||', 'mkdir -p -- "$OUT" 2>/dev/null ||'),
+        f"{tag}: the workload is not recorded": (path, f'echo {workload} > "$OUT/WORKLOAD"\n', ""),
+        f"{tag}: a fold without summary rows passes": (path, "[[ $rows -gt 0 ]] ||", "true ||"),
+        f"{tag}: the lp run is not checked": (path, "for d in main lp learned; do\n    rows=", "for d in main learned; do\n    rows="),
+    }
+
+
+MUT = {
+    "cpu_flag reads the runner's current affinity":
+        (RUN, "if cpu >= 0 and cpu not in START_CPUS:", "if cpu >= 0 and cpu not in os.sched_getaffinity(0):"),
+    "cpu_flag checks no mask":
+        (RUN, "if cpu >= 0 and cpu not in START_CPUS:", "if False:"),
+    "the start mask is the whole machine":
+        (RUN, "START_CPUS  = frozenset(os.sched_getaffinity(0))", "START_CPUS  = frozenset(range(os.cpu_count()))"),
+    "the lock check takes the lock":
+        (HELD, [("import os\n", "import fcntl\nimport os\n"), (FDINFO, FLOCK)], None),
+    "a shared flock counts": (HELD, 'and l[4] == "WRITE" ', ""),
+    "a POSIX lock counts": (HELD, 'and l[2] == "FLOCK" ', ""),
+    "fd 9 need not be the lock file":
+        (HELD, "    if (mine.st_dev, mine.st_ino) != (lock.st_dev, lock.st_ino):\n        return False\n", ""),
+    **native("yc", NH, "results/native_headtohead", "YC"),
+    **native("multi", NM, "results/native_headtohead_${W}", '"$W"'),
+}
+SUITES = [["-m", "unittest", "tests.test_runner_harness_cpu", "tests.test_aging_cpu_mask", "tests.test_bench_lock_held",
+           "tests.test_runner_lock_gate", "tests.test_native_headtohead"]]
+
+
+def tests():
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    for args in SUITES:
+        r = subprocess.run([sys.executable] + args, capture_output=True, text=True, env=env)
+        if r.returncode:
+            return r
+    return r
+
+
+def main():
+    only = sys.argv[1:]
+    if tests().returncode != 0:
+        sys.exit("the tests fail without any mutation, so a failure under a mutation would prove nothing")
+    missed = ran = 0
+    for name, (path, old, new) in MUT.items():
+        if only and not name.startswith(tuple(only)):
+            continue
+        orig = open(path).read()
+        mutated = orig
+        for o, n in (old if isinstance(old, list) else [(old, new)]):
+            assert mutated.count(o) == 1, (name, o, mutated.count(o))
+            mutated = mutated.replace(o, n)
+        try:
+            open(path, "w").write(mutated)
+            r = tests()
+        finally:
+            open(path, "w").write(orig)
+        tail = r.stderr.strip().splitlines()[-1] if r.stderr.strip() else ""
+        ran += 1
+        missed += r.returncode == 0
+        print(f"{'MISSED' if r.returncode == 0 else 'caught'}  {name}: {tail}")
+    print(f"{ran - missed} caught, {missed} missed")
+    return 1 if missed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
