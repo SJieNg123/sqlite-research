@@ -1,0 +1,307 @@
+"""scripts/final_batch.py end to end, with stub runners, in a scratch repository and a private lock.
+
+Each test builds a repository holding the real entry script, plan and lock scripts, and
+tests/fixtures/final_batch_stub_runner.py at every runner's path; commits it; adds a detached
+worktree at that commit; and runs the entry script there. Nothing is measured and the real bench
+lock is never taken (BENCH_LOCK_FILE).
+
+Run: python3 -m unittest tests.test_final_batch_entry
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "tools"))
+import final_batch_plan as P  # noqa: E402
+
+REAL = ("scripts/final_batch.py", "tools/final_batch_plan.py", "scripts/bench_lock.sh", "scripts/bench_lock_held.py",
+        "config/r3_dispatch.json", "tools/results_manifest.py", "tools/gen_provenance.py")
+STUBS = ("run_experiment.py", "scripts/run_r3.py", "scripts/run_r1.sh", "scripts/check_readahead.py",
+         "tools/native_headtohead.sh", "tools/native_headtohead_multi.sh")
+GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+
+
+class Scratch:
+    """origin/ (the main checkout) and wt/ (the dedicated worktree, detached at self.commit)."""
+
+    def __init__(self, branch=False):
+        self.tmp = tempfile.TemporaryDirectory()
+        t = Path(self.tmp.name)
+        self.origin, self.wt, self.control = t / "origin", t / "wt", t / "control.json"
+        self.env = dict(os.environ, BENCH_LOCK_FILE=str(t / "lock"), BENCH_LOCK_WAIT="5", STUB_CONTROL=str(self.control))
+        self.env.pop("FINAL_BATCH_LOCKED", None)
+        cfg = json.loads((REPO / "config/r3_dispatch.json").read_text())
+        files = {f: (REPO / f).read_bytes() for f in REAL}
+        files.update({f: (REPO / "tests/fixtures/final_batch_stub_runner.py").read_bytes() for f in STUBS})
+        files.update({f: b"x\n" for s in P.SEEDS for f in P.r3_inputs(s, cfg)})
+        files["results/manifest.json"] = b"{}\n"
+        files[".gitignore"] = b"pipeline/engine/\nresults/final-*/\n__pycache__/\n"
+        for f, data in files.items():
+            (self.origin / f).parent.mkdir(parents=True, exist_ok=True)
+            (self.origin / f).write_bytes(data)
+            (self.origin / f).chmod(0o755)
+        self.git("init", "-q", "-b", "main", cwd=self.origin)
+        self.git("add", "-A", cwd=self.origin)
+        self.git("commit", "-q", "-m", "batch commit", cwd=self.origin)
+        self.commit = self.git("rev-parse", "HEAD", cwd=self.origin)
+        self.git("worktree", "add", "-q", *(("-b", "side") if branch else ("--detach",)), str(self.wt), self.commit, cwd=self.origin)
+        for root in (self.origin, self.wt):
+            self.build(root)
+
+    def git(self, *args, cwd=None):
+        return subprocess.run([*GIT, *args], cwd=cwd or self.wt, capture_output=True, text=True, check=True).stdout.strip()
+
+    def build(self, root=None):
+        for b in P.HARNESS_BINARIES:
+            p = (root or self.wt) / b
+            p.parent.mkdir(parents=True, exist_ok=True)
+            p.write_text(f"binary {b}\n")
+
+    def run(self, *args, root=None, control=None, commit=None, cmd="run"):
+        self.control.write_text(json.dumps(control or {}))
+        argv = [sys.executable, str((root or self.wt) / "scripts/final_batch.py"), cmd, "--commit", commit or self.commit, *args]
+        if cmd == "run":
+            argv += ["--quiet-check", "off"]
+        return subprocess.run(argv, env=self.env, capture_output=True, text=True)
+
+    @property
+    def batch(self):
+        return self.wt / "results" / f"final-{self.commit[:12]}"
+
+    def state(self, seed, attempt=1):
+        return json.loads((self.batch / "blocks" / f"seed{seed:02d}" / f"attempt-{attempt}" / "block.json").read_text())
+
+    def attempts(self, seed):
+        return sorted(p.name for p in (self.batch / "blocks" / f"seed{seed:02d}").glob("attempt-*"))
+
+    def close(self):
+        self.tmp.cleanup()
+
+
+class EntryCase(unittest.TestCase):
+    branch = False
+
+    def setUp(self):
+        self.s = Scratch(self.branch)
+        self.addCleanup(self.s.close)
+
+    def ok(self, r):
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return r
+
+
+class WholeBatch(EntryCase):
+    def test_runs_every_invocation_in_the_registered_order_then_finalizes(self):
+        s = self.s
+        self.ok(s.run())
+        plan = P.build()
+        for seed in P.SEEDS:
+            rec = s.state(seed)
+            self.assertEqual(rec["state"], "done")
+            self.assertEqual(rec["order"], [i.id for i in P.block_order(plan, seed)])
+            self.assertEqual(list(rec["invocations"]), rec["order"], "the invocations ran in the recorded order")
+            self.assertEqual(rec["start"]["head"], s.commit)
+            self.assertEqual(rec["end"]["binaries"], rec["start"]["binaries"])
+            for inv in P.block(plan, seed):
+                got = json.loads((s.batch / "blocks" / f"seed{seed:02d}" / "attempt-1" / inv.outdir / "stub.json").read_text())
+                want = [a.replace("{out}", str(s.batch / "blocks" / f"seed{seed:02d}" / "attempt-1" / inv.outdir)) for a in inv.argv[1:]]
+                self.assertEqual(got["argv"], want[1:] if inv.argv[0] == "python3" else want)
+                self.assertEqual(got["cwd"], str(s.wt))
+        for when in ("start", "end"):
+            self.assertEqual(len((s.batch / "readahead" / f"{when}.jsonl").read_text().splitlines()), 1)
+        self.assertNotEqual(P.block_order(plan, 1), sorted(P.block(plan, 1), key=lambda i: i.id), "the order is shuffled")
+
+        again = self.ok(s.run())
+        self.assertEqual(s.attempts(3), ["attempt-1"], "a finished batch reruns nothing")
+
+        fin = self.ok(s.run("--write-manifest", cmd="finalize"))
+        entries = json.loads(fin.stdout)
+        manifest = json.loads((s.wt / "results/manifest.json").read_text())
+        self.assertEqual(manifest, entries)
+        self.assertEqual({e["build_sha"] for e in entries.values()}, {s.commit})
+        self.assertEqual(sorted(entries), ["final_aging", "final_batch", "final_grace_check", "final_r1", "final_r3",
+                                           "final_ram_pressure", "final_readahead", "final_ycsb_YC", "final_ycsb_YCh01",
+                                           "final_ycsb_YCu"])
+        for e in entries.values():
+            self.assertTrue((s.wt / e["dir"]).is_dir(), e["dir"])
+        v = s.batch / "view"
+        self.assertEqual(len(list(v.glob("unified/seed[0-9][0-9]/main/stub.json"))), 10)
+        self.assertEqual(len(list(v.glob("unified/seed[0-9][0-9]/k4092/stub.json"))), 10)
+        self.assertEqual(len(list(v.glob("grace_check/sleep*ms/stub.json"))), 3)
+        self.assertEqual(len(list(v.glob("ram_pressure/cap_*/stub.json"))), 5)
+        self.assertEqual(len(list(v.glob("r1/R1a/B-[ABC]-s*-N1000-r1"))), 30)
+        self.assertEqual(len(list(v.glob("ycsb_YCu/seed*/stub.json"))), 10)
+        self.assertEqual(len(list(v.glob("r3/seed[0-9][0-9]/stub.json"))), 10)
+        self.assertEqual(len(list(v.glob("aging/seed[0-9][0-9]/stub.json"))), 10)
+        del again
+
+    def test_max_blocks_pauses_at_a_block_boundary(self):
+        s = self.s
+        self.ok(s.run("--max-blocks", "2"))
+        self.assertEqual([bool(s.attempts(n)) for n in (1, 2, 3)], [True, True, False])
+        self.assertFalse((s.batch / "readahead/end.jsonl").exists())
+        self.assertNotEqual(s.run(cmd="finalize").returncode, 0, "finalize needs every block")
+        self.ok(s.run())
+        self.assertEqual(s.state(10)["state"], "done")
+        self.assertEqual(s.attempts(1), ["attempt-1"])
+
+
+class Refusals(EntryCase):
+    def refused(self, r, text):
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(text, r.stderr)
+        self.assertFalse((self.s.batch / "blocks").exists(), "nothing ran")
+
+    def test_the_main_checkout(self):
+        self.s.git("checkout", "-q", "--detach", cwd=self.s.origin)
+        self.refused(self.s.run(root=self.s.origin), "dedicated worktree")
+
+    def test_another_commit(self):
+        self.refused(self.s.run(commit="0" * 40), "not --commit")
+
+    def test_a_short_sha(self):
+        self.refused(self.s.run(commit=self.s.commit[:12]), "full 40-hex")
+
+    def test_a_changed_tracked_file(self):
+        with open(self.s.wt / "run_experiment.py", "a") as f:
+            f.write("# edit\n")
+        self.refused(self.s.run(), "uncommitted changes")
+
+    def test_a_missing_binary(self):
+        (self.s.wt / P.HARNESS_BINARIES[0]).unlink()
+        self.refused(self.s.run(), "is missing")
+
+    def test_a_failing_dry_run_stops_before_any_block(self):
+        self.refused(self.s.run(control={"--seed 4 --outdir": "gatefail"}), "input gate")
+
+    def test_a_missing_r3_input(self):
+        cfg = P.r3_config()
+        self.s.git("rm", "-q", P.r3_inputs(7, cfg)[0], cwd=self.s.origin)
+        self.s.git("commit", "-q", "-m", "drop", cwd=self.s.origin)
+        commit = self.s.git("rev-parse", "HEAD", cwd=self.s.origin)
+        self.s.git("checkout", "-q", "--detach", commit)
+        r = self.s.run(commit=commit)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("input gate: s07/r3 lacks", r.stderr)
+
+    def test_a_held_lock_is_waited_for_then_refused(self):
+        holder = subprocess.Popen([str(self.s.wt / "scripts/bench_lock.sh"), "sleep", "30"], env=dict(self.s.env, BENCH_LOCK_WAIT="0"),
+                                  stderr=subprocess.PIPE, text=True)
+        try:
+            holder.stderr.readline()
+            r = self.s.run()
+            self.assertEqual(r.returncode, 75)
+            self.assertFalse(self.s.batch.exists())
+        finally:
+            holder.kill()
+            holder.wait()
+            holder.stderr.close()
+
+
+class OnABranch(EntryCase):
+    branch = True
+
+    def test_a_worktree_on_a_branch(self):
+        r = self.s.run()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("detached HEAD", r.stderr)
+
+
+class Resume(EntryCase):
+    def test_a_killed_block_is_redone_in_a_new_attempt(self):
+        s = self.s
+        r = s.run(control={"seed02/attempt-1/aging": "kill"})
+        self.assertEqual(r.returncode, -9)
+        self.assertEqual(s.state(2)["state"], "running")
+        before = {p: p.read_bytes() for p in (s.batch / "blocks/seed01").rglob("*") if p.is_file()}
+        partial = sorted(p for p in (s.batch / "blocks/seed02/attempt-1").rglob("stub.json"))
+        self.assertTrue(partial, "some invocations of the killed block had finished")
+
+        self.ok(s.run())
+        self.assertEqual(s.state(2, 1)["state"], "interrupted")
+        self.assertEqual(s.state(2, 2)["state"], "done")
+        self.assertEqual(s.state(2, 2)["order"], s.state(2, 1)["order"])
+        self.assertEqual(s.attempts(1), ["attempt-1"])
+        self.assertEqual({p: p.read_bytes() for p in (s.batch / "blocks/seed01").rglob("*") if p.is_file()}, before,
+                         "the finished block is untouched")
+        self.assertEqual(sorted(p for p in (s.batch / "blocks/seed02/attempt-1").rglob("stub.json")), partial,
+                         "the interrupted attempt got no new output")
+        self.ok(s.run(cmd="finalize"))
+        self.assertIn("attempt-2", os.readlink(s.batch / "view/unified/seed02"))
+        self.assertIn("attempt-1", os.readlink(s.batch / "view/unified/seed01"))
+
+    def test_a_failed_invocation_stops_the_batch_and_the_block_is_redone(self):
+        s = self.s
+        r = s.run(control={"seed01/attempt-1/r3": "fail"})
+        self.assertEqual(r.returncode, 1)
+        self.assertEqual(s.state(1)["state"], "failed")
+        self.assertEqual(s.state(1)["invocations"]["s01/r3"]["rc"], 1)
+        self.assertFalse(s.attempts(2))
+        self.ok(s.run())
+        self.assertEqual(s.state(1, 2)["state"], "done")
+
+
+class VoidBlocks(EntryCase):
+    def test_a_binary_that_changes_inside_a_block_voids_it(self):
+        s = self.s
+        r = s.run(control={"seed03/attempt-1/r1": "mutate"})
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        rec = s.state(3)
+        self.assertEqual(rec["state"], "void")
+        self.assertIn("end: pipeline/engine/benchmark_harness/benchmark_harness sha256", rec["void_reason"])
+        self.assertEqual(len(rec["invocations"]), len(rec["order"]), "the block ran to its end check")
+        self.assertFalse(s.attempts(4), "no block starts after a void one")
+        self.assertNotEqual(s.run(cmd="finalize").returncode, 0)
+
+        r = s.run()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("the build differs from batch.json", r.stderr)
+        self.assertEqual(s.attempts(3), ["attempt-1"])
+
+        s.build()
+        self.ok(s.run())
+        self.assertEqual(s.state(3, 2)["state"], "done")
+        self.assertEqual(s.state(3, 1)["state"], "void")
+        self.ok(s.run(cmd="finalize"))
+        links = [os.readlink(p) for p in (s.batch / "view").rglob("*") if p.is_symlink()]
+        self.assertFalse([l for l in links if "seed03/attempt-1" in l], "a void attempt is never linked")
+        self.assertTrue([l for l in links if "seed03/attempt-2" in l])
+
+    def test_a_head_that_moves_inside_a_block_voids_it(self):
+        s = self.s
+        r = s.run(control={"seed01/attempt-1/aging": "commit"})
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertEqual(s.state(1)["state"], "void")
+        self.assertIn("end: HEAD", s.state(1)["void_reason"])
+        r = s.run()
+        self.assertIn("not --commit", r.stderr)
+        self.assertEqual(s.attempts(1), ["attempt-1"])
+
+    def test_a_binary_that_changes_between_blocks_voids_the_next_block_at_its_start(self):
+        s = self.s
+        self.ok(s.run("--max-blocks", "1"))
+        sys.path.insert(0, str(REPO / "scripts"))
+        import final_batch
+        with open(s.wt / P.HARNESS_BINARIES[1], "a") as f:
+            f.write("changed\n")
+        batch = final_batch.Batch.__new__(final_batch.Batch)
+        batch.dir = s.batch
+        old = final_batch.ROOT
+        final_batch.ROOT = s.wt
+        try:
+            state = final_batch.run_block(batch, batch.meta(), P.build(), 2, "off")
+        finally:
+            final_batch.ROOT = old
+        self.assertEqual(state, "void")
+        self.assertIn("start: pipeline/engine/prefetch_warmer/src/warmer sha256", s.state(2)["void_reason"])
+        self.assertFalse(list((s.batch / "blocks/seed02/attempt-1").rglob("stub.json")), "no invocation ran")
+
+
+if __name__ == "__main__":
+    unittest.main()
