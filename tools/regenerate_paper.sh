@@ -25,7 +25,8 @@
 # reproduce. Figure 1 is a conceptual drawing with no data (paper/figures/gen_problem.py
 # writes its SVG). Figures 16 and 20 come from their own batches (results/ram_pressure,
 # results/lambda/b2), and Figure and Table portability from the chain of step 5b. Step 5c also
-# writes the macro files of paper/tables/ that main.tex inputs: R1, aging and the readahead check.
+# writes the macro files of paper/tables/ that main.tex inputs: R1, aging and the readahead check,
+# and R3's analysis once the manifest has an r3 entry.
 # REQUIRE_BUILD_SHA=1 makes step 5b refuse a manifest entry whose build sha is "unknown" (the final
 # batch runs with it; the historical directories behind today's table record none).
 # Needs Python 3 with matplotlib and the Linux Libertine O fonts. Standard library otherwise.
@@ -112,6 +113,7 @@ python3 figures/20_lambda_residency.py && cp figures/out/20_lambda_residency.png
 python3 -I scripts/r1_paper_macros.py   # R1 macros, registered R1a runs of the manifest's r1
 python3 -I scripts/aging_paper_macros.py > /dev/null       # Hotspot Drift, the manifest's aging
 python3 -I scripts/readahead_paper_macros.py > /dev/null   # one whole-file readahead(2): the manifest's readahead, else readahead_pilot
+python3 -I scripts/r3_analysis.py       # R3's verdicts, swap points and macros; says so and writes nothing while the manifest has no r3
 
 echo "== 6. every number in paper/main.tex against $D"
 python3 tools/paper_refresh.py check "$B"
