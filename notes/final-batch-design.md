@@ -86,6 +86,8 @@ Traced 2026-12-21, read-only. All 55 current cells reproduce from today's chain.
   
   The entry script must reproduce that protocol.
 
+  Done on branch rws-chain: both scripts find the repo from their own path, require the inherited bench lock and pass `--cpu 10`. They have no default output directory any more. `NATIVE_H2H_OUT` is required and must name a directory that does not exist yet; the script creates it, writes the workload into its `WORKLOAD` file and never truncates or overwrites a file there. A fold fails unless each of its three runs (main, lp, learned) left a summary row. The scripts do not resume inside a directory: the entry script gives each workload's invocation its own new directory, and reruns an interrupted block into another new one.
+
 ## Duration (an estimate, not a measurement; same method as LG1)
 
 Each runner's time = its runs × (past per-run time + 0.3 s for the guard).

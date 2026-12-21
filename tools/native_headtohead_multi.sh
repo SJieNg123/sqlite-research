@@ -12,12 +12,13 @@
 # Run-C learned (--seed N LOSO). Merge the 3 families -> seed{N}/summary.csv.
 #
 # Usage: tools/native_headtohead_multi.sh <YCu|YCh01>
-# Writes ONLY to results/native_headtohead_<W>/. Touches no frozen results/ycsb_full CSV and
-# no results/native_headtohead/ (the YC evidence).
+# Writes ONLY to $NATIVE_H2H_OUT. Touches no frozen results/ycsb_full CSV.
 #
 # Run it as scripts/bench_lock.sh <this script> (one pass under one lock, CPUs 8-15); it stops
-# otherwise. Harness CPU 10. NATIVE_H2H_OUT picks the output directory (default as before); an
-# existing seed{N}/summary.csv is skipped, so a new batch needs a new directory.
+# otherwise. Harness CPU 10. NATIVE_H2H_OUT names the output directory: required, and it must not
+# exist yet. The script creates it and writes the workload into its WORKLOAD file, so nothing in it
+# predates the run. A failed or interrupted run is rerun into a new directory.
+# A fold fails unless each of its three runs left at least one summary row.
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$REPO" || exit 1
@@ -27,7 +28,8 @@ CPU=10          # harness CPU, inside the bench lock's mask 8-15
 W="${1:?usage: native_headtohead_multi.sh <YCu|YCh01>}"
 case "$W" in YCu|YCh01) : ;; *) echo "!! unsupported W=$W (only YCu/YCh01 have seed families)"; exit 1;; esac
 WL=$(echo "$W" | tr 'A-Z' 'a-z')           # hotpages file uses w.lower()  (ycu / ych01)
-OUT="${NATIVE_H2H_OUT:-results/native_headtohead_${W}}"
+[[ -n "${NATIVE_H2H_OUT:-}" ]] || { echo "$0: set NATIVE_H2H_OUT to a directory that does not exist yet" >&2; exit 1; }
+OUT="$NATIVE_H2H_OUT"
 SEEDS="${SEEDS:-1 2 3 4 5 6 7 8 9 10}"
 PREAD_REPS="${PREAD_REPS:-10}"
 ASYNC_REPS="${ASYNC_REPS:-10}"
@@ -35,7 +37,10 @@ OURS="2d,2e_K10,2e_K500,2f_slru,2f_top14,2f_top28,layers_5,layers_92"
 LP="lp_sorted,lp_shuf"
 LEARNED="learned_markov_14,learned_markov_28"
 LOG="$OUT/batch.log"
-mkdir -p "$OUT/models"
+mkdir -p -- "$(dirname -- "$OUT")" && mkdir -- "$OUT" 2>/dev/null || {
+  echo "$0: NATIVE_H2H_OUT=$OUT exists or cannot be created; results are append-only, so name a new directory" >&2; exit 1; }
+echo "$W" > "$OUT/WORKLOAD"
+mkdir "$OUT/models"
 echo "=== native_headtohead_multi W=$W $(date -u +%FT%TZ)  seeds={$SEEDS} reps=$PREAD_REPS/$ASYNC_REPS ===" | tee -a "$LOG"
 
 DBPATH=$(python3 -c "import run_experiment_ycsb as R; print(R.resolve_pointer(R.DBS['orig']))")
@@ -71,9 +76,6 @@ echo "  gate OK" | tee -a "$LOG"
 
 # ---- (1) measure: per fold, 3 families, merged into seed{N}/summary.csv ----
 for N in $SEEDS; do
-  if [[ -f "$OUT/seed${N}/summary.csv" ]]; then
-    echo "--- fold $N: SKIP (summary present) ---" | tee -a "$LOG"; continue
-  fi
   echo "--- fold $N: Run-A ours+refs (baseline auto) ---" | tee -a "$LOG"
   python3 -c "
 import sys, run_experiment_ycsb as R
@@ -100,6 +102,10 @@ R.main()
     --cpu "$CPU" --outdir "$OUT/seed${N}/learned" >>"$LOG" 2>&1 \
     || { echo "  !! Run-C FAILED fold $N -- STOP" | tee -a "$LOG"; exit 1; }
 
+  for d in main lp learned; do
+    rows=$(tail -n +2 "$OUT/seed${N}/$d/summary.csv" 2>/dev/null | wc -l)
+    [[ $rows -gt 0 ]] || { echo "  !! fold $N: $d left no summary row -- STOP" | tee -a "$LOG"; exit 1; }
+  done
   # merge the 3 families for this fold (header once, then all data rows)
   for kind in raw summary; do
     { head -1 "$OUT/seed${N}/main/$kind.csv"
