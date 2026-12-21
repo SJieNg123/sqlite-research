@@ -22,7 +22,7 @@
 set -uo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$REPO" || exit 1
-python3 scripts/bench_lock_held.py 2>/dev/null || { echo "$0: run it as scripts/bench_lock.sh $0: this process does not hold the bench lock" >&2; exit 1; }
+python3 scripts/bench_lock_held.py || { echo "$0: run it as scripts/bench_lock.sh $0" >&2; exit 1; }
 CPU=10          # harness CPU, inside the bench lock's mask 8-15
 
 W="${1:?usage: native_headtohead_multi.sh <YCu|YCh01>}"

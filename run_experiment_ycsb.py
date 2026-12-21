@@ -687,6 +687,7 @@ def regen_hotsets(args):
         print(f"  {FREEZE_PATH}. Re-run with --yes during the announced window.")
         return 0
     require_bench_lock()
+    harness_cpu = cpu_flag(args.cpu)
     cpu_guard.pin_runner({args.cpu})
 
     # sanity: tools present
@@ -718,7 +719,7 @@ def regen_hotsets(args):
                     [str(BH), "--db", str(db), "--workload", str(wl),
                      "--output", str(workdir / "warmup_ops.csv"),
                      "--record-dir", str(workdir / "warmup_rec"),
-                     "--cold-advice", "none", "--mmap-size", str(Path(db).stat().st_size)],
+                     "--cold-advice", "none", "--mmap-size", str(Path(db).stat().st_size)] + harness_cpu,
                     capture_output=True, text=True, timeout=600, check=True)
                 subprocess.run([str(RESIDENCY_CHECKER), str(db), str(resolve_pointer(base))],
                                capture_output=True, text=True, timeout=300, check=True)

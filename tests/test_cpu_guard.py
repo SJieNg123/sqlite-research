@@ -453,12 +453,12 @@ class RunnersPin(unittest.TestCase):
 
     SITES = (
         ("run_experiment run", (R, CH, C), ["run"], {2}),
-        ("run_experiment regen", (R, CH, C), ["run", "--regen-hotsets", "--yes"], {2}),
+        ("run_experiment regen", (R, CH, C), ["run", "--regen-hotsets", "--yes", "--cpu", "10"], {10}),
         ("run_experiment churn", (R, CH, C), ["churn"], {2}),
         ("run_experiment aging", (R, CH, C), ["aging"], {10}),
         ("run_experiment cadence", (R, CH, C), ["cadence"], {2}),
         ("ycsb run", (Y, CHY, CY), ["run"], {2}),
-        ("ycsb regen", (Y, CHY, CY), ["run", "--regen-hotsets", "--yes"], {2}),
+        ("ycsb regen", (Y, CHY, CY), ["run", "--regen-hotsets", "--yes", "--cpu", "10"], {10}),
         ("ycsb churn", (Y, CHY, CY), ["churn", "--workload", "YC"], {2}),
         ("ycsb aging", (Y, CHY, CY), ["aging"], {2}),
         ("ycsb cadence", (Y, CHY, CY), ["cadence", "--workload", "YC"], {2}),
@@ -673,7 +673,8 @@ class Runners(unittest.TestCase):
     """run_one / run_baseline of both runners and the cadence probes, on the fake host. Every
     launched command (the harness, and the cadence probe's cache drop before it) takes 2 s on
     CPU 10. "own" charges that time to our children, as a waited-for child is; "foreign" leaves
-    it uncharged, which is what another process's load looks like."""
+    it uncharged, which is what another process's load looks like. cpu_flag is stubbed because
+    cadence keeps the harness on core 2, which the real one refuses (tests.test_aging_cpu_mask)."""
     ARGS = SimpleNamespace(warm_cpu_ms=0, cpu=10, deliver_sleep_ms=0)
     SITES = ("run_one", "run_baseline", "ycsb run_one", "ycsb run_baseline", "cadence", "ycsb cadence")
 
@@ -685,7 +686,7 @@ class Runners(unittest.TestCase):
         self.h = FakeHost(self)
         self.events = []
         for mod in (R, Y):
-            p = mock.patch.multiple(mod, parse_metrics=harness_metrics,
+            p = mock.patch.multiple(mod, parse_metrics=harness_metrics, cpu_flag=lambda cpu: ["--cpu", str(cpu)],
                                     write_deliver_script=lambda *a, **k: str(self.recdir / "deliver.sh"))
             p.start()
             self.addCleanup(p.stop)
@@ -1243,7 +1244,8 @@ def psi_host(test):
 
 
 class GuardRecords(unittest.TestCase):
-    """Every run that launched the harness leaves a row in <recdir>/guard_records.tsv."""
+    """Every run that launched the harness leaves a row in <recdir>/guard_records.tsv. cpu_flag is
+    stubbed as in Runners: churn_ycsb's write mode keeps core 2."""
     ARGS = Runners.ARGS
     HEAD = ("ts", "what", "tag", "load_retry", "outcome", *G.GUARD_FIELDS)
 
@@ -1257,7 +1259,8 @@ class GuardRecords(unittest.TestCase):
         self.first_query = 5.0
         self.raises = None
         for mod in (R, Y):
-            for target, value in (("write_deliver_script", self.deliver), ("parse_metrics", self.parse)):
+            for target, value in (("write_deliver_script", self.deliver), ("parse_metrics", self.parse),
+                                  ("cpu_flag", lambda cpu: ["--cpu", str(cpu)])):
                 p = mock.patch.object(mod, target, value)
                 p.start()
                 self.addCleanup(p.stop)

@@ -70,8 +70,8 @@ WARMER      = ROOT / "pipeline/engine/prefetch_warmer/src/warmer"
 DROP_CACHES = "/usr/local/sbin/drop-caches"
 ENV_SH      = ROOT / "env.sh"
 PAGE_SIZE   = 4096
-# The CPU mask this process started with: under scripts/bench_lock.sh, its taskset mask (8-15).
-# Read at import, before cpu_guard.pin_runner takes the harness CPUs out of the runner's affinity.
+# The CPU mask this process started with, which require_bench_lock checks against bench_lock.sh's
+# CPU set. Read at import, before cpu_guard.pin_runner takes the harness CPUs out of the runner's affinity.
 START_CPUS  = frozenset(os.sched_getaffinity(0))
 
 # --regen-hotsets inputs (cold-clear regeneration of the legacy-provenance hotsets, F7)
@@ -451,14 +451,13 @@ def write_deliver_script(workdir, db, hotset, method, sleep_ms=0, delivery=None)
 
 def cpu_flag(cpu):
     """The harness's --cpu flag. The harness pins itself with sched_setaffinity, which can leave
-    the mask it inherited, so a core outside the mask scripts/bench_lock.sh gave this process
-    (START_CPUS, taskset -c 8-15) would measure on a CPU the bench lock does not reserve; such a
-    core stops the run here. The check uses the starting mask, not the current one: pin_runner
-    has already taken the harness's CPU out of the runner's own affinity. -1 = no pin."""
-    if cpu >= 0 and cpu not in START_CPUS:
-        sys.exit(f"{os.path.basename(sys.argv[0])}: --cpu {cpu} is outside this process's CPU mask "
-                 f"{sorted(START_CPUS)}; the harness would run outside the bench lock's CPUs. Pick a "
-                 f"core in the mask (bench_lock.sh: 8-15).")
+    the mask it inherited, so a core outside the CPUs the bench lock reserves (bench_lock.sh's
+    CPUS= line, 8-15) would measure on a CPU another process may use; such a core stops the run
+    here, whatever mask this process has. -1 = no pin."""
+    allowed = bench_lock.lock_cpus()
+    if cpu >= 0 and cpu not in allowed:
+        sys.exit(f"{os.path.basename(sys.argv[0])}: --cpu {cpu} is outside bench_lock.sh's CPUs "
+                 f"{sorted(allowed)}; the harness would run on a CPU the bench lock does not reserve.")
     return ["--cpu", str(cpu)]
 
 
@@ -526,33 +525,30 @@ def write_fingerprint(outdir, label, cpu=-1):
                 + " ".join(f"{k}={v}" for k, v in system_fingerprint(cpu).items()) + "\n")
 
 
-def _load_cpu_guard():
-    spec = importlib.util.spec_from_file_location(
-        "cpu_guard", Path(__file__).resolve().parent / "scripts" / "cpu_guard.py")
+def _load_script(name):
+    spec = importlib.util.spec_from_file_location(name, Path(__file__).resolve().parent / "scripts" / f"{name}.py")
     mod = importlib.util.module_from_spec(spec)
-    sys.modules["cpu_guard"] = mod
+    sys.modules[name] = mod
     spec.loader.exec_module(mod)
     return mod
 
 
-cpu_guard = _load_cpu_guard()
+bench_lock = _load_script("bench_lock_held")
+cpu_guard = _load_script("cpu_guard")
 
 
 def require_bench_lock():
     """Measuring commands run only under scripts/bench_lock.sh. The lock counts as held when the
-    inherited fd 9 is the lock file and the kernel lists bench_lock.sh's FLOCK on that fd
-    (scripts/bench_lock_held.py); `bench_lock.sh --status` cannot tell the holder from anyone
-    else. Each subcommand calls this after its planning-only exits (--list, --dry-run,
-    --regen-hotsets without --yes) and before its first directory, environment pin, cache drop
-    or harness run, so it never runs inside a timed section."""
-    spec = importlib.util.spec_from_file_location(
-        "bench_lock_held", Path(__file__).resolve().parent / "scripts" / "bench_lock_held.py")
-    held = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(held)
-    if not held.holds_bench_lock():
+    inherited fd 9 is the lock file and the kernel lists bench_lock.sh's FLOCK on that fd, and the
+    process must have started (START_CPUS) inside bench_lock.sh's CPU set
+    (scripts/bench_lock_held.py, which says what this cannot tell apart); `bench_lock.sh --status`
+    cannot tell the holder from anyone else. Each subcommand calls this after its planning-only
+    exits (--list, --dry-run, --regen-hotsets without --yes) and before its first directory,
+    environment pin, cache drop or harness run, so it never runs inside a timed section."""
+    reason = bench_lock.refusal(START_CPUS)
+    if reason:
         prog = os.path.basename(sys.argv[0])
-        sys.exit(f"{prog}: this process does not hold the bench lock ({held.lock_path()} on fd "
-                 f"{held.LOCK_FD}); run it as scripts/bench_lock.sh python3 {prog} ...")
+        sys.exit(f"{prog}: {reason}; run it as scripts/bench_lock.sh python3 {prog} ...")
 
 
 def _harness_hardening(args):
@@ -856,6 +852,7 @@ def regen_hotsets(args):
         print(f"  {FREEZE_PATH}. Re-run with --yes during the announced window.")
         return 0
     require_bench_lock()
+    harness_cpu = cpu_flag(args.cpu)
     cpu_guard.pin_runner({args.cpu})
 
     # sanity: tools present
@@ -887,7 +884,7 @@ def regen_hotsets(args):
                     [str(BH), "--db", str(db), "--workload", str(wl),
                      "--output", str(workdir / "warmup_ops.csv"),
                      "--record-dir", str(workdir / "warmup_rec"),
-                     "--cold-advice", "none", "--mmap-size", str(Path(db).stat().st_size)],
+                     "--cold-advice", "none", "--mmap-size", str(Path(db).stat().st_size)] + harness_cpu,
                     capture_output=True, text=True, timeout=600, check=True)
                 subprocess.run([str(RESIDENCY_CHECKER), str(db), str(resolve_pointer(base))],
                                capture_output=True, text=True, timeout=300, check=True)
@@ -1043,8 +1040,8 @@ def add_run_parser(sub):
                     help="S5 intermediate delivery point: sleep this many ms after the async "
                          "(fadvise) warmer, before first query, so kernel readahead can land "
                          "(0=tight-timing lower bound; pread arm=upper bound). fadvise arm only.")
-    ap.add_argument("--cpu", type=int, default=2, help="core the harness pins itself to via sched_setaffinity; must be in this "
-                         "process's CPU mask (bench_lock.sh: 8-15), else the run stops (-1 = no pin)")
+    ap.add_argument("--cpu", type=int, default=2, help="core the harness pins itself to via sched_setaffinity; must be one of "
+                         "bench_lock.sh's CPUs (8-15), else the run stops (-1 = no pin)")
     ap.add_argument("--warm-cpu-ms", type=int, default=10, help="busy-spin the pinned core this long before op[0]")
     ap.add_argument("--mem-limit", default="none", help="RAM-pressure: run harness in a systemd --user scope with MemoryMax (e.g. 20M); 'none'=unconfined")
     ap.add_argument("--cold-pct-max", type=float, default=1.0, help="exclude cells whose cold check exceeds this %% from summary")
