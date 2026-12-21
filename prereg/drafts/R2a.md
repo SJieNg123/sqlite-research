@@ -143,7 +143,7 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
   - 定義依 #4 規格第十五版 §5（main 的 `notes/costmodel-spec.md`，commit 7516ae1）。
   - `init_us` 仍是整個 init，不是 c_init。它另含資料庫準備、開 SQLite handle、init 模式的 helper 與提前量等待。
   - 工作站的 warmer 在計時區段內讀頁面清單，兩個平台計時區段的邊界畫法不同，論文要寫明（規格第十五版 §5）。
-- **機制檢查**：`deliver_read_bytes` 與 `query_read_bytes`。它們是 device I/O 的位元組數，不是時間。配合 fsdiag 量到的 block 大小，可以換算 delivery 與 query 各解壓了幾個 block，對照下面的預測。
+- **機制檢查**：`request_read_bytes`，從 t0 到第 100 個 query 結束的 device I/O 位元組數，不是時間。plan point 沒有把 delivery 與 query 的讀取分開記錄。所以回報的是每一對兩點的差，配合 fsdiag 量到的壓縮後 block 大小（82 到 98 KB），換算計畫在整個 request 上多解壓了幾個 block，對照下面的 block 數。
 
 ## 預測（先於資料寫下，不用任何 Lambda latency）
 
@@ -197,10 +197,10 @@ AWS Lambda 上，函式在 init 時開好 SQLite handle，資料庫留在 deploy
 - `Dump` 有約 4,400 頁，這部分成本隨頁數增加，所以 `Dump` 實際增加的幅度可能比 R_pred 大，但方向不變。
 - 這也是只登記方向、不登記 R_pred 數值的另一個理由。
 
-**機制假設 H-sync（依原始碼，不是量測）**：在 squashfs 上，`MADV_WILLNEED` 在呼叫者的 context 裡同步解壓 plan 的每個冷 block，所以解壓成本落在前景的 delivery 裡。檢驗方式是 hint 呼叫本身的計時，在 Lambda batch 裡、只用 package storage 的點：
-- c_q 為 baseline 點的 `first_query_us / query_read_bytes`。
-- c_d 為 `Skel`、`Skel+10`、`Dump-N`、`Dump` serial-perpage 點的 `fg_deliver_us / deliver_read_bytes`，只取 `deliver_read_bytes` > 0 的點。
-- 兩者各取同一記憶體大小內的中位數。判定：
+**機制假設 H-sync（依原始碼，不是量測）**：在 squashfs 上，`MADV_WILLNEED` 在呼叫者的 context 裡同步解壓 plan 的每個冷 block，所以解壓成本落在前景的 delivery 裡。檢驗方式是 hint 呼叫本身的計時，在 Lambda batch 裡、只用 package storage、M = 1 的部分。plan point 沒有分開記錄 delivery 與 first query 的讀取位元組，所以兩個分母都用 block 數（`prereg/design/r2_block_model.out` 與 `squashfs_blocks.out`，同一個 seed 的值）：
+- c_q 為 baseline 點的 `query_step_us[0]`（first query 的 `sqlite3_step`）除以 baseline 的 first query 要解壓的冷 block 數；冷 block 數為 0 的 seed 不計。
+- c_d 為 `Skel`、`Skel+10`、`Dump-N`、`Dump` serial-perpage 點的 `fg_deliver_us` 除以該計畫在 delivery 裡要解壓的冷 block 數；冷 block 數為 0 的 seed 不計。
+- 兩者各取同一記憶體大小、同一 pragma 內的中位數。判定：
   - c_d / c_q ≥ 0.5：同步，H-sync 成立。
   - c_d / c_q ≤ 0.1：解壓不在呼叫裡，H-sync 不成立。
   - 其他：未定。
