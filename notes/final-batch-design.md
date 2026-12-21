@@ -19,6 +19,21 @@ Status: the design of 2026-12-21, implemented in `scripts/final_batch.py`, `tool
 - **The repoint branch merges only after R3 and R2 are judged.** Until then main's paper reads the batch it cites.
 - **Open: the R_ws sources.** `repoint_manifest.py` refuses a name whose readers' files are missing under the new directory. Three kinds of `rws_*` names will be refused until `compare_effectiveness.py`'s source specification changes with the repoint: the YCSB entries need one `summary.csv` per workload (the batch has one directory per seed); `rws_learned` reads `seed{n}/summary.csv` without a leading zero; `rws_matrix` reads `summary.csv` as a single batch, and the final batch gives ten seeds.
 
+## Scope after the coverage proof (PI decision 5 of 2026-12-22)
+
+The two-way coverage proof (`tools/final_batch_coverage.py`, record `config/final_batch_coverage.json`) was rerun with the aging, readahead and R3 generators in the chain.
+
+- **Dropped: the unread arms one flag of an existing invocation removes.** 510 runs, 0.10 h.
+  - Family D, family K and the five RAM pressure runs: the pread arm, with `--pread-reps 0`. The runner still launches the arm's warmup.
+  - Family B: the lp arms on C_hit, by taking C_hit out of `--workload`.
+  - `tests/test_final_batch_argv.py` runs `run_experiment.py` with the flags before and after and a recorder in place of the harness. Every remaining run has the harness argv and delivery script it had.
+- **Kept and listed in `config/final_batch_unread.tsv`, each with its reason.**
+  - Warmup-only cells (85 groups, 256 runs): the runner launches the pread and async warmup at 0 reps.
+  - The head-to-head's pread arm (36 groups, 3,960 runs, 1.1 h): the scripts have no flag for it.
+  - Middle aging checkpoints (55 groups, 5,500 runs, 0.8 h): the runner measures every checkpoint on the way to the last.
+  - Cells whose arm is read for another cell of the same invocation (249 groups, 21,090 runs, 4.3 h). Removing them needs new invocations. Two splits would keep every comparison inside one invocation and are proposed to the PI, not made: a pread-only invocation for `Skel+10` on Tail-Mixed under both layouts (then families A and C run `--pread-reps 0`), and family C as one invocation per database. The other cells (window-chunked delivery of strategies that are only read per-page) could go only by taking those strategies out of the invocation that holds their baseline.
+- **Totals now:** 96,710 runs, about 31.3 h. LG1 calibration run C4 at this scope: 7,178 runs, about 1.44 h. `python3 tools/final_batch_plan.py summary` and `lg1` print them.
+
 ## What the batch must guarantee
 
 - **One build, one batch.** Every runner runs from the same commit and the same harness binary, inside one batch, with the settings rotated (CLAUDE.md, Decisions). The batch records the commit and the harness sha256 once, and every runner records them again per run (the fingerprint already does).
@@ -106,6 +121,8 @@ Traced 2026-12-21, read-only. All 55 current cells reproduce from today's chain.
   Done on branch rws-chain: both scripts find the repo from their own path, require the inherited bench lock and pass `--cpu 10`. They have no default output directory any more. `NATIVE_H2H_OUT` is required and must name a directory that does not exist yet; the script creates it, writes the workload into its `WORKLOAD` file and never truncates or overwrites a file there. A fold fails unless each of its three runs (main, lp, learned) left a summary row. The scripts do not resume inside a directory: the entry script gives each workload's invocation its own new directory, and reruns an interrupted block into another new one.
 
 ## Duration (an estimate, not a measurement; same method as LG1)
+
+The table is the estimate of 2026-12-21, before the scope decisions. The current numbers are in "Scope after the coverage proof" above.
 
 Each runner's time = its runs × (past per-run time + 0.3 s for the guard).
 

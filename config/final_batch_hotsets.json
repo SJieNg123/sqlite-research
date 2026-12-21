@@ -64,8 +64,6 @@
    "work/hotset_A_orig_lp_sorted.csv": "979f28de4a32fb54d24d1e8f60a111ae73303b0d24dc6d33f3c9c55b500c6fb5",
    "work/hotset_B_orig_lp_shuf.csv": "5ab9f3df25b129ab6e092fa83c13c68e0009b3ab598d855d02d5863a84e1f08f",
    "work/hotset_B_orig_lp_sorted.csv": "1da2012734c08b0cb5a9bb4dced343398ba4a57ad50bc3a6e64dcbdbcb4669ea",
-   "work/hotset_C_hit_orig_lp_shuf.csv": "3fe28ef75994eebb6ae0b6e77688eaaf4d9d1a76b7ea3efec73927e7e42ffe1a",
-   "work/hotset_C_hit_orig_lp_sorted.csv": "007943e59f503f2c061150a6d52254e26af75f3c0c0a7f21ba85b80284ab5f90",
    "work/hotset_C_orig_lp_shuf.csv": "27937795dc98b9b45906323ebe9a8b4b862ad3c0c7b6753eab74ab0c759813ca",
    "work/hotset_C_orig_lp_sorted.csv": "dd58f796ad9ea3ff32dc2ec2060880593ff5d81ea7ac8ed5a8b4caa40ffc2d43"
   },
@@ -345,8 +343,6 @@
    "work/hotset_A_orig_lp_sorted.csv": "e4c48c0c6f487293732719d22568315b1ecb777d5e0337fbf8b1f9cd401d05e0",
    "work/hotset_B_orig_lp_shuf.csv": "c4d733216b3289eef2ca022da3968d31a370a6fc5d7aa77704c42d5830f8621e",
    "work/hotset_B_orig_lp_sorted.csv": "f0b2d857f4244fbe0ee72227e1454c6681fe0a7e8faea3e8dac82761b3b00b46",
-   "work/hotset_C_hit_orig_lp_shuf.csv": "ef7fc47d32e30de219b8b17352a528f75116589c1bf2a99e9ce1a3fbb2b17f9f",
-   "work/hotset_C_hit_orig_lp_sorted.csv": "0a15086c0227f726800459e9339fc01bdae4279d5481b9e3de8121eb4d8cb15e",
    "work/hotset_C_orig_lp_shuf.csv": "9e680cd3799f753b3cd908744980cbab57018a136b9b64f46bd4ccbaab407472",
    "work/hotset_C_orig_lp_sorted.csv": "7d16dafd364f311581a3fbeb9f8bdbee9e7c1578fd9ccf88764978a4c5626e07"
   },
@@ -544,8 +540,6 @@
    "work/hotset_A_orig_lp_sorted.csv": "1da2012734c08b0cb5a9bb4dced343398ba4a57ad50bc3a6e64dcbdbcb4669ea",
    "work/hotset_B_orig_lp_shuf.csv": "fbcb6ce9c4398286e5fc3d15020e961606a54f7be5bd0966ffef8ee8bfce8ef7",
    "work/hotset_B_orig_lp_sorted.csv": "979f28de4a32fb54d24d1e8f60a111ae73303b0d24dc6d33f3c9c55b500c6fb5",
-   "work/hotset_C_hit_orig_lp_shuf.csv": "655866a1406fbd75ac68f54721210fc7f9a6b1b7e21f0c115fcc87e25d759554",
-   "work/hotset_C_hit_orig_lp_sorted.csv": "55b468f844aa9e3b2ddbaa538e8c82ffab70383ac65b1e68805968f01d00e201",
    "work/hotset_C_orig_lp_shuf.csv": "e954f25edff4bd1a4d71d6f7d58826fdb3ef4f688cd8a461aceb5934ac88e1b4",
    "work/hotset_C_orig_lp_sorted.csv": "e18bade8898062de3cc9edb86a4df870cab666ad6fc4e982dd74238fb0a3d8d5"
   },
@@ -743,8 +737,6 @@
    "work/hotset_A_orig_lp_sorted.csv": "979f28de4a32fb54d24d1e8f60a111ae73303b0d24dc6d33f3c9c55b500c6fb5",
    "work/hotset_B_orig_lp_shuf.csv": "5a231a0913e15da1c015411f331e13314f6533fff39f54c767c8552df35a2675",
    "work/hotset_B_orig_lp_sorted.csv": "bea2fd2a13dfe70a9e9d3d179e8fbb95bb22ac8a58dd7376bbfe3c3f2a80579c",
-   "work/hotset_C_hit_orig_lp_shuf.csv": "3873264de0917db02503d25bcb63eb5ba22d6dd782d347d1f0698433062a14a4",
-   "work/hotset_C_hit_orig_lp_sorted.csv": "fb8e9122dd298ef0b5d4254d79e59b3bf879cd67f8b9ee4fa3418b2f4e15b907",
    "work/hotset_C_orig_lp_shuf.csv": "9612e9b562220af578705956db2fea435f35afe85b93df75f8633631348e3dff",
    "work/hotset_C_orig_lp_sorted.csv": "63186e2920157a064844273837fa7c2d568fd2c5c58e29b9b4bc342313b5d8f5"
   },
@@ -942,8 +934,6 @@
    "work/hotset_A_orig_lp_sorted.csv": "98e16cc2ae439ae1375a15b45d05d9db9d5fc390fb3c95ce6ebe68283c3d7141",
    "work/hotset_B_orig_lp_shuf.csv": "400969241c19f52bc9aeb0cc8e67b2d0373f170eefdfcfa4ecefd4f2062f0ebd",
    "work/hotset_B_orig_lp_sorted.csv": "e4c48c0c6f487293732719d22568315b1ecb777d5e0337fbf8b1f9cd401d05e0",
-   "work/hotset_C_hit_orig_lp_shuf.csv": "3873264de0917db02503d25bcb63eb5ba22d6dd782d347d1f0698433062a14a4",
-   "work/hotset_C_hit_orig_lp_sorted.csv": "fb8e9122dd298ef0b5d4254d79e59b3bf879cd67f8b9ee4fa3418b2f4e15b907",
    "work/hotset_C_orig_lp_shuf.csv": "1d0d39b341b5b4cac33ab328a85d4ea6c3da4c9b5ad1f48c07f34d888cb8d21b",
    "work/hotset_C_orig_lp_sorted.csv": "4356d6b06eaed9dc9c3deb97235ed7ef965bc87938743227e7cd2a443bceb48c"
   },
@@ -1141,8 +1131,6 @@
    "work/hotset_A_orig_lp_sorted.csv": "01190bff71f9d75a6c242cf892b4d9f7166398560c7af550c6894a3eca45057e",
    "work/hotset_B_orig_lp_shuf.csv": "b26c71e53b3f1e6b7bae4ba04f799092a8609bafee762c4df8eb71c7b0adaf4b",
    "work/hotset_B_orig_lp_sorted.csv": "b9de2c3789c8fd4248a85c62591ce0e5b2634a5270a408416a323ba513c07f49",
-   "work/hotset_C_hit_orig_lp_shuf.csv": "5eab74538a29de9bc7a620f469afb836ecbe88b864e7cee45da4bb549e0b6b1e",
-   "work/hotset_C_hit_orig_lp_sorted.csv": "a491de6a32919cdd2eeccbdfcc29ca0101c38bab234c61f451a3129b4ee27ee6",
    "work/hotset_C_orig_lp_shuf.csv": "81c6022b5dba079e13aaae16351223d4a93f95c97f0513d8bf1873e231e93673",
    "work/hotset_C_orig_lp_sorted.csv": "18b1b4fd16a5c71aaaec792739f13935fcd0970a954923b734e9b69d97c68545"
   },
@@ -1340,8 +1328,6 @@
    "work/hotset_A_orig_lp_sorted.csv": "894b98db7f87552b66f8b5011b4abc04688dc3b23b002cc15c5f81a243c06e4a",
    "work/hotset_B_orig_lp_shuf.csv": "fbcb6ce9c4398286e5fc3d15020e961606a54f7be5bd0966ffef8ee8bfce8ef7",
    "work/hotset_B_orig_lp_sorted.csv": "979f28de4a32fb54d24d1e8f60a111ae73303b0d24dc6d33f3c9c55b500c6fb5",
-   "work/hotset_C_hit_orig_lp_shuf.csv": "4141933ae49a85c4499a5df461dfa9cbf03d8b24c7968263ce2694e8294d4c99",
-   "work/hotset_C_hit_orig_lp_sorted.csv": "2a3242455c0b0a6316e0938b719b416a7ac9f41582ffd3593d427f7ec43824dd",
    "work/hotset_C_orig_lp_shuf.csv": "81c6022b5dba079e13aaae16351223d4a93f95c97f0513d8bf1873e231e93673",
    "work/hotset_C_orig_lp_sorted.csv": "18b1b4fd16a5c71aaaec792739f13935fcd0970a954923b734e9b69d97c68545"
   },
@@ -1539,8 +1525,6 @@
    "work/hotset_A_orig_lp_sorted.csv": "98e16cc2ae439ae1375a15b45d05d9db9d5fc390fb3c95ce6ebe68283c3d7141",
    "work/hotset_B_orig_lp_shuf.csv": "c14e4bc882680f200c10ca263ae1f0f17469c4a0d942bc63cf8005afdacc1e5f",
    "work/hotset_B_orig_lp_sorted.csv": "4377eb26d0e707e141a53778fef7d5786702f0da48c7793ba80ff8f02668bc8a",
-   "work/hotset_C_hit_orig_lp_shuf.csv": "4141933ae49a85c4499a5df461dfa9cbf03d8b24c7968263ce2694e8294d4c99",
-   "work/hotset_C_hit_orig_lp_sorted.csv": "2a3242455c0b0a6316e0938b719b416a7ac9f41582ffd3593d427f7ec43824dd",
    "work/hotset_C_orig_lp_shuf.csv": "129383437ab17c036410f1b80c0e4187aa37180028c766ea99ad68d7c67a5344",
    "work/hotset_C_orig_lp_sorted.csv": "d53ec1d319a69e2b688139755f2eff7311c3b979ea90080ae6d22e580212115c"
   },
@@ -1738,8 +1722,6 @@
    "work/hotset_A_orig_lp_sorted.csv": "979f28de4a32fb54d24d1e8f60a111ae73303b0d24dc6d33f3c9c55b500c6fb5",
    "work/hotset_B_orig_lp_shuf.csv": "09fa1bd1dc53b96d3e81b052454d992ff9ba1e43946d4743249270762de5a3e4",
    "work/hotset_B_orig_lp_sorted.csv": "98e16cc2ae439ae1375a15b45d05d9db9d5fc390fb3c95ce6ebe68283c3d7141",
-   "work/hotset_C_hit_orig_lp_shuf.csv": "4141933ae49a85c4499a5df461dfa9cbf03d8b24c7968263ce2694e8294d4c99",
-   "work/hotset_C_hit_orig_lp_sorted.csv": "2a3242455c0b0a6316e0938b719b416a7ac9f41582ffd3593d427f7ec43824dd",
    "work/hotset_C_orig_lp_shuf.csv": "129383437ab17c036410f1b80c0e4187aa37180028c766ea99ad68d7c67a5344",
    "work/hotset_C_orig_lp_sorted.csv": "d53ec1d319a69e2b688139755f2eff7311c3b979ea90080ae6d22e580212115c"
   },
@@ -1937,8 +1919,6 @@
    "work/hotset_A_orig_lp_sorted.csv": "1766a95aecbf071b14878959996b67f24efb1d0180267b3674885dc2027fc761",
    "work/hotset_B_orig_lp_shuf.csv": "a2452bd41dcd2eaf6d208821b231957eaf31ada73352e373e2002be4bd4c2e28",
    "work/hotset_B_orig_lp_sorted.csv": "894b98db7f87552b66f8b5011b4abc04688dc3b23b002cc15c5f81a243c06e4a",
-   "work/hotset_C_hit_orig_lp_shuf.csv": "5eab74538a29de9bc7a620f469afb836ecbe88b864e7cee45da4bb549e0b6b1e",
-   "work/hotset_C_hit_orig_lp_sorted.csv": "a491de6a32919cdd2eeccbdfcc29ca0101c38bab234c61f451a3129b4ee27ee6",
    "work/hotset_C_orig_lp_shuf.csv": "e954f25edff4bd1a4d71d6f7d58826fdb3ef4f688cd8a461aceb5934ac88e1b4",
    "work/hotset_C_orig_lp_sorted.csv": "e18bade8898062de3cc9edb86a4df870cab666ad6fc4e982dd74238fb0a3d8d5"
   },

@@ -102,11 +102,18 @@ class Aging(unittest.TestCase):
         self.assertEqual(m, {"AgingCheckpointsWord": "three", "AgingLatestSkelTenStartPct": "51", "AgingLatestSkelTenEndPct": "13",
                              "AgingLatestSkelNinetyTwoEndPct": "100", "AgingScanEndDriftPointsWord": "eleven"})
 
-    def test_an_incomplete_batch_stops_the_generator(self):
-        with self.assertRaises(AssertionError):
-            self.mod.load(self.batch(lambda wl, ck, st, s: None if (wl, ck, st, s) == ("YE", 1, "baseline", 7) else 100))
+    def test_a_cell_a_macro_uses_must_hold_every_instance(self):
+        for cell in (("YE", 2, "baseline"), ("YD", 0, "2e_K10_static"), ("YD", 2, "layers_92_static"), ("YE", 0, "layers_92_static")):
+            with self.subTest(cell=cell), self.assertRaises(AssertionError):
+                self.mod.macros(self.mod.load(self.batch(lambda wl, ck, st, s: None if (wl, ck, st, s) == cell + (7,) else 100)))
         with self.assertRaises(FileNotFoundError):
             self.mod.load(self.batch(lambda *a: 100, seeds=range(1, 10)))
+
+    def test_cells_no_macro_uses_are_not_read(self):
+        """The middle checkpoints and Latest-Aging's first Skel-92 cell: the coverage proof lists them as unread."""
+        unused = lambda wl, ck, st: ck == 1 or (wl, ck, st) == ("YD", 0, "layers_92_static")      # noqa: E731
+        full = self.mod.macros(self.mod.load(self.batch(lambda wl, ck, st, s: 100 + s)))
+        self.assertEqual(self.mod.macros(self.mod.load(self.batch(lambda wl, ck, st, s: 7 if unused(wl, ck, st) and s > 3 else 100 + s))), full)
 
 
 class Readahead(unittest.TestCase):

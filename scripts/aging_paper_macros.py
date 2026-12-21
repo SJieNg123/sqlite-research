@@ -33,25 +33,22 @@ WORDS = ("zero", "one", "two", "three", "four", "five", "six", "seven", "eight",
 
 
 def load(res):
-    """{(workload, checkpoint, strategy): [first_query_us of each instance]}; every cell complete."""
+    """{(workload, checkpoint, strategy): [first_query_us of each instance]}."""
     cells = {}
     for s in SEEDS:
         with open(os.path.join(res, f"seed{s:02d}", "aging_evolution.csv"), newline="") as f:
             for r in csv.DictReader(f):
                 assert r["layout"] == "orig", r
                 cells.setdefault((r["workload"], int(r["checkpoint"]), r["strategy"]), []).append(float(r["first_query_us"]))
-    for w in ("YD", "YE"):
-        cks = sorted({c for ww, c, _ in cells if ww == w})
-        assert cks == list(range(len(cks))) and len(cks) > 1, f"{w}: checkpoints {cks}"
-        for c in cks:
-            for st in STRATEGIES:
-                assert len(cells.get((w, c, st), ())) == len(SEEDS), f"{w} checkpoint {c} {st}: not {len(SEEDS)} instances"
     return cells
 
 
 def reduction(cells, w, ck, strategy):
-    """Percent reduction of the mean first-query latency against the same checkpoint's baseline."""
-    mean = lambda k: sum(cells[k]) / len(cells[k])  # noqa: E731
+    """Percent reduction of the mean first-query latency against the same checkpoint's baseline.
+    A cell it uses must hold every instance; cells no macro uses are not looked at."""
+    def mean(k):
+        assert len(cells.get(k, ())) == len(SEEDS), f"{k}: not {len(SEEDS)} instances"
+        return sum(cells[k]) / len(cells[k])
     return 100 * (1 - mean((w, ck, strategy)) / mean((w, ck, "baseline")))
 
 

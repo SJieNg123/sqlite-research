@@ -187,8 +187,11 @@ class WholeBatch(EntryCase):
 
     def test_finalize_stages_the_r1_run_logs_of_the_completed_attempts_and_nothing_else(self):
         s = self.s
-        r = s.run(control={"seed02/attempt-1/r3": "fail"})
+        order = P.block_order(P.build(), 2)
+        after_r1 = order[[i.id for i in order].index("s02/r1") + 1]       # block 2 fails once R1 has left its logs
+        r = s.run(control={f"seed02/attempt-1/{after_r1.outdir}": "fail"})
         self.assertEqual(r.returncode, 1)
+        self.assertTrue(list((s.batch / "blocks/seed02/attempt-1/r1").rglob("run-*.log")), "the failed attempt has R1 logs")
         self.ok(s.run())
         ignored = s.git("status", "--porcelain", "--ignored", "--", "results")
         self.assertIn("!! results/", ignored, "the batch directory is gitignored in this repository")

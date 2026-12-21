@@ -125,9 +125,33 @@ class Scope(unittest.TestCase):
         dropped, added = v7 - pi, pi - v7
         self.assertEqual({(c[1], c[3], c[5]) for c in dropped if c[3] == "vacuum"},
                          {("C", "vacuum", a) for a in ("pread", "async", "async_win", "baseline")})
-        self.assertEqual({(c[1], c[5]) for c in dropped if c[3] != "vacuum"}, {("A", "async_bulk"), ("D", "async_bulk")})
+        self.assertEqual({(c[1], c[5]) for c in dropped if c[3] != "vacuum" and c[1] != "B"}, {("A", "async_bulk"), ("D", "async_bulk")})
+        self.assertEqual({(c[1], c[2], c[4]) for c in dropped if c[1] == "B"}, {("B", "C_hit", "lp_sorted"), ("B", "C_hit", "lp_shuf")})
         self.assertEqual({(c[1], c[2], c[4]) for c in added}, {("K", w, s) for w in ("C", "C_hit") for s in ("2e_K40", "2e_K92")})
         self.assertEqual({c[5] for c in added}, {"pread", "async", "async_win"})
+
+    def test_the_unread_arms_one_flag_removes_are_gone_and_nothing_else_moved(self):
+        """PI decision 5 of 2026-12-22. --pread-reps 0 still launches the arm's warmup: 0 kept reps, 1 run."""
+        full = {(i.id, c[:8]): c[8:] for i in P.build(P.PI._replace(unread_arms=True)) for c in i.cells}
+        now = {(i.id, c[:8]): c[8:] for i in self.pi for c in i.cells}
+        changed = {k: (full[k], now.get(k)) for k in full if now.get(k) != full[k]}
+        self.assertFalse(set(now) - set(full))
+        kind = lambda k: (k[1][1], k[1][2] if k[1][1] == "B" else "", k[1][5])      # noqa: E731  family, B's workload, arm
+        self.assertEqual({kind(k) for k in changed}, {("D", "", "pread"), ("K", "", "pread"), ("ram", "", "pread"),
+                                                      ("B", "C_hit", "pread"), ("B", "C_hit", "async")})
+        for k, (before, after) in changed.items():
+            if k[1][1] == "B":
+                self.assertIsNone(after, k)
+            else:
+                self.assertEqual((before, after), ((2, 3) if k[1][1] == "ram" else (5, 6), (0, 1)), k)
+        argv = {i.id: i.argv for i in self.pi}
+        for inv in ("s04/D", "s04/K", "s01/ram_8M"):
+            self.assertEqual(argv[inv][argv[inv].index("--pread-reps") + 1], "0", inv)
+        before = {i.id: i.argv for i in P.build(P.PI._replace(unread_arms=True))}
+        self.assertEqual({i.split("/")[1].rstrip("0123456789M_").replace("ram_unlimited", "ram") for i in argv if argv[i] != before[i]},
+                         {"B", "D", "K", "ram"}, "no other invocation's command changed")
+        self.assertEqual(argv["s04/B"][argv["s04/B"].index("--workload") + 1], "A,B,C")
+        self.assertEqual(sum(v[1] for v in full.values()) - sum(v[1] for v in now.values()), 510)
 
     def test_no_vacuum_and_no_async_bulk_anywhere(self):
         argv = " ".join(a for i in self.pi for a in i.argv)
@@ -176,18 +200,18 @@ class Blocks(unittest.TestCase):
 class Durations(unittest.TestCase):
     def test_totals(self):
         rows = {k: (r, round(h, 1)) for k, r, h in P.durations(P.build())}
-        self.assertEqual(rows["total"], (97220, 31.4))
-        self.assertEqual(rows["family A"][0] + rows["family K"][0], 17240)
+        self.assertEqual(rows["total"], (96710, 31.3))
+        self.assertEqual(rows["family A"][0] + rows["family K"][0], 17040)
         self.assertEqual(rows["family C"], (20820, 4.2))
         self.assertEqual(rows["run_r3"], (42240, 19.9))
         self.assertEqual(rows["run_r1"][0], 150)
-        self.assertEqual(sum(r for k, (r, _) in rows.items() if k != "total"), 97220)
+        self.assertEqual(sum(r for k, (r, _) in rows.items() if k != "total"), 96710)
         v7 = {k: (r, round(h, 1)) for k, r, h in P.durations(P.build(P.V7))}
         self.assertEqual((v7["family A"], v7["family C"]), ((19480, 3.9), (31230, 6.3)), "the design note's table")
 
     def test_lg1_c4(self):
         runs, hours = P.lg1_c4(P.build())
-        self.assertEqual((runs, round(hours, 2)), (7376, 1.48))
+        self.assertEqual((runs, round(hours, 2)), (7178, 1.44))
 
 
 class RunR1Subset(unittest.TestCase):

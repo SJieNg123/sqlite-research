@@ -25,6 +25,8 @@ of every summary file read; Figure and Table portability, built from them, are o
   python3 tools/final_batch_coverage.py run [--jobs N] [--only REGEX] [--work DIR]
       writes config/final_batch_coverage.json (the record tests/test_final_batch_coverage.py pins)
   python3 tools/final_batch_coverage.py report      print the record's lists
+  python3 tools/final_batch_coverage.py unread      write config/final_batch_unread.tsv from the record:
+      the unread groups that stay in the plan, each with the reason no flag removes it
 
 Needs matplotlib on python3 (PATH). CPU only: no benchmark, no lock, nothing written outside
 --work and the record. R1's run logs are gitignored (*.log), so they are read from --data-root
@@ -64,6 +66,7 @@ EXTERNAL = {
     "ow_native": "the second host's batch",
     "lambda_b2": "a Lambda batch",
     "matched_budget": "derived from the batch by tools/matched_budget.py; holds its PREREG.md",
+    "readahead_pilot": "the pilot scripts/readahead_paper_macros.py reads until the manifest has the batch's readahead check",
 }
 SUBDIR_FAMILY = {"main": "A", "lp": "B", "layout": "C", "top15": "D", "whole": "E", "k4092": "K"}
 OUTPUTS = ("paper/figures/*.pdf", "paper/figures/*.png", "paper/figures/*.svg", "paper/tables/*.tex",
@@ -87,17 +90,19 @@ def output_globs(sb):
 KEY = ("dataset", "family", "workload", "db", "strategy", "arm", "setting")
 
 
-def plan_groups(plan):
-    """{key: runs} for the plan's cells, pooled over seeds. A dataset is the manifest name of
-    today's data of that kind, or the runner's name (ycsb, aging, r3, readahead)."""
-    dataset = {"A": "batch", "B": "batch", "C": "batch", "D": "batch", "E": "batch", "K": "batch",
-               "grace": "grace_check", "ram": "ram_pressure", "aging": "aging", "R3": "r3", "ycsb": "ycsb",
-               "R1a": "r1", "readahead": "readahead"}
+# A cell's dataset: the manifest name of today's data of that kind, or the runner's name.
+DATASET_OF = {"A": "batch", "B": "batch", "C": "batch", "D": "batch", "E": "batch", "K": "batch",
+              "grace": "grace_check", "ram": "ram_pressure", "aging": "aging", "R3": "r3", "ycsb": "ycsb",
+              "R1a": "r1", "readahead": "readahead"}
+
+
+def plan_groups(plan, count="runs"):
+    """{key: runs} for the plan's cells, pooled over seeds (count="reps": the kept reps)."""
     out = {}
     for i in plan:
         for c in i.cells:
-            k = (dataset[c.family], c.family, c.workload, c.db, c.strategy, c.arm, c.setting)
-            out[k] = out.get(k, 0) + c.runs
+            k = (DATASET_OF[c.family], c.family, c.workload, c.db, c.strategy, c.arm, c.setting)
+            out[k] = out.get(k, 0) + getattr(c, count)
     return out
 
 
@@ -207,6 +212,33 @@ class R1Runs:
                     shutil.rmtree(p)
 
 
+class Aging:
+    """seedNN/aging_evolution.csv of the aging batch: one row per (workload, checkpoint, strategy)."""
+    name = dataset = "aging"
+
+    def files(self, d):
+        return sorted(d.glob("seed[0-9][0-9]/aging_evolution.csv"))
+
+    def key(self, r):
+        return ("aging", "aging", r["workload"], r["layout"], r["strategy"], f"ckpt{int(r['checkpoint']):02d}", "")
+
+    def groups(self, d):
+        return {self.key(r) for p in self.files(d) for r in _rows(p)[1]}
+
+    def remove(self, d, keys):
+        for p in self.files(d):
+            _filter_csv(p, lambda r: self.key(r) in keys)
+
+
+class Absent:
+    """A plan dataset with a generator and no data today: the generator reads it once the
+    manifest has its entry, and its tests are how its reads are shown until then."""
+
+    def __init__(self, name, why):
+        self.name = self.dataset = name
+        self.why = why
+
+
 DATASETS = (
     RawCsv("batch", "seed[0-9][0-9]/*/raw.csv", lambda p: (SUBDIR_FAMILY[p.parent.name], "") if p.parent.name in SUBDIR_FAMILY else None),
     RawCsv("grace_check", "sleep*ms/raw.csv", lambda p: ("grace", p.parent.name)),
@@ -222,7 +254,13 @@ DATASETS = (
     Summaries("rws_matrix", "batch", "summary.csv"),
     Summaries("rws_seeds", "batch", "seed[0-9][0-9]/summary.csv"),
     Summaries("rws_learned", "batch", "seed[0-9]*/summary.csv"),
+    Aging(),
+    Absent("r3", "no R3 run exists and none may be read before the batch; scripts/r3_analysis.py reads every scheduled run "
+                 "(tests.test_r3_analysis, synthetic runs)"),
+    Absent("readahead", "scripts/check_readahead.py has not run in a batch; scripts/readahead_paper_macros.py reads every "
+                        "record and needs both (tests.test_paper_macros); today it reads the pilot"),
 )
+PRESENT = tuple(ds for ds in DATASETS if not isinstance(ds, Absent))
 
 
 def _dir(sb, ds):
@@ -232,7 +270,7 @@ def _dir(sb, ds):
 def todays_groups(sb):
     """{key: [manifest entries holding rows of it]} over every dataset."""
     out = {}
-    for ds in DATASETS:
+    for ds in PRESENT:
         for k in ds.groups(_dir(sb, ds)):
             out.setdefault(k, []).append(ds.name)
     return out
@@ -297,9 +335,9 @@ def restrict(sb, keep):
     """Leave in results/ only the plan's groups of each dataset, and EXTERNAL. Of the portability
     chain's source directories only the declared summary files stay."""
     entries = results_manifest.load(sb)
-    kept_dirs = {entries[n]["dir"] for n in [ds.name for ds in DATASETS] + list(EXTERNAL)}
+    kept_dirs = {entries[n]["dir"] for n in [ds.name for ds in PRESENT] + list(EXTERNAL)}
     removed = {}
-    for ds in DATASETS:
+    for ds in PRESENT:
         extra = ds.groups(_dir(sb, ds)) - keep
         ds.remove(_dir(sb, ds), extra)
         removed[ds.name] = sorted(extra)
@@ -343,7 +381,7 @@ def _error_line(tail):
 
 def withhold(sb, key):
     """Remove one cell group's rows from every directory that holds some."""
-    for ds in DATASETS:
+    for ds in PRESENT:
         ds.remove(_dir(sb, ds), {key})
 
 
@@ -361,6 +399,41 @@ def _withhold(args):
 
 def unread(rec):
     return {k for k, v in rec["a_groups"].items() if not v["read"]}
+
+
+UNREAD = ROOT / "config/final_batch_unread.tsv"
+WHY_KEPT = {
+    "warmup": "0 kept reps: run_experiment.py launches the pread and async warmup at --pread-reps 0 and --async-reps 0",
+    "head-to-head": "tools/native_headtohead*.sh have no flag for it: with PREAD_REPS=0 Run-B leaves no summary row and the fold fails its own check",
+    "aging": "the runner measures every checkpoint on the way to the last; no flag skips one",
+    "shared arm": "its arm is read for another cell of the same invocation; removing the cell needs a second invocation, "
+                  "which takes strategies out of the rotation with the baseline and the strategies they are compared with",
+}
+
+
+def why_kept(key, kept_reps):
+    """The reason an unread group cannot be dropped with a flag of its invocation."""
+    dataset = key.split("/")[0]
+    if kept_reps == 0:
+        return "warmup"
+    return {"ycsb": "head-to-head", "aging": "aging"}.get(dataset, "shared arm")
+
+
+def unread_list(rec, plan):
+    """{group: (runs, reason key)} for the record's unread groups."""
+    kept = {"/".join(k): reps for k, reps in plan_groups(plan, "reps").items()}
+    return {k: (rec["a_groups"][k]["runs"], why_kept(k, kept[k])) for k in sorted(unread(rec))}
+
+
+def write_unread(rec, plan, path=UNREAD):
+    rows = unread_list(rec, plan)
+    lines = ["# Plan cell groups no generator reads (tools/final_batch_coverage.py unread, from config/final_batch_coverage.json)",
+             "# and that no flag of an existing invocation removes. The unread arms a flag does remove are out of the plan",
+             "# (tools/final_batch_plan.py, Scope.unread_arms). Columns: dataset/family/workload/db/strategy/arm/setting, runs over",
+             "# the batch, why it stays."] + [f"# {k}: {v}" for k, v in WHY_KEPT.items()]
+    lines += [f"{k}\t{runs}\t{why}" for k, (runs, why) in rows.items()]
+    Path(path).write_text("\n".join(lines) + "\n")
+    return rows
 
 
 def stale(rec, root=ROOT):
@@ -427,6 +500,7 @@ def coverage(work, jobs=6, only=None, root=ROOT, data=None, log=lambda *a: print
         "b_removed_as_outside_plan": {n: ["/".join(k) for k in ks] for n, ks in removed.items()},
         "a_groups": groups,
         "a_no_data_today": {"/".join(k): pg[k] for k in sorted(handled) if k not in today},
+        "a_no_data_reason": {ds.name: ds.why for ds in DATASETS if isinstance(ds, Absent)},
         # datasets the restricted sandbox does not hold at all: (b) identical means no generator reads them
         "a_dataset_without_generator": {n: sum(r for k, r in pg.items() if k[0] == n)
                                         for n in sorted({k[0] for k in pg} - {ds.dataset for ds in DATASETS})},
@@ -442,13 +516,18 @@ def report(rec, out=print):
     out(f"(a) {len(g)} cell groups with data today: {len(g) - len(not_read)} read ({len(failed)} of them by a generator failing), {len(not_read)} unread")
     for k, v in sorted(not_read.items()):
         out(f"  unread  {k}  runs={v['runs']}")
-    out(f"(a) no data today ({len(rec['a_no_data_today'])} groups): " + ", ".join(sorted(rec["a_no_data_today"])))
+    by_dataset = {}
+    for k in rec["a_no_data_today"]:
+        by_dataset.setdefault(k.split("/")[0], []).append(k)
+    for ds, ks in sorted(by_dataset.items()):
+        out(f"(a) no data today, {ds}: {len(ks)} groups" + (f" ({rec['a_no_data_reason'][ds]})" if ds in rec.get("a_no_data_reason", {})
+                                                             else ": " + ", ".join(sorted(ks))))
     out(f"(a) datasets no generator reads: {rec['a_dataset_without_generator']}")
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("cmd", choices=["run", "report"])
+    ap.add_argument("cmd", choices=["run", "report", "unread"])
     ap.add_argument("--jobs", type=int, default=6)
     ap.add_argument("--only")
     ap.add_argument("--work")
@@ -457,6 +536,14 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd == "report":
         return report(json.loads(Path(a.out).read_text()))
+    if a.cmd == "unread":
+        rows = write_unread(json.loads(Path(a.out).read_text()), P.build())
+        by = {}
+        for runs, why in rows.values():
+            by[why] = (by.get(why, (0, 0))[0] + 1, by.get(why, (0, 0))[1] + runs)
+        for why, (n, runs) in sorted(by.items()):
+            print(f"{why}: {n} groups, {runs} runs")
+        return None
     with tempfile.TemporaryDirectory() as t:
         rec = coverage(a.work or t, a.jobs, a.only, data=Path(a.data_root) if a.data_root else None)
     Path(a.out).write_text(json.dumps(rec, indent=1, sort_keys=True) + "\n")

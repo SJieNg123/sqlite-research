@@ -1,10 +1,523 @@
 {
- "a_dataset_without_generator": {
-  "aging": 6600,
-  "r3": 42240,
-  "readahead": 2
- },
+ "a_dataset_without_generator": {},
  "a_groups": {
+  "aging/aging/YD/orig/2e_K10_static/ckpt00/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "data": [
+    "aging"
+   ],
+   "failed": "AssertionError: ('YD', 0, '2e_K10_static'): not 10 instances",
+   "read": true,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/2e_K10_static/ckpt01/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/2e_K10_static/ckpt02/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/2e_K10_static/ckpt03/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/2e_K10_static/ckpt04/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/2e_K10_static/ckpt05/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/2e_K10_static/ckpt06/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/2e_K10_static/ckpt07/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/2e_K10_static/ckpt08/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/2e_K10_static/ckpt09/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/2e_K10_static/ckpt10/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "data": [
+    "aging"
+   ],
+   "failed": "AssertionError: ('YD', 10, '2e_K10_static'): not 10 instances",
+   "read": true,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/baseline/ckpt00/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "data": [
+    "aging"
+   ],
+   "failed": "AssertionError: ('YD', 0, 'baseline'): not 10 instances",
+   "read": true,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/baseline/ckpt01/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/baseline/ckpt02/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/baseline/ckpt03/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/baseline/ckpt04/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/baseline/ckpt05/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/baseline/ckpt06/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/baseline/ckpt07/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/baseline/ckpt08/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/baseline/ckpt09/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/baseline/ckpt10/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "data": [
+    "aging"
+   ],
+   "failed": "AssertionError: ('YD', 10, 'baseline'): not 10 instances",
+   "read": true,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/layers_92_static/ckpt00/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/layers_92_static/ckpt01/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/layers_92_static/ckpt02/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/layers_92_static/ckpt03/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/layers_92_static/ckpt04/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/layers_92_static/ckpt05/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/layers_92_static/ckpt06/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/layers_92_static/ckpt07/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/layers_92_static/ckpt08/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/layers_92_static/ckpt09/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YD/orig/layers_92_static/ckpt10/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "data": [
+    "aging"
+   ],
+   "failed": "AssertionError: ('YD', 10, 'layers_92_static'): not 10 instances",
+   "read": true,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/2e_K10_static/ckpt00/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "data": [
+    "aging"
+   ],
+   "failed": "AssertionError: ('YE', 0, '2e_K10_static'): not 10 instances",
+   "read": true,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/2e_K10_static/ckpt01/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/2e_K10_static/ckpt02/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/2e_K10_static/ckpt03/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/2e_K10_static/ckpt04/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/2e_K10_static/ckpt05/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/2e_K10_static/ckpt06/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/2e_K10_static/ckpt07/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/2e_K10_static/ckpt08/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/2e_K10_static/ckpt09/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/2e_K10_static/ckpt10/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "data": [
+    "aging"
+   ],
+   "failed": "AssertionError: ('YE', 10, '2e_K10_static'): not 10 instances",
+   "read": true,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/baseline/ckpt00/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "data": [
+    "aging"
+   ],
+   "failed": "AssertionError: ('YE', 0, 'baseline'): not 10 instances",
+   "read": true,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/baseline/ckpt01/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/baseline/ckpt02/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/baseline/ckpt03/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/baseline/ckpt04/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/baseline/ckpt05/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/baseline/ckpt06/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/baseline/ckpt07/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/baseline/ckpt08/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/baseline/ckpt09/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/baseline/ckpt10/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "data": [
+    "aging"
+   ],
+   "failed": "AssertionError: ('YE', 10, 'baseline'): not 10 instances",
+   "read": true,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/layers_92_static/ckpt00/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "data": [
+    "aging"
+   ],
+   "failed": "AssertionError: ('YE', 0, 'layers_92_static'): not 10 instances",
+   "read": true,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/layers_92_static/ckpt01/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/layers_92_static/ckpt02/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/layers_92_static/ckpt03/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/layers_92_static/ckpt04/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/layers_92_static/ckpt05/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/layers_92_static/ckpt06/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/layers_92_static/ckpt07/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/layers_92_static/ckpt08/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/layers_92_static/ckpt09/": {
+   "data": [
+    "aging"
+   ],
+   "read": false,
+   "runs": 100
+  },
+  "aging/aging/YE/orig/layers_92_static/ckpt10/": {
+   "changed": [
+    "log",
+    "rc"
+   ],
+   "data": [
+    "aging"
+   ],
+   "failed": "AssertionError: ('YE', 10, 'layers_92_static'): not 10 instances",
+   "read": true,
+   "runs": 100
+  },
   "batch/A/A/orig/2d/async/": {
    "changed": [
     "figures/out/16_ram_pressure_sweep.png",
@@ -2348,36 +2861,6 @@
    "read": true,
    "runs": 60
   },
-  "batch/B/C_hit/orig/lp_shuf/async/": {
-   "data": [
-    "batch"
-   ],
-   "read": false,
-   "runs": 10
-  },
-  "batch/B/C_hit/orig/lp_shuf/pread/": {
-   "data": [
-    "batch",
-    "rws_chit"
-   ],
-   "read": false,
-   "runs": 60
-  },
-  "batch/B/C_hit/orig/lp_sorted/async/": {
-   "data": [
-    "batch"
-   ],
-   "read": false,
-   "runs": 10
-  },
-  "batch/B/C_hit/orig/lp_sorted/pread/": {
-   "data": [
-    "batch",
-    "rws_chit"
-   ],
-   "read": false,
-   "runs": 60
-  },
   "batch/C/A/1gb/2d/async/": {
    "changed": [
     "log",
@@ -4324,7 +4807,7 @@
     "batch"
    ],
    "read": false,
-   "runs": 60
+   "runs": 10
   },
   "batch/E/A/orig/whole_file/async/": {
    "data": [
@@ -4508,7 +4991,7 @@
     "rws_matrix"
    ],
    "read": false,
-   "runs": 60
+   "runs": 10
   },
   "batch/K/C/orig/2e_K92/async/": {
    "changed": [
@@ -4532,7 +5015,7 @@
     "rws_matrix"
    ],
    "read": false,
-   "runs": 60
+   "runs": 10
   },
   "batch/K/C_hit/orig/2e_K40/async/": {
    "changed": [
@@ -4556,7 +5039,7 @@
     "rws_chit_k40_k92"
    ],
    "read": false,
-   "runs": 60
+   "runs": 10
   },
   "batch/K/C_hit/orig/2e_K92/async/": {
    "changed": [
@@ -4580,7 +5063,7 @@
     "rws_chit_k40_k92"
    ],
    "read": false,
-   "runs": 60
+   "runs": 10
   },
   "grace_check/grace/A/orig/2f_slru/async/sleep0ms": {
    "changed": [
@@ -4864,35 +5347,35 @@
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2d/pread/cap_16M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2d/pread/cap_6M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2d/pread/cap_8M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2d/pread/cap_unlimited": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2e_K10/async/cap_12M": {
    "changed": [
@@ -4954,35 +5437,35 @@
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2e_K10/pread/cap_16M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2e_K10/pread/cap_6M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2e_K10/pread/cap_8M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2e_K10/pread/cap_unlimited": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2e_K500/async/cap_12M": {
    "changed": [
@@ -5044,35 +5527,35 @@
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2e_K500/pread/cap_16M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2e_K500/pread/cap_6M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2e_K500/pread/cap_8M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2e_K500/pread/cap_unlimited": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2f_slru/async/cap_12M": {
    "changed": [
@@ -5134,35 +5617,35 @@
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2f_slru/pread/cap_16M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2f_slru/pread/cap_6M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2f_slru/pread/cap_8M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/2f_slru/pread/cap_unlimited": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/baseline/baseline/cap_12M": {
    "changed": [
@@ -5279,35 +5762,35 @@
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/layers_5/pread/cap_16M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/layers_5/pread/cap_6M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/layers_5/pread/cap_8M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/layers_5/pread/cap_unlimited": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/layers_92/async/cap_12M": {
    "changed": [
@@ -5369,35 +5852,35 @@
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/layers_92/pread/cap_16M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/layers_92/pread/cap_6M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/layers_92/pread/cap_8M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/A/orig/layers_92/pread/cap_unlimited": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2d/async/cap_12M": {
    "changed": [
@@ -5459,35 +5942,35 @@
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2d/pread/cap_16M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2d/pread/cap_6M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2d/pread/cap_8M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2d/pread/cap_unlimited": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2e_K10/async/cap_12M": {
    "changed": [
@@ -5549,35 +6032,35 @@
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2e_K10/pread/cap_16M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2e_K10/pread/cap_6M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2e_K10/pread/cap_8M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2e_K10/pread/cap_unlimited": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2e_K500/async/cap_12M": {
    "changed": [
@@ -5639,35 +6122,35 @@
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2e_K500/pread/cap_16M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2e_K500/pread/cap_6M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2e_K500/pread/cap_8M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2e_K500/pread/cap_unlimited": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2f_slru/async/cap_12M": {
    "changed": [
@@ -5729,35 +6212,35 @@
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2f_slru/pread/cap_16M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2f_slru/pread/cap_6M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2f_slru/pread/cap_8M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/2f_slru/pread/cap_unlimited": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/baseline/baseline/cap_12M": {
    "changed": [
@@ -5874,35 +6357,35 @@
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/layers_5/pread/cap_16M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/layers_5/pread/cap_6M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/layers_5/pread/cap_8M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/layers_5/pread/cap_unlimited": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/layers_92/async/cap_12M": {
    "changed": [
@@ -5964,35 +6447,35 @@
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/layers_92/pread/cap_16M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/layers_92/pread/cap_6M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/layers_92/pread/cap_8M": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ram_pressure/ram/B/orig/layers_92/pread/cap_unlimited": {
    "data": [
     "ram_pressure"
    ],
    "read": false,
-   "runs": 3
+   "runs": 1
   },
   "ycsb/ycsb/YC/orig/2d/async/": {
    "changed": [
@@ -6808,11 +7291,401 @@
    "runs": 110
   }
  },
+ "a_no_data_reason": {
+  "r3": "no R3 run exists and none may be read before the batch; scripts/r3_analysis.py reads every scheduled run (tests.test_r3_analysis, synthetic runs)",
+  "readahead": "scripts/check_readahead.py has not run in a batch; scripts/readahead_paper_macros.py reads every record and needs both (tests.test_paper_macros); today it reads the pilot"
+ },
  "a_no_data_today": {
   "batch/K/C/orig/2e_K40/async_win/": 110,
   "batch/K/C/orig/2e_K92/async_win/": 110,
   "batch/K/C_hit/orig/2e_K40/async_win/": 110,
   "batch/K/C_hit/orig/2e_K92/async_win/": 110,
+  "r3/R3/A/orig/Dump hybrid/a/harness": 110,
+  "r3/R3/A/orig/Dump hybrid/a/sqlite_default": 110,
+  "r3/R3/A/orig/Dump hybrid/b100/harness": 110,
+  "r3/R3/A/orig/Dump hybrid/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Dump hybrid/b14/harness": 110,
+  "r3/R3/A/orig/Dump hybrid/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Dump hybrid/u_w200/harness": 110,
+  "r3/R3/A/orig/Dump hybrid/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=0us/a/harness": 110,
+  "r3/R3/A/orig/Dump lead L=0us/a/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=0us/b100/harness": 110,
+  "r3/R3/A/orig/Dump lead L=0us/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=0us/b14/harness": 110,
+  "r3/R3/A/orig/Dump lead L=0us/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=0us/u_w200/harness": 110,
+  "r3/R3/A/orig/Dump lead L=0us/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=2000us/a/harness": 110,
+  "r3/R3/A/orig/Dump lead L=2000us/a/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=2000us/b100/harness": 110,
+  "r3/R3/A/orig/Dump lead L=2000us/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=2000us/b14/harness": 110,
+  "r3/R3/A/orig/Dump lead L=2000us/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=2000us/u_w200/harness": 110,
+  "r3/R3/A/orig/Dump lead L=2000us/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=200us/a/harness": 110,
+  "r3/R3/A/orig/Dump lead L=200us/a/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=200us/b100/harness": 110,
+  "r3/R3/A/orig/Dump lead L=200us/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=200us/b14/harness": 110,
+  "r3/R3/A/orig/Dump lead L=200us/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=200us/u_w200/harness": 110,
+  "r3/R3/A/orig/Dump lead L=200us/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=40us/a/harness": 110,
+  "r3/R3/A/orig/Dump lead L=40us/a/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=40us/b100/harness": 110,
+  "r3/R3/A/orig/Dump lead L=40us/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=40us/b14/harness": 110,
+  "r3/R3/A/orig/Dump lead L=40us/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=40us/u_w200/harness": 110,
+  "r3/R3/A/orig/Dump lead L=40us/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=5000us/a/harness": 110,
+  "r3/R3/A/orig/Dump lead L=5000us/a/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=5000us/b100/harness": 110,
+  "r3/R3/A/orig/Dump lead L=5000us/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=5000us/b14/harness": 110,
+  "r3/R3/A/orig/Dump lead L=5000us/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Dump lead L=5000us/u_w200/harness": 110,
+  "r3/R3/A/orig/Dump lead L=5000us/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Dump serial-chunked/a/harness": 110,
+  "r3/R3/A/orig/Dump serial-chunked/a/sqlite_default": 110,
+  "r3/R3/A/orig/Dump serial-chunked/b100/harness": 110,
+  "r3/R3/A/orig/Dump serial-chunked/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Dump serial-chunked/b14/harness": 110,
+  "r3/R3/A/orig/Dump serial-chunked/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Dump serial-chunked/u_w200/harness": 110,
+  "r3/R3/A/orig/Dump serial-chunked/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Dump serial-perpage/a/harness": 110,
+  "r3/R3/A/orig/Dump serial-perpage/a/sqlite_default": 110,
+  "r3/R3/A/orig/Dump serial-perpage/b100/harness": 110,
+  "r3/R3/A/orig/Dump serial-perpage/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Dump serial-perpage/b14/harness": 110,
+  "r3/R3/A/orig/Dump serial-perpage/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Dump serial-perpage/u_w200/harness": 110,
+  "r3/R3/A/orig/Dump serial-perpage/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=0us/a/harness": 110,
+  "r3/R3/A/orig/Skel lead L=0us/a/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=0us/b100/harness": 110,
+  "r3/R3/A/orig/Skel lead L=0us/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=0us/b14/harness": 110,
+  "r3/R3/A/orig/Skel lead L=0us/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=0us/u_w200/harness": 110,
+  "r3/R3/A/orig/Skel lead L=0us/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=2000us/a/harness": 110,
+  "r3/R3/A/orig/Skel lead L=2000us/a/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=2000us/b100/harness": 110,
+  "r3/R3/A/orig/Skel lead L=2000us/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=2000us/b14/harness": 110,
+  "r3/R3/A/orig/Skel lead L=2000us/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=2000us/u_w200/harness": 110,
+  "r3/R3/A/orig/Skel lead L=2000us/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=200us/a/harness": 110,
+  "r3/R3/A/orig/Skel lead L=200us/a/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=200us/b100/harness": 110,
+  "r3/R3/A/orig/Skel lead L=200us/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=200us/b14/harness": 110,
+  "r3/R3/A/orig/Skel lead L=200us/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=200us/u_w200/harness": 110,
+  "r3/R3/A/orig/Skel lead L=200us/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=40us/a/harness": 110,
+  "r3/R3/A/orig/Skel lead L=40us/a/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=40us/b100/harness": 110,
+  "r3/R3/A/orig/Skel lead L=40us/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=40us/b14/harness": 110,
+  "r3/R3/A/orig/Skel lead L=40us/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=40us/u_w200/harness": 110,
+  "r3/R3/A/orig/Skel lead L=40us/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=5000us/a/harness": 110,
+  "r3/R3/A/orig/Skel lead L=5000us/a/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=5000us/b100/harness": 110,
+  "r3/R3/A/orig/Skel lead L=5000us/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=5000us/b14/harness": 110,
+  "r3/R3/A/orig/Skel lead L=5000us/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Skel lead L=5000us/u_w200/harness": 110,
+  "r3/R3/A/orig/Skel lead L=5000us/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Skel serial-perpage/a/harness": 110,
+  "r3/R3/A/orig/Skel serial-perpage/a/sqlite_default": 110,
+  "r3/R3/A/orig/Skel serial-perpage/b100/harness": 110,
+  "r3/R3/A/orig/Skel serial-perpage/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Skel serial-perpage/b14/harness": 110,
+  "r3/R3/A/orig/Skel serial-perpage/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Skel serial-perpage/u_w200/harness": 110,
+  "r3/R3/A/orig/Skel serial-perpage/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/Skel+10 serial-perpage/a/harness": 110,
+  "r3/R3/A/orig/Skel+10 serial-perpage/a/sqlite_default": 110,
+  "r3/R3/A/orig/Skel+10 serial-perpage/b100/harness": 110,
+  "r3/R3/A/orig/Skel+10 serial-perpage/b100/sqlite_default": 110,
+  "r3/R3/A/orig/Skel+10 serial-perpage/b14/harness": 110,
+  "r3/R3/A/orig/Skel+10 serial-perpage/b14/sqlite_default": 110,
+  "r3/R3/A/orig/Skel+10 serial-perpage/u_w200/harness": 110,
+  "r3/R3/A/orig/Skel+10 serial-perpage/u_w200/sqlite_default": 110,
+  "r3/R3/A/orig/baseline/a/harness": 110,
+  "r3/R3/A/orig/baseline/a/sqlite_default": 110,
+  "r3/R3/A/orig/baseline/b100/harness": 110,
+  "r3/R3/A/orig/baseline/b100/sqlite_default": 110,
+  "r3/R3/A/orig/baseline/b14/harness": 110,
+  "r3/R3/A/orig/baseline/b14/sqlite_default": 110,
+  "r3/R3/A/orig/baseline/u_w200/harness": 110,
+  "r3/R3/A/orig/baseline/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Dump hybrid/a/harness": 110,
+  "r3/R3/B/orig/Dump hybrid/a/sqlite_default": 110,
+  "r3/R3/B/orig/Dump hybrid/b100/harness": 110,
+  "r3/R3/B/orig/Dump hybrid/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Dump hybrid/b14/harness": 110,
+  "r3/R3/B/orig/Dump hybrid/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Dump hybrid/u_w200/harness": 110,
+  "r3/R3/B/orig/Dump hybrid/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=0us/a/harness": 110,
+  "r3/R3/B/orig/Dump lead L=0us/a/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=0us/b100/harness": 110,
+  "r3/R3/B/orig/Dump lead L=0us/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=0us/b14/harness": 110,
+  "r3/R3/B/orig/Dump lead L=0us/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=0us/u_w200/harness": 110,
+  "r3/R3/B/orig/Dump lead L=0us/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=2000us/a/harness": 110,
+  "r3/R3/B/orig/Dump lead L=2000us/a/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=2000us/b100/harness": 110,
+  "r3/R3/B/orig/Dump lead L=2000us/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=2000us/b14/harness": 110,
+  "r3/R3/B/orig/Dump lead L=2000us/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=2000us/u_w200/harness": 110,
+  "r3/R3/B/orig/Dump lead L=2000us/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=200us/a/harness": 110,
+  "r3/R3/B/orig/Dump lead L=200us/a/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=200us/b100/harness": 110,
+  "r3/R3/B/orig/Dump lead L=200us/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=200us/b14/harness": 110,
+  "r3/R3/B/orig/Dump lead L=200us/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=200us/u_w200/harness": 110,
+  "r3/R3/B/orig/Dump lead L=200us/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=40us/a/harness": 110,
+  "r3/R3/B/orig/Dump lead L=40us/a/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=40us/b100/harness": 110,
+  "r3/R3/B/orig/Dump lead L=40us/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=40us/b14/harness": 110,
+  "r3/R3/B/orig/Dump lead L=40us/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=40us/u_w200/harness": 110,
+  "r3/R3/B/orig/Dump lead L=40us/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=5000us/a/harness": 110,
+  "r3/R3/B/orig/Dump lead L=5000us/a/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=5000us/b100/harness": 110,
+  "r3/R3/B/orig/Dump lead L=5000us/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=5000us/b14/harness": 110,
+  "r3/R3/B/orig/Dump lead L=5000us/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Dump lead L=5000us/u_w200/harness": 110,
+  "r3/R3/B/orig/Dump lead L=5000us/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Dump serial-chunked/a/harness": 110,
+  "r3/R3/B/orig/Dump serial-chunked/a/sqlite_default": 110,
+  "r3/R3/B/orig/Dump serial-chunked/b100/harness": 110,
+  "r3/R3/B/orig/Dump serial-chunked/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Dump serial-chunked/b14/harness": 110,
+  "r3/R3/B/orig/Dump serial-chunked/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Dump serial-chunked/u_w200/harness": 110,
+  "r3/R3/B/orig/Dump serial-chunked/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Dump serial-perpage/a/harness": 110,
+  "r3/R3/B/orig/Dump serial-perpage/a/sqlite_default": 110,
+  "r3/R3/B/orig/Dump serial-perpage/b100/harness": 110,
+  "r3/R3/B/orig/Dump serial-perpage/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Dump serial-perpage/b14/harness": 110,
+  "r3/R3/B/orig/Dump serial-perpage/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Dump serial-perpage/u_w200/harness": 110,
+  "r3/R3/B/orig/Dump serial-perpage/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=0us/a/harness": 110,
+  "r3/R3/B/orig/Skel lead L=0us/a/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=0us/b100/harness": 110,
+  "r3/R3/B/orig/Skel lead L=0us/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=0us/b14/harness": 110,
+  "r3/R3/B/orig/Skel lead L=0us/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=0us/u_w200/harness": 110,
+  "r3/R3/B/orig/Skel lead L=0us/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=2000us/a/harness": 110,
+  "r3/R3/B/orig/Skel lead L=2000us/a/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=2000us/b100/harness": 110,
+  "r3/R3/B/orig/Skel lead L=2000us/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=2000us/b14/harness": 110,
+  "r3/R3/B/orig/Skel lead L=2000us/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=2000us/u_w200/harness": 110,
+  "r3/R3/B/orig/Skel lead L=2000us/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=200us/a/harness": 110,
+  "r3/R3/B/orig/Skel lead L=200us/a/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=200us/b100/harness": 110,
+  "r3/R3/B/orig/Skel lead L=200us/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=200us/b14/harness": 110,
+  "r3/R3/B/orig/Skel lead L=200us/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=200us/u_w200/harness": 110,
+  "r3/R3/B/orig/Skel lead L=200us/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=40us/a/harness": 110,
+  "r3/R3/B/orig/Skel lead L=40us/a/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=40us/b100/harness": 110,
+  "r3/R3/B/orig/Skel lead L=40us/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=40us/b14/harness": 110,
+  "r3/R3/B/orig/Skel lead L=40us/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=40us/u_w200/harness": 110,
+  "r3/R3/B/orig/Skel lead L=40us/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=5000us/a/harness": 110,
+  "r3/R3/B/orig/Skel lead L=5000us/a/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=5000us/b100/harness": 110,
+  "r3/R3/B/orig/Skel lead L=5000us/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=5000us/b14/harness": 110,
+  "r3/R3/B/orig/Skel lead L=5000us/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Skel lead L=5000us/u_w200/harness": 110,
+  "r3/R3/B/orig/Skel lead L=5000us/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Skel serial-perpage/a/harness": 110,
+  "r3/R3/B/orig/Skel serial-perpage/a/sqlite_default": 110,
+  "r3/R3/B/orig/Skel serial-perpage/b100/harness": 110,
+  "r3/R3/B/orig/Skel serial-perpage/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Skel serial-perpage/b14/harness": 110,
+  "r3/R3/B/orig/Skel serial-perpage/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Skel serial-perpage/u_w200/harness": 110,
+  "r3/R3/B/orig/Skel serial-perpage/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/Skel+10 serial-perpage/a/harness": 110,
+  "r3/R3/B/orig/Skel+10 serial-perpage/a/sqlite_default": 110,
+  "r3/R3/B/orig/Skel+10 serial-perpage/b100/harness": 110,
+  "r3/R3/B/orig/Skel+10 serial-perpage/b100/sqlite_default": 110,
+  "r3/R3/B/orig/Skel+10 serial-perpage/b14/harness": 110,
+  "r3/R3/B/orig/Skel+10 serial-perpage/b14/sqlite_default": 110,
+  "r3/R3/B/orig/Skel+10 serial-perpage/u_w200/harness": 110,
+  "r3/R3/B/orig/Skel+10 serial-perpage/u_w200/sqlite_default": 110,
+  "r3/R3/B/orig/baseline/a/harness": 110,
+  "r3/R3/B/orig/baseline/a/sqlite_default": 110,
+  "r3/R3/B/orig/baseline/b100/harness": 110,
+  "r3/R3/B/orig/baseline/b100/sqlite_default": 110,
+  "r3/R3/B/orig/baseline/b14/harness": 110,
+  "r3/R3/B/orig/baseline/b14/sqlite_default": 110,
+  "r3/R3/B/orig/baseline/u_w200/harness": 110,
+  "r3/R3/B/orig/baseline/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Dump hybrid/a/harness": 110,
+  "r3/R3/C/orig/Dump hybrid/a/sqlite_default": 110,
+  "r3/R3/C/orig/Dump hybrid/b100/harness": 110,
+  "r3/R3/C/orig/Dump hybrid/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Dump hybrid/b14/harness": 110,
+  "r3/R3/C/orig/Dump hybrid/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Dump hybrid/u_w200/harness": 110,
+  "r3/R3/C/orig/Dump hybrid/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=0us/a/harness": 110,
+  "r3/R3/C/orig/Dump lead L=0us/a/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=0us/b100/harness": 110,
+  "r3/R3/C/orig/Dump lead L=0us/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=0us/b14/harness": 110,
+  "r3/R3/C/orig/Dump lead L=0us/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=0us/u_w200/harness": 110,
+  "r3/R3/C/orig/Dump lead L=0us/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=2000us/a/harness": 110,
+  "r3/R3/C/orig/Dump lead L=2000us/a/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=2000us/b100/harness": 110,
+  "r3/R3/C/orig/Dump lead L=2000us/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=2000us/b14/harness": 110,
+  "r3/R3/C/orig/Dump lead L=2000us/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=2000us/u_w200/harness": 110,
+  "r3/R3/C/orig/Dump lead L=2000us/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=200us/a/harness": 110,
+  "r3/R3/C/orig/Dump lead L=200us/a/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=200us/b100/harness": 110,
+  "r3/R3/C/orig/Dump lead L=200us/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=200us/b14/harness": 110,
+  "r3/R3/C/orig/Dump lead L=200us/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=200us/u_w200/harness": 110,
+  "r3/R3/C/orig/Dump lead L=200us/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=40us/a/harness": 110,
+  "r3/R3/C/orig/Dump lead L=40us/a/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=40us/b100/harness": 110,
+  "r3/R3/C/orig/Dump lead L=40us/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=40us/b14/harness": 110,
+  "r3/R3/C/orig/Dump lead L=40us/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=40us/u_w200/harness": 110,
+  "r3/R3/C/orig/Dump lead L=40us/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=5000us/a/harness": 110,
+  "r3/R3/C/orig/Dump lead L=5000us/a/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=5000us/b100/harness": 110,
+  "r3/R3/C/orig/Dump lead L=5000us/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=5000us/b14/harness": 110,
+  "r3/R3/C/orig/Dump lead L=5000us/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Dump lead L=5000us/u_w200/harness": 110,
+  "r3/R3/C/orig/Dump lead L=5000us/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Dump serial-chunked/a/harness": 110,
+  "r3/R3/C/orig/Dump serial-chunked/a/sqlite_default": 110,
+  "r3/R3/C/orig/Dump serial-chunked/b100/harness": 110,
+  "r3/R3/C/orig/Dump serial-chunked/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Dump serial-chunked/b14/harness": 110,
+  "r3/R3/C/orig/Dump serial-chunked/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Dump serial-chunked/u_w200/harness": 110,
+  "r3/R3/C/orig/Dump serial-chunked/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Dump serial-perpage/a/harness": 110,
+  "r3/R3/C/orig/Dump serial-perpage/a/sqlite_default": 110,
+  "r3/R3/C/orig/Dump serial-perpage/b100/harness": 110,
+  "r3/R3/C/orig/Dump serial-perpage/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Dump serial-perpage/b14/harness": 110,
+  "r3/R3/C/orig/Dump serial-perpage/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Dump serial-perpage/u_w200/harness": 110,
+  "r3/R3/C/orig/Dump serial-perpage/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=0us/a/harness": 110,
+  "r3/R3/C/orig/Skel lead L=0us/a/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=0us/b100/harness": 110,
+  "r3/R3/C/orig/Skel lead L=0us/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=0us/b14/harness": 110,
+  "r3/R3/C/orig/Skel lead L=0us/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=0us/u_w200/harness": 110,
+  "r3/R3/C/orig/Skel lead L=0us/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=2000us/a/harness": 110,
+  "r3/R3/C/orig/Skel lead L=2000us/a/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=2000us/b100/harness": 110,
+  "r3/R3/C/orig/Skel lead L=2000us/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=2000us/b14/harness": 110,
+  "r3/R3/C/orig/Skel lead L=2000us/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=2000us/u_w200/harness": 110,
+  "r3/R3/C/orig/Skel lead L=2000us/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=200us/a/harness": 110,
+  "r3/R3/C/orig/Skel lead L=200us/a/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=200us/b100/harness": 110,
+  "r3/R3/C/orig/Skel lead L=200us/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=200us/b14/harness": 110,
+  "r3/R3/C/orig/Skel lead L=200us/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=200us/u_w200/harness": 110,
+  "r3/R3/C/orig/Skel lead L=200us/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=40us/a/harness": 110,
+  "r3/R3/C/orig/Skel lead L=40us/a/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=40us/b100/harness": 110,
+  "r3/R3/C/orig/Skel lead L=40us/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=40us/b14/harness": 110,
+  "r3/R3/C/orig/Skel lead L=40us/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=40us/u_w200/harness": 110,
+  "r3/R3/C/orig/Skel lead L=40us/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=5000us/a/harness": 110,
+  "r3/R3/C/orig/Skel lead L=5000us/a/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=5000us/b100/harness": 110,
+  "r3/R3/C/orig/Skel lead L=5000us/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=5000us/b14/harness": 110,
+  "r3/R3/C/orig/Skel lead L=5000us/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Skel lead L=5000us/u_w200/harness": 110,
+  "r3/R3/C/orig/Skel lead L=5000us/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Skel serial-perpage/a/harness": 110,
+  "r3/R3/C/orig/Skel serial-perpage/a/sqlite_default": 110,
+  "r3/R3/C/orig/Skel serial-perpage/b100/harness": 110,
+  "r3/R3/C/orig/Skel serial-perpage/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Skel serial-perpage/b14/harness": 110,
+  "r3/R3/C/orig/Skel serial-perpage/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Skel serial-perpage/u_w200/harness": 110,
+  "r3/R3/C/orig/Skel serial-perpage/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/Skel+10 serial-perpage/a/harness": 110,
+  "r3/R3/C/orig/Skel+10 serial-perpage/a/sqlite_default": 110,
+  "r3/R3/C/orig/Skel+10 serial-perpage/b100/harness": 110,
+  "r3/R3/C/orig/Skel+10 serial-perpage/b100/sqlite_default": 110,
+  "r3/R3/C/orig/Skel+10 serial-perpage/b14/harness": 110,
+  "r3/R3/C/orig/Skel+10 serial-perpage/b14/sqlite_default": 110,
+  "r3/R3/C/orig/Skel+10 serial-perpage/u_w200/harness": 110,
+  "r3/R3/C/orig/Skel+10 serial-perpage/u_w200/sqlite_default": 110,
+  "r3/R3/C/orig/baseline/a/harness": 110,
+  "r3/R3/C/orig/baseline/a/sqlite_default": 110,
+  "r3/R3/C/orig/baseline/b100/harness": 110,
+  "r3/R3/C/orig/baseline/b100/sqlite_default": 110,
+  "r3/R3/C/orig/baseline/b14/harness": 110,
+  "r3/R3/C/orig/baseline/b14/sqlite_default": 110,
+  "r3/R3/C/orig/baseline/u_w200/harness": 110,
+  "r3/R3/C/orig/baseline/u_w200/sqlite_default": 110,
+  "readahead/readahead//orig///end": 1,
+  "readahead/readahead//orig///start": 1,
   "ycsb/ycsb/YC/orig/lp_shuf/async/": 10,
   "ycsb/ycsb/YC/orig/lp_sorted/async/": 10,
   "ycsb/ycsb/YCh01/orig/lp_shuf/async/": 10,
@@ -6821,6 +7694,7 @@
   "ycsb/ycsb/YCu/orig/lp_sorted/async/": 10
  },
  "b_removed_as_outside_plan": {
+  "aging": [],
   "batch": [
    "batch/A/A/orig/2d/async_bulk/",
    "batch/A/A/orig/2e_K10/async_bulk/",
@@ -6878,6 +7752,10 @@
    "batch/A/C_hit/orig/leaf_rand_K10/async_bulk/",
    "batch/A/C_hit/orig/learned_markov_14/async_bulk/",
    "batch/A/C_hit/orig/learned_markov_28/async_bulk/",
+   "batch/B/C_hit/orig/lp_shuf/async/",
+   "batch/B/C_hit/orig/lp_shuf/pread/",
+   "batch/B/C_hit/orig/lp_sorted/async/",
+   "batch/B/C_hit/orig/lp_sorted/pread/",
    "batch/C/A/vacuum/2d/async/",
    "batch/C/A/vacuum/2d/async_win/",
    "batch/C/A/vacuum/2d/pread/",
@@ -7498,7 +8376,10 @@
   ],
   "ram_pressure": [],
   "rws_ablation": [],
-  "rws_chit": [],
+  "rws_chit": [
+   "batch/-/C_hit/orig/lp_shuf/pread/",
+   "batch/-/C_hit/orig/lp_sorted/pread/"
+  ],
   "rws_chit_k40_k92": [],
   "rws_learned": [],
   "rws_matrix": [
@@ -7625,7 +8506,7 @@
  "full_fingerprint": {
   "figures/out/16_ram_pressure_sweep.png": "b19418c3962be2ac27d8a9588d778a61c920f4785240543a9a3eea95b3c28cd4",
   "figures/out/20_lambda_residency.png": "f390d5f92d86e4b01bdd90f2410313604882f0444cf5e6e227044bb9ae2d6a8a",
-  "log": "ba5f229d2a4bf78dca3d590cadea6420e8faf9f3d5e6e0c254c3dfbcaab29019",
+  "log": "a74ccb4e588425d41f0fc1227be5629f61159608ea456dec122f400dfec29bb9",
   "paper/figures/00_problem.pdf": "e0817c8bd077389b567a22cffbd09242caf7c5aca4adc1343322ac25fbbfdecb",
   "paper/figures/00_problem.svg": "bd2c639703091c85ade97f5994a705bfe3b9eebadf887912167ceb9aecd10b66",
   "paper/figures/01_page_distribution.png": "7c9b1b72a0c34b6bd82f03288da27d278bacf39d02b6f2c681f832ff24251165",
@@ -7641,10 +8522,12 @@
   "paper/figures/22_portability_scatter.pdf": "5cf0278a8932d94e8ec55068b768050f11bf7911425985d005664ecadcc1be76",
   "paper/figures/23_boundary.pdf": "f408d3dc4abf0fb8e9d51c5c04912565086aaa817d9ae315ff020e209eed737e",
   "paper/tables/ablation.tex": "b6a828a3bb3231a324b792325bd14cfd4121cf294c334a8d1434cde3a7c4ef27",
+  "paper/tables/aging_macros.tex": "bdcc3b1702dbcb9805bdf6562a78e2a8b9d4477863d90fdca98ae0b288546b56",
   "paper/tables/matched_budget.tex": "9e2ee988d7f02786d8a1ef9c448ce0655433a0512f31f7aa41b541b61ae8210f",
   "paper/tables/portability.tex": "c744e6fa3a72b7861d15e9c8c27bc91f0ca194b075096b36410fd0a11014fc31",
   "paper/tables/r1_macros.tex": "db5d5aec4c81216e4a04e4281897203e29d4f51b0cee47c160698b4244e04f79",
   "paper/tables/r2_fsdiag_macros.tex": "cd5b35ea2f7f877caec76503ae61fea076c6e1e23df5c3ed5dd4b6d4a571617e",
+  "paper/tables/readahead_macros.tex": "a32e03eae1631dd0cd38ad940c0440c105529f2179e309ded372f1ffb7a2d9af",
   "rc": "0",
   "results/matched_budget/unified_v7.csv": "566fdf965c7597f8ae0764a3a3153f73820115e72a29354c94b3e999c55e2451",
   "results/matched_budget/unified_v7.md": "fd82bf3c449d2940d89eb60f6d1f5678ee3d5a97b84d38aae65456e08dc68aee",
@@ -7653,7 +8536,7 @@
   "results/ow_native_e2e/host_comparison.md": "bb13b5250857e868303b62e7e1858ac67bdc9b2e8fc26eeec2da75acb008a1b0"
  },
  "generator": "tools/regenerate_paper.sh",
- "generators_hash": "216e081631cbd9c7cdf012658a723419936fd29ed1a592c9992ebc508a904086",
+ "generators_hash": "874c42c579c464c0567baf14d65ea3006a7b2b85573c6c27d4499ac995161f4d",
  "partial": false,
- "plan_hash": "3617489aeb76aeaab57dbba8219fae65c634ab16d8fba69f22ca98857f6fd00b"
+ "plan_hash": "bb95ceefcea749617295e59c3697bee9f318f479881a9be7324c79d7246529a0"
 }

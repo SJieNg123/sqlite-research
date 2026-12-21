@@ -7,8 +7,13 @@ paper's generators in both directions. Nothing here measures anything.
   Cell        one (runner, family, workload, db, strategy, arm, setting, seed) with its kept
               reps and its runs (reps plus warmups: the harness launches the cell costs)
   Invocation  one runner command of one block: argv, CPU, output directory, its cells
-  Scope       what the batch includes; PI is the scope the PI fixed on 2026-12-21, V7 is the
-              unified_v7 launcher's scope (tests rebuild unified_v7's row counts from it)
+  Scope       what the batch includes; PI is the scope the PI fixed on 2026-12-21 and 2026-12-22,
+              V7 is the unified_v7 launcher's scope (tests rebuild unified_v7's row counts from it)
+
+Scope.unread_arms (PI decision 5 of 2026-12-22) keeps the arms no generator reads, where one flag
+of an existing invocation removes them: the pread arm of family D, of family K and of the RAM
+pressure runs (--pread-reps 0, which still launches the arm's warmup), and the lp arms on C_hit in
+family B. config/final_batch_unread.tsv lists the unread cells that stay, each with its reason.
 
 A block is a seed: block s holds the seed-s part of every seeded runner (notes/final-batch-design.md).
 Block 1 also holds the seed-1-only invocations (grace check, RAM pressure). The readahead check runs
@@ -33,10 +38,10 @@ ROOT = Path(__file__).resolve().parent.parent
 
 Cell = namedtuple("Cell", "runner family workload db strategy arm setting seed reps runs")
 Invocation = namedtuple("Invocation", "id runner block argv env cpu outdir cells dry_argv")
-Scope = namedtuple("Scope", "vacuum async_bulk k40_k92 r1_full")
+Scope = namedtuple("Scope", "vacuum async_bulk k40_k92 r1_full unread_arms")
 
-PI = Scope(vacuum=False, async_bulk=False, k40_k92=True, r1_full=False)
-V7 = Scope(vacuum=True, async_bulk=True, k40_k92=False, r1_full=True)
+PI = Scope(vacuum=False, async_bulk=False, k40_k92=True, r1_full=False, unread_arms=False)
+V7 = Scope(vacuum=True, async_bulk=True, k40_k92=False, r1_full=True, unread_arms=True)
 
 SEEDS = tuple(range(1, 11))
 CPU = 10
@@ -118,22 +123,24 @@ def _run(id_, family, seed, outdir, workloads, dbs, strategies, arms, baseline, 
 def _unified(seed, scope):
     arms = {a: REPS[a] for a in ("pread", "async", "async_win")}
     bulk = dict(arms, async_bulk=REPS["async_bulk"]) if scope.async_bulk else arms
+    no_pread = (lambda a: a) if scope.unread_arms else (lambda a: dict(a, pread=0))
     d = "--discard-records"
     out = [
         _run(f"s{seed:02d}/A", "A", seed, "unified/main", WL_A, ("orig",), STRATS_A, bulk, REPS["baseline"], extra=(d,)),
-        _run(f"s{seed:02d}/B", "B", seed, "unified/lp", WL_A, ("orig",), STRATS_LP, {"pread": REPS["pread"]}, 0, extra=(d,)),
+        _run(f"s{seed:02d}/B", "B", seed, "unified/lp", WL_A if scope.unread_arms else WL_C, ("orig",), STRATS_LP,
+             {"pread": REPS["pread"]}, 0, extra=(d,)),
         _run(f"s{seed:02d}/C", "C", seed, "unified/layout", WL_C, (("vacuum",) if scope.vacuum else ()) + ("ta", "1gb"),
              STRATS_C, arms, REPS["baseline"], extra=(d,)),
-        _run(f"s{seed:02d}/D", "D", seed, "unified/top15", ("C_hit",), ("orig",), ("2f_top15",), bulk, 0, extra=(d,)),
+        _run(f"s{seed:02d}/D", "D", seed, "unified/top15", ("C_hit",), ("orig",), ("2f_top15",), no_pread(bulk), 0, extra=(d,)),
         _run(f"s{seed:02d}/E", "E", seed, "unified/whole", WL_A, ("orig",), ("whole_file",),
              {"async_win": REPS["async_win"], "populate": REPS["populate"]}, 0, extra=(d,)),
     ]
     if scope.k40_k92:
-        out.append(_run(f"s{seed:02d}/K", "K", seed, "unified/k4092", WL_K, ("orig",), STRATS_K, arms, 0, extra=(d,)))
+        out.append(_run(f"s{seed:02d}/K", "K", seed, "unified/k4092", WL_K, ("orig",), STRATS_K, no_pread(arms), 0, extra=(d,)))
     return out
 
 
-def _seed1_only():
+def _seed1_only(scope):
     out = []
     for ms in GRACE_SLEEPS_MS:
         out.append(_run(f"s01/grace{ms}", "grace", 1, f"grace/sleep{ms}ms", ("A", "B"), ("orig",), ("2f_slru",),
@@ -142,7 +149,7 @@ def _seed1_only():
     for cap in RAM_CAPS:
         tag = "unlimited" if cap == "none" else cap
         out.append(_run(f"s01/ram_{tag}", "ram", 1, f"ram/cap_{tag}", ("A", "B"), ("orig",), RAM_STRATS,
-                        {"pread": 2, "async": 5}, 3, setting=f"cap_{tag}", extra=("--mem-limit", cap)))
+                        {"pread": 2 if scope.unread_arms else 0, "async": 5}, 3, setting=f"cap_{tag}", extra=("--mem-limit", cap)))
     return out
 
 
@@ -222,7 +229,7 @@ def build(scope=PI, root=ROOT):
     for s in SEEDS:
         out += _unified(s, scope)
         if s == 1:
-            out += _seed1_only()
+            out += _seed1_only(scope)
         out += [_aging(s), _r3(s, cfg)] + _ycsb(s) + [_r1(s, scope)]
     return out + [_readahead("end")]
 

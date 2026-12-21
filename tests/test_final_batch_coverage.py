@@ -1,16 +1,17 @@
 """Two-way coverage of the final-batch plan by the paper's generators.
 
-tools/final_batch_coverage.py proves it by running the generators (about 660 runs of
-tools/regenerate_paper.sh in scratch copies, an hour on twelve cores) and writes
+tools/final_batch_coverage.py proves it by running the generators (about 720 runs of
+tools/regenerate_paper.sh in scratch copies, an hour on ten cores) and writes
 config/final_batch_coverage.json. The fast tests here pin that record to the current plan and
 generators, so neither can change without the proof being rerun:
 
   (b) every cell a generator reads is produced by the plan: the record says the outputs on the
       plan's cells alone are byte-identical to the outputs on all of today's data;
-  (a) every plan cell is read by a generator: true except for the cells listed in
-      config/final_batch_unread.tsv, which are reported to the PI and stay in the plan until the PI
-      decides (dropping an arm changes the context the other arms run in). The test fails when the
-      unread set and that list differ in either direction.
+  (a) every plan cell is read by a generator, except the cells of config/final_batch_unread.tsv.
+      The unread arms that one flag of an existing invocation removes are out of the plan (PI
+      decision 5 of 2026-12-22); the list holds the unread cells no such flag removes, each with
+      its reason. The tests fail when the unread set and the list differ in either direction, and
+      when a listed cell could be removed by narrowing a flag of its invocation.
 
 FINAL_BATCH_COVERAGE=1 reruns the proof itself and compares it with the record (slow; needs
 matplotlib on python3). Run: python3 -m unittest tests.test_final_batch_coverage
@@ -28,18 +29,9 @@ sys.path.insert(0, str(REPO / "tools"))
 import final_batch_coverage as C  # noqa: E402
 import final_batch_plan as P  # noqa: E402
 
-UNREAD = REPO / "config/final_batch_unread.tsv"
-# Plan datasets no generator of tools/regenerate_paper.sh reads today, and why they stay.
-WITHOUT_GENERATOR = {
-    "aging": "main.tex section 7.4 quotes results/aging_v2 by hand; no generator",
-    "r3": "R3's analysis is not written yet (prereg/drafts/R3.md)",
-    "readahead": "main.tex section 3 quotes the pilot by hand; no generator",
-}
-
-
 def declared_unread():
-    rows = [l.split("\t") for l in UNREAD.read_text().splitlines() if l and not l.startswith("#")]
-    return {k: int(runs) for k, runs in rows}
+    rows = [l.split("\t") for l in C.UNREAD.read_text().splitlines() if l and not l.startswith("#")]
+    return {k: (int(runs), why) for k, runs, why in rows}
 
 
 class Record(unittest.TestCase):
@@ -59,16 +51,19 @@ class Record(unittest.TestCase):
     def test_b_removed_exactly_what_the_pi_dropped(self):
         removed = self.rec["b_removed_as_outside_plan"]
         kinds = {(k.split("/")[1], "vacuum" if k.split("/")[3] == "vacuum" else k.split("/")[5]) for k in removed["batch"]}
-        self.assertEqual(kinds, {("C", "vacuum"), ("A", "async_bulk"), ("D", "async_bulk")})
-        self.assertEqual((removed["grace_check"], removed["ram_pressure"]), ([], []))
+        self.assertEqual(kinds, {("C", "vacuum"), ("A", "async_bulk"), ("D", "async_bulk"), ("B", "pread"), ("B", "async")})
+        self.assertEqual({k.split("/")[2] for k in removed["batch"] if k.split("/")[1] == "B"}, {"C_hit"}, "family B's lp arms on C_hit")
+        self.assertEqual((removed["grace_check"], removed["ram_pressure"], removed["aging"]), ([], [], []))
         self.assertTrue(removed["r1"] and not [k for k in removed["r1"] if "/N1000/B/" in k])
 
     def test_b_removed_from_the_portability_sources_only_rows_the_plan_has_no_cell_for(self):
         removed = self.rec["b_removed_as_outside_plan"]
-        self.assertEqual(set(removed), {ds.name for ds in C.DATASETS})
+        self.assertEqual(set(removed), {ds.name for ds in C.PRESENT})
         rws = {n: ks for n, ks in removed.items() if n.startswith("rws_")}
         self.assertEqual(len(rws), 9)
-        self.assertEqual({n for n, ks in rws.items() if ks}, {"rws_matrix", "rws_seeds"}, "the two old main-matrix batches")
+        self.assertEqual({n for n, ks in rws.items() if ks}, {"rws_matrix", "rws_seeds", "rws_chit"},
+                         "the two old main-matrix batches, and the C_hit head-to-head's lp rows")
+        self.assertEqual({k.split("/")[4] for k in rws["rws_chit"]}, {"lp_sorted", "lp_shuf"}, "family B no longer runs C_hit")
         for ks in rws.values():
             for k in ks:
                 self.assertEqual(k.split("/")[1], "-", k)
@@ -101,20 +96,53 @@ class Record(unittest.TestCase):
         self.assertEqual({k: v["data"] for k, v in self.rec["a_groups"].items()}, {k: today[k] for k in self.rec["a_groups"]})
         self.assertFalse([k for k in self.rec["a_no_data_today"] if k in today])
 
-    def test_a_unread_groups_are_exactly_the_ones_reported(self):
-        self.assertEqual({k: self.rec["a_groups"][k]["runs"] for k in C.unread(self.rec)}, declared_unread())
+    def test_a_unread_groups_are_exactly_the_ones_listed_each_with_its_reason(self):
+        self.assertEqual(C.unread_list(self.rec, P.build()), declared_unread())
+        self.assertLessEqual({why for _, why in declared_unread().values()}, set(C.WHY_KEPT))
+
+    def test_a_no_listed_group_could_go_by_narrowing_a_flag_of_its_invocation(self):
+        """One run_experiment.py invocation is workloads x dbs x strategies x arms (and the baseline).
+        If every measured cell with one value of one of those flags is unread, that value can be
+        dropped from the flag, and the cells belong out of the plan, not on the list."""
+        kept = {"/".join(k): reps for k, reps in C.plan_groups(P.build(), "reps").items()}
+        unread = C.unread(self.rec)
+        kinds = {}
+        for k in self.rec["a_groups"]:
+            ds, fam, w, db, strategy, arm, setting = k.split("/")
+            if ds in ("batch", "grace_check", "ram_pressure") and kept[k] > 0:
+                for axis, value in (("workload", w), ("db", db), ("strategy", strategy), ("arm", arm)):
+                    kinds.setdefault((ds, fam, setting, axis, value), []).append(k)
+        removable = {kind: ks for kind, ks in kinds.items() if all(k in unread for k in ks)}
+        self.assertEqual(removable, {})
+
+    def test_a_the_warmup_only_cells_are_the_ones_listed_as_warmups(self):
+        kept = {"/".join(k): reps for k, reps in C.plan_groups(P.build(), "reps").items()}
+        listed = declared_unread()
+        self.assertEqual({k for k, (_, why) in listed.items() if why == "warmup"}, {k for k in self.rec["a_groups"] if kept[k] == 0})
+        self.assertEqual({k.split("/")[0] for k, (_, why) in listed.items() if why == "head-to-head"}, {"ycsb"})
+        self.assertEqual({k.split("/")[0] for k, (_, why) in listed.items() if why == "aging"}, {"aging"})
 
     def test_a_groups_without_data_today(self):
         """K's async_win arm was never run, and the head-to-head lp arms' async cell is its warmup
         alone, which leaves no summary row."""
+        absent = {k for k in self.groups if k.split("/")[0] in ("r3", "readahead")}
+        self.assertEqual(len(absent), 2 * 4 * 3 * 16 + 2)
         self.assertEqual(set(self.rec["a_no_data_today"]),
                          {f"batch/K/{w}/orig/{s}/async_win/" for w in P.WL_K for s in P.STRATS_K}
-                         | {f"ycsb/ycsb/{w}/orig/{s}/async/" for w in P.YCSB_WORKLOADS for s in P.STRATS_LP})
+                         | {f"ycsb/ycsb/{w}/orig/{s}/async/" for w in P.YCSB_WORKLOADS for s in P.STRATS_LP} | absent)
+        self.assertEqual(set(self.rec["a_no_data_reason"]), {"r3", "readahead"})
         k = [g for g in self.rec["a_groups"] if g.split("/")[1] == "K"]
         self.assertEqual(sorted(k), sorted(f"batch/K/{w}/orig/{s}/{a}/" for w in P.WL_K for s in P.STRATS_K for a in ("pread", "async")))
 
-    def test_a_datasets_without_a_generator_are_the_known_gaps(self):
-        self.assertEqual(set(self.rec["a_dataset_without_generator"]), set(WITHOUT_GENERATOR))
+    def test_a_every_plan_dataset_has_a_generator(self):
+        self.assertEqual(self.rec["a_dataset_without_generator"], {})
+        self.assertEqual({ds.dataset for ds in C.DATASETS}, set(C.DATASET_OF.values()))
+
+    def test_a_the_aging_cells_the_paragraph_quotes_are_read(self):
+        read = {k for k, v in self.rec["a_groups"].items() if k.startswith("aging/") and v["read"]}
+        ck = lambda w, s, n: f"aging/aging/{w}/orig/{s}/ckpt{n:02d}/"     # noqa: E731
+        want = {ck(w, s, n) for w in ("YD", "YE") for s in ("baseline", "2e_K10_static", "layers_92_static") for n in (0, 10)} - {ck("YD", "layers_92_static", 0)}
+        self.assertEqual(read, want)
 
 
 FIELDS = ("workload", "db", "strategy", "arm", "value")

@@ -34,6 +34,7 @@ class PredictionPath(unittest.TestCase):
     def test_it_is_120_files_with_the_sha256_of_the_prediction_commit(self):
         audit = LST["prediction_path"]
         self.assertEqual(LST["prediction_commit"], "17927e6c31360c811a58095c2383549dcce064b8")
+        self.assertEqual(H.PREDICTION_COMMIT, LST["prediction_commit"], "generate writes the list for this commit")
         self.assertEqual(len(audit), 120)
         for p, digest in audit.items():
             blob = subprocess.run(["git", "-C", str(REPO), "show", f"{LST['prediction_commit']}:{p}"], capture_output=True, check=True).stdout
@@ -107,7 +108,7 @@ class Rebuild(unittest.TestCase):
         missing = [p for p in LST["sources"] if not (REPO / p).is_file() and not (data / p).is_file()]
         if missing:
             self.skipTest(f"{len(missing)} gitignored inputs are on neither {REPO} nor {data}, e.g. {missing[0]}")
-        block = [i for i in PLAN if i.block == 1 and H.frozen(i) and i.id != "s01/C"]
+        block = [i for i in PLAN if H.frozen(i) and (i.block == 3 or i.id in ("s01/grace5", "s01/ram_8M")) and i.id != "s03/C"]
         delivered, sources, _ = H.build(block, data)
         self.assertEqual(delivered, {i.id: LST["delivered"][i.id] for i in block})
         self.assertEqual({p: LST["sources"].get(p) for p in sources}, sources)
