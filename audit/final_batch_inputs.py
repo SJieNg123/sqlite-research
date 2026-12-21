@@ -1,0 +1,214 @@
+"""The repository files the final batch, the paper's generators and the prediction path read.
+
+Each reader runs under `strace -f -y -e trace=open,openat`, which prints the resolved path of every
+file it opens. Nothing is measured, no cache is dropped and no lock is taken.
+
+  batch       every invocation of tools/final_batch_plan.py. run_experiment.py, aging and the
+              head-to-head runs are made by their own command builders on the frozen hotsets with a
+              recorder in place of the harness (tests/fixtures/record_runs.py): the files the runner
+              opens, plus the files its harness and warmer commands name. run_r3.py is its `plan`
+              call plus final_batch_plan.r3_inputs; run_r1.sh is its dry run plus the workloads and
+              the database its plan names; check_readahead.py reads the database. The entry script
+              itself is its frozen-hotset check (tools/final_batch_hotsets.py check).
+  generators  tools/regenerate_paper.sh in tools/final_batch_coverage.py's sandbox
+  prediction  model/heldout.py, by audit/heldout-open-audit.py
+
+A file counts as read when its first open is read-only and it was there before the reader ran.
+Code (*.py, *.sh, *.pyc, *.c, *.h), .git and files outside the repository are left out. The
+harness binaries are listed as built files: the batch builds them at its commit.
+
+Usage, from the repository root, with scripts/bench_lock.sh --status free:
+    python3 audit/final_batch_inputs.py <out.tsv> [--data-root DIR] [--readers batch,generators,prediction]
+"""
+import argparse
+import collections
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(REPO / "tools"), str(REPO / "scripts")]
+import final_batch_coverage as C  # noqa: E402
+import final_batch_hotsets as H  # noqa: E402
+import final_batch_plan as P  # noqa: E402
+
+CODE = (".py", ".pyc", ".sh", ".c", ".h")
+OPEN = re.compile(r'^\d+\s+open(?:at)?\((?:AT_FDCWD(?:<[^>]*>)?, )?"(?:[^"\\]|\\.)*", ([A-Z_|0-9x]+)[^)]*\)\s+= \d+<(.*)>$')
+CPUS = "0-7,16-23"
+
+
+def traced(argv, cwd, env, check=True):
+    """[(resolved path, read only?)] in order, for every file the command and its children opened."""
+    with tempfile.TemporaryDirectory() as t:
+        log = Path(t) / "trace"
+        r = subprocess.run(["taskset", "-c", CPUS, "strace", "-f", "-y", "-e", "trace=open,openat", "-o", str(log), *argv],
+                           cwd=cwd, env=env, capture_output=True, text=True)
+        if check and r.returncode != 0:
+            sys.exit(f"{' '.join(map(str, argv))} failed:\n{r.stderr[-2000:]}")
+        out = []
+        for line in log.read_text(errors="replace").splitlines():
+            m = OPEN.match(line)
+            if m:
+                out.append((m.group(2), not re.search(r"O_WRONLY|O_RDWR|O_CREAT", m.group(1))))
+        return out, r
+
+
+def inputs(opens, roots):
+    """Paths relative to the repository whose first open is read-only. roots: [(directory, the
+    repository directory it stands for)], first match wins."""
+    first = {}
+    for path, ro in opens:
+        first.setdefault(path, ro)
+    out = set()
+    for path, ro in first.items():
+        for root, _ in roots:
+            if ro and path.startswith(str(root) + os.sep):
+                out.add(os.path.relpath(path, root))
+                break
+    return {p for p in out if not p.endswith(CODE) and not p.startswith(".git/") and "/.git/" not in p and "__pycache__" not in p}
+
+
+def clean_env(**extra):
+    env = {k: v for k, v in os.environ.items() if k not in ("EXPERIMENT_ROOT", H.F.ENV_ID, H.F.ENV_OUT)}
+    return dict(env, PYTHONDONTWRITEBYTECODE="1", **extra)
+
+
+def named_files(runs):
+    """Repository files the recorded harness commands and delivery scripts name."""
+    out = set()
+    for _tag, argv, script in runs:
+        for word in list(argv) + re.findall(r"[^\s'\"]+", script or ""):
+            if word.startswith(str(REPO) + os.sep):         # kept if this checkout or the main one has the file
+                out.add(os.path.relpath(os.path.realpath(word), REPO))
+    return out
+
+
+def batch(data):
+    """{path: {reader label}} of the batch's invocations."""
+    read = collections.defaultdict(set)
+    record = REPO / "tests/fixtures/record_runs.py"
+    plan = P.build()
+    cfg = P.r3_config()
+    for inv in plan:
+        label = {"run_experiment": "run_experiment.py", "ycsb": "head-to-head", "aging": "aging", "run_r3": "run_r3.py",
+                 "run_r1": "run_r1.sh", "check_readahead": "check_readahead.py"}[inv.runner]
+        files = set()
+        with tempfile.TemporaryDirectory(dir=REPO / "results") as t:
+            out = Path(t) / "out"
+            roots = [(REPO, REPO)]
+            env = clean_env(**{H.F.ENV_ID: inv.id, H.F.ENV_OUT: str(out)}) if H.frozen(inv) else clean_env()
+            if inv.runner in ("run_experiment", "aging"):
+                kind = "run" if inv.runner == "run_experiment" else "aging"
+                opens, r = traced([sys.executable, str(record), str(REPO), kind, str(out), "--", *(a.replace("{out}", str(out)) for a in inv.argv[2:])], REPO, env)
+                files |= inputs(opens, roots) | named_files(json.loads(r.stdout)["runs"])
+            elif inv.runner == "ycsb":
+                w, n, reps = inv.cells[0].workload, inv.block, str(P.YCSB_REPS)
+                trace = ["--trace", f"{w}=workloads_refined/traces/seeds/workload_{w}_{n}.txt"]
+                common = ["--cpu", str(P.CPU), "--workload", w, "--db", "orig"]
+                for opts, argv in ((trace, ["run", *common, "--strategy", ",".join(P.YCSB_OURS), "--pread-reps", reps, "--async-reps", reps, "--outdir", f"{out}/seed{n}/main"]),
+                                   (trace, ["run", *common, "--no-baseline", "--strategy", ",".join(P.STRATS_LP), "--pread-reps", reps, "--async-reps", "0", "--outdir", f"{out}/seed{n}/lp"]),
+                                   ([], ["run", "--seed", str(n), *common, "--no-baseline", "--strategy", ",".join(P.YCSB_LEARNED), "--pread-reps", reps, "--async-reps", reps,
+                                         "--outdir", f"{out}/seed{n}/learned"])):
+                    opens, r = traced([sys.executable, str(record), str(REPO), "ycsb", str(out), *opts, "--", *argv], REPO, env)
+                    files |= inputs(opens, roots) | named_files(json.loads(r.stdout)["runs"])
+            elif inv.runner == "run_r3":
+                opens, _ = traced([a.replace("{out}", str(out)) for a in inv.dry_argv], REPO, env)
+                files |= inputs(opens, roots) | set(P.r3_inputs(inv.block, cfg))
+            elif inv.runner == "run_r1":
+                # the dry run stops on uncommitted tracked changes; the plan's cells name the workloads either way
+                opens, r = traced(list(inv.argv), REPO, dict(env, **{k: v.replace("{out}", str(out)) for k, v in inv.env + inv.dry_argv}), check=False)
+                files |= inputs(opens, roots) | {w for w in re.findall(r"workloads/workload_\w+\.txt", r.stdout)}
+                files |= {f"workloads/workload_{c.workload.lower()}_{inv.block}.txt" for c in inv.cells} | {"pipeline/preparation/layout_rewriter/runs/test.db"}
+            else:
+                files.add(inv.argv[3])
+        files = {f for f in files if not f.startswith("results/tmp") and ((REPO / f).is_file() or (Path(data) / f).is_file())}
+        for f in files:
+            read[f].add(f"batch: {label}")
+    opens, _ = traced([sys.executable, str(REPO / "tools/final_batch_hotsets.py"), "check"], REPO, clean_env())
+    for f in inputs(opens, [(REPO, REPO)]) | set(H.load()["prediction_path"]):
+        read[f].add("batch: entry script's frozen-hotset check")
+    for b in P.HARNESS_BINARIES:
+        read[b].add("batch: binary, built at the batch commit (not an input to commit)")
+    return read
+
+
+def generators(data):
+    read = collections.defaultdict(set)
+    with tempfile.TemporaryDirectory() as t:
+        sb = C.make_sandbox(Path(t) / "sb", data=Path(data))
+        before = {p.relative_to(sb).as_posix() for p in sb.rglob("*") if p.is_file()}
+        opens, r = traced(["bash", C.GENERATOR], sb, clean_env(SOURCE_DATE_EPOCH="0", MPLBACKEND="Agg"), check=False)
+        print(f"generators: {C.GENERATOR} exit code {r.returncode} (its last step lists files that differ from the committed ones)", file=sys.stderr)
+        roots = [(sb, REPO), (REPO, REPO), (Path(data), REPO)]
+        for f in inputs(opens, roots):
+            if f in before or (REPO / f).is_file() or (Path(data) / f).is_file():
+                read[f].add("generators: tools/regenerate_paper.sh")
+    return read
+
+
+def prediction(data):
+    read = collections.defaultdict(set)
+    opens, _ = traced([sys.executable, "-I", str(REPO / "audit/heldout-open-audit.py")], REPO, clean_env())
+    for f in inputs(opens, [(REPO, REPO)]):
+        if (REPO / f).is_file() and not f.startswith("predictions/"):      # the audit compares its output with predictions/
+            read[f].add("prediction path: model/heldout.py")
+    return read
+
+
+def group(path):
+    parts = path.split("/")
+    if path.startswith("results/"):
+        return "/".join(parts[:2]) + ("/**/work (hotsets)" if "/work/" in path else "")
+    if path.startswith(("strategies/", "pipeline/", "deployment/")):
+        return "/".join(parts[:-1])
+    return parts[0] if len(parts) == 1 else "/".join(parts[:2]) if parts[0] in ("paper", "workloads_refined", "hotsets") else parts[0]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("out")
+    ap.add_argument("--data-root", default=str(H.data_root()))
+    ap.add_argument("--readers", default="batch,generators,prediction")
+    a = ap.parse_args()
+    if subprocess.run([str(REPO / "scripts/bench_lock.sh"), "--status"], capture_output=True, text=True).stdout.strip() != "free":
+        sys.exit("the bench lock is held")
+    read = collections.defaultdict(set)
+    for name in a.readers.split(","):
+        for f, who in {"batch": batch, "generators": generators, "prediction": prediction}[name](a.data_root).items():
+            read[f] |= who
+    tracked = set(subprocess.run(["git", "-C", str(REPO), "ls-files", "-z"], capture_output=True, text=True, check=True).stdout.split("\0"))
+    tracked |= {"paper/" + f for f in subprocess.run(["git", "-C", str(REPO / "paper"), "ls-files", "-z"], capture_output=True, text=True, check=True).stdout.split("\0")}
+    lfs = set(subprocess.run(["git", "-C", str(REPO), "lfs", "ls-files", "-n"], capture_output=True, text=True).stdout.splitlines())
+    rows = []
+    for f in sorted(read):
+        here = (REPO / f).is_file()
+        if Path(f).name == ".git" or not (here or (Path(a.data_root) / f).is_file()):
+            continue
+        size = (REPO / f if here else Path(a.data_root) / f).stat().st_size
+        rows.append((group(f), f, size, "tracked" + (" (LFS)" if f in lfs else " (paper submodule)" if f.startswith("paper/") else "") if f in tracked else "untracked",
+                     "this worktree" if here else "main checkout only", "; ".join(sorted(read[f]))))
+    with open(a.out, "w") as o:
+        o.write("# Files the final batch (on the frozen hotsets), the generators (tools/regenerate_paper.sh) and the prediction path\n"
+                "# (model/heldout.py) read, by audit/final_batch_inputs.py. Code files are left out.\n")
+        o.write("group\tpath\tbytes\tgit (final-batch)\ton disk\tread by\n")
+        o.writelines("\t".join(map(str, r)) + "\n" for r in rows)
+    summary = collections.defaultdict(lambda: [0, 0, 0, 0, set()])
+    for g, _f, size, git, _disk, who in rows:
+        s = summary[g]
+        s[0] += 1
+        s[1] += size
+        s[2] += git.startswith("tracked")
+        s[3] += git == "untracked"
+        s[4] |= {w.split(":")[0] for w in who.split("; ")}
+    print("group\tfiles\tbytes\ttracked\tuntracked\treaders")
+    for g, (n, size, t, u, who) in sorted(summary.items()):
+        print(f"{g}\t{n}\t{size}\t{t}\t{u}\t{', '.join(sorted(who))}")
+    print(f"total\t{len(rows)}\t{sum(r[2] for r in rows)}\t{sum(r[3].startswith('tracked') for r in rows)}\t{sum(r[3] == 'untracked' for r in rows)}\t")
+
+
+if __name__ == "__main__":
+    main()
