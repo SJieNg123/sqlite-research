@@ -24,6 +24,7 @@ GENERATORS = (
     "figures/16_ram_pressure_sweep.py", "figures/20_lambda_residency.py",
     "paper/figures/batch_stats.py", "paper/figures/gen_headline.py", "paper/figures/gen_reversal.py",
     "paper/figures/gen_boundary.py", "paper/tables/gen_tables.py",
+    "deployment/openwhisk/analysis/compare_effectiveness.py",
 )
 OUT = "results/RESULT_PROVENANCE.md"
 HISTORY = "PROVENANCE_HISTORY.md"

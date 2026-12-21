@@ -38,5 +38,50 @@
     "dir": "results/20261111-7c78b7f98b29-2efb1e0b0cbe",
     "build_sha": "7c78b7f98b29f360d1ec96ec3c915f3772e7c190",
     "note": "config.txt (written at start). DONE records git feb6ef6d1ddf8a81f84770157e9f876679a1b3c6, the HEAD when the run completed"
+  },
+  "rws_ycsb_zipf": {
+    "dir": "results/native_headtohead",
+    "build_sha": "unknown",
+    "note": "YC cells of R_ws: native head-to-head, summary.csv with a seed column; the directory records no commit (per-seed env.txt holds kernel and load only)"
+  },
+  "rws_ycsb_uniform": {
+    "dir": "results/native_headtohead_YCu",
+    "build_sha": "unknown",
+    "note": "YCu cells of R_ws: native head-to-head, summary.csv with a seed column; the directory records no commit (per-seed env.txt holds kernel and load only)"
+  },
+  "rws_ycsb_h01": {
+    "dir": "results/native_headtohead_YCh01",
+    "build_sha": "unknown",
+    "note": "YCh01 cells of R_ws: native head-to-head, summary.csv with a seed column; the directory records no commit (per-seed env.txt holds kernel and load only)"
+  },
+  "rws_chit": {
+    "dir": "results/chit_headtohead",
+    "build_sha": "unknown",
+    "note": "C_hit cells of R_ws: summary.csv with a seed column; the directory records no commit"
+  },
+  "rws_chit_k40_k92": {
+    "dir": "results/c_hit_v2",
+    "build_sha": "unknown",
+    "note": "C_hit 2e_K40 and 2e_K92 of R_ws: seedNN/summary.csv; env.txt holds kernel and load only, no commit"
+  },
+  "rws_ablation": {
+    "dir": "results/ablation_comp_v2",
+    "build_sha": "unknown",
+    "note": "C ablation and competitive cells of R_ws: seedNN/summary.csv; env.txt holds kernel and load only, no commit"
+  },
+  "rws_matrix": {
+    "dir": "results/unified_v2/matrix",
+    "build_sha": "unknown",
+    "note": "C 2e_K40, 2e_K92 and 2e_K500 of R_ws: the single-batch main-matrix summary.csv; env.txt holds kernel and load only, no commit"
+  },
+  "rws_seeds": {
+    "dir": "results/seeds",
+    "build_sha": "unknown",
+    "note": "C layers_5 and layers_92 of R_ws: seedNN/summary.csv; env.txt holds kernel and load only, no commit"
+  },
+  "rws_learned": {
+    "dir": "results/learned_10fold",
+    "build_sha": "unknown",
+    "note": "C learned_markov_14 and learned_markov_28 of R_ws: seedN/summary.csv, one leave-one-seed-out fold each; batch.log and FINDINGS.md record no commit"
   }
 }

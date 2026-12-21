@@ -23,21 +23,27 @@ Cell set: mechanically = {OW standalone (workload,strategy)} INTERSECT {the same
 measured on the workstation from its per-cell CANONICAL source}. Nothing is hard-coded
 to a target count; the resolved intersection is whatever the data supports.
 
-WORKSTATION PER-CELL PROVENANCE (deterministic, per user directive 2026-08-28):
-  YC / YCu / YCh01     -> results/native_headtohead{,_YCu,_YCh01}/summary.csv (per-seed)
-  C_hit                -> results/chit_headtohead/summary.csv (per-seed)
-  C, ablation scope    -> results/ablation_comp_v2/seed{01..10}/summary.csv (per-seed)
+WORKSTATION PER-CELL PROVENANCE (deterministic, per user directive 2026-08-28). Every
+source directory is a results/manifest.json entry, and the entry (not this file) says where it
+is and which build made it:
+  YC / YCu / YCh01     -> rws_ycsb_zipf / rws_ycsb_uniform / rws_ycsb_h01: summary.csv (per-seed)
+  C_hit                -> rws_chit: summary.csv (per-seed)
+       2e_K40, 2e_K92 -> rws_chit_k40_k92: seedNN/summary.csv (RP 4.2 row35)
+  C, ablation scope    -> rws_ablation: seedNN/summary.csv (per-seed)
        {2d, leaf_rand_K10, leaf_freq_K10, 2e_K10, 2f_top14, 2f_top28, 2f_slru}
-  C / 2e_K500          -> results/unified_v2/matrix/summary.csv (db=orig, single batch)
-       tie-break-UNCHANGED main-matrix cell (RESULT_PROVENANCE §4.2/§4.4: corrected
+  C / 2e_K500, 2e_K40, 2e_K92 -> rws_matrix: summary.csv (db=orig, single batch)
+       tie-break-UNCHANGED main-matrix cell for 2e_K500 (RESULT_PROVENANCE §4.2/§4.4: corrected
        tie-break set is {2e_K10, 2e_K40, 2e_K92}); NOT ablation, NOT tiebreak_fix.
-  C / layers_5         -> results/seeds/seed{01..10}/summary.csv (db=orig, per-seed)
+  C / layers_5, layers_92 -> rws_seeds: seedNN/summary.csv (db=orig, per-seed)
        cross-seed robustness admitted by RESULT_PROVENANCE §4.8 (2d/layers_5/layers_92
        are tie-break-unaffected); layers_5 uses no freq-ranked leaf tie-break.
-  C / learned_markov_28-> results/learned_10fold/seed{1..10}/summary.csv (per LOSO fold)
+  C / learned_markov_14, learned_markov_28 -> rws_learned: seedN/summary.csv (per LOSO fold)
        full 10-fold LOSO closure; each test seed's model trained on the other 9; the
-       no-prefetch baseline is measured in the SAME fold. Later additive canonical
-       source; documented as superseding single-fold baselines_v2 for learned compare.
+       no-prefetch baseline is measured in the SAME fold.
+
+Next to the comparison table the script writes <table>.sources.json: for each manifest entry
+read, its dir, its build sha and the SHA256 of every summary file read, and the SHA256 of the
+table. The script that builds the revised table checks the table against it.
 
 Every cell's R is computed strictly WITHIN A BATCH: the strategy (arm=async) and the
 no-prefetch baseline are taken from the SAME file + SAME db group + SAME seed/fold.
@@ -47,14 +53,27 @@ This script only READS canonical, already-frozen sources. It does not run, alter
 reinterpret any OpenWhisk evidence.
 """
 import csv
+import hashlib
+import json
 import statistics as st
+import sys
 from collections import defaultdict
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(REPO / "tools"))
+import results_manifest as rm  # noqa: E402
+
 OW = REPO / "deployment/openwhisk/analysis/normalized"
-RES = REPO / "results"
 OUT_DIR = REPO / "deployment/openwhisk/analysis/comparison"
+TABLE = OUT_DIR / "effectiveness_ow_vs_workstation.csv"
+SOURCES = OUT_DIR / "effectiveness_ow_vs_workstation.sources.json"
+
+# results/manifest.json entries the workstation side reads, one per source directory
+YCSB_ENTRY = {"YC": "rws_ycsb_zipf", "YCu": "rws_ycsb_uniform", "YCh01": "rws_ycsb_h01"}
+SOURCE_ENTRIES = tuple(sorted([*YCSB_ENTRY.values(), "rws_chit", "rws_chit_k40_k92", "rws_ablation",
+                               "rws_matrix", "rws_seeds", "rws_learned"]))
+SEED_PER_DIR = "seed{n:02d}/summary.csv"
 
 # OpenWhisk workload_id  <->  workstation workload code
 WL_MAP = {
@@ -95,14 +114,36 @@ def category(R):
 # ---------------------------------------------------------------------------
 # Workstation per-cell source resolver (deterministic).
 # ---------------------------------------------------------------------------
+def _src(entry, tail):
+    """The source string the provenance table writes: the manifest entry's directory, then tail."""
+    return f"{rm.relpath(entry, REPO)}/{tail}"
+
+
+def _dirname(entry):
+    """The entry's directory without the leading results/, as the prose names it."""
+    return rm.relpath(entry, REPO).split("/", 1)[1]
+
+
+_READ = {name: {} for name in SOURCE_ENTRIES}     # entry -> {file relative to its dir: sha256}
+
+
+def _open(entry, rel):
+    """Open <manifest dir of entry>/<rel> and record its SHA256 for the sources file."""
+    path = rm.dir(entry, REPO) / rel
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()   # FileNotFoundError, as open() raised
+    _READ[entry][rel] = digest
+    return open(path)
+
+
 def ws_source_spec(ws, strat):
     """Return the canonical workstation source spec for a (workload, strategy) cell,
     or None if this cell has no designated workstation source.
 
     A spec is a dict:
       mode         : "seed_col" | "dir_series" | "single_file"
-      paths        : list[Path]                (seed_col / single_file)
-      tmpl, ns     : template + iterable        (dir_series)
+      entry        : results/manifest.json entry the files are read from
+      file         : file in the entry's directory       (seed_col / single_file)
+      tmpl, ns     : template in the directory + iterable (dir_series)
       wl, db       : workload code + db group to filter on
       source       : human path string (== baseline_source; same batch by construction)
       scope        : canonical-scope note
@@ -110,12 +151,10 @@ def ws_source_spec(ws, strat):
       reason       : source-rule justification
     """
     if ws in ("YC", "YCu", "YCh01"):
-        fname = {"YC": "native_headtohead",
-                 "YCu": "native_headtohead_YCu",
-                 "YCh01": "native_headtohead_YCh01"}[ws]
+        entry = YCSB_ENTRY[ws]
         return {
-            "mode": "seed_col", "paths": [RES / fname / "summary.csv"],
-            "wl": ws, "db": DB_CANON, "source": f"results/{fname}/summary.csv",
+            "mode": "seed_col", "entry": entry, "file": "summary.csv",
+            "wl": ws, "db": DB_CANON, "source": _src(entry, "summary.csv"),
             "scope": "native head-to-head (per-seed, db=orig)", "agg": "seed",
             "reason": f"native head-to-head is the canonical per-seed batch for {ws}",
         }
@@ -124,28 +163,28 @@ def ws_source_spec(ws, strat):
             # 2e_K40/2e_K92 were NEWLY measured in c_hit_v2 (RP 4.2 row35); chit_headtohead
             # never remeasured them. Same per-seed batch (async arm + same-fold baseline).
             return {
-                "mode": "dir_series",
-                "tmpl": "c_hit_v2/seed{n:02d}/summary.csv", "ns": range(1, 11),
+                "mode": "dir_series", "entry": "rws_chit_k40_k92",
+                "tmpl": SEED_PER_DIR, "ns": range(1, 11),
                 "wl": "C_hit", "db": DB_CANON,
-                "source": "results/c_hit_v2/seed{01..10}/summary.csv",
+                "source": _src("rws_chit_k40_k92", "seed{01..10}/summary.csv"),
                 "scope": "C_hit 2e_K40/2e_K92 newly measured in c_hit_v2 (RP 4.2 row35)",
                 "agg": "seed",
                 "reason": ("c_hit_v2 is the canonical per-seed batch for C_hit 2e_K40/2e_K92; "
                            "chit_headtohead never remeasured these budgets"),
             }
         return {
-            "mode": "seed_col", "paths": [RES / "chit_headtohead" / "summary.csv"],
-            "wl": "C_hit", "db": DB_CANON, "source": "results/chit_headtohead/summary.csv",
+            "mode": "seed_col", "entry": "rws_chit", "file": "summary.csv",
+            "wl": "C_hit", "db": DB_CANON, "source": _src("rws_chit", "summary.csv"),
             "scope": "C_hit head-to-head (per-seed, db=orig)", "agg": "seed",
             "reason": "chit_headtohead is the canonical per-seed batch for C_hit",
         }
     if ws == "C":
         if strat in ABLATION_SCOPE:
             return {
-                "mode": "dir_series",
-                "tmpl": "ablation_comp_v2/seed{n:02d}/summary.csv", "ns": range(1, 11),
+                "mode": "dir_series", "entry": "rws_ablation",
+                "tmpl": SEED_PER_DIR, "ns": range(1, 11),
                 "wl": "C", "db": DB_CANON,
-                "source": "results/ablation_comp_v2/seed{01..10}/summary.csv",
+                "source": _src("rws_ablation", "seed{01..10}/summary.csv"),
                 "scope": ("C_mixed ablation/competitive (declared scope: "
                           "2d, leaf_rand_K10, leaf_freq_K10, 2e_K10, 2f_top14, "
                           "2f_top28, 2f_slru)"),
@@ -155,22 +194,22 @@ def ws_source_spec(ws, strat):
             }
         if strat == "2e_K500":
             return {
-                "mode": "single_file", "paths": [RES / "unified_v2/matrix/summary.csv"],
+                "mode": "single_file", "entry": "rws_matrix", "file": "summary.csv",
                 "wl": "C", "db": DB_CANON,
-                "source": "results/unified_v2/matrix/summary.csv",
+                "source": _src("rws_matrix", "summary.csv"),
                 "scope": "main-matrix, tie-break-UNCHANGED cell (RESULT_PROVENANCE §4.2/§4.4)",
                 "agg": "single_batch(db=orig)",
                 "reason": ("C/2e_K500 is NOT in the corrected tie-break set "
                            "{2e_K10, 2e_K40, 2e_K92}; it remains an unchanged main-matrix "
-                           "cell whose canonical source is unified_v2 -- NOT ablation, "
-                           "NOT tiebreak_fix"),
+                           "cell whose canonical source is " + _dirname("rws_matrix").split("/")[0] +
+                           " -- NOT ablation, NOT tiebreak_fix"),
             }
         if strat == "layers_5":
             return {
-                "mode": "dir_series",
-                "tmpl": "seeds/seed{n:02d}/summary.csv", "ns": range(1, 11),
+                "mode": "dir_series", "entry": "rws_seeds",
+                "tmpl": SEED_PER_DIR, "ns": range(1, 11),
                 "wl": "C", "db": DB_CANON,
-                "source": "results/seeds/seed{01..10}/summary.csv",
+                "source": _src("rws_seeds", "seed{01..10}/summary.csv"),
                 "scope": ("cross-seed robustness (RESULT_PROVENANCE §4.8: 2d/layers_5/"
                           "layers_92 are tie-break-unaffected)"),
                 "agg": "seed(db=orig)",
@@ -179,10 +218,10 @@ def ws_source_spec(ws, strat):
             }
         if strat == "learned_markov_28":
             return {
-                "mode": "dir_series",
-                "tmpl": "learned_10fold/seed{n}/summary.csv", "ns": range(1, 11),
+                "mode": "dir_series", "entry": "rws_learned",
+                "tmpl": "seed{n}/summary.csv", "ns": range(1, 11),
                 "wl": "C", "db": DB_CANON,
-                "source": "results/learned_10fold/seed{1..10}/summary.csv",
+                "source": _src("rws_learned", "seed{1..10}/summary.csv"),
                 "scope": "full 10-fold LOSO closure (later additive canonical source)",
                 "agg": "LOSO_fold",
                 "reason": ("learned_10fold: per test-seed model trained on the other 9, "
@@ -191,10 +230,10 @@ def ws_source_spec(ws, strat):
             }
         if strat == "learned_markov_14":
             return {
-                "mode": "dir_series",
-                "tmpl": "learned_10fold/seed{n}/summary.csv", "ns": range(1, 11),
+                "mode": "dir_series", "entry": "rws_learned",
+                "tmpl": "seed{n}/summary.csv", "ns": range(1, 11),
                 "wl": "C", "db": DB_CANON,
-                "source": "results/learned_10fold/seed{1..10}/summary.csv",
+                "source": _src("rws_learned", "seed{1..10}/summary.csv"),
                 "scope": "full 10-fold LOSO closure (N=14 budget)",
                 "agg": "LOSO_fold",
                 "reason": ("learned_10fold carries the N=14 LOSO fold too; per test-seed "
@@ -202,10 +241,10 @@ def ws_source_spec(ws, strat):
             }
         if strat == "layers_92":
             return {
-                "mode": "dir_series",
-                "tmpl": "seeds/seed{n:02d}/summary.csv", "ns": range(1, 11),
+                "mode": "dir_series", "entry": "rws_seeds",
+                "tmpl": SEED_PER_DIR, "ns": range(1, 11),
                 "wl": "C", "db": DB_CANON,
-                "source": "results/seeds/seed{01..10}/summary.csv",
+                "source": _src("rws_seeds", "seed{01..10}/summary.csv"),
                 "scope": ("cross-seed robustness (RESULT_PROVENANCE §4.8: 2d/layers_5/"
                           "layers_92 are tie-break-unaffected)"),
                 "agg": "seed(db=orig)",
@@ -222,28 +261,28 @@ def ws_source_spec(ws, strat):
             # NOT as an absolute-latency or selection-identity claim; the leaf tie-break may
             # differ from the closure's corrected SoR selection. Flagged in provenance + verdict.
             return {
-                "mode": "single_file", "paths": [RES / "unified_v2/matrix/summary.csv"],
+                "mode": "single_file", "entry": "rws_matrix", "file": "summary.csv",
                 "wl": "C", "db": DB_CANON,
-                "source": "results/unified_v2/matrix/summary.csv",
+                "source": _src("rws_matrix", "summary.csv"),
                 "scope": ("single-inst main-matrix first_query; TIE-BREAK-SELECTION CAVEAT: "
                           "pre-fix leaf tie-break may differ from corrected SoR (effectiveness "
                           "direction only, not absolute/selection-identity)"),
                 "agg": "single_batch(db=orig)",
                 "reason": ("no post-tie-break-fix single-inst first_query summary exists for "
-                           "C 2e_K40/2e_K92; unified_v2/matrix is the only single-inst batch; "
+                           "C 2e_K40/2e_K92; " + _dirname("rws_matrix") + " is the only single-inst batch; "
                            "used for effectiveness-direction portability only, flagged"),
             }
     return None
 
 
-def _batch_R(path, wl, db, strat):
+def _batch_R(entry, rel, wl, db, strat):
     """From one summary file, filtered to (workload==wl, db==db), return R for `strat`
     computed as (baseline_async_fq - strat_async_fq)/baseline_fq using the baseline and
     strategy rows FROM THIS SAME FILE+db. Returns None if either arm is absent."""
     base = None
     a = None
     try:
-        rd = csv.DictReader(open(path))
+        rd = csv.DictReader(_open(entry, rel))
     except FileNotFoundError:
         return None
     for r in rd:
@@ -269,10 +308,9 @@ def load_ws_cell(ws, strat):
     Rs = []
     if spec["mode"] in ("seed_col",):
         # one file; group by seed; baseline+async share the same seed row-group + db.
-        path = spec["paths"][0]
         by_seed = defaultdict(lambda: {"baseline": None, "async": {}})
         try:
-            rd = csv.DictReader(open(path))
+            rd = csv.DictReader(_open(spec["entry"], spec["file"]))
         except FileNotFoundError:
             return None
         for r in rd:
@@ -289,12 +327,11 @@ def load_ws_cell(ws, strat):
                 Rs.append((b - av) / b)
     elif spec["mode"] == "dir_series":
         for n in spec["ns"]:
-            p = RES / spec["tmpl"].format(n=n)
-            r = _batch_R(p, spec["wl"], spec["db"], strat)
+            r = _batch_R(spec["entry"], spec["tmpl"].format(n=n), spec["wl"], spec["db"], strat)
             if r is not None:
                 Rs.append(r)
     elif spec["mode"] == "single_file":
-        r = _batch_R(spec["paths"][0], spec["wl"], spec["db"], strat)
+        r = _batch_R(spec["entry"], spec["file"], spec["wl"], spec["db"], strat)
         if r is not None:
             Rs.append(r)
     if not Rs:
@@ -381,6 +418,20 @@ def spearman(xs, ys):
 
 
 # ---------------------------------------------------------------------------
+def write_sources():
+    """Record what the table was built from: the manifest entries read (dir, build sha, SHA256 of
+    each file read) and the table's own SHA256. The script that revises the table verifies it."""
+    doc = {
+        "table": TABLE.name,
+        "table_sha256": hashlib.sha256(TABLE.read_bytes()).hexdigest(),
+        "sources": {name: {"dir": rm.relpath(name, REPO), "build_sha": rm.build_sha(name, REPO),
+                           "files": dict(sorted(_READ[name].items()))}
+                    for name in SOURCE_ENTRIES},
+    }
+    SOURCES.write_text(json.dumps(doc, indent=2) + "\n")
+    print(f"sources -> {SOURCES}")
+
+
 WORKLOAD_ORDER = ["YC", "YCu", "YCh01", "C", "C_hit"]
 
 
@@ -407,7 +458,8 @@ def main():
         # same source file(s)+db group. Assert the recorded baseline_source == source.
         baseline_source = wsr["source"]
         assert baseline_source == wsr["source"], (
-            f"batch mismatch for {ws}/{strat}: strat={wsr['source']} base={baseline_source}")
+            f"{ws}/{strat}: strategy and baseline are from different batches: "
+            f"strat={wsr['source']} base={baseline_source}")
         imbalance = abs(o["tgt_first"] - o["base_first"])
         confounded = (o["n"] <= 3) or (imbalance == o["n"])
         resolved.append({
@@ -443,7 +495,7 @@ def main():
             wtr.writerow(r)
 
     # ---- per-cell effectiveness table ----
-    csv_path = OUT_DIR / "effectiveness_ow_vs_workstation.csv"
+    csv_path = TABLE
     fields = ["workload", "strategy", "R_ws", "n_ws", "ws_agg", "R_ow",
               "n_ow_pairs", "n_ow_seeds", "ow_pos", "cat_ws", "cat_ow",
               "sign_agree", "abs_diff", "low_conf"]
@@ -511,6 +563,7 @@ def main():
     med_abs = st.median([c["abs_diff"] for c in resolved])
     print(f"\nMedian |R_OW - R_WS| across resolved cells: {med_abs:.3f}")
     print(f"Per-cell table -> {csv_path}")
+    write_sources()
 
 
 if __name__ == "__main__":

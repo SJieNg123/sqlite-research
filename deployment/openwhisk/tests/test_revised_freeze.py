@@ -25,13 +25,18 @@ import json
 import os
 import statistics as st
 import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 HERE = os.path.dirname(__file__)
 ANALYSIS = os.path.join(HERE, "..", "analysis")
 sys.path.insert(0, ANALYSIS)
 sys.path.insert(0, HERE)
 import _fixture  # noqa: E402
+import build_revised_freeze as B  # noqa: E402
+import compare_effectiveness as CE  # noqa: E402
 
 REPO = _fixture.REPO
 CMP = os.path.join(REPO, "deployment/openwhisk/analysis/comparison")
@@ -42,8 +47,7 @@ REVISED = os.path.join(CMP, "effectiveness_ow_vs_workstation_revised_freeze.csv"
 MANIFEST = os.path.join(CMP, "effectiveness_freeze_revision.json")
 STATS = os.path.join(CMP, "effectiveness_revised_stats.json")
 
-HISTORICAL_SHA256 = "d7cc7673068b975603ac2b78409f1518ac3d4740d2f78e417df01874f235803a"
-REVISED_SHA256 = "072e294ef2fde500983dba63ef01d283acaf286c5c81cdd8d47dbaddcf921eb7"
+SOURCES = os.path.join(CMP, "effectiveness_ow_vs_workstation.sources.json")
 
 # The seven superseded cells and their authoritative campaign (precedence encoded).
 SIXTH = "portability_outlier_replication"
@@ -65,6 +69,22 @@ HISTORICAL_COLS = ["workload", "strategy", "R_ws", "n_ws", "ws_agg", "R_ow",
                    "sign_agree", "abs_diff", "low_conf"]
 NEUTRAL_BAND = 0.10
 STRONG_WS = 0.30
+
+
+def _spearman(xs, ys):
+    """Spearman rho by average ranks and statistics.correlation: independent of the module's own."""
+    def ranks(v):
+        order = sorted(range(len(v)), key=v.__getitem__)
+        out, i = [0.0] * len(v), 0
+        while i < len(v):
+            j = i
+            while j + 1 < len(v) and v[order[j + 1]] == v[order[i]]:
+                j += 1
+            for k in range(i, j + 1):
+                out[order[k]] = (i + j) / 2 + 1
+            i = j + 1
+        return out
+    return st.correlation(ranks(xs), ranks(ys))
 
 
 def _sha(path):
@@ -95,20 +115,20 @@ class RevisedFreeze(unittest.TestCase):
 
     # ---- historical preservation -------------------------------------------------
     def test_historical_preserved_byte_identical(self):
-        # The historical table is preserved byte-identically (a byte-copy of the
-        # unchanged canonical table). Nothing is deleted or mutated.
-        self.assertEqual(_sha(HIST_FREEZE), HISTORICAL_SHA256)
-        self.assertEqual(_sha(CANONICAL), HISTORICAL_SHA256,
-                         "canonical historical table must stay byte-unchanged")
-        self.assertEqual(self.manifest["historical_source_sha256"], HISTORICAL_SHA256)
+        # The historical table is preserved byte-identically (a byte-copy of the canonical
+        # table compare_effectiveness.py wrote, whose SHA256 its sources file records).
+        recorded = json.load(open(SOURCES))["table_sha256"]
+        self.assertEqual(_sha(HIST_FREEZE), _sha(CANONICAL))
+        self.assertEqual(_sha(CANONICAL), recorded,
+                         "canonical historical table must be the one the comparison wrote")
+        self.assertEqual(self.manifest["historical_source_sha256"], recorded)
         self.assertEqual(len(self.hist), 55)
 
     # ---- revised existence + sha -------------------------------------------------
     def test_revised_freeze_exists_and_sha_matches_manifest(self):
         self.assertTrue(os.path.exists(REVISED))
-        self.assertEqual(_sha(REVISED), REVISED_SHA256)
-        self.assertEqual(self.manifest["revised_freeze_sha256"], REVISED_SHA256)
-        self.assertNotEqual(_sha(REVISED), HISTORICAL_SHA256,
+        self.assertEqual(self.manifest["revised_freeze_sha256"], _sha(REVISED))
+        self.assertNotEqual(_sha(REVISED), _sha(CANONICAL),
                             "revised freeze must differ from the historical table")
 
     # ---- exactly seven changed, no eighth ---------------------------------------
@@ -178,19 +198,26 @@ class RevisedFreeze(unittest.TestCase):
         # independent recomputation (does NOT trust the emitted stats JSON)
         strong = [r for r in self.rev if float(r["R_ws"]) >= STRONG_WS]
         strong_eff = [r for r in strong if float(r["R_ow"]) >= NEUTRAL_BAND]
-        self.assertEqual(len(strong), 41)
-        self.assertEqual(len(strong_eff), 41,
+        self.assertEqual(len(strong_eff), len(strong),
                          "every strongly workstation-effective cell must be effective on OW")
         direction = sum(1 for r in self.rev if _as_bool(r["sign_agree"]))
-        self.assertEqual(direction, 46)
         pos_sens = sum(1 for r in self.rev if _as_bool(r["position_sensitive"]))
         self.assertEqual(pos_sens, 4)
         # the emitted stats file must agree with the from-scratch recomputation
-        self.assertEqual(self.stats["strong_ws_agreement"], "41/41")
-        self.assertEqual(self.stats["direction_agreement_all"], "46/55")
-        self.assertEqual(round(self.stats["rho_all"], 2), 0.76)
-        self.assertEqual(round(self.stats["rho_high_confidence"], 2), 0.79)
-        self.assertEqual(round(self.stats["rho_high_conf_clean"], 2), 0.81)
+        self.assertEqual(self.stats["strong_ws_agreement"], f"{len(strong_eff)}/{len(strong)}")
+        self.assertEqual(self.stats["direction_agreement_all"], f"{direction}/55")
+        high = [r for r in self.rev if not _as_bool(r["low_conf"])]
+        clean = [r for r in high if not _as_bool(r["position_sensitive"])]
+        for key, rows in (("rho_all", self.rev), ("rho_high_confidence", high), ("rho_high_conf_clean", clean)):
+            rho = _spearman([float(r["R_ws"]) for r in rows], [float(r["R_ow"]) for r in rows])
+            self.assertAlmostEqual(self.stats[key], rho, places=4, msg=key)
+        for w, per in self.stats["per_workload"].items():
+            rows = [r for r in self.rev if r["workload"] == w]
+            self.assertEqual(per["n"], len(rows))
+            self.assertEqual(per["direction_agreement"],
+                             f"{sum(_as_bool(r['sign_agree']) for r in rows)}/{len(rows)}")
+            self.assertAlmostEqual(per["rho"], _spearman([float(r["R_ws"]) for r in rows],
+                                                         [float(r["R_ow"]) for r in rows]), places=4, msg=w)
         self.assertEqual(self.stats["source"],
                          "effectiveness_ow_vs_workstation_revised_freeze.csv")
 
@@ -223,7 +250,7 @@ class RevisedFreeze(unittest.TestCase):
         def _read(rel):
             with open(os.path.join(REPO, rel)) as f:
                 return f.read()
-        src = _read("figures/19c_openwhisk_effectiveness_bars.py")
+        src = _read("figures/19_openwhisk_effectiveness_bars.py")
         self.assertIn("effectiveness_ow_vs_workstation_revised_freeze.csv", src)
         self.assertNotIn('CSV = ROOT / "deployment/openwhisk/analysis/comparison/'
                          'effectiveness_ow_vs_workstation.csv"', src)
@@ -245,10 +272,123 @@ class RevisedFreeze(unittest.TestCase):
         mod.build()  # re-run must reproduce byte-identical outputs (fail-closed if not)
         self.assertEqual(open(REVISED, "rb").read(), before_rev,
                          "re-running the builder must not change the revised freeze bytes")
-        self.assertEqual(_sha(REVISED), REVISED_SHA256)
         self.assertEqual(open(HIST_FREEZE, "rb").read(), before_hist)
         # manifest is stable except for nothing (fully deterministic)
         self.assertEqual(open(MANIFEST, "rb").read(), before_manifest)
+
+
+class InputLock(unittest.TestCase):
+    """build_revised_freeze.verify_historical_input: the freeze is built only from the table that
+    compare_effectiveness.py wrote from the directories the manifest names, as they still are.
+    Each test builds a fake repo (manifest, summary files, sources file) and breaks one thing."""
+
+    TABLE = b"workload,strategy\nYC,2d\n"
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.root = Path(d.name)
+        (self.root / "results").mkdir()
+        self.manifest = {}
+        files = {}
+        for n in CE.SOURCE_ENTRIES:
+            self.manifest[n] = {"dir": f"results/{n}_dir", "build_sha": "abc1234"}
+            (self.root / f"results/{n}_dir").mkdir()
+            (self.root / f"results/{n}_dir/summary.csv").write_text(f"data of {n}\n")
+            files[n] = {"summary.csv": hashlib.sha256(f"data of {n}\n".encode()).hexdigest()}
+        self.doc = {"table": B.HISTORICAL.name, "table_sha256": hashlib.sha256(self.TABLE).hexdigest(),
+                    "sources": {n: {"dir": self.manifest[n]["dir"], "build_sha": "abc1234", "files": files[n]}
+                                for n in CE.SOURCE_ENTRIES}}
+        self.write()
+
+    def write(self):
+        (self.root / "results/manifest.json").write_text(json.dumps(self.manifest))
+        (self.root / "sources.json").write_text(json.dumps(self.doc))
+
+    def verify(self, table=None, **kw):
+        with mock.patch.object(B, "REPO", self.root), mock.patch.object(CE, "SOURCES", self.root / "sources.json"):
+            return B.verify_historical_input(self.TABLE if table is None else table, **kw)
+
+    def refuses(self, *needles, **kw):
+        with self.assertRaises(SystemExit) as cm:
+            self.verify(**kw)
+        for needle in needles:
+            self.assertIn(needle, str(cm.exception))
+
+    def test_a_table_built_from_the_manifest_directories_is_accepted(self):
+        self.assertEqual(set(self.verify()), set(CE.SOURCE_ENTRIES))
+
+    def test_an_edited_table_is_refused(self):
+        self.refuses("FAIL-CLOSED", "SHA256 differs", table=self.TABLE + b"YC,2d\n")
+
+    def test_a_missing_sources_file_is_refused(self):
+        (self.root / "sources.json").unlink()
+        self.refuses("FAIL-CLOSED", "compare_effectiveness.py first")
+
+    def test_a_source_file_changed_since_the_comparison_is_refused(self):
+        (self.root / f"results/{CE.SOURCE_ENTRIES[0]}_dir/summary.csv").write_text("edited\n")
+        self.refuses("changed since the comparison", CE.SOURCE_ENTRIES[0])
+
+    def test_a_source_file_removed_since_the_comparison_is_refused(self):
+        (self.root / f"results/{CE.SOURCE_ENTRIES[-1]}_dir/summary.csv").unlink()
+        self.refuses("missing or changed", CE.SOURCE_ENTRIES[-1])
+
+    def test_a_manifest_entry_that_now_points_elsewhere_is_refused(self):
+        self.manifest[CE.SOURCE_ENTRIES[2]]["dir"] = "results/other"
+        self.write()
+        self.refuses(CE.SOURCE_ENTRIES[2], "manifest now results/other")
+
+    def test_a_changed_build_sha_is_refused(self):
+        self.manifest[CE.SOURCE_ENTRIES[1]]["build_sha"] = "def5678"
+        self.write()
+        self.refuses(CE.SOURCE_ENTRIES[1], "abc1234", "def5678")
+
+    def test_an_entry_gone_from_the_manifest_is_refused(self):
+        del self.manifest[CE.SOURCE_ENTRIES[3]]
+        self.write()
+        self.refuses(CE.SOURCE_ENTRIES[3])
+
+    def test_a_sources_file_that_misses_an_entry_the_comparison_reads_is_refused(self):
+        del self.doc["sources"][CE.SOURCE_ENTRIES[0]]
+        self.write()
+        self.refuses("sources file names")
+
+    def test_a_sources_file_whose_entry_read_no_file_is_refused(self):
+        self.doc["sources"][CE.SOURCE_ENTRIES[0]]["files"] = {}
+        self.write()
+        self.refuses("read no file")
+
+    def test_unknown_build_sha_passes_by_default_and_is_refused_with_the_flag(self):
+        for n in CE.SOURCE_ENTRIES:
+            self.manifest[n]["build_sha"] = self.doc["sources"][n]["build_sha"] = "unknown"
+        self.write()
+        self.verify()
+        self.refuses("records no build sha", require_build_sha=True)
+
+    def test_one_unknown_build_sha_among_known_ones_is_refused_with_the_flag(self):
+        self.manifest[CE.SOURCE_ENTRIES[4]]["build_sha"] = self.doc["sources"][CE.SOURCE_ENTRIES[4]]["build_sha"] = "unknown"
+        self.write()
+        self.refuses(CE.SOURCE_ENTRIES[4], require_build_sha=True)
+        self.manifest[CE.SOURCE_ENTRIES[4]]["build_sha"] = self.doc["sources"][CE.SOURCE_ENTRIES[4]]["build_sha"] = "1234abc"
+        self.write()
+        self.verify(require_build_sha=True)
+
+    def test_the_committed_table_passes_against_the_committed_manifest(self):
+        self.assertEqual(set(B.verify_historical_input(open(CANONICAL, "rb").read())), set(CE.SOURCE_ENTRIES))
+
+    def test_the_build_command_with_the_flag_refuses_before_writing_when_a_build_sha_is_unknown(self):
+        before = [open(f, "rb").read() for f in (REVISED, HIST_FREEZE, MANIFEST)]
+        if any(e["build_sha"] != "unknown" for e in (B.rm.entry(n, B.REPO) for n in CE.SOURCE_ENTRIES)):
+            self.skipTest("every R_ws source records its build sha")
+        with self.assertRaises(SystemExit) as cm:
+            B.build(require_build_sha=True)
+        self.assertIn("records no build sha", str(cm.exception))
+        self.assertEqual(before, [open(f, "rb").read() for f in (REVISED, HIST_FREEZE, MANIFEST)])
+
+    def test_the_builder_no_longer_pins_a_hash_in_code(self):
+        src = open(os.path.join(ANALYSIS, "build_revised_freeze.py")).read()
+        self.assertNotIn("SHA256_EXPECTED", src)
+        self.assertFalse(hasattr(B, "HISTORICAL_SHA256_EXPECTED"))
 
 
 if __name__ == "__main__":

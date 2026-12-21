@@ -24,10 +24,17 @@
 #
 # Writes ONLY to results/native_headtohead/. Touches no frozen results/ycsb_full CSV.
 # Learned model hotsets land in strategies/access/runs/ (gitignored: learned_markov_*.csv).
+#
+# Run it as scripts/bench_lock.sh <this script> (one pass under one lock, CPUs 8-15); it stops
+# otherwise. Harness CPU 10. NATIVE_H2H_OUT picks the output directory (default as before); an
+# existing seed{N}/summary.csv is skipped, so a new batch needs a new directory.
 set -uo pipefail
-cd /home/u03/sqlite-research-project-sharing || exit 1
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
+cd "$REPO" || exit 1
+python3 scripts/bench_lock_held.py 2>/dev/null || { echo "$0: run it as scripts/bench_lock.sh $0: this process does not hold the bench lock" >&2; exit 1; }
+CPU=10          # harness CPU, inside the bench lock's mask 8-15
 
-OUT=results/native_headtohead
+OUT="${NATIVE_H2H_OUT:-results/native_headtohead}"
 SEEDS="${SEEDS:-1 2 3 4 5 6 7 8 9 10}"
 PREAD_REPS="${PREAD_REPS:-10}"
 ASYNC_REPS="${ASYNC_REPS:-10}"
@@ -80,7 +87,7 @@ import sys, run_experiment_ycsb as R
 R.WORKLOADS['YC'] = R.ROOT / 'workloads_refined/traces/seeds/workload_YC_${N}.txt'
 sys.argv = ['run_experiment_ycsb.py','run','--workload','YC','--db','orig',
             '--strategy','$OURS','--pread-reps','$PREAD_REPS','--async-reps','$ASYNC_REPS',
-            '--outdir','$OUT/seed${N}/main']
+            '--cpu','$CPU','--outdir','$OUT/seed${N}/main']
 R.main()
 " >>"$LOG" 2>&1 || { echo "  !! Run-A FAILED fold $N -- STOP" | tee -a "$LOG"; exit 1; }
 
@@ -90,14 +97,14 @@ import sys, run_experiment_ycsb as R
 R.WORKLOADS['YC'] = R.ROOT / 'workloads_refined/traces/seeds/workload_YC_${N}.txt'
 sys.argv = ['run_experiment_ycsb.py','run','--workload','YC','--db','orig','--no-baseline',
             '--strategy','$LP','--pread-reps','$PREAD_REPS','--async-reps','0',
-            '--outdir','$OUT/seed${N}/lp']
+            '--cpu','$CPU','--outdir','$OUT/seed${N}/lp']
 R.main()
 " >>"$LOG" 2>&1 || { echo "  !! Run-B FAILED fold $N -- STOP" | tee -a "$LOG"; exit 1; }
 
   echo "--- fold $N: Run-C learned (--seed $N, no baseline) ---" | tee -a "$LOG"
   python3 run_experiment_ycsb.py run --seed "$N" --workload YC --db orig --no-baseline \
     --strategy "$LEARNED" --pread-reps "$PREAD_REPS" --async-reps "$ASYNC_REPS" \
-    --outdir "$OUT/seed${N}/learned" >>"$LOG" 2>&1 \
+    --cpu "$CPU" --outdir "$OUT/seed${N}/learned" >>"$LOG" 2>&1 \
     || { echo "  !! Run-C FAILED fold $N -- STOP" | tee -a "$LOG"; exit 1; }
 
   # merge the 3 families for this fold (header once, then all data rows)
