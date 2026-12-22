@@ -296,9 +296,11 @@ def merged_inputs(data, dest):
     return dest
 
 
-def build(plan, data, log=lambda *a: None):
+def build(plan, data, log=lambda *a: None, compare=None):
     """(delivered, sources, reference, {sha256: bytes}) for the plan's run_experiment and
-    head-to-head invocations, built from this checkout's inputs and the gitignored ones under `data`."""
+    head-to-head invocations, built from this checkout's inputs and the gitignored ones under `data`.
+    `compare` compares a built set with the files frozen before the batch, as _reference does
+    for the final batch; tools/r5_batch_hotsets.py passes its own."""
     global _opened
     if F.active():
         raise HotsetError(f"{F.ENV_ID} is set: the runners' builders stop on it")
@@ -331,7 +333,7 @@ def build(plan, data, log=lambda *a: None):
             opened |= mine
             delivered[inv.id] = {f: hashlib.sha256(b).hexdigest() for f, b in got.items()}
             blobs.update({hashlib.sha256(b).hexdigest(): b for b in got.values()})
-            reference[inv.id] = _reference(inv, delivered[inv.id], tree)
+            reference[inv.id] = (compare or _reference)(inv, delivered[inv.id], tree)
             log(f"{inv.id}: {len(got)} hotsets, {reference[inv.id]}")
         sources = {}
         for p in sorted(opened):
