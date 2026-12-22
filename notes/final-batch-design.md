@@ -1,6 +1,6 @@
 # Final batch: entry-script design
 
-Status: the design of 2026-12-21, implemented in `scripts/final_batch.py`, `tools/final_batch_plan.py`, `tools/final_batch_hotsets.py` and `tools/final_batch_coverage.py`. The sections "Frozen hotsets" and "After the batch" record the PI decisions of 2026-12-22, and "Inputs git does not see" the guardrail round of the same day.
+Status: the design of 2026-12-21, implemented in `scripts/final_batch.py`, `tools/final_batch_plan.py`, `tools/final_batch_hotsets.py` and `tools/final_batch_coverage.py`. The sections "Frozen hotsets" and "After the batch" record the PI decisions of 2026-12-22, and "Inputs git does not see" and "What the checks defend against" the guardrail rounds of the same day.
 
 ## Frozen hotsets (PI decisions of 2026-12-22)
 
@@ -27,16 +27,46 @@ Status: the design of 2026-12-21, implemented in `scripts/final_batch.py`, `tool
 - **The databases.** The plan's cells name three: `test.db` (tracked, Git LFS), and `test_typeaware.db` and `test_db_1gb.db`, which family C reads and git ignores. `final_batch_plan.databases` derives the set from the plan.
   - batch.json records the sha256 of each when the batch is created.
   - Every `run`, a first one or a resume, hashes them again under the lock and refuses on a difference. `finalize` does the same.
-  - A block compares only `os.stat` of each (device, inode, size, mtime, ctime) with the stat taken at that hash, at its start and at its end. It never reads a database, because the bytes would be in the page cache when its first timed run starts. A difference voids the block.
+  - A block compares only `os.stat` of each (device, inode, size, mtime) with the stat taken at that hash, at its start and at its end. It never reads a database, because the bytes would be in the page cache when its first timed run starts. A difference voids the block.
+  - ctime is not compared. A hard link to a database made or removed elsewhere, as by another session's worktree, moves ctime and changes no byte, and it voided a block. A change of content that keeps the other four is left to the sha256 of the next `run` and of `finalize`.
+  - After each hash the database is taken out of the page cache again (`POSIX_FADV_DONTNEED`, as `scripts/check_readahead.py` does). Otherwise about 1.19 GB of the two family C databases stayed resident until the first harness's drop-caches. log.tsv records the pages still resident after the call.
   - No sha256 is compared with a reference outside the batch (a generator's output or an LFS oid). That waits for a PI decision.
 - **The caller's environment.** A runner inherits the environment of the shell that starts the batch, as at 6eb7022, so the harness starts in the environment it always had. `tools/final_batch_env.py` lists every variable the files the batch starts read, each with a class.
-  - Refused: `run` does not start, a first time or on a resume, while one is set, and names it. These are `EXPERIMENT_HARNESS`, `PREAD_REPS`, `ASYNC_REPS`, `R1_DRY_RUN`, `R1_SCRATCH`, `RA_KB`, the warmer's five `WARM_*` variables, `SQLITE_TMPDIR` and `SQLITE_FORCE_PROXY_LOCKING`.
+  - Refused: `run` does not start, a first time or on a resume, while one is set, and names it. These are `EXPERIMENT_HARNESS`, `PREAD_REPS`, `ASYNC_REPS`, `R1_DRY_RUN`, the warmer's five `WARM_*` variables and `SQLITE_TMPDIR`.
+  - Not refused any more, because no run of the plan can be changed by them: `RA_KB` (`run_experiment.py` and `run_experiment_ycsb.py`, the only callers of `env.sh`, overwrite it with `--ra-kb`), `R1_SCRATCH` (named only by R1b's runs, and the plan's `R1_ONLY` selects R1a) and `SQLITE_FORCE_PROXY_LOCKING` (macOS code, absent from the preprocessed `sqlite3.c`). Each has a test that checks that reason against the code.
   - Taken out by the entry script: `EXPERIMENT_ROOT`, `FROZEN_HOTSETS`, `FROZEN_HOTSETS_OUT`.
   - Set by the plan for every runner that reads them: `R1_SEEDS`, `R1_OUT`, `R1_ONLY`, `SEEDS`, `NATIVE_H2H_OUT`.
   - Without effect on what runs: the lock's variables, `HOME`, `TMPDIR` and the like.
+  - Pinned: `PATH`. See "The interpreters" below.
   - `tests/test_final_batch_env.py` greps the started files and fails on a variable the table lacks.
-  - Not covered: `/usr/local/sbin/drop-caches`, which is outside the repository, and what the interpreters and the loader read themselves (`PYTHONPATH`, `BASH_ENV`, `LD_PRELOAD`, `LD_LIBRARY_PATH`).
+  - What Python, bash, the loader and git read themselves is listed by hand (`RUNTIME`), because no grep of the started files finds it.
+    - Refused: `PYTHONPATH`, `PYTHONHOME`, `PYTHONSAFEPATH`, `PYTHONNOUSERSITE`, `PYTHONUSERBASE`, `PYTHONINSPECT`, `PYTHONOPTIMIZE`, `PYTHONWARNINGS`, `PYTHONHASHSEED`, `LD_PRELOAD`, `LD_LIBRARY_PATH`, `LD_AUDIT`, `BASH_ENV`, `SHELLOPTS`, `BASHOPTS`, `POSIXLY_CORRECT`, `CDPATH`, and every other variable that starts with `PYTHON`, `LD_`, `BASH_FUNC_` or `GIT_`.
+    - `PYTHONHASHSEED` is refused because a fixed seed fixes the order of every set of strings, which each process otherwise draws at random, as in every earlier batch.
+    - Not refused: `ENV` and `PYTHONSTARTUP`, which only an interactive shell or interpreter reads (a test runs both), `PYTHONDONTWRITEBYTECODE`, and the `GIT_*` variables that name an editor, a pager or a password helper.
+    - A plain login shell, an interactive login shell and a new tmux session on this host set none of the refused variables (probed on 2026-12-22).
+  - Not covered: `/usr/local/sbin/drop-caches`, which is outside the repository; the locale and time zone variables, which every earlier batch also inherited; and the other programs the scripts find on `PATH` (`taskset`, `flock`, `git`, `awk` and the like).
+- **git.** `run_r3.py` and `run_r1.sh` ask git for HEAD and for changed tracked files, so `run` refuses a caller's `GIT_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE` or `GIT_CONFIG_*`. The entry script's own git calls do not depend on that refusal: each runs without any `GIT_*` variable and with `core.fsmonitor=false` and `core.untrackedCache=false`, so neither a monitor nor a cache answers for the files.
+- **The interpreters.** The runners start as `python3 ...`, by `#!/bin/bash` and `#!/usr/bin/env bash`, and start `sh` themselves, as at 6eb7022, so the caller's `PATH` picks them. The argv is not changed.
+  - batch.json records, for `python3`, `bash`, `sh` and any program a plan script's `#!` line names: the path `PATH` gives, the file it resolves to, its sha256 and its `--version`. It also records `PATH`.
+  - Every `run`, a first one or a resume, compares all of that and refuses on a difference.
+  - A block compares the path, the resolved file and its stat at its start and at its end, so a `python3` put earlier on `PATH` during a block voids it.
+  - `finalize` hashes the recorded files again. It does not resolve `PATH`, because it starts no runner.
+  - Not covered: a virtual environment's packages. The recorded file is the interpreter the venv links to.
+- **Files changed and changed back.** The content checks at a block's two ends see the same bytes when a tracked file or a binary is rewritten in between, by a rebuild or a `git checkout` and back, while a runner started on the other bytes. A block therefore takes `os.lstat` (device, inode, size, mtime) of every tracked file and both binaries at its start and at its end, about 11,700 calls that open nothing, and is void when one differs. block.json keeps a digest of each map, and `finalize` compares the two. The readahead check is wrapped the same way.
+- **Untracked files.** Python loads `json.py` from a runner's own directory before the standard library's, and no tracked-file check sees an untracked file. `run` refuses, and a block is void at either end, when the worktree has a file git neither tracks nor ignores, outside the batch's own directory. Another batch's directory at the same commit counts: commit it or remove it first.
 - **`finalize` needs every invocation's output.** A done attempt without the output directory of one of its invocations, or without an R1 run directory, stops it, so a batch cannot finalize without `final_r1`.
+- **`finalize` takes only what the blocks produced.** When a block's last invocation has ended, the entry script writes `seal.json` in the attempt directory, the sha256 of every file under it, and puts the seal's own sha256 in block.json. Nothing timed follows in that block.
+  - `finalize` refuses a done attempt in which a file was added, removed or changed since, and one whose seal is not block.json's.
+  - It stages exactly the R1 run logs the seals list.
+  - It refuses a delivered hotset whose sealed sha256 is not the one block.json took when its invocation ended, which is what a later invocation of the same block would leave.
+- **A `finalize --write-manifest` that stops half way can be rerun.** The sha256 of the manifest goes into `finalize.json` before the file is replaced, and the provenance file's as soon as `tools/gen_provenance.py` returns, whatever its exit code. Before, a failed provenance step left a manifest no later `finalize` accepted.
+- **`finalize --write-manifest` needs the submodules.** `tools/gen_provenance.py` names a generator as a reader only if its file exists, and five are under `paper/`. Every gitlink of the commit must be checked out at that revision with its tracked files unchanged, or nothing is written.
+- **One quiet check per batch.** batch.json's `quiet_check` is compared on a resume, so a batch started with `a` cannot go on with `off`.
+
+## What the checks defend against (session lead's decision, 2026-12-22)
+
+- **Accidents and a careless operator.** A variable left in the shell (`PYTHONPATH`, a conda `PATH`, `GIT_DIR` from another task), a global git setting (`core.fsmonitor`), a stray file, a rebuild or a `git checkout` in the batch worktree during a long block, a `finalize` that crashed, another session that hard-links a database.
+- **Not deliberate tampering.** Someone who edits git's internals (a hook, a filter in `.git/config` or `info/attributes`, an entry in `info/exclude`), restores a file's mtime after changing it, or rewrites block.json and the seal together is not stopped.
 
 ## After the batch (PI decisions 7 and 8 of 2026-12-22)
 
