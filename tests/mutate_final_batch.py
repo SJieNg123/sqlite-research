@@ -20,6 +20,7 @@ AGE, RA, T_MAC = "scripts/aging_paper_macros.py", "scripts/readahead_paper_macro
 RX, RY, CH, TM, FRZ = "run_experiment.py", "run_experiment_ycsb.py", "churn.py", "strategies/learned/train_markov.py", "scripts/frozen_hotsets.py"
 H2H, H2M = "tools/native_headtohead.sh", "tools/native_headtohead_multi.sh"
 T_FRZ, T_H2H = "tests.test_frozen_hotsets", "tests.test_native_headtohead"
+T_DB = "tests.test_final_batch_entry.Databases"
 T_FH = "tests.test_final_batch_entry.FrozenHotsets tests.test_final_batch_entry.DeliveredHotsets"      # the entry tests of the frozen hotsets
 T_VOID, T_WHOLE, T_GEN = "tests.test_final_batch_entry.VoidBlocks", "tests.test_final_batch_entry.WholeBatch", "tests.test_frozen_hotsets.Generation"
 R3, LEAVES, INP, T_INP = "scripts/run_r3.py", "strategies/access/runs/gen_hotleaves.py", "audit/final_batch_inputs.py", "tests.test_final_batch_inputs"
@@ -144,6 +145,16 @@ MUT = {
     "entry: a tracked file hidden from git status is not noticed in a block": (ENTRY, T_VOID, "    if hidden:\n        out.append(", "    if False:\n        out.append("),
     "entry: only assume-unchanged is looked for": (ENTRY, T_VOID, 'return [l[2:] for l in lines if l[:1] != "H"]', "return [l[2:] for l in lines if l[:1].islower()]"),
     "entry: only skip-worktree is looked for": (ENTRY, T_VOID, 'return [l[2:] for l in lines if l[:1] != "H"]', 'return [l[2:] for l in lines if l[:1] == "S"]'),
+    "entry: the databases are not compared at a block's start and end": (ENTRY, T_DB, "        if have != want:\n            out.append(f\"{db} changed", "        if False:\n            out.append(f\"{db} changed"),
+    "entry: batch.json records no database": (ENTRY, T_DB, "databases={db: sha256(ROOT / db) for db in P.databases(plan)},", "databases={},"),
+    "entry: a run that starts or resumes does not hash the databases": (ENTRY, T_DB, '    if bad:\n        raise Refused("a database differs from batch.json', '    if False:\n        raise Refused("a database differs from batch.json'),
+    "entry: finalize does not hash the databases": (ENTRY, T_DB, '"; ".join(bad))\n    check_databases(meta)\n', '"; ".join(bad))\n'),
+    "entry: finalize trusts a done block's database records": (ENTRY, T_DB, "            bad = build_mismatch(at_start, rec[when])", '            bad = build_mismatch(dict(meta, database_stat={}), rec[when])'),
+    "entry: a database's size is all a block compares": (ENTRY, T_DB, "out[db] = [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]", "out[db] = [st.st_size]"),
+    "entry: a block hashes the databases": (ENTRY, T_DB, "        out[db] = [st.st_dev,", "        sha256(root / db)\n        out[db] = [st.st_dev,"),
+    "entry: a missing database is accepted": (ENTRY, T_DB, "        if not (root / db).is_file():\n            raise Refused(f\"{db} is missing; the plan's", "        if not (root / db).is_file():\n            continue\n            raise Refused(f\"{db} is missing; the plan's"),
+    "plan: only the first cell's database is in the plan's set": (PLAN, T_DB + " tests.test_final_batch_plan.Databases", "return sorted({DATABASES[c.db] for i in plan for c in i.cells})", "return sorted({DATABASES[c.db] for i in plan for c in i.cells[:1]})"),
+    "plan: family C's type-aware database is another file": (PLAN, "tests.test_final_batch_plan.Databases", '"ta": f"{_RUNS}/test_typeaware.db"', '"ta": f"{_RUNS}/test_vacuum.db"'),
     "inputs: a reader that fails is traced as if it had run": (INP, T_INP, "        if r.returncode != 0:\n            sys.exit(f\"{' '.join(map(str, argv))} failed", "        if False:\n            sys.exit(f\"{' '.join(map(str, argv))} failed"),
     "inputs: the readahead check's database is the word after --out": (INP, T_INP, "script, db = inv.argv[1:3]", "script, db = inv.argv[1], inv.argv[3]"),
     "inputs: a readahead command that names no database passes": (INP, T_INP, "                    sys.exit(f\"{inv.id}: {' '.join(inv.argv)} does not name", "                    (f\"{inv.id}: {' '.join(inv.argv)} does not name"),

@@ -25,7 +25,15 @@ HEAD at --commit and no change to a tracked file. batch.json records the commit,
 the harness binaries (final_batch_plan.HARNESS_BINARIES) and the sha256 of the hotset list when
 the batch is created. At the start and at the end of every block HEAD, the binaries and the list
 are compared with batch.json, and no tracked file may differ from the commit or be hidden from
-`git status` by assume-unchanged or skip-worktree. A block with a
+`git status` by assume-unchanged or skip-worktree.
+
+The databases. Two of the three databases the plan's runs read are gitignored, so no check of the
+tracked files sees them. batch.json records the sha256 of each (final_batch_plan.databases) when
+the batch is created. `run` hashes them again each time it starts or resumes, under the lock, and
+refuses on a difference; finalize does the same. A block compares only os.stat of each (device,
+inode, size, mtime, ctime) with the stat taken at that hash, at its start and at its end, because
+reading a database there would put it in the page cache before the timed runs. No sha256 is
+compared with a reference outside the batch. A block with a
 mismatch is void: its attempt directory is kept and marked void, no later block starts, and after
 the build is restored a rerun redoes the block in a new attempt directory.
 
@@ -36,7 +44,7 @@ while they fail and block.json records the wait. The readahead check runs before
 after block 10.
 
 Layout, append-only, under --batch-dir (default results/final-<sha12>):
-  batch.json                               commit, binaries, plan hash, order seed
+  batch.json                               commit, binaries, databases, plan hash, order seed
   log.tsv                                  one line per event
   readahead/{start,end}.jsonl
   finalize.json                            what finalize --write-manifest wrote
@@ -164,14 +172,43 @@ def worktree_state(root=None, finalize_of=None):
             "changed_tracked": changed_tracked(root, finalize_of), "hidden_tracked": hidden_tracked(root)}
 
 
+def database_stat(root=None):
+    """{database: [st_dev, st_ino, st_size, st_mtime_ns, st_ctime_ns]} of the databases the plan
+    reads. A block compares these and never reads a database: the bytes would be in the page cache
+    when its first timed run starts."""
+    root, out = root or ROOT, {}
+    for db in P.databases(P.build(root=root)):
+        if not (root / db).is_file():
+            raise Refused(f"{db} is missing; the plan's runs read it")
+        st = os.stat(root / db)
+        out[db] = [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
+    return out
+
+
+def check_databases(meta, root=None):
+    """Hash every database the plan reads and compare it with batch.json. The stat of each, the
+    same before and after it was hashed, is what the blocks that follow compare. Called where
+    nothing is timed: when `run` starts or resumes, under the lock, and in finalize."""
+    root = root or ROOT
+    if "databases" not in meta:
+        raise Refused("batch.json records no database sha256; it was made before the databases were pinned")
+    before = database_stat(root)
+    bad = [f"{db} sha256 {sha256(root / db)} != {want}" for db, want in meta["databases"].items() if sha256(root / db) != want]
+    if bad:
+        raise Refused("a database differs from batch.json: " + "; ".join(bad))
+    if database_stat(root) != before:
+        raise Refused("a database changed while it was hashed")
+    return before
+
+
 def build_state(root=None):
-    """What every block must run on: the worktree and the harness binaries."""
+    """What every block must run on: the worktree, the harness binaries and the databases."""
     root, binaries = root or ROOT, {}
     for b in P.HARNESS_BINARIES:
         if not (root / b).is_file():
             raise Refused(f"{b} is missing; build it at the batch commit first")
         binaries[b] = sha256(root / b)
-    return {**worktree_state(root), "binaries": binaries}
+    return {**worktree_state(root), "binaries": binaries, "databases": database_stat(root)}
 
 
 def worktree_mismatch(batch, state):
@@ -190,8 +227,14 @@ def worktree_mismatch(batch, state):
 
 
 def build_mismatch(batch, state):
-    return worktree_mismatch(batch, state) + [f"{b} sha256 {state['binaries'].get(b)} != {h}" for b, h in batch["binaries"].items()
-                                              if state["binaries"].get(b) != h]
+    """batch: batch.json, and under database_stat the stat check_databases took of the databases."""
+    out = worktree_mismatch(batch, state) + [f"{b} sha256 {state['binaries'].get(b)} != {h}" for b, h in batch["binaries"].items()
+                                             if state["binaries"].get(b) != h]
+    for db, want in batch["database_stat"].items():
+        have = state.get("databases", {}).get(db)
+        if have != want:
+            out.append(f"{db} changed: (dev, ino, size, mtime_ns, ctime_ns) {have} != {want}")
+    return out
 
 
 # ------------------------------------------------------------------------------ batch state
@@ -224,9 +267,9 @@ class Batch:
             if diff:
                 raise Refused(f"{self.dir}/batch.json was created with another {', '.join(diff)}; one batch is one commit and one plan")
             return have
+        meta = dict(want, binaries=build_state()["binaries"], databases={db: sha256(ROOT / db) for db in P.databases(plan)},
+                    created_utc=now(), quiet_check=quiet, lock=os.environ.get("BENCH_LOCK_FILE", ""), argv=sys.argv)
         self.dir.mkdir(parents=True, exist_ok=True)
-        meta = dict(want, binaries=build_state()["binaries"], created_utc=now(), quiet_check=quiet,
-                    lock=os.environ.get("BENCH_LOCK_FILE", ""), argv=sys.argv)
         (self.dir / "batch.json").write_text(json.dumps(meta, indent=1) + "\n")
         self.log("created", commit)
         return meta
@@ -417,6 +460,8 @@ def cmd_run(a):
     check_worktree(a.commit)
     batch = Batch(a.batch_dir or ROOT / "results" / f"final-{a.commit[:12]}")
     meta = batch.create_or_check(a.commit, plan, a.quiet_check)
+    meta = dict(meta, database_stat=check_databases(meta))
+    batch.log("databases", "sha256 as batch.json", json.dumps(meta["database_stat"], sort_keys=True))
     bad = build_mismatch(meta, build_state())
     if bad:
         raise Refused("the build differs from batch.json: " + "; ".join(bad))
@@ -493,13 +538,15 @@ def cmd_finalize(a):
             raise Refused(f"the readahead check ({when}) has not run")
     for seed in P.SEEDS:
         rec = json.loads((batch.done_attempt(seed) / "block.json").read_text())
+        at_start = dict(meta, database_stat=rec["start"].get("databases") or dict.fromkeys(meta["databases"], "not recorded"))
         for when in ("start", "end"):
-            bad = build_mismatch(meta, rec[when])
+            bad = build_mismatch(at_start, rec[when])
             if bad:
                 raise Refused(f"seed{seed:02d} {rec['attempt']} is marked done but its {when} build differs: {'; '.join(bad)}")
     bad = worktree_mismatch(meta, worktree_state(finalize_of=batch))
     if bad:
         raise Refused("the worktree is not the one the blocks ran on: " + "; ".join(bad))
+    check_databases(meta)
     for view, target in links.items():
         link = batch.dir / "view" / view
         want = os.path.relpath(batch.dir / target, link.parent)

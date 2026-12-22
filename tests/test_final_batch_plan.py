@@ -113,6 +113,24 @@ class AgainstTheRunners(unittest.TestCase):
                 self.assertEqual(sorted(dict(i.env)), ["NATIVE_H2H_OUT", "SEEDS"])
 
 
+class Databases(unittest.TestCase):
+    def test_the_plans_databases_are_the_files_its_runners_open(self):
+        code = ("import json, run_experiment as R, run_experiment_ycsb as Y; "
+                "print(json.dumps([{k: str(v.relative_to(M.ROOT)) for k, v in M.DBS.items()} for M in (R, Y)]))")
+        env = {k: v for k, v in os.environ.items() if k != "EXPERIMENT_ROOT"}
+        r = subprocess.run([sys.executable, "-c", code], cwd=REPO, env=dict(env, PYTHONDONTWRITEBYTECODE="1"), capture_output=True, text=True, check=True)
+        for dbs in __import__("json").loads(r.stdout):
+            self.assertEqual({k: dbs[k] for k in P.DATABASES}, P.DATABASES)
+        plan = P.build()
+        self.assertEqual(P.databases(plan), sorted(P.DATABASES[k] for k in ("orig", "ta", "1gb")))
+        self.assertEqual({c.db for i in plan for c in i.cells if c.family == "C"}, {"ta", "1gb"})
+        orig = P.DATABASES["orig"]
+        self.assertEqual(P.r3_config()["db"], orig)
+        self.assertEqual({i.argv[2] for i in plan if i.runner == "check_readahead"}, {orig})
+        self.assertIn(f"\nDB={orig}\n", (REPO / "scripts/run_r1.sh").read_text())
+        self.assertEqual({c.db for i in plan if i.runner in ("run_r3", "run_r1", "check_readahead", "aging", "ycsb") for c in i.cells}, {"orig"})
+
+
 class Scope(unittest.TestCase):
     def setUp(self):
         self.pi, self.v7 = P.build(), P.build(P.V7)

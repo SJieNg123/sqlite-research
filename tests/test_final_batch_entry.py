@@ -88,7 +88,7 @@ class Scratch:
         more, lst = frozen_list()
         files.update(more)
         files[H.LIST] = json.dumps(lst).encode()
-        files[".gitignore"] = b"pipeline/engine/\nresults/final-*/\n__pycache__/\n"
+        files[".gitignore"] = b"pipeline/engine/\nresults/final-*/\n__pycache__/\n*.db\n"      # the databases are ignored, as in the repository
         for f, data in files.items():
             (self.origin / f).parent.mkdir(parents=True, exist_ok=True)
             (self.origin / f).write_bytes(data)
@@ -104,6 +104,9 @@ class Scratch:
         self.git("worktree", "add", "-q", *(("-b", "side") if branch else ("--detach",)), str(self.wt), self.commit, cwd=self.origin)
         for root in (self.origin, self.wt):
             self.build(root)
+        for db in P.databases(P.build()):
+            (self.wt / db).parent.mkdir(parents=True, exist_ok=True)
+            (self.wt / db).write_text(f"database {db}\n")
 
     def git(self, *args, cwd=None):
         return subprocess.run([*GIT, *args], cwd=cwd or self.wt, capture_output=True, text=True, check=True).stdout.strip()
@@ -146,6 +149,22 @@ class Scratch:
 
     def close(self):
         self.tmp.cleanup()
+
+
+def run_block(s, seed, database_stat=None):
+    """final_batch.run_block in this process, on the scratch worktree: the next block of a `run`
+    that hashed the databases when their stat was database_stat (default: now)."""
+    sys.path.insert(0, str(REPO / "scripts"))
+    import final_batch
+    batch = final_batch.Batch.__new__(final_batch.Batch)
+    batch.dir = s.batch
+    old = final_batch.ROOT
+    final_batch.ROOT = s.wt
+    try:
+        meta = dict(batch.meta(), database_stat=database_stat or final_batch.database_stat())
+        return final_batch.run_block(batch, meta, P.build(), seed, "off")
+    finally:
+        final_batch.ROOT = old
 
 
 class EntryCase(unittest.TestCase):
@@ -489,19 +508,100 @@ class DeliveredHotsets(EntryCase):
         (s.wt / changed).write_text("changed\n")
         r = s.run()
         self.assertEqual(r.returncode, 1, "the changed file is refused before the lock")
-        sys.path.insert(0, str(REPO / "scripts"))
-        import final_batch
-        batch = final_batch.Batch.__new__(final_batch.Batch)
-        batch.dir = s.batch
-        old = final_batch.ROOT
-        final_batch.ROOT = s.wt
-        try:
-            state = final_batch.run_block(batch, batch.meta(), P.build(), 2, "off")
-        finally:
-            final_batch.ROOT = old
-        self.assertEqual(state, "void")
+        self.assertEqual(run_block(s, 2), "void")
         self.assertIn(f"frozen hotsets: 1 frozen hotset file(s) differ from {H.LIST}: {changed}", s.state(2)["void_reason"])
         self.assertFalse(list((s.batch / "blocks/seed02/attempt-1").rglob("stub.json")), "no invocation ran")
+
+
+TA, GB = P.DATABASES["ta"], P.DATABASES["1gb"]
+
+
+class Databases(EntryCase):
+    """Family C's two databases are gitignored: no check of the tracked files sees them change."""
+
+    def test_the_batch_records_the_sha256_of_every_database_the_plan_reads(self):
+        s = self.s
+        self.ok(s.run("--max-blocks", "1"))
+        self.assertEqual(s.git("status", "--porcelain", "--ignored", "--", TA), f"!! {TA}", "git ignores it")
+        meta = json.loads((s.batch / "batch.json").read_text())
+        self.assertEqual(meta["databases"], {db: hashlib.sha256((s.wt / db).read_bytes()).hexdigest() for db in (P.DATABASES["orig"], GB, TA)})
+        st = os.stat(s.wt / TA)
+        for when in ("start", "end"):
+            self.assertEqual(s.state(1)[when]["databases"][TA], [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns])
+
+    def test_a_database_that_changes_inside_a_block_voids_it(self):
+        s, before = self.s, (self.s.wt / TA).read_bytes()
+        r = s.run(control={"seed01/attempt-1/unified/layout": f"edit:{TA}"})         # family C appends to its database
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        rec = s.state(1)
+        self.assertEqual(rec["state"], "void")
+        self.assertIn(f"end: {TA} changed: (dev, ino, size, mtime_ns, ctime_ns)", rec["void_reason"])
+        self.assertEqual(rec["end"]["changed_tracked"], [], "git saw nothing")
+        self.assertFalse(s.attempts(2), "no block starts after a void one")
+        r = s.run()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(f"a database differs from batch.json: {TA} sha256 {hashlib.sha256((s.wt / TA).read_bytes()).hexdigest()} != "
+                      f"{hashlib.sha256(before).hexdigest()}", r.stderr)
+        self.assertEqual(s.attempts(1), ["attempt-1"], "nothing runs on the changed database")
+        (s.wt / TA).write_bytes(before)             # the bytes of batch.json again, in a file with another mtime
+        self.ok(s.run())
+        self.assertEqual((s.state(1, 1)["state"], s.state(1, 2)["state"]), ("void", "done"))
+        self.ok(s.run(cmd="finalize"))
+
+    def test_a_database_that_changes_between_blocks_voids_the_next_block_at_its_start(self):
+        s = self.s
+        self.ok(s.run("--max-blocks", "1"))
+        sys.path.insert(0, str(REPO / "scripts"))
+        import final_batch
+        as_hashed = final_batch.database_stat(s.wt)
+        st = os.stat(s.wt / GB)
+        os.utime(s.wt / GB, ns=(st.st_atime_ns, st.st_mtime_ns + 1))        # same size, same bytes
+        self.assertEqual(run_block(s, 2, as_hashed), "void")
+        self.assertIn(f"start: {GB} changed: (dev, ino, size, mtime_ns, ctime_ns)", s.state(2)["void_reason"])
+        self.assertFalse(list((s.batch / "blocks/seed02/attempt-1").rglob("stub.json")), "no invocation ran")
+        self.ok(s.run("--max-blocks", "1"))         # a new `run` hashes the databases again: the bytes are batch.json's
+        self.assertEqual(s.state(2, 2)["state"], "done")
+
+    def test_a_blocks_check_does_not_read_a_database(self):
+        """Reading one would leave it in the page cache when the block's first timed run starts."""
+        sys.path.insert(0, str(REPO / "scripts"))
+        import final_batch
+        opened = []
+        final_batch.open = lambda path, *a, **k: opened.append(Path(path).name) or open(path, *a, **k)
+        try:
+            state = final_batch.build_state(self.s.wt)          # what run_block compares at a block's start and end
+        finally:
+            del final_batch.open
+        self.assertEqual(sorted(state["databases"]), P.databases(P.build()))
+        self.assertEqual(sorted(opened), ["benchmark_harness", "final_batch_hotsets.json", "warmer"])
+
+    def test_finalize_refuses_a_database_that_is_not_the_one_the_blocks_read(self):
+        s = self.s
+        self.ok(s.run())
+        with open(s.wt / GB, "a") as f:
+            f.write("a row\n")
+        r = s.run(cmd="finalize")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(f"a database differs from batch.json: {GB} sha256", r.stderr)
+        self.assertFalse((s.batch / "view").exists(), "nothing was linked")
+
+    def test_finalize_refuses_a_done_block_whose_database_changed_between_its_two_records(self):
+        s = self.s
+        self.ok(s.run())
+        path = s.batch / "blocks/seed05/attempt-1/block.json"
+        rec = json.loads(path.read_text())
+        rec["end"]["databases"][TA][3] += 1
+        path.write_text(json.dumps(rec))
+        r = s.run(cmd="finalize")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(f"seed05 attempt-1 is marked done but its end build differs: {TA} changed", r.stderr)
+
+    def test_a_missing_database(self):
+        (self.s.wt / GB).unlink()
+        r = self.s.run()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(f"{GB} is missing; the plan's runs read it", r.stderr)
+        self.assertFalse(self.s.batch.exists(), "no batch directory was made")
 
 
 class OneBatchOneCommit(EntryCase):
@@ -628,16 +728,7 @@ class VoidBlocks(EntryCase):
         self.assertNotEqual(s.run(cmd="finalize").returncode, 0)
 
     def run_block(self, seed):
-        sys.path.insert(0, str(REPO / "scripts"))
-        import final_batch
-        batch = final_batch.Batch.__new__(final_batch.Batch)
-        batch.dir = self.s.batch
-        old = final_batch.ROOT
-        final_batch.ROOT = self.s.wt
-        try:
-            return final_batch.run_block(batch, batch.meta(), P.build(), seed, "off")
-        finally:
-            final_batch.ROOT = old
+        return run_block(self.s, seed)
 
     def test_a_hotset_list_that_changes_between_blocks_voids_the_next_block_at_its_start(self):
         s = self.s
@@ -715,19 +806,9 @@ class VoidBlocks(EntryCase):
     def test_a_binary_that_changes_between_blocks_voids_the_next_block_at_its_start(self):
         s = self.s
         self.ok(s.run("--max-blocks", "1"))
-        sys.path.insert(0, str(REPO / "scripts"))
-        import final_batch
         with open(s.wt / P.HARNESS_BINARIES[1], "a") as f:
             f.write("changed\n")
-        batch = final_batch.Batch.__new__(final_batch.Batch)
-        batch.dir = s.batch
-        old = final_batch.ROOT
-        final_batch.ROOT = s.wt
-        try:
-            state = final_batch.run_block(batch, batch.meta(), P.build(), 2, "off")
-        finally:
-            final_batch.ROOT = old
-        self.assertEqual(state, "void")
+        self.assertEqual(run_block(s, 2), "void")
         self.assertIn("start: pipeline/engine/prefetch_warmer/src/warmer sha256", s.state(2)["void_reason"])
         self.assertFalse(list((s.batch / "blocks/seed02/attempt-1").rglob("stub.json")), "no invocation ran")
 

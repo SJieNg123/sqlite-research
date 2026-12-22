@@ -55,6 +55,12 @@ HARNESS_BINARIES = (
     "pipeline/engine/prefetch_warmer/src/warmer",
 )
 
+# The runners' databases by their --db key (run_experiment.DBS). test.db is tracked (Git LFS); the
+# others are gitignored, so only a comparison of the files themselves sees one change.
+_RUNS = "pipeline/preparation/layout_rewriter/runs"
+DATABASES = {"orig": f"{_RUNS}/test.db", "vacuum": f"{_RUNS}/test_vacuum.db", "ta": f"{_RUNS}/test_typeaware.db",
+             "1gb": f"{_RUNS}/test_db_1gb.db"}
+
 # tools/unified_v7_matrix.sh, as data.
 WL_A = ("A", "B", "C", "C_hit")
 STRATS_A = ("layers_5", "layers_92", "2d", "2e_K10", "2e_K500", "2f_top14", "2f_top28", "2f_top100",
@@ -232,6 +238,11 @@ def build(scope=PI, root=ROOT):
             out += _seed1_only(scope)
         out += [_aging(s), _r3(s, cfg)] + _ycsb(s) + [_r1(s, scope)]
     return out + [_readahead("end")]
+
+
+def databases(plan):
+    """The database files the plan's runs read, from their cells."""
+    return sorted({DATABASES[c.db] for i in plan for c in i.cells})
 
 
 def block(plan, seed):
