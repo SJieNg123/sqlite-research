@@ -25,7 +25,8 @@ is refused until someone classes it.
 
 git. The runners call git too (run_r3.py and run_r1.sh ask for HEAD and for changed tracked files),
 so a caller's GIT_DIR or GIT_CONFIG_* is refused. The entry script's own git calls do not rely on
-that: each runs with GIT (two settings that would let git answer from a cache) and git_env().
+that: each runs with GIT (no cache answers for the files, and a moved ctime makes git read none)
+and git_env().
 """
 import os
 import re
@@ -51,6 +52,7 @@ NOT_STARTED = {
     "churn_ycsb.py": "run_experiment_ycsb.py's aging subcommand, which the plan does not run",
     "scripts/r1_paper_macros.py": "a generator, named in the entry script's text",
     "tools/gen_provenance.py": "finalize --write-manifest, after the batch",
+    "tools/build_typeaware_db.py": "builds test_typeaware.db before the batch; named in the refusal of a database that is not the recorded one",
     "tools/repoint_manifest.py": "after finalize, named in the entry script's text",
     "tools/unified_v7_matrix.sh": "the launcher the plan replaces, named in a comment",
     "tools/baselines_v2.sh": "named in a comment",
@@ -113,9 +115,11 @@ RUNTIME = {
     "LD_PRELOAD": (REFUSE, "a library loaded into the harness, the warmer and every other process"),
     "LD_LIBRARY_PATH": (REFUSE, "where the harness, the warmer and the interpreters find libc and their other libraries"),
     "LD_AUDIT": (REFUSE, "a library the loader calls in every process"),
+    "GLIBC_TUNABLES": (REFUSE, "the loader sets glibc's malloc and memcpy tunables from it in every process, the harness included (ld.so --list-tunables)"),
     "BASH_ENV": (REFUSE, "a file bash runs before each of the batch's bash scripts"),
     "SHELLOPTS": (REFUSE, "options bash turns on in every script: xtrace, errexit, posix"),
     "BASHOPTS": (REFUSE, "as SHELLOPTS, for shopt"),
+    "BASH_COMPAT": (REFUSE, "bash runs every script of the batch as an older bash would, where the two differ"),
     "POSIXLY_CORRECT": (REFUSE, "bash and the GNU tools the scripts call follow POSIX where they differ"),
     "CDPATH": (REFUSE, "a `cd` to a relative directory in a script may land elsewhere"),
     "ENV": (NEUTRAL, "read only by an interactive sh; `ENV=f sh -c ...` and `ENV=f bash -c ...` do not run f"),
@@ -132,10 +136,14 @@ RUNTIME_PREFIX = {
     "PYTHON": "a Python setting this table has not classed",
     "LD_": "the loader reads it in every process the batch starts",
     "BASH_FUNC_": "an exported function, which bash runs in place of the command of that name",
+    "MALLOC_": "glibc's malloc reads it in every process the batch starts: MALLOC_ARENA_MAX, MALLOC_PERTURB_, MALLOC_TOP_PAD_ and the like",
     "GIT_": "git reads it: GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_CONFIG_* point run_r3.py's and run_r1.sh's git at another repository or configuration",
 }
 # The entry script's git calls: no file-system monitor and no untracked cache answers for the files.
-GIT = ("git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")
+# core.trustctime=false: a file whose ctime alone moved (a chmod, a hard link) is not read again.
+# With the default, `git status` would run a tracked Git LFS database through its clean filter,
+# all of it, and leave it in the page cache before a block's first timed run.
+GIT = ("git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-c", "core.trustctime=false")
 
 
 def git_env(environ=None):

@@ -70,11 +70,25 @@ def frozen_list():
         "sources": {}, "delivered": delivered}
 
 
+DATABASES_RECORD = "config/final_batch_databases.json"
+
+
+def database_bytes(db):
+    return f"database {db}\n".encode()
+
+
+def database_record(changed=None):
+    """The scratch commit's record of its databases: the stand-ins' sha256, or `changed`'s bytes."""
+    have = {db: database_bytes(db) for db in P.databases(P.build())}
+    have.update(changed or {})
+    return json.dumps({"databases": {db: {"sha256": hashlib.sha256(b).hexdigest()} for db, b in have.items()}}).encode()
+
+
 class Scratch:
     """origin/ (the main checkout) and wt/ (the dedicated worktree, detached at self.commit)."""
 
-    def __init__(self, branch=False):
-        self.tmp = tempfile.TemporaryDirectory()
+    def __init__(self, branch=False, tmp=None):
+        self.tmp = tempfile.TemporaryDirectory(dir=tmp)
         t = Path(self.tmp.name)
         self.origin, self.wt, self.control = t / "origin", t / "wt", t / "control.json"
         # EXPERIMENT_ROOT names another checkout, as a shell that ran the generators leaves it
@@ -89,6 +103,7 @@ class Scratch:
         more, lst = frozen_list()
         files.update(more)
         files[H.LIST] = json.dumps(lst).encode()
+        files[DATABASES_RECORD] = database_record()
         files[".gitignore"] = b"pipeline/engine/\nresults/final-*/\n__pycache__/\n*.db\n"      # the databases are ignored, as in the repository
         for f, data in files.items():
             (self.origin / f).parent.mkdir(parents=True, exist_ok=True)
@@ -107,7 +122,7 @@ class Scratch:
             self.build(root)
         for db in P.databases(P.build()):
             (self.wt / db).parent.mkdir(parents=True, exist_ok=True)
-            (self.wt / db).write_text(f"database {db}\n")
+            (self.wt / db).write_bytes(database_bytes(db))
 
     def git(self, *args, cwd=None):
         return subprocess.run([*GIT, *args], cwd=cwd or self.wt, capture_output=True, text=True, check=True).stdout.strip()
@@ -170,9 +185,12 @@ def run_block(s, seed, database_stat=None):
 
 class EntryCase(unittest.TestCase):
     branch = False
+    tmp = None          # a directory on a disk, for a test that counts pages in the page cache: /tmp is tmpfs here
 
     def setUp(self):
-        self.s = Scratch(self.branch)
+        if self.tmp and not os.path.isdir(self.tmp):
+            self.skipTest(f"needs {self.tmp}")
+        self.s = Scratch(self.branch, self.tmp)
         self.addCleanup(self.s.close)
 
     def ok(self, r):
@@ -302,6 +320,7 @@ class WholeBatch(EntryCase):
         self.ok(s.run())
         self.assertEqual(s.state(10)["state"], "done")
         self.assertEqual(s.attempts(1), ["attempt-1"])
+        self.assertEqual(sorted(p.name for p in (s.batch / "readahead/attempts").iterdir()), ["end-1", "start-1"], "a resume does not repeat an accepted check")
 
 
 class Refusals(EntryCase):
@@ -595,7 +614,7 @@ class Databases(EntryCase):
         self.assertEqual(meta["databases"], {db: hashlib.sha256((s.wt / db).read_bytes()).hexdigest() for db in (P.DATABASES["orig"], GB, TA)})
         st = os.stat(s.wt / TA)
         for when in ("start", "end"):
-            self.assertEqual(s.state(1)[when]["databases"][TA], [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns])
+            self.assertEqual(s.state(1)[when]["databases"][TA], [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, 1])
 
     def test_a_database_that_changes_inside_a_block_voids_it(self):
         s, before = self.s, (self.s.wt / TA).read_bytes()
@@ -603,7 +622,7 @@ class Databases(EntryCase):
         self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
         rec = s.state(1)
         self.assertEqual(rec["state"], "void")
-        self.assertIn(f"end: {TA} changed: (dev, ino, size, mtime_ns)", rec["void_reason"])
+        self.assertIn(f"end: {TA} changed: (dev, ino, size, mtime_ns, names)", rec["void_reason"])
         self.assertEqual(rec["end"]["changed_tracked"], [], "git saw nothing")
         self.assertFalse(s.attempts(2), "no block starts after a void one")
         r = s.run()
@@ -625,7 +644,7 @@ class Databases(EntryCase):
         st = os.stat(s.wt / GB)
         os.utime(s.wt / GB, ns=(st.st_atime_ns, st.st_mtime_ns + 1))        # same size, same bytes
         self.assertEqual(run_block(s, 2, as_hashed), "void")
-        self.assertIn(f"start: {GB} changed: (dev, ino, size, mtime_ns)", s.state(2)["void_reason"])
+        self.assertIn(f"start: {GB} changed: (dev, ino, size, mtime_ns, names)", s.state(2)["void_reason"])
         self.assertFalse(list((s.batch / "blocks/seed02/attempt-1").rglob("stub.json")), "no invocation ran")
         self.ok(s.run("--max-blocks", "1"))         # a new `run` hashes the databases again: the bytes are batch.json's
         self.assertEqual(s.state(2, 2)["state"], "done")

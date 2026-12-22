@@ -3,6 +3,7 @@ and the files the census greps are the files the batch starts.
 
 Nothing is run. Run: python3 -m unittest tests.test_final_batch_env
 """
+import os
 import re
 import shutil
 import subprocess
@@ -100,18 +101,30 @@ class Runtime(unittest.TestCase):
 
     def test_the_variables_that_change_what_every_process_loads_are_refused(self):
         for var in ("PYTHONPATH", "PYTHONHOME", "PYTHONSAFEPATH", "PYTHONNOUSERSITE", "PYTHONUSERBASE", "PYTHONINSPECT", "PYTHONHASHSEED",
-                    "PYTHONOPTIMIZE", "PYTHONWARNINGS", "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "BASH_ENV", "SHELLOPTS", "BASHOPTS",
-                    "POSIXLY_CORRECT", "CDPATH"):
+                    "PYTHONOPTIMIZE", "PYTHONWARNINGS", "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "GLIBC_TUNABLES", "BASH_ENV", "SHELLOPTS",
+                    "BASHOPTS", "BASH_COMPAT", "POSIXLY_CORRECT", "CDPATH"):
             self.assertEqual(E.refused({var: ""}), [var])
             self.assertEqual(E.RUNTIME[var][0], E.REFUSE)
             self.assertGreater(len(E.RUNTIME[var][1]), 20, f"{var} has its reason")
 
     def test_a_variable_of_these_families_that_the_table_does_not_name_is_refused(self):
-        for var in ("PYTHONMALLOC", "PYTHON_GIL", "LD_BIND_NOW", "BASH_FUNC_which%%", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG_KEY_0"):
+        for var in ("PYTHONMALLOC", "PYTHON_GIL", "LD_BIND_NOW", "BASH_FUNC_which%%", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG_KEY_0",
+                    "MALLOC_ARENA_MAX", "MALLOC_CHECK_", "MALLOC_PERTURB_", "MALLOC_TOP_PAD_", "MALLOC_TRIM_THRESHOLD_", "MALLOC_MMAP_THRESHOLD_", "MALLOC_MMAP_MAX_"):
             self.assertNotIn(var, E.RUNTIME)
             self.assertEqual(E.refused({var: "1"}), [var])
             self.assertEqual(E.why(var)[0], E.REFUSE)
-        self.assertEqual(E.refused({"LDFLAGS": "x", "GITHUB_TOKEN": "x", "BASH": "/bin/bash", "PY": "1", "LANG": "C"}), [])
+        self.assertEqual(E.refused({"LDFLAGS": "x", "GITHUB_TOKEN": "x", "BASH": "/bin/bash", "PY": "1", "LANG": "C", "MALLOC": "1", "GLIBC": "1"}), [])
+
+    @unittest.skipUnless(os.path.exists("/lib64/ld-linux-x86-64.so.2"), "needs glibc's loader")
+    def test_the_loader_takes_mallocs_and_memcpys_settings_from_glibc_tunables(self):
+        """Why GLIBC_TUNABLES is refused: the loader applies it in every process, the harness included."""
+        def tunables(env):
+            out = subprocess.run(["/lib64/ld-linux-x86-64.so.2", "--list-tunables"], env=env, capture_output=True, text=True, check=True).stdout
+            return dict(l.split(":", 1) for l in out.splitlines() if l.startswith(("glibc.malloc.arena_max", "glibc.cpu.x86_rep_movsb_threshold")))
+        plain = tunables({})
+        mine = tunables({"GLIBC_TUNABLES": "glibc.malloc.arena_max=1:glibc.cpu.x86_rep_movsb_threshold=4096"})
+        self.assertEqual(len(plain), 2)
+        self.assertTrue(all(mine[k] != plain[k] for k in plain), (plain, mine))
 
     def test_the_ones_that_change_no_run_are_not(self):
         neutral = sorted(v for v, (cls, _why) in E.RUNTIME.items() if cls == E.NEUTRAL)
@@ -134,7 +147,7 @@ class Runtime(unittest.TestCase):
 
     def test_the_entry_scripts_git_calls_drop_every_git_variable(self):
         self.assertEqual(E.git_env({"GIT_DIR": "/x", "GIT_EDITOR": "true", "HOME": "/h", "GITHUB_TOKEN": "t"}), {"HOME": "/h", "GITHUB_TOKEN": "t"})
-        self.assertEqual(E.GIT, ("git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false"))
+        self.assertEqual(E.GIT, ("git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false", "-c", "core.trustctime=false"))
 
 
 class Harmless(unittest.TestCase):

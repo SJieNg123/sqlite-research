@@ -25,24 +25,35 @@ HEAD at --commit and no change to a tracked file. batch.json records the commit,
 the harness binaries (final_batch_plan.HARNESS_BINARIES) and the sha256 of the hotset list when
 the batch is created. At the start and at the end of every block HEAD, the binaries and the list
 are compared with batch.json, and no tracked file may differ from the commit or be hidden from
-`git status` by assume-unchanged or skip-worktree. The worktree may hold no file that git neither
-tracks nor ignores, outside the batch directory: Python would load a json.py beside a runner.
+`git status` by assume-unchanged or skip-worktree. Outside the batch directory the worktree may
+hold no file that git neither tracks nor ignores and that a runner could load or read (LOADABLE,
+INPUT_DIRS): Python would load a json.py beside a runner. nohup.out of the launch is left alone.
 A block also takes os.lstat of every tracked file and binary at both ends and is void when one
 moved, because a file rewritten and restored while a runner started has the same bytes at both.
 
 The interpreters. The runners start as `python3 ...` and by their `#!` lines, as at 6eb7022, so
 the caller's PATH picks them. batch.json records the file each name resolves to, its sha256 and
-its --version; every `run` compares all of it, every block the path and the file's stat, and
-finalize the sha256.
+its --version, and every `run` records its own in runs/run-N.json with what changed since the run
+before. A block compares the path and the file's stat with its run's and is void when they moved;
+a change between runs does not stop the batch (a security upgrade during a batch of days), and
+finalize writes every change into interpreters.json.
 
 The databases. Two of the three databases the plan's runs read are gitignored, so no check of the
-tracked files sees them. batch.json records the sha256 of each (final_batch_plan.databases) when
-the batch is created. `run` hashes them again each time it starts or resumes, under the lock, and
-refuses on a difference; finalize does the same. After each hash the database is taken out of
-the page cache again. A block compares only os.stat of each (device, inode, size, mtime) with the
-stat taken at that hash, at its start and at its end, because reading a database there would put
-it in the page cache before the timed runs. No sha256 is compared with a reference outside the
-batch.
+tracked files sees them. config/final_batch_databases.json, a tracked file, records the sha256
+each must have. `run` hashes them each time it starts or resumes, under the lock, and refuses
+unless each is the recorded one and the one in batch.json; finalize does the same. A block
+compares only os.stat of each (device, inode, size, mtime, number of names) with the stat taken
+at that hash, at its start and at its end, because reading a database there would put it in the
+page cache before the timed runs. A database with a second name (a hard link) is refused: a read
+through the other name fills the same page cache.
+
+The page cache. `run` leaves nothing it read there: after each hash under the lock the databases,
+the binaries, the hotset list, the store and a sealed attempt's outputs are dropped again
+(drop_caches). Before it holds the lock, and in finalize, which takes none, it drops nothing: the
+pages may be another session's run's.
+
+Before the lock. Everything `run` can refuse without reading a database it refuses before it
+waits for the lock, and checks again under it.
 
 A block with a mismatch of any of these is void: its attempt directory is kept and marked void,
 no later block starts, and after the build is restored a rerun redoes the block in a new attempt
@@ -64,18 +75,24 @@ after block 10.
 Layout, append-only, under --batch-dir (default results/final-<sha12>):
   batch.json                               commit, binaries, databases, interpreters, plan hash, order seed, quiet check
   log.tsv                                  one line per event
-  readahead/{start,end}.jsonl
+  runs/run-N.json                          one per `run` that passed its checks: the stat of the databases and interpreters
+                                           its blocks are compared with, its interpreters, and what changed since the last run
+  readahead/attempts/{start,end}-N/        one directory per run of the check: its record and logs
+  readahead/{start,end}.jsonl              the record of a check that passed with no file moved under it
   finalize.json                            what finalize --write-manifest wrote
-  blocks/seedNN/attempt-K/block.json       state: running, done, failed, interrupted or void
+  interpreters.json                        finalize's report: each run's interpreters and blocks, and every change
+  blocks/seedNN/attempt-K/block.json       state: starting, running, done, failed, interrupted or void; the run it belongs to
   blocks/seedNN/attempt-K/<invocation outdir>, logs/
   blocks/seedNN/attempt-K/seal.json        sha256 of every file of a done attempt, written when its last invocation ended
 Resume: rerun the same command. A block with a done attempt is skipped; any other block starts a
-new attempt directory (a `running` attempt left by a killed batch is marked interrupted), so no
-runner ever writes into a directory an earlier attempt wrote.
+new attempt directory, numbered after the highest there is (an attempt a stopped batch left
+without block.json, `starting` or `running` is marked interrupted), so no runner ever writes into
+a directory an earlier attempt made. A readahead check that was refused is run again.
 
 `finalize` needs every block done at --commit, the output directory of every invocation in its
-block's done attempt (for R1 at least one run directory), and the worktree as the blocks had it:
-HEAD, the hotset list, the databases, and no tracked file changed but the ones this batch's
+block's done attempt (for R1 at least one run directory), every done block's records equal to
+what its run hashed (runs/run-N.json), and the worktree as the blocks had it:
+HEAD, the hotset list, the databases, no untracked file a runner could load, and no tracked file changed but the ones this batch's
 finalize staged or wrote. Those are the R1 run logs of the completed attempts, and the files
 --write-manifest wrote, whose sha256 it puts in the batch directory's finalize.json as each is
 written. Every done attempt must hold exactly the files of its seal, so nothing added, removed or
@@ -171,11 +188,22 @@ def some(items):
     return f"{', '.join(items[:5])}{' ...' if len(items) > 5 else ''}"
 
 
-def frozen_hotsets(plan):
+def hotset_files(root=None):
+    """The files H.check_inputs reads: the list, the store and the prediction-path page lists."""
+    root = root or ROOT
+    files = [root / H.LIST, *sorted((root / H.STORE).glob("*")), *(root / f for f in sorted(H.PREDICTION_PATHS))]
+    return [f for f in files if f.is_file()]
+
+
+def frozen_hotsets(plan, drop=False):
+    """drop: under the lock, at `run`'s start and at every block's."""
     try:
         return H.check_inputs(plan, ROOT)
     except H.HotsetError as e:
         raise Refused(f"frozen hotsets: {e}") from None
+    finally:
+        if drop:
+            drop_caches(hotset_files())
 
 
 FINALIZE_WRITES = ("results/manifest.json", "results/RESULT_PROVENANCE.md")     # with --write-manifest
@@ -207,32 +235,52 @@ def hidden_tracked(root=None):
 
 
 UNTRACKED = "untracked files that git does not ignore (a runner could load or read one)"
+# Which untracked files stop a batch. Git ignores neither kind, and the batch's own directory is left out.
+#   a file with one of LOADABLE's suffixes, anywhere    Python, bash and the loader load it by name (json.py beside a runner),
+#                                                       or a runner reads it as data
+#   any file under a top-level directory whose name     the directories the batch starts code from or reads inputs in
+#   starts with one of INPUT_DIRS
+#   any other file                                      left alone: nohup.out of the launch, an editor's swap file
+LOADABLE = (".py", ".pyc", ".so", ".sh", ".pth", ".csv", ".json", ".db")
+INPUT_DIRS = ("scripts", "tools", "strategies", "pipeline", "config", "hotsets", "results", "workloads")       # workloads_refined too
+
+
+def stops_a_batch(path):
+    return path.endswith(LOADABLE) or ("/" in path and path.startswith(INPUT_DIRS))
+
+
+def inside(root, batch_dir):
+    """The batch directory relative to the worktree, with a closing slash."""
+    try:
+        return Path(batch_dir).resolve().relative_to(Path(root).resolve()).as_posix() + "/"
+    except ValueError:
+        raise Refused(f"the batch directory {batch_dir} is not inside the worktree {root}") from None
 
 
 def untracked(root=None, batch_dir=None):
-    """Files of the worktree that are neither tracked nor ignored, but for the batch's own
-    directory, the one place the batch writes that git may not ignore. No tracked-file check
-    sees one, and Python loads a module from a runner's directory before the standard library's."""
+    """The files of the worktree that are neither tracked nor ignored and that a runner could load
+    or read (stops_a_batch), but for the batch's own directory, the one place the batch writes
+    that git may not ignore. No tracked-file check sees one."""
     root = root or ROOT
     files = git_run("ls-files", "--others", "--exclude-standard", "-z", root=root).stdout.split("\0")[:-1]
-    own = Path(batch_dir).resolve().relative_to(root.resolve()).as_posix() + "/" if batch_dir else None
-    return sorted(f for f in files if not (own and f.startswith(own)))
+    own = inside(root, batch_dir) if batch_dir else None
+    return sorted(f for f in files if stops_a_batch(f) and not (own and f.startswith(own)))
 
 
 def worktree_state(root=None, finalize_of=None, batch_dir=None):
     """The commit's side of what every block must run on: HEAD, the hotset list, the tracked
     files, and no untracked file outside the batch directory."""
     root = root or ROOT
+    wrote = finalize_of.wrote() if finalize_of else {}      # a file --write-manifest wrote is untracked where the commit lacks it
     return {"head": git("rev-parse", "HEAD", root=root), "hotsets_sha256": sha256(root / H.LIST) if (root / H.LIST).is_file() else None,
             "changed_tracked": changed_tracked(root, finalize_of), "hidden_tracked": hidden_tracked(root),
-            "untracked": untracked(root, batch_dir)}
+            "untracked": [f for f in untracked(root, batch_dir) if f not in wrote or wrote[f] != sha256(root / f)]}
 
 
 def stat_of(path, follow=True):
     """[st_dev, st_ino, st_size, st_mtime_ns]; None for a missing file, "dir" for a directory. A
     write, a replacement and a `git checkout` each move one of the four. st_ctime_ns is left out:
-    a hard link made or removed elsewhere, as by another session's worktree, moves it and changes
-    no byte."""
+    a chmod moves it and changes no byte."""
     try:
         st = os.stat(path) if follow else os.lstat(path)
     except FileNotFoundError:
@@ -241,15 +289,29 @@ def stat_of(path, follow=True):
 
 
 def database_stat(root=None):
-    """{database: stat_of} of the databases the plan reads. A block compares these and never reads
-    a database: the bytes would be in the page cache when its first timed run starts. A change of
-    content that keeps all four is left to the sha256 of `run`, a resume and finalize."""
+    """{database: [*stat_of, st_nlink]} of the databases the plan reads. A block compares these
+    and never reads a database: the bytes would be in the page cache when its first timed run
+    starts. A change of content that keeps the first four is left to the sha256 of `run`, a resume
+    and finalize. st_nlink is there because a second name shares the page cache: a read through
+    it, by anyone, makes the batch's database resident (own_databases)."""
     root, out = root or ROOT, {}
     for db in P.databases(P.build(root=root)):
         if not (root / db).is_file():
             raise Refused(f"{db} is missing; the plan's runs read it")
-        out[db] = stat_of(root / db)
+        out[db] = [*stat_of(root / db), os.stat(root / db).st_nlink]
     return out
+
+
+DATABASE_STAT = "(dev, ino, size, mtime_ns, names)"
+
+
+def own_databases(stats):
+    """Refuse a database that has another name. `run` calls it when it starts or resumes; inside
+    a block the count is part of database_stat, so a link made there voids the block."""
+    linked = [f"{db} has {st[4]} names" for db, st in sorted(stats.items()) if st[4] != 1]
+    if linked:
+        raise Refused("a database is a hard link: " + "; ".join(linked) + ". A read through the other name puts the batch's database "
+                      "in the page cache. The batch worktree must hold its own copy of each database (cp, not ln); remove the other name")
 
 
 def code_stat(root=None):
@@ -297,29 +359,25 @@ def interpreter_stat(root=None):
 
 
 def interpreters(root=None):
-    """{name: path, realpath, sha256, version}, for batch.json. The runners are started as
-    `python3 ...` and by `#!/usr/bin/env bash`, as at 6eb7022, so the caller's PATH picks them."""
-    out = {}
-    for n, (path, real, *_st) in interpreter_stat(root).items():
+    """({name: path, realpath, sha256, version}, interpreter_stat) of this `run`. The runners are
+    started as `python3 ...` and by `#!/usr/bin/env bash`, as at 6eb7022, so the caller's PATH
+    picks them. The stat, the same before and after the hash, is what the run's blocks compare."""
+    before, out = interpreter_stat(root), {}
+    for n, (path, real, *_st) in before.items():
         r = subprocess.run([path, "--version"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
         out[n] = {"path": path, "realpath": real, "sha256": sha256(real), "version": ((r.stdout or r.stderr).strip().splitlines() or [""])[0]}
-    return out
-
-
-def check_interpreters(meta, root=None):
-    """Compare every interpreter with batch.json, sha256 included; the stat of each, the same before
-    and after, is what the blocks that follow compare. Called when `run` starts or resumes."""
-    if "interpreters" not in meta:
-        raise Refused("batch.json records no interpreter; it was made before they were pinned")
-    before = interpreter_stat(root)
-    have = interpreters(root)
-    bad = [f"{n}: {have.get(n)} != {want}" for n, want in meta["interpreters"].items() if have.get(n) != want]
-    bad += [f"{n} is not in batch.json" for n in have if n not in meta["interpreters"]]
-    if bad:
-        raise Refused("an interpreter differs from batch.json (the caller's PATH picks the runners' python3, bash and sh): " + "; ".join(bad))
+    drop_caches(v["realpath"] for v in out.values())
     if interpreter_stat(root) != before:
         raise Refused("an interpreter changed while it was hashed")
-    return before
+    return out, before
+
+
+def interpreter_changes(old, new):
+    """{name: {old, new}} of the interpreters that differ between two records: the path PATH
+    gives, the file, its sha256 or its version. A security upgrade does this during a batch of
+    several days. The block it happens in is void; the batch goes on and keeps the record
+    (PI decision of 2026-12-22)."""
+    return {n: {"old": old.get(n), "new": new.get(n)} for n in sorted(set(old) | set(new)) if old.get(n) != new.get(n)}
 
 
 _libc = ctypes.CDLL(None, use_errno=True)
@@ -350,55 +408,97 @@ def resident_pages(path):
         os.close(fd)
 
 
-def sha256_uncached(path):
-    """(sha256, pages left in the page cache). Hashing a database reads all of it, and the plan's
-    first harness would start with it resident until its own drop-caches; POSIX_FADV_DONTNEED
-    takes the pages out again, as scripts/check_readahead.py does before its cold read."""
-    digest = sha256(path)
+def drop_cache(path, tries=1):
+    """Take the file out of the page cache (POSIX_FADV_DONTNEED, as scripts/check_readahead.py does
+    before its cold read) and return the pages still resident. A dirty page stays, and so does
+    one another process has mapped, as an interpreter's are."""
     fd = os.open(path, os.O_RDONLY)
     try:
-        for _ in range(5):
+        for n in range(tries):
+            time.sleep(0.01 if n else 0)
             os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
             left = resident_pages(path)
             if left == 0:
                 break
-            time.sleep(0.01)
     finally:
         os.close(fd)
-    return digest, left
+    return left
 
 
-def check_databases(meta, root=None):
-    """Hash every database the plan reads and compare it with batch.json. The stat of each, the
-    same before and after it was hashed, is what the blocks that follow compare. Called where
-    nothing is timed: when `run` starts or resumes, under the lock, and in finalize.
-    (the stat, {database: pages still in the page cache after the hash})."""
+def drop_caches(paths):
+    """`run` leaves nothing it read in the page cache: whatever the entry script hashed or compared
+    under the lock is still resident when the next harness starts, until that harness's own
+    drop-caches. Every reader of `run` ends with this call on the files it read. The pages left.
+    Never called without the lock, nor by finalize: the pages may be another session's run's."""
+    return sum(drop_cache(p) for p in paths)
+
+
+def sha256_uncached(path):
+    """(sha256, pages left in the page cache)."""
+    digest = sha256(path)
+    return digest, drop_cache(path, tries=5)
+
+
+DATABASES_RECORD = "config/final_batch_databases.json"
+
+
+def reference_databases(plan, root=None):
+    """{database: sha256} the commit says each plan database must have (DATABASES_RECORD)."""
     root = root or ROOT
-    if "databases" not in meta:
-        raise Refused("batch.json records no database sha256; it was made before the databases were pinned")
+    if not (root / DATABASES_RECORD).is_file():
+        raise Refused(f"{DATABASES_RECORD} is missing; it records the sha256 each database of the plan must have")
+    record = json.loads((root / DATABASES_RECORD).read_text())["databases"]
+    missing = [db for db in P.databases(plan) if "sha256" not in record.get(db, {})]
+    if missing:
+        raise Refused(f"{DATABASES_RECORD} records no sha256 for {', '.join(missing)}; the plan's runs read " + ("it" if len(missing) == 1 else "them"))
+    return {db: record[db]["sha256"] for db in P.databases(plan)}
+
+
+def hash_databases(plan, root=None, drop=False):
+    """({database: sha256}, database_stat, {database: pages still in the page cache}) of the plan's
+    databases. The stat, the same before and after the hash, is what the blocks that follow
+    compare. Called where nothing is timed: when `run` starts or resumes, under the lock and
+    with drop, and in finalize, which takes no lock and must leave the page cache alone."""
+    root = root or ROOT
     before = database_stat(root)
-    have = {db: sha256_uncached(root / db) for db in meta["databases"]}
-    bad = [f"{db} sha256 {have[db][0]} != {want}" for db, want in meta["databases"].items() if have[db][0] != want]
-    if bad:
-        raise Refused("a database differs from batch.json: " + "; ".join(bad))
+    have = {db: sha256_uncached(root / db) if drop else (sha256(root / db), None) for db in P.databases(plan)}
     if database_stat(root) != before:
         raise Refused("a database changed while it was hashed")
-    return before, {db: left for db, (_digest, left) in have.items()}
+    return {db: digest for db, (digest, _left) in have.items()}, before, {db: left for db, (_digest, left) in have.items()}
+
+
+def check_databases(have, meta, reference):
+    """Compare the hashed databases with batch.json, when there is one, and with the commit's record."""
+    if meta is not None:
+        if "databases" not in meta:
+            raise Refused("batch.json records no database sha256; it was made before the databases were pinned")
+        bad = [f"{db} sha256 {have.get(db)} != {want}" for db, want in meta["databases"].items() if have.get(db) != want]
+        if bad:
+            raise Refused("a database differs from batch.json: " + "; ".join(bad))
+    bad = [f"{db} sha256 {have[db]} != {want}" for db, want in reference.items() if have[db] != want]
+    if bad:
+        raise Refused(f"a database is not the one {DATABASES_RECORD} records: " + "; ".join(bad)
+                      + ". test_typeaware.db is built from test.db by tools/build_typeaware_db.py; test.db comes from git LFS")
+
+
+def binaries_built(root=None):
+    for b in P.HARNESS_BINARIES:
+        if not ((root or ROOT) / b).is_file():
+            raise Refused(f"{b} is missing; build it at the batch commit first")
 
 
 def build_state(root=None, batch_dir=None):
     """What every block must run on: the worktree, the harness binaries, the databases and the
-    interpreters."""
-    root, binaries = root or ROOT, {}
-    for b in P.HARNESS_BINARIES:
-        if not (root / b).is_file():
-            raise Refused(f"{b} is missing; build it at the batch commit first")
-        binaries[b] = sha256(root / b)
-    return {**worktree_state(root, batch_dir=batch_dir), "binaries": binaries, "databases": database_stat(root),
-            "interpreters": interpreter_stat(root)}
+    interpreters. Only `run` calls it, under the lock: what it read is dropped from the page cache."""
+    root = root or ROOT
+    binaries_built(root)
+    state = {**worktree_state(root, batch_dir=batch_dir), "binaries": {b: sha256(root / b) for b in P.HARNESS_BINARIES},
+             "databases": database_stat(root), "interpreters": interpreter_stat(root)}
+    drop_caches([root / b for b in P.HARNESS_BINARIES] + [root / H.LIST] * (root / H.LIST).is_file())
+    return state
 
 
-def worktree_mismatch(batch, state, untracked_too=True):
+def worktree_mismatch(batch, state):
     out = []
     if state["head"] != batch["commit"]:
         out.append(f"HEAD {state['head']} != {batch['commit']}")
@@ -410,7 +510,7 @@ def worktree_mismatch(batch, state, untracked_too=True):
     hidden = state.get("hidden_tracked", ["not recorded"])
     if hidden:
         out.append(f"{HIDDEN}: {some(hidden)}")
-    stray = state.get("untracked", ["not recorded"]) if untracked_too else []
+    stray = state.get("untracked", ["not recorded"])
     if stray:
         out.append(f"{UNTRACKED}: {some(stray)}")
     return out
@@ -424,7 +524,7 @@ def build_mismatch(batch, state):
     for db, want in batch["database_stat"].items():
         have = state.get("databases", {}).get(db)
         if have != want:
-            out.append(f"{db} changed: (dev, ino, size, mtime_ns) {have} != {want}")
+            out.append(f"{db} changed: {DATABASE_STAT} {have} != {want}")
     for name, want in batch["interpreter_stat"].items():
         have = state.get("interpreters", {}).get(name)
         if have != want:
@@ -443,6 +543,7 @@ class Batch:
         self.dir = Path(d).resolve()
         if (ROOT / "results").resolve() not in self.dir.parents:
             raise Refused(f"the batch directory {self.dir} must be under {ROOT / 'results'}")
+        inside(ROOT, self.dir)              # results/ may be a link that leads out of the worktree
 
     def log(self, *fields):
         with open(self.dir / "log.tsv", "a") as f:
@@ -457,43 +558,77 @@ class Batch:
         record = self.dir / FINALIZE_RECORD
         return json.loads(record.read_text()) if record.exists() else {}
 
-    def create_or_check(self, commit, plan, quiet):
-        """batch.json is written once. A rerun must match it: same commit, same plan, same quiet check."""
-        want = {"commit": commit, "plan_hash": P.plan_hash(plan), "order_seed": P.ORDER_SEED, "scope": P.PI._asdict(),
+    @staticmethod
+    def identity(commit, plan, quiet):
+        return {"commit": commit, "plan_hash": P.plan_hash(plan), "order_seed": P.ORDER_SEED, "scope": P.PI._asdict(),
                 "hotsets_sha256": sha256(ROOT / H.LIST), "quiet_check": quiet}
-        if (self.dir / "batch.json").exists():
-            have = self.meta()
-            diff = [k for k, v in want.items() if have.get(k) != v]
-            if diff:
-                raise Refused(f"{self.dir}/batch.json was created with another {', '.join(diff)}; one batch is one commit, one plan and one quiet check")
-            return have
-        meta = dict(want, binaries=build_state(batch_dir=self.dir)["binaries"], databases={db: sha256_uncached(ROOT / db)[0] for db in P.databases(plan)},
-                    interpreters=interpreters(), PATH=os.environ.get("PATH", ""),
+
+    def existing(self, commit, plan, quiet):
+        """batch.json, written once, or None before the first `run`. A rerun must match it: same
+        commit, same plan, same quiet check. Reads nothing large, so it also runs before the lock."""
+        if not (self.dir / "batch.json").exists():
+            return None
+        have = self.meta()
+        diff = [k for k, v in self.identity(commit, plan, quiet).items() if have.get(k) != v]
+        if diff:
+            raise Refused(f"{self.dir}/batch.json was created with another {', '.join(diff)}; one batch is one commit, one plan and one quiet check")
+        return have
+
+    def create(self, commit, plan, quiet, databases, interpreters):
+        meta = dict(self.identity(commit, plan, quiet), binaries=build_state(batch_dir=self.dir)["binaries"], databases=databases,
+                    interpreters=interpreters, PATH=os.environ.get("PATH", ""),
                     created_utc=now(), lock=os.environ.get("BENCH_LOCK_FILE", ""), argv=sys.argv)
         self.dir.mkdir(parents=True, exist_ok=True)
         (self.dir / "batch.json").write_text(json.dumps(meta, indent=1) + "\n")
         self.log("created", commit)
         return meta
 
+    def runs(self):
+        """The record of every `run` that got past its checks, in order (runs/run-N.json)."""
+        files = sorted((self.dir / "runs").glob("run-*.json"), key=lambda p: number(p, "run-"))
+        return [json.loads(p.read_text()) for p in files]
+
+    def new_run(self, record):
+        """Write runs/run-N.json: what this `run` compared its blocks with. batch.json is written
+        once and holds the first run's; finalize compares each block with the record of its run."""
+        (self.dir / "runs").mkdir(exist_ok=True)
+        record = dict(run=next_number(self.dir / "runs", "run-"), utc=now(), argv=sys.argv, PATH=os.environ.get("PATH", ""), **record)
+        write_json(self.dir / "runs" / f"run-{record['run']}.json", record)
+        return record
+
     def attempts(self, seed):
         d = self.dir / "blocks" / f"seed{seed:02d}"
-        return sorted((p for p in d.glob("attempt-*") if (p / "block.json").exists()), key=lambda p: int(p.name.split("-")[1]))
+        return sorted((p for p in d.glob("attempt-*") if (p / "block.json").exists()), key=lambda p: number(p, "attempt-"))
 
     def done_attempt(self, seed):
         done = [p for p in self.attempts(seed) if json.loads((p / "block.json").read_text())["state"] == "done"]
         return done[-1] if done else None
 
     def new_attempt(self, seed):
-        """Mark a `running` attempt a killed batch left as interrupted, then make the next one."""
-        prior = self.attempts(seed)
-        for p in prior:
-            rec = json.loads((p / "block.json").read_text())
-            if rec["state"] == "running":
-                write_json(p / "block.json", dict(rec, state="interrupted", marked_utc=now()))
-                self.log("interrupted", f"seed{seed:02d}", p.name)
-        a = self.dir / "blocks" / f"seed{seed:02d}" / f"attempt-{(int(prior[-1].name.split('-')[1]) + 1) if prior else 1}"
+        """Mark every attempt a stopped batch left unfinished as interrupted, then make the next
+        one. An attempt directory without block.json is one too: the batch stopped between making
+        the directory and writing the record. No name is used twice."""
+        d = self.dir / "blocks" / f"seed{seed:02d}"
+        for p in sorted(d.glob("attempt-*"), key=lambda p: number(p, "attempt-")):
+            rec = json.loads((p / "block.json").read_text()) if (p / "block.json").exists() else {"seed": seed, "attempt": p.name, "state": "no block.json"}
+            if rec["state"] in ("no block.json", "starting", "running"):
+                write_json(p / "block.json", dict(rec, state="interrupted", interrupted_while=rec["state"], marked_utc=now()))
+                self.log("interrupted", f"seed{seed:02d}", p.name, f"was {rec['state']}")
+        a = d / f"attempt-{next_number(d, 'attempt-')}"
         (a / "logs").mkdir(parents=True)
         return a
+
+
+def number(path, prefix):
+    """N of <prefix>N or <prefix>N.<suffix>; 0 for another name."""
+    m = re.fullmatch(re.escape(prefix) + r"(\d+)(\..*)?", Path(path).name)
+    return int(m.group(1)) if m else 0
+
+
+def next_number(parent, prefix):
+    """One more than the highest <prefix>N in `parent`, whatever that entry holds: a name is never
+    used twice, so an attempt a stopped batch left half made is kept and not written into."""
+    return max((number(p, prefix) for p in Path(parent).glob(prefix + "*")), default=0) + 1
 
 
 def write_text(path, text):
@@ -526,10 +661,15 @@ def tree(a):
 
 def seal(a):
     """Write the attempt's seal, after its last invocation: what the block produced, file by file.
-    {files, sha256 of the seal} goes into block.json."""
+    {files, sha256 of the seal, pages of the attempt left in the page cache} goes into block.json.
+    Hashing reads every output, aging's two copies of a database among them, so all of it is
+    dropped again; os.sync() first, as drop-caches does, because a page not yet written stays."""
     files = tree(a)
-    write_json(a / SEAL, files)
-    return {"files": len(files), "sha256": sha256(a / SEAL)}
+    text = json.dumps(files, indent=1) + "\n"
+    write_text(a / SEAL, text)
+    os.sync()
+    left = drop_caches(a / f for f, digest in files.items() if not digest.startswith("-> "))
+    return {"files": len(files), "sha256": hashlib.sha256(text.encode()).hexdigest(), "resident_pages": left}
 
 
 def sealed(a, rec, name):
@@ -648,19 +788,21 @@ def gate(plan, batch):
 def run_block(batch, meta, plan, seed, quiet):
     a = batch.new_attempt(seed)
     order = P.block_order(plan, seed)
-    rec = {"seed": seed, "attempt": a.name, "state": "running", "order_seed": P.ORDER_SEED,
+    rec = {"seed": seed, "attempt": a.name, "state": "starting", "run": meta.get("run"), "order_seed": P.ORDER_SEED,
            "order": [i.id for i in order], "invocations": {}}
+    write_json(a / "block.json", rec)                       # before the start checks: a batch stopped in them leaves a record
     stats = code_stat()
     start = dict(build_state(batch_dir=batch.dir), code_stat=stat_digest(stats))
     bad = build_mismatch(meta, start)
     try:
-        hotsets = frozen_hotsets(plan)
+        hotsets = frozen_hotsets(plan, drop=True)
     except Refused as e:
         bad.append(str(e))
     if bad:
         write_json(a / "block.json", dict(rec, state="void", void_reason="start: " + "; ".join(bad), start={"utc": now(), **start}))
         batch.log("void", f"seed{seed:02d}", a.name, "start: " + "; ".join(bad))
         return "void"
+    rec["state"] = "running"
     write_json(a / "block.json", rec)                       # the order is on disk before the first run
     rec["quiet"] = wait_quiet(quiet, batch, f"seed{seed:02d}")
     rec["start"] = {"utc": now(), **start}
@@ -694,22 +836,45 @@ def run_block(batch, meta, plan, seed, quiet):
     return state
 
 
+def readahead_attempts(batch, when):
+    """readahead/attempts/<when>-N, in order: one directory per run of the check, never reused."""
+    d = batch.dir / "readahead" / "attempts"
+    return sorted(d.glob(f"{when}-*"), key=lambda p: number(p, f"{when}-"))
+
+
+def readahead_result(batch, when):
+    """readahead/<when>.jsonl once it is the record of the last run of the check, else None. The
+    entry script copies a record there only after the check passed with no file moved under it, so
+    a record of a refused check, which stays in its attempt directory, is never the result."""
+    final = batch.dir / "readahead" / f"{when}.jsonl"
+    if not final.exists():
+        return None
+    last = readahead_attempts(batch, when)[-1:]
+    if not last or not (last[0] / final.name).is_file() or (last[0] / final.name).read_bytes() != final.read_bytes():
+        raise Refused(f"{final} is not the record of the last readahead check ({when}) under {final.parent}/attempts")
+    return final
+
+
 def run_readahead(batch, meta, plan, when):
     inv = next(i for i in plan if i.block == when)
-    out = batch.dir / inv.outdir
-    if out.exists() and out.read_text().strip():
+    if readahead_result(batch, when):
         return
+    final = batch.dir / inv.outdir
     stats = code_stat()
     bad = build_mismatch(meta, build_state(batch_dir=batch.dir))
     if bad:
         raise Refused("readahead check: " + "; ".join(bad))
-    rc = launch(inv, out, batch.dir / "readahead")
-    batch.log("readahead", when, f"rc={rc}")
+    (final.parent / "attempts").mkdir(parents=True, exist_ok=True)
+    a = final.parent / "attempts" / f"{when}-{next_number(final.parent / 'attempts', f'{when}-')}"
+    a.mkdir()
+    rc = launch(inv, a / final.name, a)
     moved = moved_files(stats, code_stat())
-    if moved:
-        raise Refused(f"readahead check ({when}): files were written or replaced while it ran: {some(moved)}")
-    if rc != 0:
-        raise Refused(f"the readahead check ({when}) failed; see {batch.dir}/readahead/")
+    refused = f"files were written or replaced while it ran: {some(moved)}" if moved else f"it failed (rc={rc})" if rc != 0 else \
+        "it left no record" if not ((a / final.name).is_file() and (a / final.name).read_text().strip()) else None
+    batch.log("readahead", when, a.name, f"rc={rc}", f"refused: {refused}" if refused else "accepted")
+    if refused:
+        raise Refused(f"readahead check ({when}): {refused}; its record stays in {a} and is not the result")
+    write_text(final, (a / final.name).read_text())
 
 
 def cmd_run(a):
@@ -718,21 +883,36 @@ def cmd_run(a):
         raise Refused("unset " + ", ".join(caller) + ": a runner would inherit " + ("it" if len(caller) == 1 else "them") + ". "
                       + "; ".join(f"{k}: {E.why(k)[1]}" for k in caller) + " (tools/final_batch_env.py)")
     plan = P.build()
-    frozen_hotsets(plan)                    # before the lock: a batch that cannot start does not queue
-    if not holds_bench_lock():
+    # Before the lock, and again under it: every refusal that reads no database, so a batch that
+    # cannot start does not queue for days first. Nothing is dropped from the page cache without the lock.
+    locked = holds_bench_lock()
+    frozen_hotsets(plan, drop=locked)
+    batch = Batch(a.batch_dir or ROOT / "results" / f"final-{a.commit[:12]}")
+    check_worktree(a.commit, batch_dir=batch.dir)
+    reference = reference_databases(plan)
+    own_databases(database_stat())
+    binaries_built()
+    meta = batch.existing(a.commit, plan, a.quiet_check)
+    if not locked:
         if os.environ.get("FINAL_BATCH_LOCKED"):
             sys.exit("final_batch.py: scripts/bench_lock.sh ran but this process does not hold the lock")
         env = dict(os.environ, FINAL_BATCH_LOCKED="1", BENCH_LOCK_WAIT=os.environ.get("BENCH_LOCK_WAIT", str(7 * 86400)))
         os.execve(str(ROOT / "scripts/bench_lock.sh"), [str(ROOT / "scripts/bench_lock.sh"), sys.executable, *sys.argv], env)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    batch = Batch(a.batch_dir or ROOT / "results" / f"final-{a.commit[:12]}")
-    check_worktree(a.commit, batch_dir=batch.dir)
-    meta = batch.create_or_check(a.commit, plan, a.quiet_check)
-    database_stats, resident = check_databases(meta)
-    meta = dict(meta, database_stat=database_stats, interpreter_stat=check_interpreters(meta))
-    batch.log("databases", "sha256 as batch.json", json.dumps(meta["database_stat"], sort_keys=True),
+    digests, database_stats, resident = hash_databases(plan, drop=True)
+    check_databases(digests, meta, reference)
+    have, interpreter_stats = interpreters()
+    meta = meta or batch.create(a.commit, plan, a.quiet_check, digests, have)
+    if "interpreters" not in meta:
+        raise Refused("batch.json records no interpreter; it was made before they were pinned")
+    changed = interpreter_changes((batch.runs() or [meta])[-1]["interpreters"], have)
+    run = batch.new_run({"interpreters": have, "interpreter_changes": changed, "interpreter_stat": interpreter_stats,
+                         "database_stat": database_stats, "database_pages_left": resident})
+    meta = dict(meta, run=run["run"], database_stat=database_stats, interpreter_stat=interpreter_stats)
+    batch.log("databases", f"sha256 as batch.json and {DATABASES_RECORD}", json.dumps(database_stats, sort_keys=True),
               "pages left in the page cache: " + json.dumps(resident, sort_keys=True))
-    batch.log("interpreters", "as batch.json", json.dumps(meta["interpreter_stat"], sort_keys=True))
+    batch.log("interpreters", "changed since the last run: " + json.dumps(changed, sort_keys=True) if changed else "as the last run",
+              json.dumps(interpreter_stats, sort_keys=True))
     bad = build_mismatch(meta, build_state(batch_dir=batch.dir))
     if bad:
         raise Refused("the build differs from batch.json: " + "; ".join(bad))
@@ -813,6 +993,29 @@ def check_submodules(root=None):
             raise Refused(f"--write-manifest: the submodule {path} is not at the commit's {want[:12]} with its tracked files unchanged (HEAD {have[:12]})")
 
 
+INTERPRETER_REPORT = "interpreters.json"       # in the batch directory, written by finalize
+
+
+def interpreter_report(batch, meta):
+    """What the batch's report says about its interpreters: each `run`'s python3, bash and sh (the
+    path PATH gave, the file, sha256, version), the attempts that ran in it, and every change
+    between one run and the next with the time the later run first saw it. A change does not
+    stop a resume or finalize; the block it happened in is void. `since_last_run` is what differs
+    now, at finalize, in the files the last run recorded."""
+    blocks = {}
+    for seed in P.SEEDS:
+        for p in batch.attempts(seed):
+            rec = json.loads((p / "block.json").read_text())
+            blocks.setdefault(rec.get("run"), []).append(f"seed{seed:02d} {p.name} {rec['state']}")
+    runs = batch.runs()
+    last = (runs or [meta])[-1]["interpreters"]
+    now_sha = {n: sha256(v["realpath"]) if os.path.isfile(v["realpath"]) else None for n, v in last.items()}
+    return {"first": meta["interpreters"],
+            "runs": [{"run": r["run"], "utc": r["utc"], "interpreters": r["interpreters"], "blocks": blocks.get(r["run"], [])} for r in runs],
+            "changes": [{"run": r["run"], "first_seen_utc": r["utc"], "changed": r["interpreter_changes"]} for r in runs if r["interpreter_changes"]],
+            "since_last_run": {n: {"realpath": v["realpath"], "sha256": v["sha256"], "sha256_now": now_sha[n]} for n, v in last.items() if now_sha[n] != v["sha256"]}}
+
+
 def manifest_entries(batch, meta, links, root=ROOT):
     rel = batch.dir.relative_to(root.resolve()).as_posix()
     tops = sorted({k.split("/")[0] for k in links})
@@ -833,29 +1036,33 @@ def cmd_finalize(a):
         check_submodules()
     links = view_links(batch, plan)
     for when in ("start", "end"):
-        if not (batch.dir / "readahead" / f"{when}.jsonl").exists():
+        if not readahead_result(batch, when):
             raise Refused(f"the readahead check ({when}) has not run")
+    runs = {r["run"]: r for r in batch.runs()}
     for seed in P.SEEDS:
         attempt = batch.done_attempt(seed)
         rec = json.loads((attempt / "block.json").read_text())
         name = f"seed{seed:02d} {rec['attempt']}"
-        at_start = dict(meta, database_stat=rec["start"].get("databases") or dict.fromkeys(meta.get("databases", ()), "not recorded"),
-                        interpreter_stat=rec["start"].get("interpreters") or dict.fromkeys(meta.get("interpreters", ["python3"]), "not recorded"))
+        if rec.get("run") not in runs:
+            raise Refused(f"{name} names no run of {batch.dir}/runs; its records cannot be compared with what that run hashed")
+        # the stats the block's own `run` took when it hashed the databases and the interpreters, not the block's
+        as_hashed = dict(meta, database_stat=runs[rec["run"]]["database_stat"], interpreter_stat=runs[rec["run"]]["interpreter_stat"])
         for when in ("start", "end"):
-            bad = build_mismatch(at_start, rec[when])
+            bad = build_mismatch(as_hashed, rec[when])
             if bad:
                 raise Refused(f"{name} is marked done but its {when} build differs: {'; '.join(bad)}")
         if not rec["start"].get("code_stat") or rec["start"]["code_stat"] != rec["end"].get("code_stat"):
             raise Refused(f"{name} is marked done but files were written or replaced during the block (code_stat)")
         sealed(attempt, rec, name)
-    bad = worktree_mismatch(meta, worktree_state(finalize_of=batch), untracked_too=False)
+    bad = worktree_mismatch(meta, worktree_state(finalize_of=batch, batch_dir=batch.dir))
     if bad:
         raise Refused("the worktree is not the one the blocks ran on: " + "; ".join(bad))
-    check_databases(meta)
-    moved = [f"{n}: {v['realpath']}" for n, v in meta.get("interpreters", {"python3": {"realpath": "not recorded"}}).items()
-             if not os.path.isfile(v["realpath"]) or sha256(v["realpath"]) != v["sha256"]]
-    if moved:
-        raise Refused("an interpreter is not the file batch.json hashed: " + "; ".join(moved))
+    # no lock is held here and no harness follows: a plain read, and nothing is taken out of the page cache
+    check_databases(hash_databases(plan)[0], meta, reference_databases(plan))
+    report = interpreter_report(batch, meta)
+    write_json(batch.dir / INTERPRETER_REPORT, report)
+    print(f"final_batch: interpreters: {len(report['changes'])} change(s) during the batch, {len(report['runs'])} run(s); "
+          f"{batch.dir / INTERPRETER_REPORT}", file=sys.stderr)
     for view, target in links.items():
         link = batch.dir / "view" / view
         want = os.path.relpath(batch.dir / target, link.parent)

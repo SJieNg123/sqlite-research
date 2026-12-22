@@ -197,32 +197,62 @@ class Interpreters(EntryCase):
                     (Path(t) / inv.argv[0]).write_text("#!/usr/bin/env -S zsh -e\n" if inv.runner == "run_r1" else "#!/opt/x/ksh\n")
             self.assertEqual(final_batch.interpreter_names(plan, Path(t)), ["/opt/x/ksh", "bash", "python3", "sh", "zsh"])
 
-    def test_another_python3_on_the_path_of_a_resume_is_refused(self):
+    def test_another_python3_on_the_path_of_a_resume_is_recorded_and_the_batch_goes_on(self):
+        """Until the PI decision of 2026-12-22 a resume refused it. A security upgrade replaces an
+        interpreter during a batch of several days, and the batch could then neither resume nor
+        finalize; now the change is on record and in finalize's report."""
         s = self.s
         self.ok(s.run("--max-blocks", "1"))
+        first = json.loads((s.batch / "batch.json").read_text())["interpreters"]["python3"]
         other = shim(self.bin)
-        r = s.run()
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn("an interpreter differs from batch.json", r.stderr)
-        self.assertIn(f"python3: {{'path': '{other}'", r.stderr)
-        self.assertFalse(s.attempts(2), "no runner started on it")
-        other.unlink()
-        self.ok(s.run("--max-blocks", "1"))
+        r = self.ok(s.run("--max-blocks", "1"))
+        self.assertIn("interpreters changed since the last run", r.stdout)
+        self.assertIn("interpreters as the last run", self.ok(s.run()).stdout)
+        one, two, three = (json.loads((s.batch / f"runs/run-{n}.json").read_text()) for n in (1, 2, 3))
+        self.assertEqual((one["interpreter_changes"], sorted(two["interpreter_changes"]), three["interpreter_changes"]), ({}, ["python3"], {}))
+        change = two["interpreter_changes"]["python3"]
+        self.assertEqual(change["old"], first)
+        self.assertEqual((change["new"]["path"], change["new"]["realpath"], change["new"]["sha256"]),
+                         (str(other), str(other), hashlib.sha256(other.read_bytes()).hexdigest()))
+        self.assertRegex(change["new"]["version"], r"^Python 3\.\d+")
+        self.assertEqual([s.state(n)["run"] for n in (1, 2, 3, 10)], [1, 2, 3, 3])
+        self.assertEqual(s.state(2)["start"]["interpreters"]["python3"][:2], [str(other), str(other)], "the blocks of the second run are compared with its interpreter")
+        self.assertEqual(json.loads((s.batch / "batch.json").read_text())["interpreters"]["python3"], first, "batch.json is written once")
+        fin = self.ok(s.run(cmd="finalize"))
+        self.assertIn(f"final_batch: interpreters: 1 change(s) during the batch, 3 run(s); {s.batch}/interpreters.json", fin.stderr)
+        report = json.loads((s.batch / "interpreters.json").read_text())
+        self.assertEqual(report["changes"], [{"run": 2, "first_seen_utc": two["utc"], "changed": two["interpreter_changes"]}])
+        self.assertEqual([(r["run"], r["interpreters"]["python3"]["path"], r["blocks"]) for r in report["runs"]],
+                         [(1, first["path"], ["seed01 attempt-1 done"]), (2, str(other), ["seed02 attempt-1 done"]),
+                          (3, str(other), [f"seed{n:02d} attempt-1 done" for n in range(3, 11)])])
+        self.assertEqual((report["first"], report["since_last_run"]), (json.loads((s.batch / "batch.json").read_text())["interpreters"], {}))
 
-    def test_another_python3_that_appears_inside_a_block_voids_it(self):
+    def test_a_batch_without_a_change_reports_none(self):
+        s = self.s
+        self.ok(s.run())
+        fin = self.ok(s.run(cmd="finalize"))
+        self.assertIn("final_batch: interpreters: 0 change(s) during the batch, 1 run(s)", fin.stderr)
+        self.assertEqual(json.loads((s.batch / "interpreters.json").read_text())["changes"], [])
+
+    def test_another_python3_that_appears_inside_a_block_voids_it_and_the_resume_goes_on(self):
         s = self.s
         r = s.run(control={"seed01/attempt-1/aging": f"shim:{self.bin}"})
         self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
         self.assertIn(f"end: python3 changed: (path, file, dev, ino, size, mtime_ns) ['{self.bin / 'python3'}'", s.state(1)["void_reason"])
+        self.ok(s.run("--max-blocks", "1"))
+        self.assertEqual([(s.state(1, n)["state"], s.state(1, n)["run"]) for n in (1, 2)], [("void", 1), ("done", 2)])
+        self.assertEqual(sorted(json.loads((s.batch / "runs/run-2.json").read_text())["interpreter_changes"]), ["python3"])
 
-    def test_finalize_refuses_an_interpreter_that_is_no_longer_the_file_that_was_hashed(self):
+    def test_finalize_reports_an_interpreter_that_is_no_longer_the_file_the_last_run_hashed(self):
+        """It refused until the PI decision of 2026-12-22; finalize starts no runner, so the report is enough."""
         s = self.s
         other = shim(self.bin)
         self.ok(s.run())
+        before = hashlib.sha256(other.read_bytes()).hexdigest()
         other.write_text(other.read_text() + "# another build\n")
-        r = s.run(cmd="finalize")
-        self.assertNotEqual(r.returncode, 0)
-        self.assertIn(f"an interpreter is not the file batch.json hashed: python3: {other}", r.stderr)
+        self.ok(s.run(cmd="finalize"))
+        self.assertEqual(json.loads((s.batch / "interpreters.json").read_text())["since_last_run"],
+                         {"python3": {"realpath": str(other), "sha256": before, "sha256_now": hashlib.sha256(other.read_bytes()).hexdigest()}})
 
 
 class UntrackedFiles(EntryCase):
@@ -282,7 +312,9 @@ class Sealed(EntryCase):
         self.assertEqual(set(seal), files)
         self.assertTrue({"unified/main/stub.json", "logs/s03_A.out"} <= files)
         self.assertEqual(seal["unified/main/stub.json"], hashlib.sha256((self.a / "unified/main/stub.json").read_bytes()).hexdigest())
-        self.assertEqual(self.s.state(3)["seal"], {"files": len(files), "sha256": hashlib.sha256((self.a / "seal.json").read_bytes()).hexdigest()})
+        seal = self.s.state(3)["seal"]
+        self.assertEqual((seal["files"], seal["sha256"]), (len(files), hashlib.sha256((self.a / "seal.json").read_bytes()).hexdigest()))
+        self.assertIn("resident_pages", seal, "what the seal's read left in the page cache (tmpfs here: never dropped)")
 
     def test_an_output_rewritten_after_the_block(self):
         (self.a / "unified/main/stub.json").write_text('{"edited": "after the block was marked done"}\n')
@@ -385,14 +417,50 @@ class QuietCheck(EntryCase):
 
 
 class SecondName(EntryCase):
-    def test_a_hard_link_to_a_database_made_inside_a_block_does_not_void_it(self):
+    """A hard link shares the page cache: a read through the other name makes the batch's database
+    resident. Round 3 expected a link made inside a block to leave it done, because the link
+    changes no byte; round 4 voids the block for that reason (session lead, 2026-12-22)."""
+
+    def test_a_hard_link_to_a_database_made_inside_a_block_voids_it_and_a_resume_is_refused(self):
         s = self.s
         before = os.stat(s.wt / GB)
-        self.ok(s.run("--max-blocks", "1", control={"seed01/attempt-1/aging": f"link:{GB}"}))
+        r = s.run("--max-blocks", "1", control={"seed01/attempt-1/aging": f"link:{GB}"})
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
         after = os.stat(s.wt / GB)
         self.assertEqual((after.st_nlink, after.st_ino, after.st_mtime_ns), (2, before.st_ino, before.st_mtime_ns))
-        self.assertGreater(after.st_ctime_ns, before.st_ctime_ns, "the link moved st_ctime and no byte")
-        self.assertEqual(s.state(1)["state"], "done")
+        self.assertIn(f"end: {GB} changed: (dev, ino, size, mtime_ns, names) [{after.st_dev}, {after.st_ino}, {after.st_size}, {after.st_mtime_ns}, 2] != ",
+                      s.state(1)["void_reason"])
+        r = s.run()
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(f"final_batch.py: a database is a hard link: {GB} has 2 names. A read through the other name", r.stderr)
+        self.assertIn("The batch worktree must hold its own copy of each database (cp, not ln)", r.stderr)
+        self.assertEqual(s.attempts(1), ["attempt-1"], "nothing runs while the other name is there")
+        (Path(s.tmp.name) / "second-name.db").unlink()
+        self.ok(s.run("--max-blocks", "1"))
+        self.assertEqual(s.state(1, 2)["state"], "done")
+
+    def test_a_linked_database_is_refused_before_the_lock(self):
+        s = self.s
+        os.link(s.wt / GB, Path(s.tmp.name) / "second-name.db")
+        holder = subprocess.Popen([str(s.wt / "scripts/bench_lock.sh"), "sleep", "30"], env=dict(s.env, BENCH_LOCK_WAIT="0"), stderr=subprocess.PIPE, text=True)
+        try:
+            holder.stderr.readline()
+            r = s.run()
+        finally:
+            holder.kill()
+            holder.wait()
+            holder.stderr.close()
+        self.assertNotEqual(r.returncode, 75, "it waited for the lock first")
+        self.assertIn(f"a database is a hard link: {GB} has 2 names", r.stderr)
+        self.assertFalse(s.batch.exists())
+
+    def test_a_chmod_of_a_database_inside_a_block_does_not_void_it(self):
+        s = self.s
+        before = os.stat(s.wt / GB)
+        self.ok(s.run("--max-blocks", "1", control={"seed01/attempt-1/aging": f"chmod:{GB}"}))
+        after = os.stat(s.wt / GB)
+        self.assertGreater(after.st_ctime_ns, before.st_ctime_ns, "the chmod moved st_ctime and no byte")
+        self.assertEqual((after.st_nlink, s.state(1)["state"]), (1, "done"))
 
 
 class HarmlessVariables(EntryCase):
@@ -423,18 +491,26 @@ class PageCache(unittest.TestCase):
         self.assertEqual(final_batch.sha256_uncached(self.db), (digest, 0))
         self.assertEqual(final_batch.resident_pages(self.db), 0)
 
-    def test_the_check_of_the_databases_leaves_none_resident(self):
+    def hash_databases(self, **kw):
         old_build, old_databases = final_batch.P.build, final_batch.P.databases
         final_batch.P.build, final_batch.P.databases = (lambda root=None: []), (lambda plan: ["test.db"])
         try:
-            meta = {"databases": {"test.db": final_batch.sha256(self.db)}}
-            before = final_batch.resident_pages(self.db)
-            stat, left = final_batch.check_databases(meta, Path(self.tmp.name))
+            return final_batch.hash_databases([], Path(self.tmp.name), **kw)
         finally:
             final_batch.P.build, final_batch.P.databases = old_build, old_databases
-        if before != 1024:
+
+    def test_the_hash_of_the_databases_under_the_lock_leaves_none_resident(self):
+        digest = final_batch.sha256(self.db)
+        if final_batch.resident_pages(self.db) != 1024:
             self.skipTest("this file system does not keep read pages in the page cache")
-        self.assertEqual((sorted(stat), left, final_batch.resident_pages(self.db)), (["test.db"], {"test.db": 0}, 0))
+        digests, stat, left = self.hash_databases(drop=True)
+        self.assertEqual((digests, sorted(stat), left, final_batch.resident_pages(self.db)), ({"test.db": digest}, ["test.db"], {"test.db": 0}, 0))
+
+    def test_finalizes_hash_of_the_databases_takes_nothing_out_of_the_page_cache(self):
+        digest = final_batch.sha256(self.db)
+        if final_batch.resident_pages(self.db) != 1024:
+            self.skipTest("this file system does not keep read pages in the page cache")
+        self.assertEqual((self.hash_databases()[0], final_batch.resident_pages(self.db)), ({"test.db": digest}, 1024))
 
 
 class Submodule(EntryCase):
