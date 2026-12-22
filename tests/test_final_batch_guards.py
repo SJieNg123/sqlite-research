@@ -358,6 +358,20 @@ class FinalizeStoppedHalfWay(EntryCase):
         self.assertIn("final_batch", json.loads((s.wt / "results/manifest.json").read_text()))
 
 
+    def test_a_later_finalize_accepts_the_provenance_file_the_first_one_rewrote(self):
+        s, prov = self.s, "results/RESULT_PROVENANCE.md"
+        s.recommit({prov: b"# Result provenance\n\nof the commit\n"})          # tracked, as in the repository
+        self.ok(s.run())
+        self.ok(s.run("--write-manifest", cmd="finalize"))
+        self.assertEqual(s.git("status", "--porcelain", "--untracked-files=no", "--", prov), f"M {prov}")
+        self.assertEqual(json.loads((s.batch / "finalize.json").read_text())[prov], hashlib.sha256((s.wt / prov).read_bytes()).hexdigest())
+        self.ok(s.run(cmd="finalize"))
+        self.ok(s.run("--write-manifest", cmd="finalize"))
+        with open(s.wt / prov, "a") as f:
+            f.write("edited by hand\n")
+        self.assertIn(f"tracked files changed: M {prov}", s.run(cmd="finalize").stderr)
+
+
 class QuietCheck(EntryCase):
     def test_a_resume_with_another_quiet_check_is_refused(self):
         s = self.s
