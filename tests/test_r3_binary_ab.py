@@ -1,0 +1,200 @@
+"""scripts/r3_binary_ab.py: two builds named by parameters, the registered constants unchanged.
+
+Nothing here compiles the harness or runs a benchmark: the compiler is a stub, run_experiment.py
+is never started, and judge reads a small synthetic directory.
+
+Run: python3 -m unittest tests.test_r3_binary_ab
+"""
+import contextlib
+import hashlib
+import io
+import os
+import stat
+import sys
+import tempfile
+import types
+import unittest
+from pathlib import Path
+from unittest import mock
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "scripts"))
+import r3_binary_ab as ab  # noqa: E402
+
+CELLS = [(w, st, a, m) for w in "ABC" for st in ("2d", "2e_K10", "2f_slru") for a in ("async", "async_win")
+         for m in ("first_query_us", "e2e_warm_us")]
+
+
+def stub_compiler(tmp, body):
+    p = Path(tmp) / "fakegcc"
+    p.write_text('#!/bin/sh\nwhile [ "$1" != "-o" ]; do shift; done\nprintf %s "' + body + '" > "$2"\n')
+    p.chmod(p.stat().st_mode | stat.S_IXUSR)
+    return str(p)
+
+
+class Parse(unittest.TestCase):
+    def parse(self, *argv):
+        with contextlib.redirect_stderr(io.StringIO()):
+            return ab.parse(list(argv))
+
+    def test_run_needs_both_builds(self):
+        for argv in (["run"], ["run", "--old", "a"], ["run", "--new", "b"], ["plan", "--old", "a"]):
+            with self.assertRaises(SystemExit):
+                self.parse(*argv)
+
+    def test_defaults_and_options(self):
+        a = self.parse("run", "--old", "a1", "--new", "b2")
+        self.assertEqual((a.old, a.new, a.old_label, a.new_label, a.old_sha256, a.new_sha256), ("a1", "b2", "old", "new", None, None))
+        a = self.parse("run", "--old", "a1", "--old-label", "v7", "--new", "HEAD", "--old-sha256", "ab")
+        self.assertEqual((a.old_label, a.new_label, a.old_sha256), ("v7", "new", "ab"))
+
+    def test_labels_must_differ_and_be_path_safe(self):
+        with self.assertRaises(SystemExit):
+            self.parse("run", "--old", "a", "--new", "b", "--new-label", "old")
+        with self.assertRaises(SystemExit):
+            self.parse("run", "--old", "a", "--new", "b", "--old-label", "../x")
+
+    def test_judge_needs_an_rng_seed(self):
+        with self.assertRaises(SystemExit):
+            self.parse("judge", "somedir")
+        self.assertEqual(self.parse("judge", "somedir", "--rng-seed", "20261211").rng_seed, 20261211)
+
+
+class Invocations(unittest.TestCase):
+    def test_order_by_seed_parity(self):
+        self.assertEqual(ab.order(1, "o", "n"), ["o", "n", "n", "o"])
+        self.assertEqual(ab.order(2, "o", "n"), ["n", "o", "o", "n"])
+
+    def test_registered_invocations(self):
+        inv = list(ab.invocations(Path("/out"), "v7", "new"))
+        self.assertEqual(len(inv), 40)
+        seed, label, k, d, argv = inv[0]
+        self.assertEqual((seed, label, k, d), (1, "v7", 0, Path("/out/seed01/v7-0")))
+        self.assertEqual(argv, ["python3", "run_experiment.py", "run", "--seed", "1", "--outdir", "/out/seed01/v7-0",
+                                "--discard-records", "--cpu", "10", "--db", "orig", "--workload", "A,B,C",
+                                "--strategy", "2d,2e_K10,2f_slru", "--pread-reps", "1", "--async-reps", "3",
+                                "--async-win-reps", "3", "--baseline-reps", "3"])
+        self.assertEqual([i[1] for i in inv[4:8]], ["new", "v7", "v7", "new"])
+        self.assertEqual({i[0] for i in inv}, set(range(1, 11)))
+
+    def test_registered_constants(self):
+        self.assertEqual((ab.MARGIN, ab.BOOT, list(ab.SEEDS)), (0.05, 10000, list(range(1, 11))))
+        self.assertEqual(ab.REPS, {"pread": 1, "async": 3, "async_win": 3, "baseline": 3})
+
+
+class Build(unittest.TestCase):
+    def build(self, tmp, expect):
+        with mock.patch.object(ab, "GCC", stub_compiler(tmp, "BINARY")), mock.patch.object(ab, "sh", return_value="int main(){}"):
+            return ab.build(Path(tmp) / "out", "old", "abc123", expect)
+
+    def test_matching_sha_is_accepted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            good = hashlib.sha256(b"BINARY").hexdigest()
+            self.assertTrue(self.build(tmp, good).is_file())
+
+    def test_no_expected_sha_is_accepted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(self.build(tmp, None).is_file())
+
+    def test_sha_mismatch_is_refused(self):
+        with tempfile.TemporaryDirectory() as tmp, self.assertRaises(SystemExit) as cm:
+            self.build(tmp, "0" * 64)
+        self.assertIn("abc123", str(cm.exception))
+        self.assertIn("0" * 64, str(cm.exception))
+
+
+class RunLabels(unittest.TestCase):
+    def test_labels_reach_env_txt_and_directories(self):
+        launched = []
+        real_run = ab.subprocess.run
+
+        def fake_run(cmd, **kw):
+            launched.append((cmd[cmd.index("--outdir") + 1], kw["env"]["EXPERIMENT_HARNESS"]))
+            return types.SimpleNamespace(returncode=0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            sys.modules["bench_lock_held"] = types.SimpleNamespace(require_bench_lock=lambda name: None)
+            self.addCleanup(sys.modules.pop, "bench_lock_held")
+            args = ab.parse(["run", "--old", "rev_o", "--old-label", "base", "--new", "rev_n", "--new-label", "cand"])
+            with mock.patch.object(ab, "ROOT", Path(tmp)), mock.patch.object(ab, "GCC", stub_compiler(tmp, "BIN")), \
+                    mock.patch.object(ab, "sh", lambda *c: "" if c[:2] == ("git", "status") else "text"), \
+                    mock.patch.object(ab.subprocess, "run", side_effect=lambda cmd, **kw: real_run(cmd, **kw)
+                                      if cmd[0] == ab.GCC else fake_run(cmd, **kw)), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                (Path(tmp) / "scripts").mkdir()
+                ab.cmd_run(args)
+            (out,) = (Path(tmp) / "results").iterdir()
+            lines = (out / "env.txt").read_text().splitlines()
+            builds = [line for line in lines if line.startswith("build ")]
+            self.assertEqual([b.split()[1:3] for b in builds], [["base", "rev=rev_o"], ["cand", "rev=rev_n"]])
+            self.assertEqual(len(launched), 40)
+            self.assertTrue(all(Path(d).parent.name.startswith("seed") and Path(d).name.split("-")[0] in ("base", "cand")
+                                for d, _ in launched))
+            self.assertTrue(all(h.endswith(f"build/{Path(d).name.split('-')[0]}/benchmark_harness") for d, h in launched))
+
+
+def write_run(d, old, new, ratio):
+    """A run directory in the layout cmd_run writes: env.txt and one raw.csv per invocation."""
+    sha = {old: "a" * 64, new: "b" * 64}
+    d.mkdir(parents=True)
+    (d / "env.txt").write_text("".join(f"build {n} rev=r_{n} sha256={h}\n" for n, h in sha.items()))
+    for s in range(1, 11):
+        for k, n in enumerate(ab.order(s, old, new)):
+            rows = ["warmup,harness,workload,strategy,arm,first_query_us,e2e_warm_us"]
+            for w, st, a, _ in dict.fromkeys(c[:3] + (0,) for c in CELLS):
+                for v in (100 + s, 101 + s, 102 + s):
+                    t = ratio(s) if n == new else 1.0
+                    rows.append(f"0,{sha[n][:16]},{w},{st},{a},{v * t},{v * t * 2}")
+            rows.append(f"1,{sha[n][:16]},A,2d,async,999999,999999")
+            p = d / f"seed{s:02d}" / f"{n}-{k}"
+            p.mkdir(parents=True)
+            (p / "raw.csv").write_text("\n".join(rows) + "\n")
+
+
+class Judge(unittest.TestCase):
+    def judge(self, d, seed=7):
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            rc = ab.cmd_judge(d, seed)
+        return rc, buf.getvalue()
+
+    def test_pass_and_labels_come_from_env_txt(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_run(Path(tmp) / "r", "base", "cand", lambda s: 1.0 + 0.001 * s)
+            rc, out = self.judge(Path(tmp) / "r")
+        self.assertEqual(rc, 0)
+        self.assertIn("# 36/36 cells inside +-5%: guardrail 4 PASSES", out)
+        self.assertEqual(len(out.splitlines()), 38)
+
+    def test_fail_when_new_is_slower_than_the_margin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_run(Path(tmp) / "r", "base", "cand", lambda s: 1.10)
+            rc, out = self.judge(Path(tmp) / "r")
+        self.assertEqual(rc, 1)
+        self.assertIn("+10.00%\t+10.00%\t+10.00%\tNO", out)
+        self.assertIn("0/36 cells inside +-5%: guardrail 4 FAILS", out)
+
+    def test_direction_is_second_build_over_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_run(Path(tmp) / "r", "cand", "base", lambda s: 0.90)
+            _, out = self.judge(Path(tmp) / "r")
+        self.assertIn("-10.00%", out)
+
+    def test_row_from_another_harness_stops_judge(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "r"
+            write_run(d, "base", "cand", lambda s: 1.0)
+            raw = d / "seed01" / "base-0" / "raw.csv"
+            raw.write_text(raw.read_text().replace("a" * 16, "c" * 16))
+            with self.assertRaises(SystemExit) as cm:
+                self.judge(d)
+        self.assertIn("ran harness " + "c" * 16, str(cm.exception))
+
+    def test_same_rng_seed_same_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            write_run(Path(tmp) / "r", "base", "cand", lambda s: 1.0 + 0.01 * (s % 3))
+            self.assertEqual(self.judge(Path(tmp) / "r", 5), self.judge(Path(tmp) / "r", 5))
+
+
+if __name__ == "__main__":
+    unittest.main()
