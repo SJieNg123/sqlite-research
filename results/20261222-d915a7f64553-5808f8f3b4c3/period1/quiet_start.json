@@ -1,0 +1,24 @@
+{
+ "utc": "2026-12-22T16:17:51+00:00",
+ "version": "b",
+ "memavail_kb": 21413464,
+ "psi": {
+  "cpu_some_avg10": "0.00",
+  "cpu_some_total": "145017286767",
+  "cpu_full_avg10": "0.00",
+  "cpu_full_total": "0",
+  "io_some_avg10": "0.00",
+  "io_some_total": "50098356751",
+  "io_full_avg10": "0.00",
+  "io_full_total": "31230430132",
+  "memory_some_avg10": "0.00",
+  "memory_some_total": "49318906060",
+  "memory_full_avg10": "0.00",
+  "memory_full_total": "49224269567"
+ },
+ "other_users_share": 0.083,
+ "loadavg": "0.23 0.32 0.69 1/2847 1916201",
+ "failed": [
+  "other users use 0.083 of one CPU on the measurement CPUs"
+ ]
+}
