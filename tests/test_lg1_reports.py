@@ -48,7 +48,8 @@ class Smoke(unittest.TestCase):
             rows = {(r[0], r[1]): r for r in R.smoke(Path(t))[1:]}
             self.assertEqual(rows[("b100", "Dump hybrid")], ("b100", "Dump hybrid", 2, 1, "lead=1", "20.0", "10.0", "30.0", "", ""))
             self.assertEqual(rows[("u_w200", "Skel lead L=0us")], ("u_w200", "Skel lead L=0us", 1, 1, "rc=1", "7.0", "7.0", "7.0", "200,?", "(none),max"))
-            self.assertTrue((Path(t) / "smoke_report.tsv").exists())
+            head = (Path(t) / "smoke_report.tsv").read_text().splitlines()[0].split("\t")
+            self.assertIn("configured_idle_ms_not_measured", head, "LG1-amend1 c: the configured sleep, said so")
 
 
 class Guardrail4(unittest.TestCase):

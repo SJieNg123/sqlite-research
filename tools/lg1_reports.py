@@ -72,7 +72,7 @@ def smoke(p2):
                 cm = log_value(a, r"dispatch_cpu_stat M=\d+ .*?cpu_max=(\S*)")
                 c["idle_ms"].add(idle if idle is not None else "?")
                 c["cpu_max"].add(cm if cm else "(none)")
-    out = [("config", "arm", "valid", "void", "void_reasons", "wake_us_median", "wake_us_min", "wake_us_max", "logged_idle_ms", "cpu_max")]
+    out = [("config", "arm", "valid", "void", "void_reasons", "wake_us_median", "wake_us_min", "wake_us_max", "configured_idle_ms_not_measured", "cpu_max")]
     for (config, arm), c in sorted(cells.items()):
         w = c["wake_us"]
         out.append((config, arm, c["valid"], c["void"], ";".join(f"{k}={n}" for k, n in sorted(c["reasons"].items())),
