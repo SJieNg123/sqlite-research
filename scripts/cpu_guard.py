@@ -35,8 +35,9 @@ Limits (config/load_guard.json), LG1's shape (i): each measure has its own a for
 and for the span, and a b for the span. A gate window is over when a residual > a_gate_ms (the
 window's length is fixed, window_s). A span of T seconds is over when a residual >
 a_span_ms + b_ms_per_s * T. A measure over its limit means load. The file's "thresholds" is null or
-{"rq": {"a_gate_ms", "a_span_ms", "b_ms_per_s"}, "stat": {...}} with exactly these keys; any other
-shape, the earlier {"a_ms", "b_ms_per_s"} included, is refused. The thresholds are registered from
+{"rq": {"a_gate_ms", "a_span_ms", "b_ms_per_s"}, "stat": {...}} with exactly these keys, each a
+finite JSON number >= 0; any other shape or value (the earlier {"a_ms", "b_ms_per_s"}, NaN,
+Infinity, a string, a bool) is refused, and so is a file without "thresholds" or with a key twice. The thresholds are registered from
 a calibration on a quiet machine (prereg/LG1.md). While "thresholds" is null the guard is in record
 mode: it measures and records everything, never waits and never voids, and every record says
 guard_mode=record. With numbers it says guard_mode=enforce.
@@ -116,6 +117,7 @@ are inside the span, where they are subtracted as our own time.
 import argparse
 import dataclasses
 import json
+import math
 import os
 import pwd
 import resource
@@ -226,14 +228,29 @@ class Config:
                    for m in MEASURES)
 
 
+def _limit_value(v):
+    """A limit is a JSON number (not a bool, not a string), finite and not negative."""
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v >= 0
+
+
+def _no_duplicate_keys(pairs):
+    keys = [k for k, _v in pairs]
+    if len(keys) != len(set(keys)):
+        raise SystemExit(f"cpu_guard: a key appears twice in the config: {sorted({k for k in keys if keys.count(k) > 1})}")
+    return dict(pairs)
+
+
 def load_config(path=CONFIG):
-    d = json.loads(Path(path).read_text())
+    d = json.loads(Path(path).read_text(), object_pairs_hook=_no_duplicate_keys)
+    if "thresholds" not in d:
+        raise SystemExit(f"cpu_guard: {path} has no \"thresholds\" (null for record mode)")
     th = d.pop("thresholds")
     if th is not None:
         if not isinstance(th, dict) or set(th) != set(MEASURES) or any(
-                not isinstance(th[m], dict) or set(th[m]) != set(LIMIT_KEYS) for m in MEASURES):
+                not isinstance(th[m], dict) or set(th[m]) != set(LIMIT_KEYS) or not all(map(_limit_value, th[m].values()))
+                for m in MEASURES):
             raise SystemExit(f"cpu_guard: {path}: thresholds must be null or, for each of {list(MEASURES)}, exactly "
-                             f"{list(LIMIT_KEYS)} (LG1 shape (i)); got {json.dumps(th)}")
+                             f"{list(LIMIT_KEYS)}, each a finite number >= 0 (LG1 shape (i)); got {json.dumps(th)}")
         th = {m: Limits(**{k: float(th[m][k]) for k in LIMIT_KEYS}) for m in MEASURES}
     return Config(thresholds=th, **{k: float(v) for k, v in d.items()})
 

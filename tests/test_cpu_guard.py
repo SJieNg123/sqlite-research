@@ -289,6 +289,11 @@ class Limits(unittest.TestCase):
         r = G.Residual(0.0, 10.0, 0.1)
         self.assertEqual((cfg.gate_over(r), cfg.span_over(r)), (True, False), "stat has its own a too")
 
+    def test_each_measure_has_its_own_b(self):
+        cfg = G.Config(0.1, 5, 600, {"rq": G.Limits(0.0, 1.0, 0.0), "stat": G.Limits(0.0, 1.0, 100.0)})
+        self.assertFalse(cfg.span_over(G.Residual(0.5, 50.0, 1.0)), "stat: 50 <= 1 + 100 x 1")
+        self.assertTrue(cfg.span_over(G.Residual(5.0, 0.0, 1.0)), "rq: 5 > 1 + 0 x 1")
+
     def test_record_mode_has_no_limit(self):
         self.assertFalse(RECORD.gate_over(G.Residual(1e9, 1e9, 0.1)))
         self.assertFalse(RECORD.span_over(G.Residual(1e9, 1e9, 0.1)))
@@ -326,6 +331,47 @@ class ShippedConfig(unittest.TestCase):
             with self.assertRaisesRegex(SystemExit, "LG1 shape"):
                 G.load_config(p)
 
+    def write(self, text):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        p = Path(d.name) / "c.json"
+        p.write_text(text)
+        return p
+
+    def test_a_value_that_is_not_a_finite_number_at_least_0_is_refused(self):
+        for v in ("NaN", "Infinity", "-Infinity", "1e999", '"5"', '"nan"', "true", "false", "null", "-1", "[1]"):
+            p = self.write('{"window_s": 0.1, "poll_s": 5, "max_wait_s": 600, "thresholds": {'
+                           '"rq": {"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1}, '
+                           f'"stat": {{"a_gate_ms": 1, "a_span_ms": {v}, "b_ms_per_s": 1}}}}}}')
+            with self.assertRaisesRegex(SystemExit, "LG1 shape", msg=v):
+                G.load_config(p)
+
+    def test_zero_and_integers_are_limits(self):
+        p = self.write('{"window_s": 0.1, "poll_s": 5, "max_wait_s": 600, "thresholds": {'
+                       '"rq": {"a_gate_ms": 0, "a_span_ms": 4, "b_ms_per_s": 0}, "stat": {"a_gate_ms": 10, "a_span_ms": 10.5, "b_ms_per_s": 2}}}')
+        self.assertEqual(G.load_config(p).thresholds, {"rq": G.Limits(0.0, 4.0, 0.0), "stat": G.Limits(10.0, 10.5, 2.0)})
+
+    def test_a_fault_in_rq_alone_is_refused(self):
+        good = '{"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1}'
+        for rq in ('{"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1, "a_ms": 1}', '{"a_gate_ms": 1, "a_span_ms": 1}',
+                   '{"a_gate_ms": NaN, "a_span_ms": 1, "b_ms_per_s": 1}'):
+            p = self.write(f'{{"window_s": 0.1, "poll_s": 5, "max_wait_s": 600, "thresholds": {{"rq": {rq}, "stat": {good}}}}}')
+            with self.assertRaisesRegex(SystemExit, "LG1 shape", msg=rq):
+                G.load_config(p)
+
+    def test_a_key_twice_or_no_thresholds_is_refused(self):
+        p = self.write('{"window_s": 0.1, "poll_s": 5, "max_wait_s": 600, "thresholds": {'
+                       '"rq": {"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1}, "stat": {"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1}}, '
+                       '"thresholds": null}')
+        with self.assertRaisesRegex(SystemExit, "twice"):
+            G.load_config(p)
+        p = self.write('{"window_s": 0.1, "poll_s": 5, "max_wait_s": 600, "thresholds": {'
+                       '"rq": {"a_gate_ms": 1, "a_gate_ms": 9, "a_span_ms": 1, "b_ms_per_s": 1}, "stat": {"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1}}}')
+        with self.assertRaisesRegex(SystemExit, "twice"):
+            G.load_config(p)
+        with self.assertRaisesRegex(SystemExit, "no \"thresholds\""):
+            G.load_config(self.write('{"window_s": 0.1, "poll_s": 5, "max_wait_s": 600}'))
+
     def test_the_default_guard_uses_the_registered_file(self):
         self.assertEqual(G.Guard(sleep=None).cfg, G.load_config())
 
@@ -357,6 +403,18 @@ class Gating(unittest.TestCase):
         self.assertTrue(h.guard().gate().clear)
         h.rq = {9: 0.021}
         self.assertFalse(h.guard(dataclasses.replace(ENFORCE, max_wait_s=0)).gate().clear)
+
+    def test_the_gate_waits_while_a_window_is_over_a_gate_not_a_span(self):
+        cfg = G.Config(0.1, 5, 15, {"rq": G.Limits(5.0, 50.0, 0.0), "stat": G.Limits(1e6, 1e6, 0.0)})
+        h = FakeHost(self)
+        h.rq = {9: 0.2}      # 20 ms in each 0.1 s window: over a_gate (5), under a_span (50)
+        g = h.guard(cfg).gate()
+        self.assertEqual((g.clear, h.sleeps.count(5)), (False, 2), "it polls until max_wait_s (2 polls fit in 15 s), judging with a_gate")
+        cfg = G.Config(0.1, 5, 15, {"rq": G.Limits(50.0, 5.0, 0.0), "stat": G.Limits(1e6, 1e6, 0.0)})
+        h = FakeHost(self)
+        h.rq = {9: 0.2}      # under a_gate (50), over a_span (5): clear at once
+        g = h.guard(cfg).gate()
+        self.assertEqual((g.clear, h.sleeps.count(5)), (True, 0))
 
     def test_clear_after_three_polls(self):
         h = FakeHost(self)

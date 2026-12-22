@@ -73,8 +73,27 @@ MUT = {
     "a span residual at its limit counts as load":
         (GUARD, 'return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_span_ms', 'return any(getattr(res, f"{m}_ms") >= self.thresholds[m].a_span_ms'),
     "the earlier threshold format is accepted":
-        (GUARD, "                not isinstance(th[m], dict) or set(th[m]) != set(LIMIT_KEYS) for m in MEASURES):",
-         "                not isinstance(th[m], dict) or not set(th[m]) & set(LIMIT_KEYS + ('a_ms',)) for m in MEASURES):"),
+        (GUARD, "or set(th[m]) != set(LIMIT_KEYS) or", "or not set(th[m]) & set(LIMIT_KEYS + ('a_ms',)) or"),
+    "the gate's wait loop judges with the span limit":
+        (GUARD, "while cfg.gate_over(w[2]) and", "while cfg.span_over(w[2]) and"),
+    "only stat's inner keys are checked":
+        (GUARD, "or not all(map(_limit_value, th[m].values()))\n                for m in MEASURES):", "or not all(map(_limit_value, th[m].values()))\n                for m in (\"stat\",)):"),
+    "a span takes rq's b for both measures":
+        (GUARD, "self.thresholds[m].a_span_ms + self.thresholds[m].b_ms_per_s * res.T_s", "self.thresholds[m].a_span_ms + self.thresholds[\"rq\"].b_ms_per_s * res.T_s"),
+    "threshold values are not checked":
+        (GUARD, " or not all(map(_limit_value, th[m].values()))", ""),
+    "NaN and Infinity are limits":
+        (GUARD, "and math.isfinite(v) and v >= 0", "and v == v and v >= 0 or v != v"),
+    "a negative limit is accepted":
+        (GUARD, "and math.isfinite(v) and v >= 0", "and math.isfinite(v)"),
+    "a bool is a limit":
+        (GUARD, "and not isinstance(v, bool) and", "and"),
+    "a string is a limit":
+        (GUARD, "return isinstance(v, (int, float)) and", "return isinstance(v, (int, float, str)) and"),
+    "a key twice is accepted":
+        (GUARD, "    if len(keys) != len(set(keys)):\n", "    if False:\n"),
+    "a file without thresholds is record mode":
+        (GUARD, '    if "thresholds" not in d:\n', '    d.setdefault("thresholds", None)\n    if False:\n'),
     "an extra measure is accepted":
         (GUARD, "set(th) != set(MEASURES)", "not set(MEASURES) <= set(th)"),
     "record mode reports enforce":
