@@ -32,6 +32,18 @@ def stub_compiler(tmp, body):
     return str(p)
 
 
+def copying_compiler(tmp):
+    """A compiler whose binary is its source file, so two revisions give two binaries."""
+    p = Path(tmp) / "fakegcc"
+    p.write_text('#!/bin/sh\nwhile [ "$1" != "-o" ]; do shift; done\ncat "$3" > "$2"\nchmod +x "$2"\n')
+    p.chmod(p.stat().st_mode | stat.S_IXUSR)
+    return str(p)
+
+
+def binary_sha(rev):
+    return hashlib.sha256(f"source at {rev}\n".encode()).hexdigest()
+
+
 class Parse(unittest.TestCase):
     def parse(self, *argv):
         with contextlib.redirect_stderr(io.StringIO()):
@@ -113,8 +125,9 @@ class Build(unittest.TestCase):
         self.assertIn("0" * 64, str(cm.exception))
 
 
-class RunLabels(unittest.TestCase):
-    def test_labels_reach_env_txt_and_directories(self):
+class Run(unittest.TestCase):
+    def run_it(self, root, *argv, same_source=False):
+        """cmd_run under root with a stub compiler and no run_experiment.py; [(outdir, harness)] it launched."""
         launched = []
         real_run = ab.subprocess.run
 
@@ -122,25 +135,60 @@ class RunLabels(unittest.TestCase):
             launched.append((cmd[cmd.index("--outdir") + 1], kw["env"]["EXPERIMENT_HARNESS"]))
             return types.SimpleNamespace(returncode=0)
 
-        with tempfile.TemporaryDirectory() as tmp:
-            sys.modules["bench_lock_held"] = types.SimpleNamespace(require_bench_lock=lambda name: None)
-            self.addCleanup(sys.modules.pop, "bench_lock_held")
-            args = ab.parse(["run", "--old", "rev_o", "--old-label", "base", "--new", "rev_n", "--new-label", "cand"])
-            with mock.patch.object(ab, "ROOT", Path(tmp)), mock.patch.object(ab, "GCC", stub_compiler(tmp, "BIN")), \
-                    mock.patch.object(ab, "sh", lambda *c: "" if c[:2] == ("git", "status") else "text"), \
-                    mock.patch.object(ab.subprocess, "run", side_effect=lambda cmd, **kw: real_run(cmd, **kw)
-                                      if cmd[0] == ab.GCC else fake_run(cmd, **kw)), \
-                    contextlib.redirect_stdout(io.StringIO()):
-                (Path(tmp) / "scripts").mkdir()
-                ab.cmd_run(args)
-            (out,) = (Path(tmp) / "results").iterdir()
-            lines = (out / "env.txt").read_text().splitlines()
-            builds = [line for line in lines if line.startswith("build ")]
-            self.assertEqual([b.split()[1:3] for b in builds], [["base", "rev=rev_o"], ["cand", "rev=rev_n"]])
-            self.assertEqual(len(launched), 40)
-            self.assertTrue(all(Path(d).parent.name.startswith("seed") and Path(d).name.split("-")[0] in ("base", "cand")
-                                for d, _ in launched))
-            self.assertTrue(all(h.endswith(f"build/{Path(d).name.split('-')[0]}/benchmark_harness") for d, h in launched))
+        def sh(*c):
+            if c[:2] == ("git", "status"):
+                return ""
+            return "source" if same_source and c[:2] == ("git", "show") else f"source at {c[2].split(':')[0]}" if c[:2] == ("git", "show") else "text"
+
+        sys.modules["bench_lock_held"] = types.SimpleNamespace(require_bench_lock=lambda name: None)
+        self.addCleanup(sys.modules.pop, "bench_lock_held", None)
+        (root / "scripts").mkdir(exist_ok=True)
+        with mock.patch.object(ab, "ROOT", root), mock.patch.object(ab, "GCC", copying_compiler(root.parent)), mock.patch.object(ab, "sh", sh), \
+                mock.patch.object(ab.subprocess, "run", side_effect=lambda cmd, **kw: real_run(cmd, **kw)
+                                  if cmd[0] == ab.GCC else fake_run(cmd, **kw)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            ab.cmd_run(ab.parse(["run", *argv]))
+        return launched
+
+    def root(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        (Path(tmp.name) / "repo").mkdir()
+        return Path(tmp.name) / "repo"
+
+    def test_labels_reach_env_txt_and_directories(self):
+        root = self.root()
+        launched = self.run_it(root, "--old", "rev_o", "--old-label", "base", "--new", "rev_n", "--new-label", "cand")
+        (out,) = (root / "results").iterdir()
+        lines = (out / "env.txt").read_text().splitlines()
+        builds = [line for line in lines if line.startswith("build ")]
+        self.assertEqual([b.split()[1:] for b in builds], [["base", "rev=rev_o", f"sha256={binary_sha('rev_o')}"],
+                                                           ["cand", "rev=rev_n", f"sha256={binary_sha('rev_n')}"]])
+        self.assertEqual(len(launched), 40)
+        self.assertTrue(all(Path(d).parent.name.startswith("seed") and Path(d).name.split("-")[0] in ("base", "cand")
+                            for d, _ in launched))
+        self.assertEqual({h for _, h in launched}, {str(out / "build" / n / "benchmark_harness") for n in ("base", "cand")})
+        for n, rev in (("base", "rev_o"), ("cand", "rev_n")):
+            self.assertEqual(hashlib.sha256((out / "build" / n / "benchmark_harness").read_bytes()).hexdigest(), binary_sha(rev))
+            self.assertTrue(os.access(out / "build" / n / "benchmark_harness", os.X_OK))
+            self.assertEqual((out / "build" / n / "benchmark_harness.c").read_text(), f"source at {rev}\n")
+
+    def test_a_sha_refusal_of_either_build_leaves_nothing_and_a_corrected_retry_runs(self):
+        root = self.root()
+        good = ("--old-sha256", binary_sha("rev_o"), "--new-sha256", binary_sha("rev_n").upper())
+        for wrong in (("--old-sha256", "0" * 64, *good[2:]), (*good[:2], "--new-sha256", "0" * 64)):
+            with self.assertRaisesRegex(SystemExit, "hashes .* expected 0{64}"):
+                self.run_it(root, "--old", "rev_o", "--new", "rev_n", *wrong)
+            self.assertEqual([p.name for p in root.iterdir()], ["scripts"])
+        self.assertEqual(len(self.run_it(root, "--old", "rev_o", "--new", "rev_n", *good)), 40)
+        self.assertEqual(len(list((root / "results").iterdir())), 1)
+
+    def test_two_revisions_that_compile_to_one_binary_are_refused_with_nothing_left(self):
+        root = self.root()
+        with self.assertRaisesRegex(SystemExit, "rev_o.*rev_n|rev_n.*rev_o") as cm:
+            self.assertEqual(self.run_it(root, "--old", "rev_o", "--new", "rev_n", same_source=True), [])
+        self.assertIn(hashlib.sha256(b"source\n").hexdigest(), str(cm.exception))
+        self.assertEqual([p.name for p in root.iterdir()], ["scripts"])
 
 
 def write_run(d, old, new, ratio):

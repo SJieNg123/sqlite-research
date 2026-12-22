@@ -33,6 +33,10 @@ R5 (prereg/R5.md, old = the commit the final batch ran, new = the r5-impl commit
 
 plan takes the same arguments as run, compiles nothing, and prints every invocation. In judge, the
 first build line of env.txt is the old build, the second the new one, and d = new / old - 1.
+
+run compiles both builds in a temporary directory. It refuses when a build does not have the
+sha256 expected of it, and when the two builds are one binary. It makes
+results/<date>-<commit>-<hash> only after that, so a refusal leaves nothing behind.
 """
 import csv
 import argparse
@@ -42,9 +46,11 @@ import json
 import os
 import random
 import re
+import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -105,9 +111,16 @@ def cmd_run(a):
         sys.exit("r3_binary_ab.py: tracked files have uncommitted changes")
     h = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()[:12]
     out = ROOT / "results" / f"{datetime.date.today():%Y%m%d}-{sh('git', 'rev-parse', '--short=12', 'HEAD')}-{h}"
-    out.mkdir(parents=True, exist_ok=False)
     revs = {a.old_label: a.old, a.new_label: a.new}
-    bins = {a.old_label: build(out, a.old_label, a.old, a.old_sha256), a.new_label: build(out, a.new_label, a.new, a.new_sha256)}
+    with tempfile.TemporaryDirectory() as tmp:      # results/ gets a directory only once both builds are accepted
+        built = {a.old_label: build(Path(tmp), a.old_label, a.old, a.old_sha256), a.new_label: build(Path(tmp), a.new_label, a.new, a.new_sha256)}
+        digest = {hashlib.sha256(b.read_bytes()).hexdigest() for b in built.values()}
+        if len(digest) == 1:
+            sys.exit(f"r3_binary_ab.py: the old build at {a.old} and the new build at {a.new} are the same binary "
+                     f"(sha256 {digest.pop()}), so the run would compare a build with itself")
+        out.mkdir(parents=True, exist_ok=False)
+        shutil.copytree(Path(tmp) / "build", out / "build")
+    bins = {n: out / "build" / n / "benchmark_harness" for n in revs}
     with open(out / "env.txt", "w") as f:
         f.write(f"git={sh('git', 'rev-parse', 'HEAD')}\ncells={json.dumps(CELLS)}\nreps={json.dumps(REPS)}\nmargin={MARGIN}\n"
                 f"start_utc={datetime.datetime.now(datetime.timezone.utc):%FT%TZ}\nload={Path('/proc/loadavg').read_text().strip()}\n")
