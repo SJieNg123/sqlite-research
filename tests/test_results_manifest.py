@@ -100,7 +100,9 @@ class GenProvenance(unittest.TestCase):
 
 
 PATH_RX = re.compile(r"results/|unified_v\d|aging_v2|2026\d{4}-[0-9a-f]{12}-")
-NOT_A_PATH = ("results/manifest.json", "results/RESULT_PROVENANCE.md")
+NOT_A_PATH = ("results/manifest.json", "results/RESULT_PROVENANCE.md",
+              # launcher scripts whose names hold a batch's name; tools/final_batch_env.py lists them as not started
+              "tools/unified_v7_matrix.sh", "tools/archive/run_unified_v5.sh")
 
 # Explanatory strings inside paper_refresh_claims.py (why a number is unchanged, which
 # directory a TODO is about). No path is opened through them.
