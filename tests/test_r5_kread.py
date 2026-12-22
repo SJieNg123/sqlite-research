@@ -81,6 +81,41 @@ class Harness(unittest.TestCase):
         interior, leaf, kp = path([f"kread {ROWS + 7}"])
         self.assertEqual((interior, leaf, kp["items_interior"], kp["items_leaf"]), (1, 1, "0", "0"))    # a miss stops in the index
 
+    def test_the_layer_map_leaves_no_page_off_the_path_resident(self):
+        import ctypes, mmap, os, struct
+        d = Path(self.enterContext(tempfile.TemporaryDirectory(dir=REPO / "tests")))
+        db = d / "t.db"
+        make_db(db)
+        (d / "w.txt").write_text("kread 1\n")
+        data = db.read_bytes()
+        last = struct.unpack(">I", data[4096 + 8: 4096 + 12])[0]       # items root is page 2; its right child
+        self.assertEqual(data[(last - 1) * 4096], 13, "the fixture's items tree has two levels")
+
+        def resident(page):
+            fd = os.open(db, os.O_RDONLY)
+            try:
+                m = mmap.mmap(fd, len(data), flags=mmap.MAP_PRIVATE, prot=mmap.PROT_READ | mmap.PROT_WRITE)
+                buf = (ctypes.c_char * 1).from_buffer(m)
+                vec = (ctypes.c_ubyte * (len(data) // 4096))()
+                rc = ctypes.CDLL("libc.so.6").mincore(ctypes.c_void_p(ctypes.addressof(buf)), ctypes.c_size_t(len(data)), vec)
+                del buf
+                m.close()
+                self.assertEqual(rc, 0)
+                return vec[page - 1] & 1
+            finally:
+                os.close(fd)
+
+        fd = os.open(db, os.O_RDONLY)
+        os.fsync(fd)
+        os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+        os.close(fd)
+        if resident(last):
+            self.skipTest("the page cache kept the fixture after POSIX_FADV_DONTNEED")
+        r = subprocess.run([str(HARNESS), "--db", str(db), "--workload", str(d / "w.txt"), "--output", str(d / "ops.csv"),
+                            "--record-dir", str(d / "rec"), "--cold-advice", "none", "--readonly"], capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(resident(last), 0, "a kread of id 1 left items' rightmost leaf resident")
+
     def test_kread_stops_without_the_index(self):
         r, _, _ = self.run_harness(["kread 1"], k2_index=False)
         self.assertNotEqual(r.returncode, 0)

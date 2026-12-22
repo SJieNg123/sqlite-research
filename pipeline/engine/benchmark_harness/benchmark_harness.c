@@ -1684,13 +1684,25 @@ static const char *lm_load_k2(sqlite3 *db, int fd, uint8_t *buf, size_t psz, uin
         g_lm.k2_root = (uint32_t)sqlite3_column_int64(st, 0);
     }
     sqlite3_finalize(st);
-    st = NULL;
-    if (sqlite3_prepare_v2(db, "SELECT max(id) FROM items", -1, &st, NULL) == SQLITE_OK &&
-        sqlite3_step(st) == SQLITE_ROW) {
-        g_lm.max_rowid = sqlite3_column_int64(st, 0);
-        have_max = true;
+    /* The largest rowid is the last cell of items' rightmost leaf, read with O_DIRECT: a query
+     * such as max(id) would leave that path resident, and a profile run (--cold-advice none)
+     * would then count pages the workload never read. */
+    uint32_t last = g_lm.items_root;
+    while (last >= 1 && last <= np && g_lm.layer[last] != LAYER_LEAF) {
+        last = g_lm.node[last].right;
     }
-    sqlite3_finalize(st);
+    if (last >= 2 && last <= np && read_page_direct(fd, buf, psz, last) && buf[0] == 13) {
+        uint32_t ncell = rd_be16(buf + 3);
+        size_t off = ncell > 0 ? rd_be16(buf + 8 + 2 * (ncell - 1)) : 0;
+        if (ncell > 0 && off + 18 <= psz) {
+            size_t i = 0;
+            while (i < 8 && (buf[off + i] & 0x80)) {
+                ++i;
+            }
+            g_lm.max_rowid = rd_varint(buf + off + i + 1);
+            have_max = true;
+        }
+    }
     if (g_lm.k2_root < 2 || g_lm.k2_root > np || g_lm.items_root == 0 || !have_max) {
         return "kread workload: idx_items_k2 or items not found";
     }
