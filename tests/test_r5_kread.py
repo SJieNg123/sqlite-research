@@ -9,6 +9,7 @@ import contextlib
 import csv
 import hashlib
 import io
+import json
 import sqlite3
 import subprocess
 import sys
@@ -277,10 +278,22 @@ class Plan(unittest.TestCase):
                 self.assertTrue((REPO / f"workloads/workload_{w.lower()}_{s}.txt").is_file(), (w, s))
 
 
+def ungenerated(d):
+    """A checkout's frozen-hotset files before `generate` has run: the R5 list with no entry, as
+    it is committed, beside the final batch's list and store. Not REPO, whose list `generate` fills."""
+    root = Path(d)
+    for f, text in ((RH.LIST, json.dumps({"delivered": {}, RH.REFS: {}})), (F.LIST, json.dumps({"delivered": {}})), (f"{F.STORE}/{'a' * 64}.csv", "1,4096\n")):
+        (root / f).parent.mkdir(parents=True, exist_ok=True)
+        (root / f).write_text(text)
+    return root
+
+
 class Hotsets(unittest.TestCase):
     def test_the_batch_cannot_start_on_the_empty_list(self):
-        with self.assertRaisesRegex(RH.HotsetError, "does not freeze"):
-            RH.check_inputs(RP.build(), REPO)
+        with tempfile.TemporaryDirectory() as d:
+            ungenerated(d)
+            with self.assertRaisesRegex(RH.HotsetError, "does not freeze"):
+                RH.check_inputs(RP.build(), d)
 
 
 class Entry(unittest.TestCase):
@@ -295,7 +308,9 @@ class Entry(unittest.TestCase):
         self.assertIs(final_batch.P, FP)
         final_batch.select_plan("r5")
         self.assertEqual((final_batch.P, final_batch.H, final_batch.DIR_PREFIX), (RP, RH, "r5"))
-        self.assertEqual(final_batch.hotset_files(REPO), [REPO / RH.LIST, REPO / F.LIST])
+        with tempfile.TemporaryDirectory() as d:
+            root = ungenerated(d)
+            self.assertEqual(final_batch.hotset_files(root), [root / RH.LIST, root / F.LIST])
         with self.assertRaisesRegex(final_batch.Refused, "no finalize"):
             final_batch.cmd_finalize(None)
 
