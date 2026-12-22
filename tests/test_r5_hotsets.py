@@ -5,7 +5,9 @@ run_experiment.py. Nothing here regenerates a hotset, drops a cache or runs the 
 
   python3 tests/test_r5_hotsets.py
 """
+import contextlib
 import hashlib
+import io
 import json
 import os
 import subprocess
@@ -361,9 +363,63 @@ class Generate(unittest.TestCase):
         self.assertEqual((self.state(), self.calls()), (before, []))
         self.assertIn("index-path inputs missing: 60 of 60", "\n".join(out))
         self.assertIn("would reference 100 files", out[-1])
+        line, = (o for o in out if o.startswith("seeds to regenerate"))
+        self.assertEqual(line, "seeds to regenerate: 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 (10 run_experiment.py --regen-hotsets processes, one per seed; "
+                               "each makes 3 machine-wide drop-caches and 3 cold harness runs, one of each per workload: "
+                               "30 drop-caches and 30 cold harness runs in all)")
+
+    def test_dry_run_counts_only_the_seeds_left(self):
+        with self.assertRaises(RH.HotsetError):
+            self.run_it("fail9")
+        line, = (o for o in self.run_it(dry_run=True) if o.startswith("seeds to regenerate"))
+        self.assertIn("seeds to regenerate: 9, 10 (2 run_experiment.py --regen-hotsets processes", line)
+        self.assertIn("6 drop-caches and 6 cold harness runs in all", line)
 
 
 REAL_REFUSALS = RH.refusals
+
+
+class CommandLine(unittest.TestCase):
+    def main(self, *argv):
+        """(exit code or None, what was called, stderr) of the command line, with nothing behind it run."""
+        called, err = [], io.StringIO()
+        with mock.patch.object(RH, "generate", lambda data, dry_run=False: called.append(("generate", data, dry_run))), \
+                mock.patch.object(RH, "check_inputs", lambda plan: called.append(("check",))), \
+                mock.patch.object(H, "data_root", lambda: Path("/the/main/checkout")), \
+                contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
+            try:
+                RH.main(list(argv))
+            except SystemExit as e:
+                return e.code, called, err.getvalue()
+        return None, called, err.getvalue()
+
+    def test_data_root_without_a_value_is_a_usage_error_of_the_real_command(self):
+        r = subprocess.run([sys.executable, str(REPO / "tools/r5_batch_hotsets.py"), "generate", "--dry-run", "--data-root"], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stdout), (2, ""), r.stderr[-300:])
+        self.assertIn("--data-root: expected one argument", r.stderr)
+
+    def test_what_is_not_a_command_runs_nothing(self):
+        with tempfile.TemporaryDirectory() as d:
+            for argv in (["generate", "--dry-run", "--data-root"], ["generate", "--data-root"], ["generate", "--data-root", ""],
+                         ["generate", "--data-root", f"{d}/missing"], ["generate", "--data-root", d, "--data-root"], ["generate", "--dry"],
+                         ["generate", "--data", d], ["generate", "extra"], ["check", "--dry-run"], ["check", "extra"], ["--dry-run"], ["regen"], []):
+                with self.subTest(argv=argv):
+                    code, called, err = self.main(*argv)
+                    self.assertEqual((code, called), (2, []), err)
+
+    def test_commands(self):
+        with tempfile.TemporaryDirectory() as d:
+            self.assertEqual(self.main("check")[:2], (None, [("check",)]))
+            self.assertEqual(self.main("generate")[:2], (None, [("generate", Path("/the/main/checkout"), False)]))
+            self.assertEqual(self.main("generate", "--dry-run")[:2], (None, [("generate", Path("/the/main/checkout"), True)]))
+            self.assertEqual(self.main("generate", "--data-root", d)[:2], (None, [("generate", Path(d), False)]))
+            self.assertEqual(self.main("--data-root", d, "generate", "--dry-run")[0], 2)
+
+    def test_a_refusal_is_one_line_and_a_failure_exit(self):
+        def refuse(data, dry_run=False):
+            raise RH.HotsetError("no bench lock")
+        with mock.patch.object(RH, "generate", refuse), self.assertRaisesRegex(SystemExit, "^r5_batch_hotsets: no bench lock$"):
+            RH.main(["generate"])
 
 
 class RegenScope(unittest.TestCase):

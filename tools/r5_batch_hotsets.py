@@ -44,6 +44,7 @@ no prediction-path files.
       No lock, no regeneration, no write: what would stop `generate`, the references it would make
       (the rowid hotsets are built and compared) and the index-path inputs that are missing.
 """
+import argparse
 import datetime
 import json
 import os
@@ -311,7 +312,10 @@ def generate(data, dry_run=False, root=ROOT, log=print):
     if dry_run:
         for s in stop:
             log(f"would refuse: {s}")
-        log(f"seeds to regenerate: {', '.join(map(str, pending)) or 'none'} ({len(pending) * len(P.INDEX)} cold harness runs)")
+        n, k = len(pending), len(P.INDEX)     # run_experiment.regen_hotsets: per workload one drop-caches, then one cold harness run
+        log(f"seeds to regenerate: {', '.join(map(str, pending)) or 'none'} ({n} run_experiment.py --regen-hotsets processes, one per seed; "
+            f"each makes {k} machine-wide drop-caches and {k} cold harness runs, one of each per workload: "
+            f"{n * k} drop-caches and {n * k} cold harness runs in all)")
         missing = [f for s in P.SEEDS for f in regen_files(s) if not (root / f).is_file()]
         log(f"index-path inputs missing: {len(missing)} of {len(P.SEEDS) * len(regen_files(1))}" + (f" ({missing[0]} ...)" if missing else ""))
         lst, _ = build(rowid_only(plan), data, root)
@@ -339,17 +343,29 @@ def generate(data, dry_run=False, root=ROOT, log=print):
     return 0
 
 
-if __name__ == "__main__":
-    args = sys.argv[1:]
-    data = args[args.index("--data-root") + 1] if "--data-root" in args[:-1] else None
-    rest = [a for a in args if a not in ("--dry-run", "--data-root", data)]
+def directory(x):
+    if not x or not Path(x).is_dir():
+        raise argparse.ArgumentTypeError(f"{x!r} is not a directory")
+    return Path(x)
+
+
+def main(argv):
+    p = argparse.ArgumentParser(prog="r5_batch_hotsets.py", description=__doc__.split("\n")[0], allow_abbrev=False)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("check", allow_abbrev=False, help="check_inputs on this checkout")
+    g = sub.add_parser("generate", allow_abbrev=False, help="regenerate and freeze the index-path hotsets (under scripts/bench_lock.sh)")
+    g.add_argument("--dry-run", action="store_true", help="no lock, no regeneration, no write: what generate would do")
+    g.add_argument("--data-root", type=directory, help="the checkout with the gitignored rowid inputs (default: the main checkout)")
+    a = p.parse_args(argv)
     try:
-        if rest == ["check"] and len(args) == 1:
+        if a.cmd == "check":
             check_inputs(P.build())
             print("ok")
-        elif rest == ["generate"]:
-            generate(Path(data) if data else H.data_root(), dry_run="--dry-run" in args)
         else:
-            sys.exit(__doc__)
+            generate(a.data_root or H.data_root(), dry_run=a.dry_run)
     except HotsetError as e:
         sys.exit(f"r5_batch_hotsets: {e}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
