@@ -15,7 +15,9 @@ that strace reports in two halves because another process's call came between. N
   generators  tools/regenerate_paper.sh in tools/final_batch_coverage.py's sandbox
   prediction  model/heldout.py, by audit/heldout-open-audit.py
 
-A file counts as read when its first open is read-only and it was there before the reader ran.
+A file counts as read when it was there before the reader ran and its first open is read-only,
+or is an open for writing that left it as it was (same size and mtime: Python's sqlite3 opens a
+database it only reads with O_RDWR|O_CREAT). A file the reader made or changed is not an input.
 Code (*.py, *.sh, *.pyc, *.c, *.h), .git and files outside the repository are left out. The
 harness binaries are listed as built files: the batch builds them at its commit.
 
@@ -73,24 +75,53 @@ def parse_trace(trace):
             flags = QUOTED.sub("", m.group(3), count=1)
             out.append((m.group(4), m.group(2) != "creat" and not re.search(r"O_WRONLY|O_RDWR|O_CREAT", flags)))
     return out
+
+
 CPUS = "0-7,16-23"
 
 
-def traced(argv, cwd, env):
-    """[(resolved path, read only?)] in order, for every file the command and its children opened.
-    A command that fails stops the audit."""
+def snapshot(roots):
+    """{resolved path: (size, mtime_ns)} of every file under the directories, .git left out."""
+    out = {}
+    for root in roots:
+        for d, dirs, files in os.walk(os.path.realpath(root)):
+            dirs[:] = [n for n in dirs if n != ".git"]
+            for n in files:
+                path = os.path.join(d, n)
+                try:
+                    st = os.stat(path)
+                except OSError:                     # a link to nothing
+                    continue
+                out[os.path.realpath(path) if os.path.islink(path) else path] = (st.st_size, st.st_mtime_ns)
+    return out
+
+
+def untouched(path, before):
+    """Whether the file was there before the reader ran and is as it was."""
+    try:
+        st = os.stat(path)
+    except OSError:
+        return False
+    return before.get(path) == (st.st_size, st.st_mtime_ns)
+
+
+def traced(argv, cwd, env, roots=()):
+    """[(resolved path, read?)] in order, for every file the command and its children opened. An
+    open is a read when it is read-only, or when the file is under `roots`, was there before the
+    command ran and is as it was after it. A command that fails stops the audit."""
+    before = snapshot(roots)
     with tempfile.TemporaryDirectory() as t:
         log = Path(t) / "trace"
         r = subprocess.run(["taskset", "-c", CPUS, "strace", "-f", "-y", "-e", TRACE, "-o", str(log), *argv],
                            cwd=cwd, env=env, capture_output=True, text=True)
         if r.returncode != 0:
             sys.exit(f"{' '.join(map(str, argv))} failed ({r.returncode}), so its trace is short:\n{(r.stderr or r.stdout)[-2000:]}")
-        return parse_trace(log.read_text(errors="replace")), r
+        return [(path, ro or untouched(path, before)) for path, ro in parse_trace(log.read_text(errors="replace"))], r
 
 
 def inputs(opens, roots):
-    """Paths relative to the repository whose first open is read-only. roots: [(directory, the
-    repository directory it stands for)], first match wins."""
+    """Paths relative to the repository whose first open is a read (traced). roots: [(directory,
+    the repository directory it stands for)], first match wins."""
     first = {}
     for path, ro in opens:
         first.setdefault(path, ro)
@@ -134,7 +165,7 @@ def batch(data):
             env = clean_env(**{H.F.ENV_ID: inv.id, H.F.ENV_OUT: str(out)}) if H.frozen(inv) else clean_env()
             if inv.runner in ("run_experiment", "aging"):
                 kind = "run" if inv.runner == "run_experiment" else "aging"
-                opens, r = traced([sys.executable, str(record), str(REPO), kind, str(out), "--", *(a.replace("{out}", str(out)) for a in inv.argv[2:])], REPO, env)
+                opens, r = traced([sys.executable, str(record), str(REPO), kind, str(out), "--", *(a.replace("{out}", str(out)) for a in inv.argv[2:])], REPO, env, [REPO])
                 files |= inputs(opens, roots) | named_files(json.loads(r.stdout)["runs"])
             elif inv.runner == "ycsb":
                 w, n, reps = inv.cells[0].workload, inv.block, str(P.YCSB_REPS)
@@ -144,14 +175,14 @@ def batch(data):
                                    (trace, ["run", *common, "--no-baseline", "--strategy", ",".join(P.STRATS_LP), "--pread-reps", reps, "--async-reps", "0", "--outdir", f"{out}/seed{n}/lp"]),
                                    ([], ["run", "--seed", str(n), *common, "--no-baseline", "--strategy", ",".join(P.YCSB_LEARNED), "--pread-reps", reps, "--async-reps", reps,
                                          "--outdir", f"{out}/seed{n}/learned"])):
-                    opens, r = traced([sys.executable, str(record), str(REPO), "ycsb", str(out), *opts, "--", *argv], REPO, env)
+                    opens, r = traced([sys.executable, str(record), str(REPO), "ycsb", str(out), *opts, "--", *argv], REPO, env, [REPO])
                     files |= inputs(opens, roots) | named_files(json.loads(r.stdout)["runs"])
             elif inv.runner == "run_r3":       # on the frozen hotsets it copies its page lists from the store
-                opens, _ = traced([a.replace("{out}", str(out)) for a in inv.dry_argv], REPO, env)
+                opens, _ = traced([a.replace("{out}", str(out)) for a in inv.dry_argv], REPO, env, [REPO])
                 files |= inputs(opens, roots) | {f for f in P.r3_inputs(inv.block, cfg) if "/work/hotset_" not in f} | {H.LIST}
                 files |= {H.F.store_path(d, "").as_posix() for d in lst["delivered"][inv.id].values()}
             elif inv.runner == "run_r1":
-                opens, r = traced(list(inv.argv), REPO, dict(env, **{k: v.replace("{out}", str(out)) for k, v in inv.env + inv.dry_argv}))
+                opens, r = traced(list(inv.argv), REPO, dict(env, **{k: v.replace("{out}", str(out)) for k, v in inv.env + inv.dry_argv}), [REPO])
                 files |= inputs(opens, roots) | {w for w in re.findall(r"workloads/workload_\w+\.txt", r.stdout)}
                 files |= {f"workloads/workload_{c.workload.lower()}_{inv.block}.txt" for c in inv.cells} | {"pipeline/preparation/layout_rewriter/runs/test.db"}
             else:
@@ -162,7 +193,7 @@ def batch(data):
         files = {f for f in files if not f.startswith("results/tmp") and ((REPO / f).is_file() or (Path(data) / f).is_file())}
         for f in files:
             read[f].add(f"batch: {label}")
-    opens, _ = traced([sys.executable, str(REPO / "tools/final_batch_hotsets.py"), "check"], REPO, clean_env())
+    opens, _ = traced([sys.executable, str(REPO / "tools/final_batch_hotsets.py"), "check"], REPO, clean_env(), [REPO])
     for f in inputs(opens, [(REPO, REPO)]) | set(H.load()["prediction_path"]):
         read[f].add("batch: entry script's frozen-hotset check")
     for b in P.HARNESS_BINARIES:
@@ -175,7 +206,7 @@ def generators(data):
     with tempfile.TemporaryDirectory() as t:
         sb = C.make_sandbox(Path(t) / "sb", data=Path(data))
         before = {p.relative_to(sb).as_posix() for p in sb.rglob("*") if p.is_file()}
-        opens, _ = traced(["bash", C.GENERATOR], sb, clean_env(SOURCE_DATE_EPOCH="0", MPLBACKEND="Agg"))
+        opens, _ = traced(["bash", C.GENERATOR], sb, clean_env(SOURCE_DATE_EPOCH="0", MPLBACKEND="Agg"), [sb, REPO, data])
         roots = [(sb, REPO), (REPO, REPO), (Path(data), REPO)]
         for f in inputs(opens, roots):
             if f in before or (REPO / f).is_file() or (Path(data) / f).is_file():
@@ -185,7 +216,7 @@ def generators(data):
 
 def prediction(data):
     read = collections.defaultdict(set)
-    opens, _ = traced([sys.executable, "-I", str(REPO / "audit/heldout-open-audit.py")], REPO, clean_env())
+    opens, _ = traced([sys.executable, "-I", str(REPO / "audit/heldout-open-audit.py")], REPO, clean_env(), [REPO])
     for f in inputs(opens, [(REPO, REPO)]):
         if (REPO / f).is_file() and not f.startswith("predictions/"):      # the audit compares its output with predictions/
             read[f].add("prediction path: model/heldout.py")

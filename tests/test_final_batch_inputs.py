@@ -1,5 +1,6 @@
 """audit/final_batch_inputs.py: a reader that fails is not traced as if it had run, every open
-strace reports is read, and the readahead check's database is the file its command names.
+strace reports is read, a file opened for writing and left as it was is an input, and the
+readahead check's database is the file its command names.
 
 Nothing is measured, no cache is dropped and no lock is taken; check_readahead.py is not run.
 
@@ -53,6 +54,26 @@ class Traced(unittest.TestCase):
             code = f"import os; d = os.open({str(t)!r}, os.O_RDONLY); os.close(os.open('out.csv', os.O_WRONLY | os.O_CREAT, dir_fd=d)); open({str(t / 'out.csv')!r}).read()"
             opens, _ = A.traced([sys.executable, "-c", code], REPO, A.clean_env())
             self.assertNotIn("out.csv", A.inputs(opens, [(t, t)]), "a file the reader made is not an input")
+
+
+    def test_a_database_that_is_only_read_through_a_writable_open_is_listed(self):
+        """Python's sqlite3 opens every database O_RDWR|O_CREAT."""
+        import sqlite3
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t).resolve()
+            c = sqlite3.connect(t / "p.db")
+            c.execute("create table t(x)")
+            c.commit()
+            c.close()
+            (t / "notes.txt").write_text("x\n")
+            read = f"import sqlite3; c = sqlite3.connect({str(t / 'p.db')!r}); print(c.execute('select count(*) from t').fetchone()); c.close()"
+            opens, _ = A.traced([sys.executable, "-c", read], REPO, A.clean_env(), [t])
+            self.assertIn((str(t / "p.db"), True), opens)
+            self.assertEqual(A.inputs(opens, [(t, t)]), {"p.db"})
+            self.assertNotIn((str(t / "p.db"), True), A.traced([sys.executable, "-c", read], REPO, A.clean_env())[0], "outside the watched directories only a read-only open is a read")
+            write = read.replace("select count(*) from t", "insert into t values (1)").replace("c.close()", "c.commit(); c.close()")
+            opens, _ = A.traced([sys.executable, "-c", write + f"; open({str(t / 'notes.txt')!r}, 'a').close(); open({str(t / 'new.txt')!r}, 'a').close()"], REPO, A.clean_env(), [t])
+            self.assertEqual(A.inputs(opens, [(t, t)]), {"notes.txt"}, "a database the reader changed is not an input, nor a file it made; one it opened to append and left is")
 
 
 class Trace(unittest.TestCase):
