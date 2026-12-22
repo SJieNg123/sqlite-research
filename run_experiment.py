@@ -107,6 +107,11 @@ WORKLOADS = {
     "C": _base_workload("c"),
     "C_hit": _base_workload("c_hit"),  # pure-hit tail control for C (all keys exist, no not-found artifact)
     "Z": _base_workload("z"),   # low-key Zipfian (robustness)
+    # prereg R5: the keys of A, B, C looked up through idx_items_k2 and then items (`kread`);
+    # tools/gen_kread_workloads.py writes them from the rowid traces.
+    "A_idx": _base_workload("a_idx"),
+    "B_idx": _base_workload("b_idx"),
+    "C_idx": _base_workload("c_idx"),
     # Real-YCSB headline (from workload_fixed/, NOT gen_workload.py): 100% read, zipfian,
     # insertorder=hashed, recordcount=600000, ops=80000; string keys mapped to dense rowid
     # 1..600000 (notfound=0). Provenance: workloads/workload_yc_1.txt.manifest.json.

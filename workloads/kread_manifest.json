@@ -1,0 +1,186 @@
+{
+ "files": {
+  "workloads/workload_a_idx_1.txt": {
+   "ops": 100000,
+   "sha256": "567d33b3d4a7f901914e5423ae371a8854ca81e4dbb3ba5c975bb3f4401ebf45",
+   "source": "workloads/workload_a_1.txt",
+   "source_sha256": "d8ff6a5dba14b93b65331a9f44060d89f7720322aa4f12d36859f1138efb47a2"
+  },
+  "workloads/workload_a_idx_10.txt": {
+   "ops": 100000,
+   "sha256": "b4db800dce4309c841c872e3968f8579aac5947d11afefc564ea151fe7ae059a",
+   "source": "workloads/workload_a_10.txt",
+   "source_sha256": "15bf3d743ac3c84851765ccb5dbe3efdb1c109d0453a6604a5ff788d60786ab4"
+  },
+  "workloads/workload_a_idx_2.txt": {
+   "ops": 100000,
+   "sha256": "234066d5abd7e5ad5e72b248e8e98d2ab6127a6d02030003ae4b16bbdaef3628",
+   "source": "workloads/workload_a_2.txt",
+   "source_sha256": "0019113e0af86800b44933a654956ad8394c128726cf3ec49443124fbcb11cd8"
+  },
+  "workloads/workload_a_idx_3.txt": {
+   "ops": 100000,
+   "sha256": "68e96148bc98d5569a61d3e83da6d4861fa4ce005308f0aeb1bda5c224247f8c",
+   "source": "workloads/workload_a_3.txt",
+   "source_sha256": "66dd03bed8dcddd96ba7457c99e98130432a37f7115efa107bc1411e208af834"
+  },
+  "workloads/workload_a_idx_4.txt": {
+   "ops": 100000,
+   "sha256": "fb4a5b6e47bf3f5e4bba4ec672d4392586d852bcb7d6e3bc3b7a6073c0f602ce",
+   "source": "workloads/workload_a_4.txt",
+   "source_sha256": "5157436e352b282000d4376810b10d9c0bf6c0f6798f863b31cd04255502078e"
+  },
+  "workloads/workload_a_idx_5.txt": {
+   "ops": 100000,
+   "sha256": "6f17d5f20793d26966a6c9ce9c005392d899596604f3b74a29a0051d256a10c8",
+   "source": "workloads/workload_a_5.txt",
+   "source_sha256": "c17ffbe1c9963eff601c6572b99beceb84c451cb72f7f4ce41c6aa222f206a7d"
+  },
+  "workloads/workload_a_idx_6.txt": {
+   "ops": 100000,
+   "sha256": "2eeae7b9386e02c81e57fd49c8f1f56f1728fbd7a0311b6e048b72186b990f4b",
+   "source": "workloads/workload_a_6.txt",
+   "source_sha256": "b295254c4ec83509d5e366a0ddb281c9f1554b48f4cb676db072d33217ef819d"
+  },
+  "workloads/workload_a_idx_7.txt": {
+   "ops": 100000,
+   "sha256": "ebb60837af3e005f0ecf0727939b58966b8eed60d03fb1002b7dafc1bbe800e8",
+   "source": "workloads/workload_a_7.txt",
+   "source_sha256": "a50949036c173891173d15422ca44d85e28aa68a24d1a65887b02c117ebcd9d3"
+  },
+  "workloads/workload_a_idx_8.txt": {
+   "ops": 100000,
+   "sha256": "b0a64c47891947519afd3ba71f4e9a69159873876811a19e4b22b6c249ce9b80",
+   "source": "workloads/workload_a_8.txt",
+   "source_sha256": "e19e563f5ab01703142cf2357f4fa5c74ddf366345876531911920efd624f377"
+  },
+  "workloads/workload_a_idx_9.txt": {
+   "ops": 100000,
+   "sha256": "7a357f82da81c2faaf2891196617f6170a8045f621f878ef8cb748786c8f69e4",
+   "source": "workloads/workload_a_9.txt",
+   "source_sha256": "9d0f501d1d54fb476ebc3d0b3d46655cea1861990c769d251b3bca2d4879e174"
+  },
+  "workloads/workload_b_idx_1.txt": {
+   "ops": 100000,
+   "sha256": "f23516728ee861d4ad23df230c54e1a805693a42be888ced5b974e4cb76ad15c",
+   "source": "workloads/workload_b_1.txt",
+   "source_sha256": "11edb4e308ba0b302e6f327e8cad146dc8308ce2567e6f3aa08071679d9913e8"
+  },
+  "workloads/workload_b_idx_10.txt": {
+   "ops": 100000,
+   "sha256": "19ec7346cf7ad74782a1cbfa1ed22422a377902fed43d5a5a84e052a042d7ad8",
+   "source": "workloads/workload_b_10.txt",
+   "source_sha256": "7e6b23e4e7f847a26ee0eb9383eebcb4a0a3f5704e51f70e8c81e87ea88a0504"
+  },
+  "workloads/workload_b_idx_2.txt": {
+   "ops": 100000,
+   "sha256": "0f0d442f6c9ca1a13a44f7e13e667a817066452f59ad170295fc031c845ff915",
+   "source": "workloads/workload_b_2.txt",
+   "source_sha256": "f55355cccfa614aab83e248cb5dd6fd4fa1ebce5e8abde664c547aca49bb05ec"
+  },
+  "workloads/workload_b_idx_3.txt": {
+   "ops": 100000,
+   "sha256": "b1f3e339d8e46ceff7b280b25d9576fd99504e2ea69be3e08d676c2e7cfbefb5",
+   "source": "workloads/workload_b_3.txt",
+   "source_sha256": "fbf664828a29f03b8dc7341a1e22135d56ef225c87a4b054d769597645e0174d"
+  },
+  "workloads/workload_b_idx_4.txt": {
+   "ops": 100000,
+   "sha256": "0a9dcc7c37270125b2f4bf5db9710c360a23f72dda38aca138a7af0349349b0b",
+   "source": "workloads/workload_b_4.txt",
+   "source_sha256": "5a294e991eb7046e514dd6b7e93bf4e5253a5ed5d70f6630ff83a71bee52c035"
+  },
+  "workloads/workload_b_idx_5.txt": {
+   "ops": 100000,
+   "sha256": "73bcdd56b049a88ce2a9456ce1eb71d68fb5fdea1ca2bdcd41bfe8576105d33e",
+   "source": "workloads/workload_b_5.txt",
+   "source_sha256": "c57c6ef2be321ef2f78ea019e137e37964b77dd4df654fb8388afb34bb4f9685"
+  },
+  "workloads/workload_b_idx_6.txt": {
+   "ops": 100000,
+   "sha256": "b77c8edcf2011e65b26612bacdff9b16dccd43bcb1dae98e8c8289af9f69ce97",
+   "source": "workloads/workload_b_6.txt",
+   "source_sha256": "6d17db6d0122b2e0916c8dd08abd6f72804e33bbdb3fd5c5648eb9a41d0899fc"
+  },
+  "workloads/workload_b_idx_7.txt": {
+   "ops": 100000,
+   "sha256": "ba7f71f40192030fc20dbcad4e5ea7c00405e564b2ccf78ee1b81e81ee0e8ca6",
+   "source": "workloads/workload_b_7.txt",
+   "source_sha256": "6c09dbc7b513bd18b9fbca2e05503005b0f130e4160c0fe0054f233e2fa87bf9"
+  },
+  "workloads/workload_b_idx_8.txt": {
+   "ops": 100000,
+   "sha256": "ca9416157fed45bbd5cbceba25d10ddc7270db411b9c824c6dab14c4a129de64",
+   "source": "workloads/workload_b_8.txt",
+   "source_sha256": "c4c6d134d4914a01b9ec82c4e35bd8c9d7c662f6006ff033f7ef6594d3d2644b"
+  },
+  "workloads/workload_b_idx_9.txt": {
+   "ops": 100000,
+   "sha256": "bf86226fa321e1090742304e8f6beed6c8a28ea292b7b2fdee5f1816de163f5f",
+   "source": "workloads/workload_b_9.txt",
+   "source_sha256": "c3990e5d8d45108d2474e424ed7db50d0f4d670b1e5a95adb1f7e590ebd80b37"
+  },
+  "workloads/workload_c_idx_1.txt": {
+   "ops": 100000,
+   "sha256": "e245c66874acc48f98a621a5b87a3df2afb3fd5ad06b6829d7a40ba0ae84728d",
+   "source": "workloads/workload_c_1.txt",
+   "source_sha256": "ddf83aee756f0a93a94d83683bda5b74214f6a93f6c00c81da245edc65e3afc6"
+  },
+  "workloads/workload_c_idx_10.txt": {
+   "ops": 100000,
+   "sha256": "0ed07524e3552ecf212e70fa7e1a79e1927a9ba01f310a1a289ea40d0b5cd454",
+   "source": "workloads/workload_c_10.txt",
+   "source_sha256": "947449a3cc3b16341f4e5184920f8885d2ef22f732ad11f8ae324c3b6a30527d"
+  },
+  "workloads/workload_c_idx_2.txt": {
+   "ops": 100000,
+   "sha256": "439c28bccd03fc60b9469c6b83a64321425a427cbf691b508f9890bab0ea5ce0",
+   "source": "workloads/workload_c_2.txt",
+   "source_sha256": "674e64c9c260a595ced0b5c0de73f75c728ec5bab2191d311fec547724679d4d"
+  },
+  "workloads/workload_c_idx_3.txt": {
+   "ops": 100000,
+   "sha256": "024dc8c04dd7efe2100f16a2acaebe17f4f7147cb7f8dabb4c6c035cb76c39d1",
+   "source": "workloads/workload_c_3.txt",
+   "source_sha256": "d874e9bb35287b94e37761e920af136de3de8f7fdb9c2b4c62b336810bba7d68"
+  },
+  "workloads/workload_c_idx_4.txt": {
+   "ops": 100000,
+   "sha256": "c34993e6dbcfce9679f7fff4ed308de49ab8d138d54620800d7f4d6c8520e702",
+   "source": "workloads/workload_c_4.txt",
+   "source_sha256": "34b4a60f8da0225bd027e5e17b23468b2a285a18dfe2457d45aeb484b1d9033a"
+  },
+  "workloads/workload_c_idx_5.txt": {
+   "ops": 100000,
+   "sha256": "76873a7686934df5ffbe6a1e46159902fdda238c630d1b729ba718999e17627b",
+   "source": "workloads/workload_c_5.txt",
+   "source_sha256": "a5346295009ddb298b7d17edb1a25c910ec6b9829efac8059423106b7a0d93bc"
+  },
+  "workloads/workload_c_idx_6.txt": {
+   "ops": 100000,
+   "sha256": "9d15a6d47b8a2bbed65fed137f4c037c04b35bb15966918fff2554d57aadb2c7",
+   "source": "workloads/workload_c_6.txt",
+   "source_sha256": "166ad163dfe168092e5a6bfb46ba0480017f7485a9c541f30236092d927ef32e"
+  },
+  "workloads/workload_c_idx_7.txt": {
+   "ops": 100000,
+   "sha256": "82fdc9c8bf4825b5272787475bb757eb3ae702a5bd9ab6b0c7486db102d16ca5",
+   "source": "workloads/workload_c_7.txt",
+   "source_sha256": "27656ed33a845745a6783b16d051c2287f278c73c8efe6966b852b4f7d9af0f2"
+  },
+  "workloads/workload_c_idx_8.txt": {
+   "ops": 100000,
+   "sha256": "ca3c47f656e8210cb834e7bda64f152dca19c0e1e21f4d972a3e7d2b5ea0c679",
+   "source": "workloads/workload_c_8.txt",
+   "source_sha256": "a429038458c5ad2dbe270eb5d19b84f1e71cf64c5ea8393c470a424df70426fe"
+  },
+  "workloads/workload_c_idx_9.txt": {
+   "ops": 100000,
+   "sha256": "54a2d427b8bfcced1becce2aa090dc56b72d34fb340fb5da038b4155671f17be",
+   "source": "workloads/workload_c_9.txt",
+   "source_sha256": "dcdbadbe8e221782a6a0213a4603a3f3d4458c98c5b351a3b879065620c26f27"
+  }
+ },
+ "generator": "tools/gen_kread_workloads.py",
+ "op": "read <id> -> kread <id>"
+}
