@@ -1,6 +1,6 @@
 # LG1: thresholds, validation and records
 
-The output of the LG1 calibration (`prereg/LG1.md`, "Output"). It is filled in period by period. Build: d915a7f. Raw data: `results/20261222-d915a7f64553-5808f8f3b4c3/`.
+The output of the LG1 calibration (`prereg/LG1.md`, "Output"). It is filled in period by period. Build: 1f1b4ce, which is d915a7f with `scripts/cpu_guard.py` in LG1 shape (i); the harness is byte-identical (sha256 `77e4e937…`). Raw data: a results directory of build 1f1b4ce. `results/20261222-d915a7f64553-5808f8f3b4c3/` holds only the attempt at d915a7f that did not start.
 
 ## Quiet-machine version: b
 
@@ -29,5 +29,5 @@ Runs C1, C4, C5 and C6 (`prereg/LG1.md`, "Calibration runs"), 22,568 runs:
 | C6 | `sNN/ycsb_YC`, seeds 1–10 | 2,550 |
 
 - **How it runs.** `tools/lg1_period1.py` runs them in the final batch's registered block order, the way `scripts/final_batch.py` launches a runner (frozen hotsets, the inherited lock), under one `scripts/bench_lock.sh` call. The guard is in record mode. `tools/lg1_snapshots.py` takes the snapshots, pinned to CPUs 0–7 and 16–23.
-- **Before the start.** The harness was built at d915a7f with run_r1.sh's command; a second build is byte-identical (sha256 `77e4e937…`). The three databases match `config/final_batch_databases.json`. They were prepared with `notes/final-batch-runbook.md`: typeaware built, the 1 GB file copied with `cp`.
+- **Before the start.** The harness was built at d915a7f with run_r1.sh's command; a second build is byte-identical (sha256 `77e4e937…`), and so is a build at 1f1b4ce. The three databases match `config/final_batch_databases.json`. They were prepared with `notes/final-batch-runbook.md`: typeaware built, the 1 GB file copied with `cp`.
 - **C7 is in period 2.** LG1 computes the thresholds only after the two periods' data are merged, and C2 and C3 run in period 2. So the thresholds do not exist at the end of period 1, and C7 moves to the end of period 2 ("Calibration runs").

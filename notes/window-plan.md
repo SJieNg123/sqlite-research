@@ -56,7 +56,7 @@
 
    (b) 只保證開始那一刻沒有可升級的版本。如果這一段進行中，apt 抓到了新版本並升級了直譯器，final batch 的入口腳本會把正在跑的 block 作廢，之後照樣續跑，並記下這次變化（PI 決定，2026-12-22）。校準的那兩段不檢查直譯器，所以 (b) 之下，要在這一段結束時再查一次 `apt-cache policy` 和 `/var/log/apt/history.log`，並記錄下來。
 4. **build 沒有變。**
-   - final-batch worktree 停在這一段要用的 commit，而且 `git status --short` 沒有輸出。第一、二段用的是 d915a7f。final batch 用的 commit 見下面的〈final batch〉。
+   - final-batch worktree 停在這一段要用的 commit，而且 `git status --short` 沒有輸出。第一、二段用的是 1f1b4ce：d915a7f 加上 cpu_guard 改成 LG1 形狀 (i) 的兩個 commit，harness 和 d915a7f 逐位元組相同。final batch 用的 commit 見下面的〈final batch〉。
    - `sha256sum pipeline/engine/benchmark_harness/benchmark_harness` 是 `77e4e937…`。
    - 三個資料庫通過 `notes/final-batch-runbook.md` 第 4 步的檢查，每一行都是 `OK`。
 5. **安靜條件，版本 b。** MemAvailable ≥ 16 GiB；memory 和 io 的 PSI avg10 都是 0；其他使用者在 16 顆量測 CPU 上的 10 秒用量低於一顆 CPU 的 5%。
@@ -72,7 +72,7 @@
 
 ## 1. 校準第一段
 
-**指令。** `<RES>` 是 `results/20261222-d915a7f64553-5808f8f3b4c3`，在 sqlite-lg1 worktree 裡。`<OUT>` 每次嘗試都用一個新目錄：`period1` 已經被 2026-12-22 那次沒開始的嘗試用掉了，下一次用 `period1-try2`，再下一次用 `period1-try3`，依此類推。
+**指令。** `<RES>` 是 build 1f1b4ce 的結果目錄，在 sqlite-lg1 worktree 裡，第一次開跑前建立。格式是 `results/<UTC 日期>-1f1b4ce49413-<config hash>/`，`config.txt` 照 2026-12-22 那次的格式寫：build、harness 和 warmer 的 sha256、`tools/lg1_period1.py plan` 輸出的 sha256，以及版本 b。`results/20261222-d915a7f64553-5808f8f3b4c3/` 只保留 d915a7f 上那次沒開始的嘗試。`<OUT>` 每次嘗試都用一個新目錄：第一次用 `<RES>/period1`，之後依序用 `period1-try2`、`period1-try3`。
 
 ```bash
 FB=/home/sjie/restored-u03/sqlite-final-batch; L=/home/sjie/restored-u03/sqlite-lg1
@@ -113,7 +113,7 @@ cd $FB && BENCH_LOCK_WAIT=600 setsid nohup scripts/bench_lock.sh python3 $L/tool
 - 第二段的快照不符條件，或 runner 失敗：第二段作廢，目錄保留，下一個時段重跑整個第二段。第一段的資料仍然有效，因為 LG1 規定每一段各自判斷。
 - 樣本數不足（LG1〈Minimum sample counts〉）、驗證沒通過、P1–P3 任何一項失敗，或 fallback (ii) 之後仍然失敗：門檻不能用，停在這裡，結果交給 PI。final batch 不開始。
 
-**這一段完成之後。** 依 LG1〈Output〉，門檻要寫進 `config/load_guard.json` 並 commit，然後才能開始 final batch。但 LG1 的形狀 (i) 給 gate 和 span 各自一個 a（`a_m,gate`、`a_m,span`），而 d915a7f 的 `scripts/cpu_guard.py` 每個量測只能放一組 `a_ms` 和 `b_ms_per_s`，gate 和 span 共用同一條 `a + b × T`。所以要寫進去之前，得先由 PI 決定怎麼處理：讓 cpu_guard 能放兩個 a（這是量測路徑的修改，要走護欄第 4 條），或是另外登記一個寫法。C7 的腳本自己照 LG1 的兩個 a 判定，不受這個限制。這會在 d915a7f 之上多出一個只改 `config/load_guard.json` 的 commit，final batch 就在那個 commit 上跑。harness 和資料庫都不變。這一點要 PI 確認。
+**這一段完成之後。** 依 LG1〈Output〉，門檻要寫進 `config/load_guard.json` 並 commit，然後才能開始 final batch。1f1b4ce 的 `scripts/cpu_guard.py` 已經照 LG1 的形狀 (i) 實作，每個量測各有 `a_gate_ms`、`a_span_ms` 和 `b_ms_per_s`。所以 `tools/lg1_thresholds.py` 輸出的 `thresholds` 可以原樣寫進去：一個只改 `config/load_guard.json` 的 commit，放在 1f1b4ce 之上，final batch 就在那個 commit 上跑。harness 和資料庫都不變。設定檔裡任何其他形狀或值都會被 cpu_guard 拒絕，例如 NaN、Infinity、字串、布林、負數、重複的鍵。
 
 ## 3. final batch
 

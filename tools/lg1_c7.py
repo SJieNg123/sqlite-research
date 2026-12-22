@@ -25,9 +25,9 @@ Every load is tools/lg1_load.py, lasting under 10 s.
               guard in enforce mode would void it load_during.
 
 The limits are LG1's shape (i), from THRESHOLDS.json: a_m,gate for a gate window, a_m,span + b_m x T for
-a span. scripts/cpu_guard.py at the build has one a per measure (config/load_guard.json:
-{"rq": {"a_ms", "b_ms_per_s"}, ...}) and cannot hold two, so the run_r3 run here runs in record
-mode and its record is judged against LG1's limits by this script.
+a span. C7 runs before the thresholds are committed to config/load_guard.json, so the guard here and
+in the run_r3 run is in record mode, and this script judges each window, span and record against
+LG1's limits itself, with the same comparisons as scripts/cpu_guard.py's gate_over and span_over.
 
 This process runs where a runner runs (cpu_guard.pin_runner({10, 11}): CPUs 8, 9, 12-15) while it
 measures, so its own CPU time is subtracted as a runner's is. While a real run_r3 run is going it
