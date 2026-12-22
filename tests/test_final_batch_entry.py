@@ -25,12 +25,13 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
+import final_batch_env as E  # noqa: E402
 import final_batch_hotsets as H  # noqa: E402
 import final_batch_plan as P  # noqa: E402
 
 REAL = ("scripts/final_batch.py", "tools/final_batch_plan.py", "scripts/bench_lock.sh", "scripts/bench_lock_held.py",
         "config/r3_dispatch.json", "tools/results_manifest.py", "tools/gen_provenance.py", "tools/final_batch_hotsets.py",
-        "scripts/frozen_hotsets.py")
+        "scripts/frozen_hotsets.py", "tools/final_batch_env.py")
 STUBS = ("run_experiment.py", "scripts/run_r3.py", "scripts/run_r1.sh", "scripts/check_readahead.py",
          "tools/native_headtohead.sh", "tools/native_headtohead_multi.sh")
 GIT = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
@@ -511,6 +512,73 @@ class DeliveredHotsets(EntryCase):
         self.assertEqual(run_block(s, 2), "void")
         self.assertIn(f"frozen hotsets: 1 frozen hotset file(s) differ from {H.LIST}: {changed}", s.state(2)["void_reason"])
         self.assertFalse(list((s.batch / "blocks/seed02/attempt-1").rglob("stub.json")), "no invocation ran")
+
+
+class CallerEnvironment(EntryCase):
+    """A runner inherits the environment of the shell that starts the batch."""
+
+    def test_a_variable_that_changes_what_a_runner_runs_stops_the_batch_before_it_starts(self):
+        s = self.s
+        refused = sorted(v for v, (cls, _why) in E.VARS.items() if cls == E.REFUSE)
+        self.assertLessEqual({"EXPERIMENT_HARNESS", "PREAD_REPS", "ASYNC_REPS", "R1_DRY_RUN"}, set(refused))
+        for var in refused:
+            with self.subTest(var):
+                env = dict(s.env)
+                s.env[var] = "" if var == "R1_DRY_RUN" else "1"
+                try:
+                    r = s.run()
+                finally:
+                    s.env = env
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(f"final_batch.py: unset {var}: a runner would inherit it, and {var} is {E.VARS[var][1]}", r.stderr)
+                self.assertFalse(s.batch.exists(), "nothing ran")
+        s.env.update(PREAD_REPS="1", EXPERIMENT_HARNESS="/tmp/other-build/benchmark_harness")
+        self.assertIn("unset EXPERIMENT_HARNESS, PREAD_REPS: a runner would inherit them", s.run().stderr)
+
+    def test_a_resumed_batch_is_refused_too(self):
+        s = self.s
+        self.ok(s.run("--max-blocks", "1"))
+        s.env["R1_DRY_RUN"] = "1"
+        r = s.run()
+        self.assertIn("unset R1_DRY_RUN", r.stderr)
+        self.assertFalse(s.attempts(2), "block 2 did not start")
+
+    def test_a_variable_the_plan_sets_reaches_no_runner_with_the_callers_value(self):
+        s = self.s
+        s.env.update(SEEDS="9", R1_SEEDS="9", R1_ONLY="^nothing$")
+        self.ok(s.run("--max-blocks", "1"))
+        a = s.batch / "blocks/seed01/attempt-1"
+        self.assertEqual(json.loads((a / "ycsb/YC/stub.json").read_text())["env"]["SEEDS"], "1")
+        r1 = json.loads((a / "r1/stub.json").read_text())["env"]
+        self.assertEqual((r1["R1_SEEDS"], r1["R1_ONLY"]), ("1", dict(next(i for i in P.build() if i.id == "s01/r1").env)["R1_ONLY"]))
+
+
+class FinalizeOutputs(EntryCase):
+    def test_finalize_refuses_a_done_block_without_an_invocations_output(self):
+        s = self.s
+        self.ok(s.run())
+        r1a, kept = s.batch / "blocks/seed04/attempt-1/r1/R1a", s.batch / "blocks/seed04/attempt-1/r1/R1a.kept"
+        r1a.rename(kept)
+        r1a.mkdir()                                 # R1 ran and left no run, as its dry run does
+        r = s.run(cmd="finalize")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("s04/r1 left no run directory in blocks/seed04/attempt-1/r1/R1a", r.stderr)
+        r1a.rmdir()
+        kept.rename(r1a)
+        for outdir, inv in (("r1", "s07/r1"), ("ycsb/YCu", "s07/ycsb_YCu"), ("unified/k4092", "s07/K")):
+            with self.subTest(inv):
+                out = s.batch / "blocks/seed07/attempt-1" / outdir
+                out.rename(out.with_name("kept"))
+                r = s.run(cmd="finalize")
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(f"{inv} left no {outdir} in its done attempt blocks/seed07/attempt-1", r.stderr)
+                out.with_name("kept").rename(out)
+        self.assertFalse((s.batch / "view").exists(), "nothing was linked")
+        fin = self.ok(s.run(cmd="finalize"))
+        tops = {"unified": "final_batch", "grace": "final_grace_check", "ram": "final_ram_pressure"}
+        want = {tops.get(i.outdir.split("/")[0], "final_" + i.outdir.replace("/", "_").split(".")[0]) for i in P.build() if i.runner != "check_readahead"}
+        self.assertEqual(set(json.loads(fin.stdout)), want | {"final_readahead"}, "an entry for every runner of the plan")
+        self.assertIn("final_r1", want)
 
 
 TA, GB = P.DATABASES["ta"], P.DATABASES["1gb"]

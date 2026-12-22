@@ -20,6 +20,8 @@ AGE, RA, T_MAC = "scripts/aging_paper_macros.py", "scripts/readahead_paper_macro
 RX, RY, CH, TM, FRZ = "run_experiment.py", "run_experiment_ycsb.py", "churn.py", "strategies/learned/train_markov.py", "scripts/frozen_hotsets.py"
 H2H, H2M = "tools/native_headtohead.sh", "tools/native_headtohead_multi.sh"
 T_FRZ, T_H2H = "tests.test_frozen_hotsets", "tests.test_native_headtohead"
+ENVT, T_ENV = "tools/final_batch_env.py", "tests.test_final_batch_env"
+T_CALLER, T_FOUT = "tests.test_final_batch_entry.CallerEnvironment", "tests.test_final_batch_entry.FinalizeOutputs"
 T_DB = "tests.test_final_batch_entry.Databases"
 T_FH = "tests.test_final_batch_entry.FrozenHotsets tests.test_final_batch_entry.DeliveredHotsets"      # the entry tests of the frozen hotsets
 T_VOID, T_WHOLE, T_GEN = "tests.test_final_batch_entry.VoidBlocks", "tests.test_final_batch_entry.WholeBatch", "tests.test_frozen_hotsets.Generation"
@@ -155,6 +157,19 @@ MUT = {
     "entry: a missing database is accepted": (ENTRY, T_DB, "        if not (root / db).is_file():\n            raise Refused(f\"{db} is missing; the plan's", "        if not (root / db).is_file():\n            continue\n            raise Refused(f\"{db} is missing; the plan's"),
     "plan: only the first cell's database is in the plan's set": (PLAN, T_DB + " tests.test_final_batch_plan.Databases", "return sorted({DATABASES[c.db] for i in plan for c in i.cells})", "return sorted({DATABASES[c.db] for i in plan for c in i.cells[:1]})"),
     "plan: family C's type-aware database is another file": (PLAN, "tests.test_final_batch_plan.Databases", '"ta": f"{_RUNS}/test_typeaware.db"', '"ta": f"{_RUNS}/test_vacuum.db"'),
+    "env: a variable a runner reads has no class": (ENVT, T_ENV, '    "PREAD_REPS": (REFUSE, "the head-to-head scripts\' pread repetitions"),\n', ""),
+    "env: R1_DRY_RUN is taken as harmless": (ENVT, T_ENV, '"R1_DRY_RUN": (REFUSE,', '"R1_DRY_RUN": (NEUTRAL,'),
+    "env: R1_DRY_RUN is taken as harmless, at the entry": (ENVT, T_CALLER, '"R1_DRY_RUN": (REFUSE,', '"R1_DRY_RUN": (NEUTRAL,'),
+    "env: EXPERIMENT_HARNESS is taken as set by the plan": (ENVT, T_ENV, '"EXPERIMENT_HARNESS": (REFUSE,', '"EXPERIMENT_HARNESS": (PLAN,'),
+    "env: the census skips the shell scripts": (ENVT, T_ENV, 'names = _shell(text) if f.endswith(".sh") else', 'names = set() if f.endswith(".sh") else'),
+    "env: the census skips the C sources": (ENVT, T_ENV, 'else {m.group(1) for m in _C.finditer(text)} if f.endswith(".c") else', 'else set() if f.endswith(".c") else'),
+    "env: a Python read with a key that is not a literal is skipped": (ENVT, T_ENV, 'else DYNAMIC.get((path, key), f"{path}: {key}"))', 'else DYNAMIC.get((path, key), "HOME"))'),
+    "env: a shell variable with a default is the script's own": (ENVT, T_ENV, 'end = lambda m: (code.find(";", m.end()) + 1 or len(code) + 1)', "end = lambda m: m.start()"),
+    "env: a runner is not in the census": (ENVT, T_ENV, '    "scripts/run_r3.py", "scripts/run_r1.sh", "scripts/check_readahead.py",\n', '    "scripts/run_r3.py", "scripts/check_readahead.py",\n'),
+    "env: a set and empty variable is accepted": (ENVT, T_ENV, "if cls == REFUSE and k in environ)", "if cls == REFUSE and environ.get(k))"),
+    "entry: the caller's environment is not looked at": (ENTRY, T_CALLER, '    if caller:\n        raise Refused("unset "', '    if False:\n        raise Refused("unset "'),
+    "entry: finalize accepts a done attempt without an invocation's output": (ENTRY, T_FOUT, "            if not (a / inv.outdir).exists():", "            if False:"),
+    "entry: finalize accepts a block whose R1 left no run": (ENTRY, T_FOUT, "                if not runs:", "                if False:"),
     "inputs: a reader that fails is traced as if it had run": (INP, T_INP, "        if r.returncode != 0:\n            sys.exit(f\"{' '.join(map(str, argv))} failed", "        if False:\n            sys.exit(f\"{' '.join(map(str, argv))} failed"),
     "inputs: the readahead check's database is the word after --out": (INP, T_INP, "script, db = inv.argv[1:3]", "script, db = inv.argv[1], inv.argv[3]"),
     "inputs: a readahead command that names no database passes": (INP, T_INP, "                    sys.exit(f\"{inv.id}: {' '.join(inv.argv)} does not name", "                    (f\"{inv.id}: {' '.join(inv.argv)} does not name"),

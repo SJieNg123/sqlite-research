@@ -37,6 +37,11 @@ compared with a reference outside the batch. A block with a
 mismatch is void: its attempt directory is kept and marked void, no later block starts, and after
 the build is restored a rerun redoes the block in a new attempt directory.
 
+The caller's environment. A runner inherits it, so `run` refuses to start, before it waits for
+the lock, while a variable is set that changes what a runner runs: EXPERIMENT_HARNESS, PREAD_REPS,
+R1_DRY_RUN and the others tools/final_batch_env.py classes as refused. That file lists every
+variable the batch's code reads.
+
 Blocks. Block s runs the seed-s invocations in the order final_batch_plan.block_order gives; the
 order is written to the attempt's block.json before the first invocation starts. Before each block
 the quiet-machine conditions of prereg LG1 are checked (--quiet-check a or b); the block waits
@@ -54,7 +59,8 @@ Resume: rerun the same command. A block with a done attempt is skipped; any othe
 new attempt directory (a `running` attempt left by a killed batch is marked interrupted), so no
 runner ever writes into a directory an earlier attempt wrote.
 
-`finalize` needs every block done at --commit, and the worktree as the blocks had it: HEAD, the
+`finalize` needs every block done at --commit, the output directory of every invocation in its
+block's done attempt (for R1 at least one run directory), and the worktree as the blocks had it: HEAD, the
 hotset list, and no tracked file changed but the ones this batch's finalize staged or wrote: the
 R1 run logs of the completed attempts, and the files --write-manifest wrote, whose sha256 it
 keeps in the batch directory's finalize.json. It links the completed
@@ -81,6 +87,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tools"))
 sys.path.insert(0, str(ROOT / "scripts"))
+import final_batch_env as E  # noqa: E402
 import final_batch_hotsets as H  # noqa: E402
 import final_batch_plan as P  # noqa: E402
 from bench_lock_held import LOCK_FD, holds_bench_lock  # noqa: E402
@@ -342,10 +349,13 @@ def wait_quiet(version, batch, label, sleep=time.sleep):
 
 # ------------------------------------------------------------------------------ running
 def runner_env(inv, out, *extra):
-    """The environment of the invocation's runner, whose output is `out`. EXPERIMENT_ROOT is
-    dropped: the runners read the database, traces and hotsets under it, and the batch reads this
-    checkout's. A runner that reads hotsets is put on the frozen ones (scripts/frozen_hotsets.py);
-    a FROZEN_HOTSETS of the caller is not in os.environ any more, loading that module took it out."""
+    """The environment of the invocation's runner, whose output is `out`: the caller's, so that
+    the harness starts in the environment it always had, with the invocation's variables.
+    EXPERIMENT_ROOT is dropped: the runners read the database, traces and hotsets under it, and
+    the batch reads this checkout's. A runner that reads hotsets is put on the frozen ones
+    (scripts/frozen_hotsets.py); loading that module took the caller's FROZEN_HOTSETS out of this
+    process's environment. cmd_run refused every other variable of the caller that changes what a runner
+    runs (tools/final_batch_env.py)."""
     env = dict(os.environ, **{k: v.replace("{out}", str(out)) for pairs in extra for k, v in pairs})
     env.pop("EXPERIMENT_ROOT", None)
     if H.frozen(inv):
@@ -449,6 +459,10 @@ def run_readahead(batch, meta, plan, when):
 
 
 def cmd_run(a):
+    caller = E.refused(os.environ)
+    if caller:
+        raise Refused("unset " + ", ".join(caller) + ": a runner would inherit " + ("it" if len(caller) == 1 else "them") + ", and "
+                      + "; ".join(f"{k} is {E.VARS[k][1]}" for k in caller) + " (tools/final_batch_env.py)")
     plan = P.build()
     frozen_hotsets(plan)                    # before the lock: a batch that cannot start does not queue
     if not holds_bench_lock():
@@ -496,6 +510,8 @@ def view_links(batch, plan):
             raise Refused(f"block seed{seed:02d} has no done attempt")
         arel = a.relative_to(batch.dir).as_posix()
         for inv in P.block(plan, seed):
+            if not (a / inv.outdir).exists():
+                raise Refused(f"{inv.id} left no {inv.outdir} in its done attempt {arel}")
             top, _, leaf = inv.outdir.partition("/")
             if top == "unified":
                 links[f"unified/seed{seed:02d}"] = f"{arel}/unified"
@@ -504,7 +520,10 @@ def view_links(batch, plan):
             elif top == "ycsb":
                 links[f"ycsb_{leaf}/seed{seed}"] = f"{arel}/{inv.outdir}"
             elif top == "r1":                       # scripts/r1_paper_macros.py reads one R1a/ of run directories
-                for run in sorted((a / "r1" / "R1a").glob("*")):
+                runs = sorted((a / "r1" / "R1a").glob("*"))
+                if not runs:
+                    raise Refused(f"{inv.id} left no run directory in {arel}/r1/R1a")
+                for run in runs:
                     links[f"r1/R1a/{run.name}"] = f"{arel}/r1/R1a/{run.name}"
             else:
                 links[f"{top}/seed{seed:02d}"] = f"{arel}/{inv.outdir}"
