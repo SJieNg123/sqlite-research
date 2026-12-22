@@ -1,0 +1,137 @@
+# 工作站執行計畫：在 SJ 預約的時段依序跑
+
+工作站上所有計時的 run，都只在 SJ 預約的時段裡跑（PI 決定，2026-12-23）。不輪詢，也不在條件符合時自動開始。順序固定如下：
+
+1. LG1 校準第一段
+2. LG1 校準第二段（含 C7）
+3. final batch
+4. R5：護欄第 4 條的同日比對，加上 R5 batch。R5 登記後再加進本計畫。
+
+前一段沒有完成並通過它的檢查，後一段就不開始。
+
+## 每一段的內容與預估時間
+
+這些時間是估計，不是量測，算法和 LG1〈Calibration runs〉相同：每個 runner 的執行次數，乘以過去每次的時間再加上 guard 的 0.3 s。
+
+| # | 段 | 內容 | 執行次數 | 預估時間 | 出處 |
+|---|---|---|---|---|---|
+| 1 | 校準第一段 | C1（run_r3，2 rep）、C4（run_experiment）、C5（aging）、C6（YCSB YC） | 22,568 | 約 7.8 h | LG1 的 C1 5.4 h、C4 1.5 h、C5 0.2 h、C6 0.7 h；次數來自 `tools/lg1_period1.py plan` |
+| 2 | 校準第二段 | C2（smoke）、C3（護欄第 4 條，新舊 runner 交錯）；接著合併兩段的資料、計算門檻、驗證；最後是 C7（正向對照 P1–P4） | 1,188 + 9,600，加上 C7 | 約 5.0 h，另加計算門檻的時間 | LG1 的 C2 0.6 h、C3 4.1 h、C7 0.3 h |
+| 3 | final batch | 10 個 block，每個 block 是一個 seed | 96,710 | 約 31.3 h，每個 block 約 3.1 h | `python3 tools/final_batch_plan.py summary` |
+| 4 | R5 | 等 R5 登記後補上 | | | |
+
+預約時段時，建議時段長度比預估時間多留兩成。這是推測：LG1 的估計沒有計入安靜條件不符時的等待，也沒有計入 guard 的重試。
+
+## 每一段開始前都要檢查
+
+以下每一項都要在 SJ 的時段開始時，由執行的人實際跑過並記錄下來。任何一項不符，這一段就不開始，並回報 PI。
+
+1. **沒有其他 benchmark。** `scripts/bench_lock.sh --status` 的第一行是 `free`。
+2. **sjie 沒有其他工作。** 沒有其他 Claude session、subagent、測試或 build。
+3. **系統不會自動更新或重開機。** PI 已請管理員在校準和 final batch 期間暫停這兩件事。開始前看一次：
+
+   ```bash
+   systemctl is-enabled unattended-upgrades apt-daily-upgrade.timer apt-daily.timer
+   systemctl list-timers apt-daily-upgrade.timer apt-daily.timer
+   ```
+
+   2026-12-23 時三者都還是 `enabled`。暫停之後，應該是 disabled，或者下一次觸發的時間落在這一段結束之後。
+4. **build 沒有變。**
+   - final-batch worktree 停在這一段要用的 commit，而且 `git status --short` 沒有輸出。第一、二段用的是 d915a7f。final batch 用的 commit 見下面的〈final batch〉。
+   - `sha256sum pipeline/engine/benchmark_harness/benchmark_harness` 是 `77e4e937…`。
+   - 三個資料庫通過 `notes/final-batch-runbook.md` 第 4 步的檢查，每一行都是 `OK`。
+5. **安靜條件，版本 b。** MemAvailable ≥ 16 GiB；memory 和 io 的 PSI avg10 都是 0；其他使用者在 16 顆量測 CPU 上的 10 秒用量低於一顆 CPU 的 5%。
+
+   校準的啟動腳本和 final batch 的入口腳本開始前都會自己再查一次。手動先查一次，可以免得拿 lock 之後才發現不符：
+
+   ```bash
+   cd /home/sjie/restored-u03/sqlite-final-batch
+   taskset -c 0-7,16-23 python3 -c "import sys, json; sys.path[:0]=['scripts','tools']; import final_batch as F; f, r = F.quiet_conditions('b'); print(json.dumps(dict(r, failed=f)))"
+   ```
+
+6. **用脫離 session 的方式跑（`setsid nohup`）。** SSH 斷線不會影響正在跑的程序。
+
+## 1. 校準第一段
+
+**指令。** `<RES>` 是 `results/20261222-d915a7f64553-5808f8f3b4c3`，在 sqlite-lg1 worktree 裡。`<OUT>` 每次嘗試都用一個新目錄：`period1` 已經被 2026-12-22 那次沒開始的嘗試用掉了，下一次用 `period1-try2`，再下一次用 `period1-try3`，依此類推。
+
+```bash
+FB=/home/sjie/restored-u03/sqlite-final-batch; L=/home/sjie/restored-u03/sqlite-lg1
+OUT=$L/<RES>/period1-try2
+cd $L && setsid nohup taskset -c 0-7,16-23 python3 tools/lg1_snapshots.py $FB $OUT > $OUT.snapshots.log 2>&1 < /dev/null &
+cd $FB && BENCH_LOCK_WAIT=600 setsid nohup scripts/bench_lock.sh python3 $L/tools/lg1_period1.py run $FB $OUT > $OUT.launcher.log 2>&1 < /dev/null &
+```
+
+- **啟動腳本會做的事。** 先確認自己拿到了 lock，再查環境變數，然後做 39 個 dry run，最後查安靜條件。四項都通過才開始第一個 run。進度寫在 `<OUT>/progress.tsv`，結束時不論結果都會寫 `DONE`。
+- **快照。** 開始前一次，之後每 10 分鐘一次，結束後再一次，寫在 `<OUT>/snapshots/` 和 `snapshots.jsonl`。快照不符版本 b 的條件時，會寫 `<OUT>/STOP`，啟動腳本在下一個 invocation 之前停下來。
+- **期間只回報兩件事：** 進度（`progress.tsv`）和 guard 的欄位。不讀任何 latency 或 dT。
+
+**這一段算完成的條件。** `progress.tsv` 的最後一行是 `period done`，而且沒有 `STOP` 檔。
+
+**作廢時怎麼接。** 有 `STOP`，或是有 runner 失敗（`stopped … exited N`），這一段就作廢（LG1：「the calibration of that period is void」）。目錄保留，不刪除。下一個時段從頭再跑一次第一段，用新的 `<OUT>`。作廢那一段的資料不用於計算門檻。
+
+## 2. 校準第二段（含 C7）
+
+**開始前必須先寫好、commit、並檢查過的東西。** 目前都還沒有：
+
+- 第二段的啟動腳本，負責 C2 和 C3：
+  - C2 是 `run_r3.py run --configs b100,b14,u_w200 --arms "Dump lead L=0us,Skel lead L=0us,Dump hybrid" --seeds 1,2`。
+  - C3 是舊 runner（e564b5d 的 run_r3.py，放在它自己的 worktree）和新 runner 在同一段時間裡交錯跑。兩者用同一個 harness binary（`77e4e937…`）和同一個資料庫。
+  - 第一段的快照腳本可以直接沿用。
+- 計算門檻與驗證的腳本（LG1〈Rule for the thresholds〉、〈Validation〉），合併兩段的校準半數資料。
+- C7 的腳本（LG1〈Positive controls〉：P1–P4 的負載，以及每顆 CPU 一個真的 run_r3 baseline run）。
+- smoke 的報告，以及護欄第 4 條的比值範圍報告（LG1〈The smoke run〉、〈Guardrail 4〉）。
+
+**開始前還要確認：** 第一段已經有一次完成、沒有作廢的嘗試。
+
+**順序。**
+1. C2 和 C3。
+2. 合併兩段資料，計算 `a` 和 `b`，在驗證那一半上算每個 arm 的誤判率。
+3. 驗證通過後，把門檻寫進一份暫用的設定（enforce 模式），跑 C7。
+4. P4 的 gate 沒有 20/20 時，照 LG1 的 fallback (ii) 把窗口延長到 0.3 s，重算 `a_m,gate`，再跑一次 C7。
+
+**作廢與失敗時怎麼接。**
+- 第二段的快照不符條件，或 runner 失敗：第二段作廢，目錄保留，下一個時段重跑整個第二段。第一段的資料仍然有效，因為 LG1 規定每一段各自判斷。
+- 樣本數不足（LG1〈Minimum sample counts〉）、驗證沒通過、P1–P3 任何一項失敗，或 fallback (ii) 之後仍然失敗：門檻不能用，停在這裡，結果交給 PI。final batch 不開始。
+
+**這一段完成之後。** 依 LG1〈Output〉，門檻要寫進 `config/load_guard.json` 並 commit，然後才能開始 final batch。這會在 d915a7f 之上多出一個只改 `config/load_guard.json` 的 commit，final batch 就在那個 commit 上跑。harness 和資料庫都不變。這一點要 PI 確認。
+
+## 3. final batch
+
+**開始前：**
+- 上面〈每一段開始前都要檢查〉的全部項目。這時 final-batch worktree 要停在含有門檻的那個 commit。
+- `config/load_guard.json` 已經有門檻，guard 會是 enforce 模式。
+- worktree 裡不能有校準留下的任何檔案。校準的輸出都在 sqlite-lg1，不在這裡。
+
+**指令。** 入口腳本會自己透過 bench_lock.sh 重新執行一次。
+
+```bash
+cd /home/sjie/restored-u03/sqlite-final-batch
+setsid nohup python3 scripts/final_batch.py run --commit <COMMIT> --quiet-check b --max-blocks <N> \
+  > <log> 2>&1 < /dev/null &
+python3 scripts/final_batch.py status        # 看進度
+```
+
+- **配合時段長度。** `--max-blocks <N>` 讓 batch 跑完 N 個 block 就在 block 之間停下來。每個 block 大約 3.1 h，所以 `<N>` 取「時段長度 ÷ 3.1 h」再無條件捨去，並且依上面的建議多留餘裕。
+- **block 開始時的等待。** 每個 block 開始前，入口腳本都會查安靜條件；不符時，它每 60 s 再查一次，直到符合為止。這是入口腳本原本的設計，只發生在時段之內。如果時段快結束了，它還在等待，就停止它。下一個時段用同一個指令續跑。
+
+**續跑和作廢。**
+- batch 目錄預設是 `results/final-<COMMIT 的前 12 碼>`，所以續跑時用同一個指令就會接上。已完成的 block 會跳過。
+- 某個 block 作廢時，`run` 會停下來（結束碼 VOID_EXIT）；某個 runner 失敗時也會停下來（結束碼 1）。兩種情況都要再下一次同一個指令，那個 block 會在新的 `attempt-N` 目錄重跑，舊的目錄保留。被中斷的 block 也一樣。
+- 直譯器或 shell 在 block 進行中被換掉時，那個 block 作廢，之後的續跑和 finalize 照樣繼續，變化會記錄下來（PI 決定，2026-12-22）。
+- 十個 block 都完成之後，執行 `python3 scripts/final_batch.py finalize --commit <COMMIT> --write-manifest`。
+
+## 4. R5
+
+R5 登記後再加進本計畫，內容包括：護欄第 4 條的同日比對（新舊 binary 在同一天交錯跑，margin 事先登記），以及 R5 batch 本身。
+
+## 作廢與失敗時的接續，總表
+
+| 狀況 | 這一段 | 下一步 |
+|---|---|---|
+| 開始前的檢查不符 | 不開始 | 回報 PI，等下一個時段 |
+| 第一段的快照不符條件，或 runner 失敗 | 第一段作廢，目錄保留 | 下一個時段重跑第一段，用新目錄 |
+| 第二段的快照不符條件，或 runner 失敗 | 第二段作廢，第一段仍然有效 | 下一個時段重跑第二段 |
+| 驗證沒通過、樣本數不足，或 P1–P3 失敗 | 門檻不能用 | 交給 PI，final batch 不開始 |
+| final batch 的某個 block 作廢、失敗或被中斷 | 只有那個 block 作廢，`run` 停下來 | 在時段內再下一次同一個指令，那個 block 會在新的 attempt 重跑 |
+| 時段結束時，final batch 還沒跑完 | 在 block 之間停下（`--max-blocks`） | 下一個時段續跑 |
