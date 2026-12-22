@@ -36,6 +36,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 STARTED = (
     "scripts/final_batch.py", "tools/final_batch_plan.py", "tools/final_batch_hotsets.py", "tools/final_batch_env.py",
+    "tools/r5_batch_plan.py", "tools/r5_batch_hotsets.py",      # scripts/final_batch.py --plan r5
     "scripts/frozen_hotsets.py", "scripts/bench_lock.sh", "scripts/bench_lock_held.py", "scripts/cpu_guard.py",
     "run_experiment.py", "churn.py", "env.sh", "run_experiment_ycsb.py",
     "tools/native_headtohead.sh", "tools/native_headtohead_multi.sh",
@@ -58,6 +59,7 @@ NOT_STARTED = {
     "tools/baselines_v2.sh": "named in a comment",
     "tools/archive/run_unified_v5.sh": "named in a comment",
     "workloads/gen_workload.py": "named in a comment",
+    "tools/gen_kread_workloads.py": "writes the R5 traces before the R5 batch; named in a comment",
     "strategies/access/runs/test_gen_hotleaves_tiebreak.py": "a test, named in a comment",
     "tests/test_final_batch_coverage.py": "a test, named in a docstring",
     "tests/test_final_batch_env.py": "the test of this table",

@@ -5,6 +5,10 @@
   python3 scripts/final_batch.py status [--batch-dir DIR]
   python3 scripts/final_batch.py finalize --commit <sha> [--write-manifest]
 
+Every command takes --plan final|r5 (default final). --plan r5 runs the R5 batch
+(tools/r5_batch_plan.py) into results/r5-<sha12>, on its own frozen hotsets
+(config/r5_batch_hotsets.json, hotsets/r5_batch); it has run and status, and no finalize yet.
+
 `run` takes the bench lock once for the whole batch: unless it already holds it, it re-executes
 itself through scripts/bench_lock.sh with BENCH_LOCK_WAIT (default 7 days, so it queues behind a
 holder). Every runner inherits the lock on fd 9.
@@ -135,6 +139,18 @@ OTHER_USERS_MAX_SHARE = 0.05                # LG1 version b: of one CPU, over 10
 QUIET_RETRY_S = 60
 VOID_EXIT = 3
 MANIFEST_NAMES = {"unified": "final_batch"}  # view directory -> manifest name; default final_<dir>
+DIR_PREFIX = "final"                         # the default batch directory is results/<DIR_PREFIX>-<sha12>
+
+
+def select_plan(name):
+    """--plan r5: run the R5 batch (tools/r5_batch_plan.py) with its own hotset list and store
+    (tools/r5_batch_hotsets.py), in results/r5-<sha12>. The two modules have the interface this
+    script uses of the final batch's, so every check below is the same code."""
+    global P, H, DIR_PREFIX
+    if name == "r5":
+        import r5_batch_hotsets
+        import r5_batch_plan
+        P, H, DIR_PREFIX = r5_batch_plan, r5_batch_hotsets, "r5"
 
 
 def now():
@@ -887,7 +903,7 @@ def cmd_run(a):
     # cannot start does not queue for days first. Nothing is dropped from the page cache without the lock.
     locked = holds_bench_lock()
     frozen_hotsets(plan, drop=locked)
-    batch = Batch(a.batch_dir or ROOT / "results" / f"final-{a.commit[:12]}")
+    batch = Batch(a.batch_dir or ROOT / "results" / f"{DIR_PREFIX}-{a.commit[:12]}")
     check_worktree(a.commit, batch_dir=batch.dir)
     reference = reference_databases(plan)
     own_databases(database_stat())
@@ -1028,7 +1044,10 @@ def manifest_entries(batch, meta, links, root=ROOT):
 
 
 def cmd_finalize(a):
-    batch = Batch(a.batch_dir or ROOT / "results" / f"final-{a.commit[:12]}")
+    if DIR_PREFIX != "final":
+        # view_links, the manifest names and the R1 run logs below are the final batch's
+        raise Refused("finalize is written for the final batch only; --plan r5 has no finalize yet")
+    batch = Batch(a.batch_dir or ROOT / "results" / f"{DIR_PREFIX}-{a.commit[:12]}")
     meta, plan = batch.meta(), P.build()
     if meta["commit"] != a.commit or meta["plan_hash"] != P.plan_hash(plan):
         raise Refused("batch.json was made at another commit or plan")
@@ -1102,7 +1121,7 @@ def cmd_finalize(a):
 
 
 def cmd_status(a):
-    dirs = [Path(a.batch_dir)] if a.batch_dir else sorted((ROOT / "results").glob("final-*"))
+    dirs = [Path(a.batch_dir)] if a.batch_dir else sorted((ROOT / "results").glob(f"{DIR_PREFIX}-*"))
     for d in dirs:
         batch = Batch(d)
         print(d, batch.meta()["commit"])
@@ -1126,7 +1145,10 @@ def main(argv=None):
     st = sub.add_parser("status")
     for p in (run, fin, st):
         p.add_argument("--batch-dir")
+        p.add_argument("--plan", choices=["final", "r5"], default="final",
+                       help="final: tools/final_batch_plan.py (default). r5: tools/r5_batch_plan.py")
     a = ap.parse_args(argv)
+    select_plan(a.plan)
     try:
         return {"run": cmd_run, "finalize": cmd_finalize, "status": cmd_status}[a.cmd](a)
     except Refused as e:

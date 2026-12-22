@@ -18,6 +18,9 @@ harness, the warmer and drop-caches, which inherit the runner's environment, get
 they had before the hotsets were frozen. invocation() and out() give the values. The runners'
 three calls of gen_hotleaves.py pass child_env(), so that generator still sees the variables and
 refuses.
+
+The R5 batch (tools/r5_batch_plan.py) has its own list and store, R5_LIST and R5_STORE. Its
+invocation ids start with R5_PREFIX, and that prefix is how a runner knows which list it is on.
 """
 import hashlib
 import json
@@ -28,6 +31,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LIST = "config/final_batch_hotsets.json"
 STORE = "hotsets/final_batch"
+R5_PREFIX, R5_LIST, R5_STORE = "r5/", "config/r5_batch_hotsets.json", "hotsets/r5_batch"
 ENV_ID, ENV_OUT = "FROZEN_HOTSETS", "FROZEN_HOTSETS_OUT"
 
 _delivered = {}
@@ -57,14 +61,19 @@ def child_env():
     return dict(os.environ, **{ENV_ID: _ID}, **({ENV_OUT: _OUT} if _OUT else {}))
 
 
-def store_path(digest, root=ROOT):
-    return Path(root) / STORE / f"{digest}.csv"
+def batch_files(inv):
+    """(list, store) of the batch the invocation id belongs to."""
+    return (R5_LIST, R5_STORE) if (inv or "").startswith(R5_PREFIX) else (LIST, STORE)
+
+
+def store_path(digest, root=ROOT, store=STORE):
+    return Path(root) / store / f"{digest}.csv"
 
 
 def no_generation(what):
     """Stop a step that generates a hotset when the run is on the frozen ones."""
     if active():
-        sys.exit(f"{what}: {ENV_ID}={_ID} is set, so this run reads the frozen hotsets of {LIST} "
+        sys.exit(f"{what}: {ENV_ID}={_ID} is set, so this run reads the frozen hotsets of {batch_files(_ID)[0]} "
                  f"and generates none")
 
 
@@ -77,17 +86,19 @@ def frozen_bytes(dest):
         rel = Path(os.path.abspath(dest)).relative_to(os.path.abspath(out)).as_posix()
     except ValueError:
         sys.exit(f"{dest} is not under {ENV_OUT}={out}")
+    lst, store = batch_files(inv)
     if not _delivered:
-        _delivered.update(json.loads((ROOT / LIST).read_text())["delivered"])
+        _delivered.update(json.loads((ROOT / lst).read_text())["delivered"])
     digest = _delivered.get(inv, {}).get(rel)
     if digest is None:
-        sys.exit(f"{rel} is not a frozen hotset of {inv} in {LIST}; the batch generates no hotset")
+        sys.exit(f"{rel} is not a frozen hotset of {inv} in {lst}; the batch generates no hotset")
+    path = store_path(digest, store=store)
     try:
-        data = store_path(digest).read_bytes()
+        data = path.read_bytes()
     except FileNotFoundError:
-        sys.exit(f"{store_path(digest)} is missing: the frozen hotset {rel} of {inv}")
+        sys.exit(f"{path} is missing: the frozen hotset {rel} of {inv}")
     if hashlib.sha256(data).hexdigest() != digest:
-        sys.exit(f"{store_path(digest)} does not have the sha256 in its name: the frozen hotset {rel} of {inv}")
+        sys.exit(f"{path} does not have the sha256 in its name: the frozen hotset {rel} of {inv}")
     return data
 
 

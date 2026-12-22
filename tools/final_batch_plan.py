@@ -89,7 +89,8 @@ AGING_REPS = 10
 # Past seconds per run (notes/final-batch-design.md, Duration) and the guard's cost per run.
 GUARD_S = 0.3
 PER_RUN_S = {"A": 0.42, "K": 0.42, "B": 0.44, "C": 0.43, "D": 0.37, "E": 0.44, "grace": 0.28, "ram": 0.42,
-             "aging": 0.25, "ycsb": 0.73, "R1a": 1.0, "readahead": 1.0}
+             "aging": 0.25, "ycsb": 0.73, "R1a": 1.0, "readahead": 1.0,
+             "R5": 0.42}    # tools/r5_batch_plan.py: family A's figure; no kread run has been timed
 R3_PER_RUN_S = {"a": 0.7, "u_w200": 0.9, "b14": 1.9, "b100": 2.1}
 
 
