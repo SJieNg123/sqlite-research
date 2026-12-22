@@ -25,6 +25,7 @@ OUT (the snapshot process writes it when a snapshot fails a condition) stops the
 invocation boundary; LG1 then voids the period and keeps the directory. A runner that exits non-zero
 stops the period too. DONE is written at the end, whatever the outcome.
 """
+import hashlib
 import json
 import os
 import sys
@@ -77,6 +78,56 @@ class Batch:
         log(self.out, *fields)
 
 
+def execute(F, out, steps, gate_invs, problems=()):
+    """The run of a period, under the lock: checks, then each step in order. steps are
+    (label, run) with run() -> rc. problems are reasons found before (each stops the start)."""
+    out.mkdir(parents=True, exist_ok=False)
+    here = Path(__file__).resolve().parent
+    (out / "launcher.txt").write_text("".join(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n"
+                                              for f in sorted(here.glob("lg1_*.py"))))
+    try:
+        log(out, "start", f"{len(steps)} invocations")
+        bad = list(problems) + [f"caller environment: {', '.join(c)}" for c in [F.E.refused(os.environ)] if c]
+        if bad:
+            log(out, "not started", "; ".join(bad))
+            return 1
+        F.gate(gate_invs, Batch(out))
+        failed, rec = F.quiet_conditions("b")
+        (out / "quiet_start.json").write_text(json.dumps(dict(rec, failed=failed), indent=1) + "\n")
+        if failed:
+            log(out, "not started", "quiet conditions: " + "; ".join(failed))
+            return 1
+        log(out, "quiet ok", f"memavail_kb={rec['memavail_kb']}", f"other_users_share={rec['other_users_share']}")
+        for n, (label, run) in enumerate(steps, 1):
+            if (out / "STOP").exists():
+                log(out, "stopped", (out / "STOP").read_text().strip())
+                return 1
+            log(out, "invocation start", n, label)
+            rc = run()
+            log(out, "invocation end", n, label, f"rc={rc}")
+            if rc != 0:
+                log(out, "stopped", f"{label} exited {rc}")
+                return 1
+        log(out, "period done")
+        return 0
+    finally:
+        (out / "DONE").write_text(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\n")
+
+
+def new_runner(F, inv, out, logdir):
+    """final_batch.launch, with the log directory it writes into made first."""
+    def run():
+        logdir.mkdir(parents=True, exist_ok=True)
+        return F.launch(inv, out, logdir)
+    return run
+
+
+def require_lock(fb, prog):
+    sys.path.insert(0, str(fb / "scripts"))
+    import bench_lock_held
+    bench_lock_held.require_bench_lock(prog)
+
+
 def main():
     cmd, fb = sys.argv[1], Path(sys.argv[2]).resolve()
     F, P = load(fb)
@@ -88,37 +139,10 @@ def main():
     out = Path(sys.argv[3]).resolve()
     if fb in out.parents:
         sys.exit(f"{out} is inside the batch worktree {fb}")
-    sys.path.insert(0, str(fb / "scripts"))
-    import bench_lock_held
-    bench_lock_held.require_bench_lock("lg1_period1.py")
-    out.mkdir(parents=True, exist_ok=False)
-    try:
-        log(out, "start", f"{len(order)} invocations")
-        caller = F.E.refused(os.environ)
-        if caller:
-            log(out, "not started", "caller environment: " + ", ".join(caller))
-            return 1
-        F.gate([i for _s, i, _p in order], Batch(out))
-        failed, rec = F.quiet_conditions("b")
-        (out / "quiet_start.json").write_text(json.dumps(dict(rec, failed=failed), indent=1) + "\n")
-        if failed:
-            log(out, "not started", "quiet conditions: " + "; ".join(failed))
-            return 1
-        log(out, "quiet ok", f"memavail_kb={rec['memavail_kb']}", f"other_users_share={rec['other_users_share']}")
-        for n, (s, inv, part) in enumerate(order, 1):
-            if (out / "STOP").exists():
-                log(out, "stopped", (out / "STOP").read_text().strip())
-                return 1
-            log(out, "invocation start", n, part, inv.id)
-            rc = F.launch(inv, out / f"seed{s:02d}" / inv.outdir, out / f"seed{s:02d}" / "logs")
-            log(out, "invocation end", n, part, inv.id, f"rc={rc}")
-            if rc != 0:
-                log(out, "stopped", f"{inv.id} exited {rc}")
-                return 1
-        log(out, "period done")
-        return 0
-    finally:
-        (out / "DONE").write_text(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\n")
+    require_lock(fb, "lg1_period1.py")
+    steps = [(f"{part} {inv.id}", new_runner(F, inv, out / f"seed{s:02d}" / inv.outdir, out / f"seed{s:02d}" / "logs"))
+             for s, inv, part in order]
+    return execute(F, out, steps, [i for _s, i, _p in order])
 
 
 if __name__ == "__main__":
