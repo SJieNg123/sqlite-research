@@ -21,6 +21,9 @@ refuses.
 
 The R5 batch (tools/r5_batch_plan.py) has its own list and store, R5_LIST and R5_STORE. Its
 invocation ids start with R5_PREFIX, and that prefix is how a runner knows which list it is on.
+Its rowid controls run on the final batch's frozen hotsets: the R5 list's FROM_FINAL map,
+{invocation: {path: "<final invocation>/<path>"}}, names the paths whose bytes are in the final
+batch's store, under the sha256 the R5 list's `delivered` gives them (tools/r5_batch_hotsets.py).
 """
 import hashlib
 import json
@@ -32,9 +35,10 @@ ROOT = Path(__file__).resolve().parents[1]
 LIST = "config/final_batch_hotsets.json"
 STORE = "hotsets/final_batch"
 R5_PREFIX, R5_LIST, R5_STORE = "r5/", "config/r5_batch_hotsets.json", "hotsets/r5_batch"
+FROM_FINAL = "from_final_batch"
 ENV_ID, ENV_OUT = "FROZEN_HOTSETS", "FROZEN_HOTSETS_OUT"
 
-_delivered = {}
+_delivered, _from_final = {}, {}
 # One claim per process, whichever copy of this module loads first: run_experiment.py loads its
 # own copy by path, and a second copy would find the variables gone.
 _ID, _OUT = sys.modules.setdefault("frozen_hotsets claim", (os.environ.pop(ENV_ID, None), os.environ.pop(ENV_OUT, None)))
@@ -88,11 +92,13 @@ def frozen_bytes(dest):
         sys.exit(f"{dest} is not under {ENV_OUT}={out}")
     lst, store = batch_files(inv)
     if not _delivered:
-        _delivered.update(json.loads((ROOT / lst).read_text())["delivered"])
+        listed = json.loads((ROOT / lst).read_text())
+        _delivered.update(listed["delivered"])
+        _from_final.update(listed.get(FROM_FINAL, {}))
     digest = _delivered.get(inv, {}).get(rel)
     if digest is None:
         sys.exit(f"{rel} is not a frozen hotset of {inv} in {lst}; the batch generates no hotset")
-    path = store_path(digest, store=store)
+    path = store_path(digest, store=STORE if rel in _from_final.get(inv, {}) else store)
     try:
         data = path.read_bytes()
     except FileNotFoundError:

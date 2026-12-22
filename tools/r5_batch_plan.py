@@ -9,7 +9,8 @@ Skel+10 (2e_K10) and Dump (2f_slru), per-page (async) and window-chunked (async_
 compares numbers of this batch only. The readahead check runs before block 1 and after block 10,
 as in the final batch.
 
-Hotsets are frozen in the batch's own list and store (tools/r5_batch_hotsets.py).
+Hotsets are frozen (tools/r5_batch_hotsets.py): the index-path cells' in the batch's own list and
+store, and the rowid cells' are the final batch's frozen files, which that list references.
 
   python3 tools/r5_batch_plan.py summary       runs and estimated hours
   python3 tools/r5_batch_plan.py invocations   one line per invocation

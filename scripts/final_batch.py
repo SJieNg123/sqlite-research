@@ -7,7 +7,8 @@
 
 Every command takes --plan final|r5 (default final). --plan r5 runs the R5 batch
 (tools/r5_batch_plan.py) into results/r5-<sha12>, on its own frozen hotsets
-(config/r5_batch_hotsets.json, hotsets/r5_batch); it has run and status, and no finalize yet.
+(config/r5_batch_hotsets.json, hotsets/r5_batch; its rowid controls read the final batch's store
+through that list's references); it has run and status, and no finalize yet.
 
 `run` takes the bench lock once for the whole batch: unless it already holds it, it re-executes
 itself through scripts/bench_lock.sh with BENCH_LOCK_WAIT (default 7 days, so it queues behind a
@@ -205,9 +206,11 @@ def some(items):
 
 
 def hotset_files(root=None):
-    """The files H.check_inputs reads: the list, the store and the prediction-path page lists."""
+    """The files H.check_inputs reads: the list, the store and the prediction-path page lists; for
+    --plan r5 also the final batch's list and the store files its rowid controls come from."""
     root = root or ROOT
-    files = [root / H.LIST, *sorted((root / H.STORE).glob("*")), *(root / f for f in sorted(H.PREDICTION_PATHS))]
+    files = [root / H.LIST, *sorted((root / H.STORE).glob("*")), *(root / f for f in sorted(H.PREDICTION_PATHS)),
+             *getattr(H, "also_read", lambda _root: ())(root)]
     return [f for f in files if f.is_file()]
 
 
