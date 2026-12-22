@@ -111,7 +111,7 @@ if action == "relist":
 if action == "commit":
     subprocess.run(["git", "-C", str(ROOT), "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "moved"], check=True)
 fd9, lock = os.fstat(9), os.stat(os.environ["BENCH_LOCK_FILE"])
-held = subprocess.run([str(ROOT / "scripts/bench_lock.sh"), "--status"], capture_output=True, text=True).stdout.strip()
+held = subprocess.run([str(ROOT / "scripts/bench_lock.sh"), "--status"], capture_output=True, text=True).stdout.split("\n", 1)[0]
 record = {"script": script, "argv": argv, "cwd": os.getcwd(),
           "fd9_is_lock_file": (fd9.st_dev, fd9.st_ino) == (lock.st_dev, lock.st_ino), "lock_status": held,
           "env": {k: v for k, v in os.environ.items() if k.startswith(("R1_", "NATIVE_H2H_", "SEEDS", "FROZEN_HOTSETS"))},

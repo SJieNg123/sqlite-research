@@ -89,6 +89,7 @@ VARS = {
     "PATH": (PINNED, "picks the runners' python3, bash and sh; batch.json records each one's file, sha256 and version, and every block compares them"),
     "BENCH_LOCK_FILE": (NEUTRAL, "names the lock file; batch.json records it"),
     "BENCH_LOCK_WAIT": (NEUTRAL, "how long to wait for the lock"),
+    "WAIT": (NEUTRAL, "bench_lock.sh's own variable: it sets WAIT from BENCH_LOCK_WAIT before it reads it"),
     "XDG_RUNTIME_DIR": (NEUTRAL, "the lock file's default directory"),
     "FINAL_BATCH_LOCKED": (NEUTRAL, "the entry script's mark that it went through bench_lock.sh; set without the lock, `run` stops"),
     "HOME": (NEUTRAL, "the default of R1_SCRATCH, which only R1b's runs name; the plan has none"),

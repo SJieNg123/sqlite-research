@@ -238,7 +238,7 @@ def main():
     ap.add_argument("--data-root", default=str(H.data_root()))
     ap.add_argument("--readers", default="batch,generators,prediction")
     a = ap.parse_args()
-    if subprocess.run([str(REPO / "scripts/bench_lock.sh"), "--status"], capture_output=True, text=True).stdout.strip() != "free":
+    if subprocess.run([str(REPO / "scripts/bench_lock.sh"), "--status"], capture_output=True, text=True).stdout.split("\n", 1)[0] != "free":
         sys.exit("the bench lock is held")
     read = collections.defaultdict(set)
     for name in a.readers.split(","):
