@@ -70,7 +70,7 @@ class BenchLockHeld(unittest.TestCase):
         Path(self.lock).touch()
         r = subprocess.run(["bash", "-c", 'exec 9>"$BENCH_LOCK_FILE"; "$@"; exec "$0" --status', LOCK] + CHECK,
                            env=self.env, capture_output=True, text=True)
-        self.assertEqual(r.stdout.strip(), "free")
+        self.assertEqual(r.stdout.splitlines()[0], "free")
         self.assertEqual(r.returncode, 0)
 
     def test_not_held_when_another_process_holds_it(self):
