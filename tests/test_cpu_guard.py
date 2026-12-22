@@ -41,7 +41,8 @@ TCK = G.CLK_TCK
 ROOT_PID = 1000
 MEASURED = tuple(range(8, 16)) + tuple(range(24, 32))
 RECORD = G.Config(0.1, 5, 600, None)
-ENFORCE = G.Config(0.1, 5, 600, {"rq": (1.0, 10.0), "stat": (20.0, 10.0)})
+# The gate limits equal the span limits at the 0.1 s window (2 = 1 + 10 x 0.1, 21 = 20 + 10 x 0.1).
+ENFORCE = G.Config(0.1, 5, 600, {"rq": G.Limits(2.0, 1.0, 10.0), "stat": G.Limits(21.0, 20.0, 10.0)})
 TAG = "A/orig/2f_slru/async/rep2"
 
 
@@ -265,20 +266,37 @@ class Residuals(unittest.TestCase):
 
 
 class Limits(unittest.TestCase):
-    def test_limit_is_a_plus_b_times_t(self):
-        self.assertEqual(ENFORCE.limit("rq", 0.1), 2.0)
-        self.assertEqual(ENFORCE.limit("rq", 3.0), 31.0)
-        self.assertEqual(ENFORCE.limit("stat", 3.0), 50.0)
+    def test_a_span_limit_is_a_span_plus_b_times_t(self):
+        self.assertFalse(ENFORCE.span_over(G.Residual(31.0, 50.0, 3.0)))
+        self.assertTrue(ENFORCE.span_over(G.Residual(31.1, 0.0, 3.0)))
+        self.assertTrue(ENFORCE.span_over(G.Residual(0.0, 50.1, 3.0)))
+        self.assertFalse(ENFORCE.span_over(G.Residual(25.0, 25.0, 3.0)))
+        self.assertTrue(ENFORCE.span_over(G.Residual(25.0, 25.0, 0.1)))
 
-    def test_either_measure_over_its_own_limit_means_load(self):
-        self.assertFalse(ENFORCE.over(G.Residual(31.0, 50.0, 3.0)))
-        self.assertTrue(ENFORCE.over(G.Residual(31.1, 0.0, 3.0)))
-        self.assertTrue(ENFORCE.over(G.Residual(0.0, 50.1, 3.0)))
-        self.assertFalse(ENFORCE.over(G.Residual(25.0, 25.0, 3.0)))
-        self.assertTrue(ENFORCE.over(G.Residual(25.0, 25.0, 0.1)))
+    def test_a_gate_limit_is_a_gate_whatever_the_window_length(self):
+        self.assertFalse(ENFORCE.gate_over(G.Residual(2.0, 21.0, 0.1)))
+        self.assertTrue(ENFORCE.gate_over(G.Residual(2.1, 0.0, 0.1)))
+        self.assertTrue(ENFORCE.gate_over(G.Residual(0.0, 21.1, 0.1)))
+        self.assertTrue(ENFORCE.gate_over(G.Residual(2.1, 0.0, 3.0)), "b does not apply to a gate window")
+
+    def test_gate_and_span_use_their_own_a(self):
+        cfg = G.Config(0.1, 5, 600, {"rq": G.Limits(5.0, 50.0, 0.0), "stat": G.Limits(500.0, 500.0, 0.0)})
+        r = G.Residual(10.0, 0.0, 0.1)
+        self.assertEqual((cfg.gate_over(r), cfg.span_over(r)), (True, False))
+        cfg = G.Config(0.1, 5, 600, {"rq": G.Limits(50.0, 5.0, 0.0), "stat": G.Limits(500.0, 500.0, 0.0)})
+        self.assertEqual((cfg.gate_over(r), cfg.span_over(r)), (False, True))
+        cfg = G.Config(0.1, 5, 600, {"rq": G.Limits(500.0, 500.0, 0.0), "stat": G.Limits(5.0, 50.0, 0.0)})
+        r = G.Residual(0.0, 10.0, 0.1)
+        self.assertEqual((cfg.gate_over(r), cfg.span_over(r)), (True, False), "stat has its own a too")
+
+    def test_each_measure_has_its_own_b(self):
+        cfg = G.Config(0.1, 5, 600, {"rq": G.Limits(0.0, 1.0, 0.0), "stat": G.Limits(0.0, 1.0, 100.0)})
+        self.assertFalse(cfg.span_over(G.Residual(0.5, 50.0, 1.0)), "stat: 50 <= 1 + 100 x 1")
+        self.assertTrue(cfg.span_over(G.Residual(5.0, 0.0, 1.0)), "rq: 5 > 1 + 0 x 1")
 
     def test_record_mode_has_no_limit(self):
-        self.assertFalse(RECORD.over(G.Residual(1e9, 1e9, 0.1)))
+        self.assertFalse(RECORD.gate_over(G.Residual(1e9, 1e9, 0.1)))
+        self.assertFalse(RECORD.span_over(G.Residual(1e9, 1e9, 0.1)))
         self.assertEqual((RECORD.mode, ENFORCE.mode), ("record", "enforce"))
 
 
@@ -293,10 +311,66 @@ class ShippedConfig(unittest.TestCase):
         self.addCleanup(d.cleanup)
         p = Path(d.name) / "c.json"
         p.write_text(json.dumps({"window_s": 0.2, "poll_s": 1, "max_wait_s": 30, "thresholds": {
-            "rq": {"a_ms": 1, "b_ms_per_s": 2}, "stat": {"a_ms": 3, "b_ms_per_s": 4}}}))
+            "rq": {"a_gate_ms": 1, "a_span_ms": 5, "b_ms_per_s": 2}, "stat": {"a_gate_ms": 3, "a_span_ms": 6, "b_ms_per_s": 4}}}))
         cfg = G.load_config(p)
-        self.assertEqual(cfg, G.Config(0.2, 1, 30, {"rq": (1.0, 2.0), "stat": (3.0, 4.0)}))
+        self.assertEqual(cfg, G.Config(0.2, 1, 30, {"rq": G.Limits(1.0, 5.0, 2.0), "stat": G.Limits(3.0, 6.0, 4.0)}))
         self.assertEqual(cfg.mode, "enforce")
+
+    def test_any_other_shape_of_thresholds_is_refused(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        p = Path(d.name) / "c.json"
+        good = {"a_gate_ms": 1, "a_span_ms": 5, "b_ms_per_s": 2}
+        for th in ({"rq": {"a_ms": 1, "b_ms_per_s": 2}, "stat": {"a_ms": 3, "b_ms_per_s": 4}},     # the earlier format
+                   {"rq": good, "stat": {"a_gate_ms": 1, "a_span_ms": 5}},                          # a key missing
+                   {"rq": good, "stat": dict(good, a_ms=1)},                                       # a key too many
+                   {"rq": good},                                                                   # a measure missing
+                   {"rq": good, "stat": good, "pressure": good},                                   # a measure too many
+                   [good, good]):
+            p.write_text(json.dumps({"window_s": 0.1, "poll_s": 5, "max_wait_s": 600, "thresholds": th}))
+            with self.assertRaisesRegex(SystemExit, "LG1 shape"):
+                G.load_config(p)
+
+    def write(self, text):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        p = Path(d.name) / "c.json"
+        p.write_text(text)
+        return p
+
+    def test_a_value_that_is_not_a_finite_number_at_least_0_is_refused(self):
+        for v in ("NaN", "Infinity", "-Infinity", "1e999", '"5"', '"nan"', "true", "false", "null", "-1", "[1]"):
+            p = self.write('{"window_s": 0.1, "poll_s": 5, "max_wait_s": 600, "thresholds": {'
+                           '"rq": {"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1}, '
+                           f'"stat": {{"a_gate_ms": 1, "a_span_ms": {v}, "b_ms_per_s": 1}}}}}}')
+            with self.assertRaisesRegex(SystemExit, "LG1 shape", msg=v):
+                G.load_config(p)
+
+    def test_zero_and_integers_are_limits(self):
+        p = self.write('{"window_s": 0.1, "poll_s": 5, "max_wait_s": 600, "thresholds": {'
+                       '"rq": {"a_gate_ms": 0, "a_span_ms": 4, "b_ms_per_s": 0}, "stat": {"a_gate_ms": 10, "a_span_ms": 10.5, "b_ms_per_s": 2}}}')
+        self.assertEqual(G.load_config(p).thresholds, {"rq": G.Limits(0.0, 4.0, 0.0), "stat": G.Limits(10.0, 10.5, 2.0)})
+
+    def test_a_fault_in_rq_alone_is_refused(self):
+        good = '{"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1}'
+        for rq in ('{"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1, "a_ms": 1}', '{"a_gate_ms": 1, "a_span_ms": 1}',
+                   '{"a_gate_ms": NaN, "a_span_ms": 1, "b_ms_per_s": 1}'):
+            p = self.write(f'{{"window_s": 0.1, "poll_s": 5, "max_wait_s": 600, "thresholds": {{"rq": {rq}, "stat": {good}}}}}')
+            with self.assertRaisesRegex(SystemExit, "LG1 shape", msg=rq):
+                G.load_config(p)
+
+    def test_a_key_twice_or_no_thresholds_is_refused(self):
+        p = self.write('{"window_s": 0.1, "poll_s": 5, "max_wait_s": 600, "thresholds": {'
+                       '"rq": {"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1}, "stat": {"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1}}, '
+                       '"thresholds": null}')
+        with self.assertRaisesRegex(SystemExit, "twice"):
+            G.load_config(p)
+        p = self.write('{"window_s": 0.1, "poll_s": 5, "max_wait_s": 600, "thresholds": {'
+                       '"rq": {"a_gate_ms": 1, "a_gate_ms": 9, "a_span_ms": 1, "b_ms_per_s": 1}, "stat": {"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1}}}')
+        with self.assertRaisesRegex(SystemExit, "twice"):
+            G.load_config(p)
+        with self.assertRaisesRegex(SystemExit, "no \"thresholds\""):
+            G.load_config(self.write('{"window_s": 0.1, "poll_s": 5, "max_wait_s": 600}'))
 
     def test_the_default_guard_uses_the_registered_file(self):
         self.assertEqual(G.Guard(sleep=None).cfg, G.load_config())
@@ -329,6 +403,18 @@ class Gating(unittest.TestCase):
         self.assertTrue(h.guard().gate().clear)
         h.rq = {9: 0.021}
         self.assertFalse(h.guard(dataclasses.replace(ENFORCE, max_wait_s=0)).gate().clear)
+
+    def test_the_gate_waits_while_a_window_is_over_a_gate_not_a_span(self):
+        cfg = G.Config(0.1, 5, 15, {"rq": G.Limits(5.0, 50.0, 0.0), "stat": G.Limits(1e6, 1e6, 0.0)})
+        h = FakeHost(self)
+        h.rq = {9: 0.2}      # 20 ms in each 0.1 s window: over a_gate (5), under a_span (50)
+        g = h.guard(cfg).gate()
+        self.assertEqual((g.clear, h.sleeps.count(5)), (False, 2), "it polls until max_wait_s (2 polls fit in 15 s), judging with a_gate")
+        cfg = G.Config(0.1, 5, 15, {"rq": G.Limits(50.0, 5.0, 0.0), "stat": G.Limits(1e6, 1e6, 0.0)})
+        h = FakeHost(self)
+        h.rq = {9: 0.2}      # under a_gate (50), over a_span (5): clear at once
+        g = h.guard(cfg).gate()
+        self.assertEqual((g.clear, h.sleeps.count(5)), (True, 0))
 
     def test_clear_after_three_polls(self):
         h = FakeHost(self)
@@ -1669,6 +1755,29 @@ class RealHost(unittest.TestCase):
     def test_fingerprint_carries_loadavg(self):
         self.assertRegex(R.system_fingerprint(10)["loadavg"], r"^\d+\.\d+ \d+\.\d+ \d+\.\d+$")
 
+
+
+class ShapeOneInTheGuard(unittest.TestCase):
+    """LG1 shape (i) through gate() and span(): the gate window answers to a_gate, the span to
+    a_span + b T, so the same 20 ms of foreign rq time in the gate and 10 ms in the span are judged
+    by different limits."""
+
+    def run_once(self, a_gate, a_span):
+        cfg = G.Config(0.1, 5, 0, {"rq": G.Limits(a_gate, a_span, 0.0), "stat": G.Limits(1e6, 1e6, 0.0)})
+        h = FakeHost(self)
+        h.rq = {9: 0.2}             # 20 ms over the 0.1 s gate window
+        gd = h.guard(cfg)
+        g = gd.gate()
+        h.rq = {9: 0.01}            # 10 ms over a 1 s span
+        h.sleep(1.0)
+        sp = gd.span(g)
+        return g.clear, sp.over, round(g.res.rq_ms, 3), round(sp.res.rq_ms, 3)
+
+    def test_a_high_gate_a_and_a_low_span_a(self):
+        self.assertEqual(self.run_once(50.0, 5.0), (True, True, 20.0, 10.0))
+
+    def test_a_low_gate_a_and_a_high_span_a(self):
+        self.assertEqual(self.run_once(5.0, 50.0), (False, False, 20.0, 10.0))
 
 if __name__ == "__main__":
     unittest.main()
