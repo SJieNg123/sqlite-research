@@ -253,6 +253,23 @@ class Validity(Case):
         self.assertAlmostEqual(float(voids[("a", "Dump lead L=40us")]["lead_actual_us_median"]), 40.0)
         self.assertEqual((t.macros()["RThreeRuns"], t.macros()["RThreeVoidRuns"], t.macros()["RThreeVoidPct"]), ("300", "4", "1.3"))
 
+    def test_a_pair_is_judged_only_with_eight_instances(self):
+        seven, eight = {1, 2, 3}, {1, 2}
+        skip = ({("a", "Dump lead L=40us", s, rep) for s in seven for rep in (1, 2, 3)}
+                | {("a", "Dump serial-chunked", s, rep) for s in eight for rep in (1, 2, 3)})
+        t = self.tree().fill(skip)
+        for config, arm, seed, rep in skip:
+            t.attempt(config, arm, seed, rep, lambda m: 1e9, valid=0, reasons="lead")
+        t.write()
+        self.assertEqual(t.run()[0], 0)
+        v = t.verdicts()
+        r = v[("Dump lead L=40us", 20)]
+        self.assertEqual((r["n_instances"], r["verdict"], r["ci_low"]), ("7", "no verdict", ""))
+        self.assertAlmostEqual(float(r["R_mean"]), -0.3, places=5)
+        self.assertEqual((v[("Dump serial-chunked", 20)]["n_instances"], v[("Dump serial-chunked", 20)]["verdict"]), ("8", "lower"))
+        s = {(x["cpu_config"], x["arm"], x["ref"]): x["M_star"] for x in t.table("swap_points.tsv")}
+        self.assertEqual(s[("a", "Dump lead L=40us", "baseline")], ">100")
+
     def stops(self, t, text):
         with self.assertRaises(SystemExit) as e:
             t.run()

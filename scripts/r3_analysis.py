@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """R3's registered analysis: verdicts, swap points and the comparison with the predictions.
 
-Written to prereg/drafts/R3.md as of 4eabb69 (R3 is a draft until it is registered as prereg/R3.md;
-check this file against the registered text before the first real run). Sections followed:
-指標, 判定規則, and the validity rules of 樣本、執行與有效性 as scripts/run_r3.py records them.
+Written to prereg/R3.md, the registered text. Sections followed: 指標, 判定規則, and the
+validity rules of 樣本、執行與有效性 as scripts/run_r3.py records them.
 
 Input: the manifest's `r3` directory, one scripts/run_r3.py output directory per seed (seedNN/, the
 final batch's view) or a single one. With no `r3` entry nothing is read or written and the exit
@@ -27,11 +26,12 @@ last completed attempt has rc 0 and valid 1. Warmup reps are never read.
             equivalent; ends in different classes give "undetermined (model)".
   agreement match, mismatch, undetermined (the measured verdict is), or no prediction
 
-Choices the draft leaves open, made here: an instance without a valid rep of the arm or the ref is
-left out of that pair and n_instances says so; a pair with fewer than two instances has no verdict;
-T~_Q is the median over instances as above; an R_pred of exactly +-0.10 is in no class.
-Not written here (the draft calls them descriptive): the mechanism checks, the throttling
-counts of configuration b, the b against u_w200 difference, and the swap-point figure.
+As prereg/R3.md registers: an instance without a valid rep of the arm or the ref is left out of
+that pair and n_instances says so; a pair with fewer than MIN_INSTANCES (8) instances has no
+verdict; T~_Q is the median over instances as above; an R_pred of exactly +-0.10 (either end of an
+interval) gives "undetermined (model)".
+Not written here (descriptive, a to-do for after the batch in .audit): the mechanism checks, the
+throttling counts of configuration b, the b against u_w200 difference, and the swap-point figure.
 
 Output: <r3 directory>/analysis/{verdicts,swap_points,void_rates,curves}.tsv and
 paper/tables/r3_macros.tex. curves.tsv holds the point estimate of R for every M from 1 to
@@ -54,6 +54,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 import results_manifest  # noqa: E402
 
 MARGIN = 0.10
+MIN_INSTANCES = 8
 REFS = ("baseline", "Skel serial-perpage")
 BOOT_N, BOOT_SEED, ALPHA = 10000, 42, 0.05
 SETTING_NAME = {"harness": "Harness", "sqlite_default": "Default"}
@@ -239,7 +240,7 @@ def analyse(res, root):
                         by_m = {}
                         for m in grid:
                             rs = ratios(med, cell, arm, ref, m)
-                            if len(rs) < 2:
+                            if len(rs) < MIN_INSTANCES:
                                 mean, lo, hi, v = (sum(rs) / len(rs) if rs else None), None, None, "no verdict"
                             else:
                                 mean, (lo, hi) = sum(rs) / len(rs), bootstrap_ci(rs)

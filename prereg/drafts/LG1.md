@@ -79,7 +79,7 @@ Also in the final batch, but **not** in this calibration (PI decisions of 2026-1
 - **R1** (`scripts/run_r1.sh`) reruns on the final build. Its macros (`paper/tables/r1_macros.tex`) are counts and settings, which CPU load does not affect, so the guard only records for it: it never voids or waits. If a final-batch macro differs from the current value, that is reported before the paper changes.
 - **The readahead(2) mechanism check** replaces the §3 L206 pilot (`tools/pilot_whole_file_delivery.c`). It makes one call and counts with mincore how many pages arrived. Record only.
 
-R_ws may no longer cite older directories (`chit_headtohead`, `ablation_comp_v2`, `c_hit_v2`, `learned_10fold`, `seeds`, `unified_v2`). Every cell of `tab:portability` and `fig:portability` is mapped to a final-batch runner and arm (mapping in progress). Cells that no runner can produce are reported, not changed.
+R_ws may no longer cite older directories (`chit_headtohead`, `ablation_comp_v2`, `c_hit_v2`, `learned_10fold`, `seeds`, `unified_v2`). Every cell of `tab:portability` and `fig:portability` is mapped to a final-batch runner and arm. The mapping is done: `notes/final-batch-design.md` ("R_ws (the portability table and figure): what the final batch can produce") gives 51 of the 55 workstation cells to final-batch runners. The 4 cells that no runner can produce (C and C_hit × 2e_K40 and 2e_K92) are reported, not changed.
 
 cadence, cadence_ycsb, churn and churn_ycsb are not in the paper, not in the final batch and not in this calibration.
 

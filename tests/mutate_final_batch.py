@@ -34,6 +34,7 @@ MUT = {
     "r3: equivalent includes a CI that touches the margin": (R3A, T_R3A, "    if -MARGIN < lo and hi < MARGIN:", "    if -MARGIN <= lo and hi <= MARGIN:"),
     "r3: equivalent looks at one end": (R3A, T_R3A, "    if -MARGIN < lo and hi < MARGIN:", "    if hi < MARGIN:"),
     "r3: the margin is 0.05": (R3A, T_R3A, "MARGIN = 0.10", "MARGIN = 0.05"),
+    "r3: a pair with fewer than eight instances is judged": (R3A, T_R3A, "MIN_INSTANCES = 8\n", "MIN_INSTANCES = 2\n"),
     "r3: warmup reps are read": (R3A, T_R3A, '                if row["warmup"] == "1":\n                    continue\n', ""),
     "r3: void runs are read": (R3A, T_R3A, '    return row["rc"] == "0" and row["valid"] == "1"', '    return row["rc"] == "0"'),
     "r3: a failed harness counts": (R3A, T_R3A, '    return row["rc"] == "0" and row["valid"] == "1"', '    return row["valid"] == "1" or row["void_reasons"] == "rc"'),
