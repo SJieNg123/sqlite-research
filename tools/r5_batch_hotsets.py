@@ -28,13 +28,15 @@ no prediction-path files.
   python3 tools/r5_batch_hotsets.py check      check_inputs on this checkout
   scripts/bench_lock.sh python3 tools/r5_batch_hotsets.py generate [--data-root DIR]
       Refuses without the bench lock, in a worktree that differs from its commit, and when the
-      final batch's list and store fail their own check. Then, for each seed without a record:
+      final batch's list and store fail their own check. Then it builds the rowid hotsets and
+      stops if one is not the final batch's frozen bytes, with nothing regenerated and nothing
+      written. Then, for each seed without a record:
       `run_experiment.py run --seed s --regen-hotsets --workload A_idx,B_idx,C_idx --db orig
       --regen-k 10 --no-freeze --yes` (a machine-wide drop-caches and one cold harness run per
       workload), logged under a new results/<date>-<sha12>-<hash12>/ with the seed's record. Then
       it builds every hotset of the plan with the runners' own code
-      (tools/final_batch_hotsets.build), stops if a rowid hotset is not the final batch's frozen
-      bytes, writes the index-path hotsets into STORE and the list, and runs check_inputs. A seed
+      (tools/final_batch_hotsets.build), compares the rowid hotsets again, writes the index-path
+      hotsets into STORE and the list, and runs check_inputs. A seed
       whose record names the files it now has is not regenerated, so a rerun after a stop
       continues, and a rerun after success writes nothing. --data-root is the checkout with the
       gitignored rowid inputs (default: the main checkout).
@@ -42,9 +44,11 @@ no prediction-path files.
       No lock, no regeneration, no write: what would stop `generate`, the references it would make
       (the rowid hotsets are built and compared) and the index-path inputs that are missing.
 """
+import argparse
 import datetime
 import json
 import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -64,7 +68,7 @@ REGEN_K = 10
 RUN_RECORD = "r5_hotsets_run.json"      # marks a results directory as one of `generate`'s
 REGEN_TOOLS = ("pipeline/engine/benchmark_harness/benchmark_harness", "pipeline/engine/residency_checker/residency_checker",
                "pipeline/preparation/layout_rewriter/runs/test.db")
-REGEN_DIRS = ("strategies/slru/runs", "strategies/access/runs")
+REGEN_DIRS = ("strategies/slru/runs", "strategies/access/runs")      # where --regen-hotsets writes regen_files
 
 
 def rowid_paths(inv):
@@ -186,23 +190,38 @@ def refusals(root=ROOT):
 
 
 def _state(root):
-    return {p.relative_to(root).as_posix(): sha256(p) for d in REGEN_DIRS for p in sorted((root / d).iterdir()) if p.is_file() and not p.is_symlink()}
+    """{path: what it holds} of everything under root but git's own files: a file's sha256, a
+    link's target, and the kind of anything else. It reads the tree and not `git status`, which
+    cannot tell that an ignored or untracked file it already lists has other bytes now."""
+    root, state = Path(root), {}
+    for d, dirs, names in os.walk(root):
+        if Path(d) == root:
+            dirs[:], names = [x for x in dirs if x != ".git"], [x for x in names if x != ".git"]
+        for p in (Path(d, n) for n in dirs + names):
+            mode = p.lstat().st_mode
+            state[p.relative_to(root).as_posix()] = (f"link to {os.readlink(p)}" if stat.S_ISLNK(mode) else "directory" if stat.S_ISDIR(mode)
+                                                     else sha256(p) if stat.S_ISREG(mode) else f"mode {stat.S_IFMT(mode):o}")
+    return state
 
 
 def regen(seed, out, root=ROOT):
     """Regenerate one seed's index-path residency and selection files, log the run under `out`
-    and write the seed's record there. Anything but a complete regeneration that touched only
-    regen_files(seed) is an error, and leaves no record."""
+    and write the seed's record there. Anything but a complete regeneration is an error and
+    leaves no record, and so is a run after which the worktree differs in anything but
+    regen_files(seed), their backups and the run's own log and work files under `out`."""
     root, files = Path(root), regen_files(seed)
+    logs = out.relative_to(root).as_posix() if out.is_relative_to(root) else None
     argv = [sys.executable, str(root / "run_experiment.py"), "run", "--seed", str(seed), "--regen-hotsets", "--workload", ",".join(P.INDEX),
             "--db", "orig", "--regen-k", str(REGEN_K), "--no-freeze", "--yes", "--cpu", str(P.CPU), "--outdir", str(out / f"seed{seed:02d}")]
     before, start = _state(root), datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     with open(out / f"seed{seed:02d}.stdout", "w") as o, open(out / f"seed{seed:02d}.stderr", "w") as e:
         rc = subprocess.run(argv, cwd=root, stdout=o, stderr=e, pass_fds=(bench_lock_held.LOCK_FD,),
-                            env={k: v for k, v in os.environ.items() if not k.startswith("EXPERIMENT_")}).returncode
+                            env={**{k: v for k, v in os.environ.items() if not k.startswith("EXPERIMENT_")},
+                                 "PYTHONDONTWRITEBYTECODE": "1"}).returncode     # or its imports would write __pycache__ here
     after, err = _state(root), (out / f"seed{seed:02d}.stderr").read_text()
     touched = {f for f in before.keys() | after.keys() if before.get(f) != after.get(f)}
-    other = sorted(touched - set(files) - {f"{f}.orig.bak" for f in files})
+    mine = (f"{logs}/seed{seed:02d}.stdout", f"{logs}/seed{seed:02d}.stderr", f"{logs}/seed{seed:02d}") if logs else ()
+    other = sorted(f for f in touched - set(files) - {f"{f}.orig.bak" for f in files} if f not in mine and not f.startswith(f"{logs}/seed{seed:02d}/"))
     if other:
         raise HotsetError(f"seed {seed}: --regen-hotsets changed files that are not this seed's index-path inputs: {', '.join(other[:5])}; see {out}")
     made = [l.split()[3].rstrip(":") for l in err.splitlines() if l.startswith(("[regen-A]", "[regen-B]"))]
@@ -293,7 +312,10 @@ def generate(data, dry_run=False, root=ROOT, log=print):
     if dry_run:
         for s in stop:
             log(f"would refuse: {s}")
-        log(f"seeds to regenerate: {', '.join(map(str, pending)) or 'none'} ({len(pending) * len(P.INDEX)} cold harness runs)")
+        n, k = len(pending), len(P.INDEX)     # run_experiment.regen_hotsets: per workload one drop-caches, then one cold harness run
+        log(f"seeds to regenerate: {', '.join(map(str, pending)) or 'none'} ({n} run_experiment.py --regen-hotsets processes, one per seed; "
+            f"each makes {k} machine-wide drop-caches and {k} cold harness runs, one of each per workload: "
+            f"{n * k} drop-caches and {n * k} cold harness runs in all)")
         missing = [f for s in P.SEEDS for f in regen_files(s) if not (root / f).is_file()]
         log(f"index-path inputs missing: {len(missing)} of {len(P.SEEDS) * len(regen_files(1))}" + (f" ({missing[0]} ...)" if missing else ""))
         lst, _ = build(rowid_only(plan), data, root)
@@ -303,6 +325,7 @@ def generate(data, dry_run=False, root=ROOT, log=print):
         return 0
     if stop:
         raise HotsetError("; ".join(stop))
+    build(rowid_only(plan), data, root)     # a rowid hotset that is not the final batch's stops it here, before any regeneration
     if pending:
         out = new_run(pending, root)
         for s in pending:
@@ -320,17 +343,29 @@ def generate(data, dry_run=False, root=ROOT, log=print):
     return 0
 
 
-if __name__ == "__main__":
-    args = sys.argv[1:]
-    data = args[args.index("--data-root") + 1] if "--data-root" in args[:-1] else None
-    rest = [a for a in args if a not in ("--dry-run", "--data-root", data)]
+def directory(x):
+    if not x or not Path(x).is_dir():
+        raise argparse.ArgumentTypeError(f"{x!r} is not a directory")
+    return Path(x)
+
+
+def main(argv):
+    p = argparse.ArgumentParser(prog="r5_batch_hotsets.py", description=__doc__.split("\n")[0], allow_abbrev=False)
+    sub = p.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("check", allow_abbrev=False, help="check_inputs on this checkout")
+    g = sub.add_parser("generate", allow_abbrev=False, help="regenerate and freeze the index-path hotsets (under scripts/bench_lock.sh)")
+    g.add_argument("--dry-run", action="store_true", help="no lock, no regeneration, no write: what generate would do")
+    g.add_argument("--data-root", type=directory, help="the checkout with the gitignored rowid inputs (default: the main checkout)")
+    a = p.parse_args(argv)
     try:
-        if rest == ["check"] and len(args) == 1:
+        if a.cmd == "check":
             check_inputs(P.build())
             print("ok")
-        elif rest == ["generate"]:
-            generate(Path(data) if data else H.data_root(), dry_run="--dry-run" in args)
         else:
-            sys.exit(__doc__)
+            generate(a.data_root or H.data_root(), dry_run=a.dry_run)
     except HotsetError as e:
         sys.exit(f"r5_batch_hotsets: {e}")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
