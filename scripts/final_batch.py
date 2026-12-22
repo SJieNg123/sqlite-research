@@ -39,6 +39,7 @@ Layout, append-only, under --batch-dir (default results/final-<sha12>):
   batch.json                               commit, binaries, plan hash, order seed
   log.tsv                                  one line per event
   readahead/{start,end}.jsonl
+  finalize.json                            what finalize --write-manifest wrote
   blocks/seedNN/attempt-K/block.json       state: running, done, failed, interrupted or void
   blocks/seedNN/attempt-K/<invocation outdir>, logs/
 Resume: rerun the same command. A block with a done attempt is skipped; any other block starts a
@@ -46,7 +47,9 @@ new attempt directory (a `running` attempt left by a killed batch is marked inte
 runner ever writes into a directory an earlier attempt wrote.
 
 `finalize` needs every block done at --commit, and the worktree as the blocks had it: HEAD, the
-hotset list, and no tracked file changed but the ones finalize writes. It links the completed
+hotset list, and no tracked file changed but the ones this batch's finalize staged or wrote: the
+R1 run logs of the completed attempts, and the files --write-manifest wrote, whose sha256 it
+keeps in the batch directory's finalize.json. It links the completed
 attempts under view/ in the layout the generators read, and prints the results-manifest entries,
 each with the batch's commit as build_sha; --write-manifest adds them to results/manifest.json
 under final_* names. Pointing the generators' names (`batch`, `r1`, ...) at them is a separate,
@@ -126,18 +129,22 @@ def frozen_hotsets(plan):
 
 
 FINALIZE_WRITES = ("results/manifest.json", "results/RESULT_PROVENANCE.md")     # with --write-manifest
+FINALIZE_RECORD = "finalize.json"       # in the batch directory: {path: sha256} of the files its finalize --write-manifest wrote
 
 
 def changed_tracked(root=None, finalize_of=None):
-    """`git status` lines of the tracked files that differ from HEAD. With finalize_of, a batch
-    directory, the files an earlier finalize wrote there or staged are left out."""
+    """`git status` lines of the tracked files that differ from HEAD. With finalize_of, a Batch,
+    two kinds of line are left out, by what its finalize does and not by what a path looks like:
+    the R1 run logs finalize stages, staged and unchanged since, and a file an earlier
+    finalize --write-manifest wrote that still has the bytes it wrote (FINALIZE_RECORD)."""
     root = root or ROOT
     lines = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"],       # git() strips the first line's status
                            capture_output=True, text=True, check=True).stdout.splitlines()
     if finalize_of is None:
         return lines
-    logs = re.compile(re.escape(finalize_of.relative_to(root.resolve()).as_posix()) + r"/blocks/seed\d\d/attempt-\d+/r1/R1a/[^/]+/attempt-\d+/run-[^/]*\.log")
-    return [l for l in lines if not (l[:2] == "A " and logs.fullmatch(l[3:])) and not (l[:2] == " M" and l[3:] in FINALIZE_WRITES)]
+    staged = {p.relative_to(root.resolve()).as_posix() for p in r1_run_logs(finalize_of)}
+    wrote = finalize_of.wrote()
+    return [l for l in lines if not (l[:2] == "A " and l[3:] in staged) and not (l[:2] == " M" and wrote.get(l[3:]) == sha256(root / l[3:]))]
 
 
 HIDDEN = "git does not compare these tracked files with the commit (assume-unchanged or skip-worktree)"
@@ -201,6 +208,11 @@ class Batch:
 
     def meta(self):
         return json.loads((self.dir / "batch.json").read_text())
+
+    def wrote(self):
+        """{path: sha256} of the files this batch's finalize --write-manifest wrote."""
+        record = self.dir / FINALIZE_RECORD
+        return json.loads(record.read_text()) if record.exists() else {}
 
     def create_or_check(self, commit, plan, quiet):
         """batch.json is written once. A rerun must match it: same commit, same plan."""
@@ -485,7 +497,7 @@ def cmd_finalize(a):
             bad = build_mismatch(meta, rec[when])
             if bad:
                 raise Refused(f"seed{seed:02d} {rec['attempt']} is marked done but its {when} build differs: {'; '.join(bad)}")
-    bad = worktree_mismatch(meta, worktree_state(finalize_of=batch.dir))
+    bad = worktree_mismatch(meta, worktree_state(finalize_of=batch))
     if bad:
         raise Refused("the worktree is not the one the blocks ran on: " + "; ".join(bad))
     for view, target in links.items():
@@ -511,6 +523,7 @@ def cmd_finalize(a):
             raise Refused(f"results/manifest.json already has other entries named {clash}")
         path.write_text(json.dumps({**manifest, **entries}, indent=2) + "\n")
         subprocess.run([sys.executable, str(ROOT / "tools/gen_provenance.py")], check=True)
+        write_json(batch.dir / FINALIZE_RECORD, {f: sha256(ROOT / f) for f in FINALIZE_WRITES if (ROOT / f).is_file()})
     return 0
 
 

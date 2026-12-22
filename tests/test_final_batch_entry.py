@@ -239,6 +239,40 @@ class WholeBatch(EntryCase):
         self.ok(s.run(cmd="finalize"))
         self.assertEqual(sorted(s.git("diff", "--cached", "--name-only").splitlines()), want, "a second finalize stages the same files")
 
+    def test_finalize_refuses_a_staged_run_log_it_would_not_stage(self):
+        s = self.s
+        order = P.block_order(P.build(), 2)
+        after_r1 = order[[i.id for i in order].index("s02/r1") + 1]
+        self.assertEqual(s.run(control={f"seed02/attempt-1/{after_r1.outdir}": "fail"}).returncode, 1)
+        self.ok(s.run())
+        stray = sorted((s.batch / "blocks/seed02/attempt-1/r1").rglob("run-*.log"))[0]        # of the failed attempt
+        s.git("add", "-f", "--", str(stray))
+        r = s.run(cmd="finalize")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn(f"the worktree is not the one the blocks ran on: tracked files changed: A  {stray.relative_to(s.wt)}", r.stderr)
+        self.assertFalse((s.batch / "view").exists(), "nothing was linked")
+        s.git("rm", "-q", "--cached", "--", str(stray))
+        self.ok(s.run(cmd="finalize"))
+        done = sorted((s.batch / "blocks/seed02/attempt-2/r1").rglob("run-*.log"))[0]
+        done.write_text("changed after finalize staged it\n")
+        self.assertIn(f"tracked files changed: AM {done.relative_to(s.wt)}", s.run(cmd="finalize").stderr)
+
+    def test_finalize_refuses_a_manifest_it_did_not_write(self):
+        s, manifest = self.s, self.s.wt / "results/manifest.json"
+        self.ok(s.run())
+        refusal = "the worktree is not the one the blocks ran on: tracked files changed: M results/manifest.json"
+        manifest.write_text('{"batch": {"dir": "results/somewhere-else"}}\n')
+        for args in ((), ("--write-manifest",)):
+            r = s.run(*args, cmd="finalize")
+            self.assertNotEqual(r.returncode, 0, "a manifest edited before any finalize")
+            self.assertIn(refusal, r.stderr)
+        self.assertFalse((s.batch / "view").exists(), "nothing was linked")
+        s.git("checkout", "--", "results/manifest.json")
+        self.ok(s.run("--write-manifest", cmd="finalize"))
+        self.ok(s.run(cmd="finalize"))
+        manifest.write_text(manifest.read_text().replace(s.commit, "0" * 40))
+        self.assertIn(refusal, s.run(cmd="finalize").stderr, "a manifest edited after finalize wrote it")
+
     def test_max_blocks_pauses_at_a_block_boundary(self):
         s = self.s
         self.ok(s.run("--max-blocks", "2"))
