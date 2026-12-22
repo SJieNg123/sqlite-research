@@ -57,7 +57,8 @@ typedef enum {
     OP_UPDATE,
     OP_INSERT,
     OP_SCAN,
-    OP_READMODIFYWRITE
+    OP_READMODIFYWRITE,
+    OP_KREAD   /* point read through idx_items_k2, then items by rowid (prereg R5) */
 } op_type_t;
 
 typedef struct {
@@ -156,6 +157,7 @@ typedef struct {
     sqlite3_stmt *update_stmt;
     sqlite3_stmt *insert_stmt;
     sqlite3_stmt *scan_stmt;
+    sqlite3_stmt *kread_stmt;   /* NULL unless the workload has a kread op */
     bool opened;
     bool schema_initialized;
 } sqlite_ctx_t;
@@ -182,6 +184,7 @@ static void usage(const char *prog) {
             "    insert <id>\n"
             "    scan <id> <len>\n"
             "    readmodifywrite <id>\n"
+            "    kread <id>                  (items row with k2 = printf('tag_%%06d', id), through idx_items_k2)\n"
             "  Blank lines and lines starting with # are ignored.\n"
             "\n"
             "Options:\n"
@@ -1157,9 +1160,15 @@ static const char *op_type_name(op_type_t type) {
             return "scan";
         case OP_READMODIFYWRITE:
             return "readmodifywrite";
+        case OP_KREAD:
+            return "kread";
     }
     return "unknown";
 }
+
+/* Set once by load_workload. The kread statement is prepared only for a workload that has a
+ * kread op, so every other workload prepares exactly the statements it always did. */
+static bool g_workload_has_kread;
 
 static workload_t load_workload(const char *path) {
     FILE *fp = fopen(path, "r");
@@ -1211,6 +1220,9 @@ static workload_t load_workload(const char *path) {
             op.scan_len = (uint32_t)scan_len;
         } else if (strcmp(op_text, "readmodifywrite") == 0) {
             op.type = OP_READMODIFYWRITE;
+        } else if (strcmp(op_text, "kread") == 0) {
+            op.type = OP_KREAD;
+            g_workload_has_kread = true;
         } else {
             fprintf(stderr,
                     "error: unsupported workload op '%s' on line %zu in %s\n",
@@ -1279,6 +1291,38 @@ static void sqlite_open_if_needed(sqlite_ctx_t *ctx, const options_t *opts) {
     ctx->opened = true;
 }
 
+#define KREAD_SQL "SELECT payload FROM items WHERE k2 = printf('tag_%06d', ?1);"
+
+/* Dies unless SQLite plans the kread query as a search of idx_items_k2 on k2. The plan's rows
+ * come from the prepared program, so stepping them reads no database page. */
+static void prepare_kread(sqlite_ctx_t *ctx) {
+    sqlite3_stmt *eqp = NULL;
+    bool uses_index = false;
+    int rc = sqlite3_prepare_v2(ctx->db, "EXPLAIN QUERY PLAN " KREAD_SQL, -1, &eqp, NULL);
+    if (rc != SQLITE_OK) {
+        die_sqlite(ctx->db, "sqlite3_prepare_v2(kread plan)", rc);
+    }
+    while ((rc = sqlite3_step(eqp)) == SQLITE_ROW) {
+        const char *detail = (const char *)sqlite3_column_text(eqp, 3);
+        if (detail != NULL && strcmp(detail, "SEARCH items USING INDEX idx_items_k2 (k2=?)") == 0) {
+            uses_index = true;
+        }
+    }
+    if (rc != SQLITE_DONE) {
+        die_sqlite(ctx->db, "sqlite3_step(kread plan)", rc);
+    }
+    sqlite3_finalize(eqp);
+    if (!uses_index) {
+        fprintf(stderr, "error: kread is not planned as a search of idx_items_k2 on k2; "
+                        "the workload's kread ops need that index\n");
+        exit(1);
+    }
+    rc = sqlite3_prepare_v2(ctx->db, KREAD_SQL, -1, &ctx->kread_stmt, NULL);
+    if (rc != SQLITE_OK) {
+        die_sqlite(ctx->db, "sqlite3_prepare_v2(kread)", rc);
+    }
+}
+
 static void sqlite_init_schema_if_needed(sqlite_ctx_t *ctx) {
     if (ctx->schema_initialized) {
         return;
@@ -1317,6 +1361,10 @@ static void sqlite_init_schema_if_needed(sqlite_ctx_t *ctx) {
         die_sqlite(ctx->db, "sqlite3_prepare_v2(scan)", rc);
     }
 
+    if (g_workload_has_kread) {
+        prepare_kread(ctx);
+    }
+
     ctx->schema_initialized = true;
 }
 
@@ -1332,6 +1380,9 @@ static void sqlite_close_ctx(sqlite_ctx_t *ctx) {
     }
     if (ctx->scan_stmt != NULL) {
         sqlite3_finalize(ctx->scan_stmt);
+    }
+    if (ctx->kread_stmt != NULL) {
+        sqlite3_finalize(ctx->kread_stmt);
     }
     if (ctx->db != NULL) {
         sqlite3_close(ctx->db);
@@ -1505,6 +1556,12 @@ static benchmark_summary_t run_benchmark(sqlite_ctx_t *ctx,
                     die_sqlite(ctx->db, "sqlite3_step(rmw update)", rc);
                 }
                 break;
+            case OP_KREAD:
+                reset_and_bind_id(ctx, ctx->kread_stmt, op->target_id,
+                                  "sqlite3_bind_int64(kread)");
+                run_select_stmt(ctx, ctx->kread_stmt, &rows_returned,
+                                &bytes_returned, "sqlite3_step(kread)");
+                break;
         }
 
         if (clock_gettime(CLOCK_MONOTONIC, &ts_after) != 0) {
@@ -1556,9 +1613,15 @@ static const char *reset_mode_name(reset_mode_t m) {
 
 enum { LAYER_LEAF = 0, LAYER_ROOT = 1, LAYER_INTERIOR = 2 };
 
+typedef struct {          /* first column of an index cell, a text value */
+    uint32_t len;
+    uint8_t *p;
+} idx_key_t;
+
 typedef struct {          /* parsed intkey (table) interior page */
     uint32_t n;
     int64_t *keys;        /* key[i] = largest rowid in child[i] */
+    idx_key_t *k2;        /* idx_items_k2 interior pages of a kread workload: k2 of cell i; else NULL */
     uint32_t *child;
     uint32_t right;
 } tbl_node_t;
@@ -1570,6 +1633,9 @@ typedef struct {
     uint8_t *on_path;     /* [1..npages] root/interior pages on a workload rowid's path */
     tbl_node_t *node;     /* [1..npages] */
     uint32_t items_root;
+    uint32_t k2_root;     /* idx_items_k2; 0 unless the workload has a kread op */
+    int64_t max_rowid;    /* of items; read only for a kread workload */
+    uint32_t n_k2[3];     /* pages a kread marked in idx_items_k2, by on_path value */
     uint32_t n_layer[3];
     uint32_t n_path;      /* root/interior pages on a workload path (on_path == 1) */
     uint32_t n_path_leaf; /* leaf pages on a workload path (on_path == 2) */
@@ -1602,6 +1668,102 @@ static bool read_page_direct(int fd, uint8_t *buf, size_t psz, uint32_t pg) {
 
 static bool page_is_interior(uint8_t type) {
     return type == 2 || type == 5;
+}
+
+/* What a kread workload needs beyond the rowid path: idx_items_k2's root, the k2 text of every
+ * interior cell of that tree, and the largest rowid of items. NULL, or why the path of a kread
+ * cannot be computed; the layer map is then unavailable and not a rowid-only count. */
+static const char *lm_load_k2(sqlite3 *db, int fd, uint8_t *buf, size_t psz, uint32_t *stack) {
+    sqlite3_stmt *st = NULL;
+    uint32_t np = g_lm.npages;
+    bool have_max = false;
+
+    if (sqlite3_prepare_v2(db, "SELECT rootpage FROM sqlite_schema WHERE type = 'index' AND "
+                               "name = 'idx_items_k2'", -1, &st, NULL) == SQLITE_OK &&
+        sqlite3_step(st) == SQLITE_ROW) {
+        g_lm.k2_root = (uint32_t)sqlite3_column_int64(st, 0);
+    }
+    sqlite3_finalize(st);
+    st = NULL;
+    if (sqlite3_prepare_v2(db, "SELECT max(id) FROM items", -1, &st, NULL) == SQLITE_OK &&
+        sqlite3_step(st) == SQLITE_ROW) {
+        g_lm.max_rowid = sqlite3_column_int64(st, 0);
+        have_max = true;
+    }
+    sqlite3_finalize(st);
+    if (g_lm.k2_root < 2 || g_lm.k2_root > np || g_lm.items_root == 0 || !have_max) {
+        return "kread workload: idx_items_k2 or items not found";
+    }
+    size_t sp = 0;
+    stack[sp++] = g_lm.k2_root;
+    while (sp > 0) {
+        uint32_t pg = stack[--sp];
+        if (g_lm.layer[pg] == LAYER_LEAF) {
+            continue;
+        }
+        tbl_node_t *node = &g_lm.node[pg];
+        if (!read_page_direct(fd, buf, psz, pg) || buf[0] != 2) {
+            return "kread workload: idx_items_k2 interior page unreadable";
+        }
+        node->k2 = malloc(((size_t)node->n + 1) * sizeof(idx_key_t));
+        if (!node->k2) {
+            die_errno("malloc(k2 keys)");
+        }
+        for (uint32_t c = 0; c < node->n; ++c) {
+            /* cell: child(4) payload-size header-size serial-type(k2) ... ; one-byte varints
+             * and a payload of at most 64 bytes, which no page size spills to overflow. */
+            const uint8_t *cell = buf + rd_be16(buf + 12 + 2 * c);
+            uint32_t payload = cell[4], hdr = cell[5], serial = cell[6];
+            uint32_t len = (serial - 13) / 2;
+            if (cell + 7 > buf + psz || payload > 64 || hdr < 2 || serial < 13 || serial > 127 ||
+                serial % 2 == 0 || hdr + len > payload || cell + 5 + hdr + len > buf + psz) {
+                return "kread workload: an idx_items_k2 interior cell is not a short inline text key";
+            }
+            node->k2[c].len = len;
+            node->k2[c].p = malloc(len + 1);
+            if (!node->k2[c].p) {
+                die_errno("malloc(k2 key)");
+            }
+            memcpy(node->k2[c].p, cell + 5 + hdr, len);
+        }
+        for (uint32_t c = 0; c <= node->n; ++c) {
+            uint32_t ch = node->child[c];
+            if (ch < 1 || ch > np || sp >= np) {
+                return "kread workload: bad child pointer in idx_items_k2";
+            }
+            stack[sp++] = ch;
+        }
+    }
+    return NULL;
+}
+
+/* Mark the pages a kread of `id` reads in idx_items_k2. SQLite seeks the index with the one-column
+ * key k2 = printf('tag_%06d', id) and descends into the first child whose separator is >= the key
+ * under the BINARY collation, down to a leaf (an entry that is itself a separator is then read
+ * from the interior page the seek already passed). */
+static void lm_mark_k2(uint32_t id) {
+    char key[32];
+    uint32_t klen = (uint32_t)snprintf(key, sizeof(key), "tag_%06" PRIu32, id);
+    uint32_t pg = g_lm.k2_root;
+    while (pg >= 1 && pg <= g_lm.npages && g_lm.layer[pg] != LAYER_LEAF) {
+        const tbl_node_t *node = &g_lm.node[pg];
+        if (g_lm.on_path[pg] == 0) {
+            g_lm.on_path[pg] = 1;
+            g_lm.n_k2[1]++;
+        }
+        uint32_t lo = 0, hi = node->n;       /* first c with key <= k2[c] */
+        while (lo < hi) {
+            uint32_t mid = (lo + hi) / 2;
+            const idx_key_t *k = &node->k2[mid];
+            int cmp = memcmp(key, k->p, klen < k->len ? klen : k->len);
+            if (cmp < 0 || (cmp == 0 && klen <= k->len)) hi = mid; else lo = mid + 1;
+        }
+        pg = node->child[lo];
+    }
+    if (pg >= 1 && pg <= g_lm.npages && g_lm.on_path[pg] == 0) {
+        g_lm.on_path[pg] = 2;
+        g_lm.n_k2[2]++;
+    }
 }
 
 /* Walk every B-tree from its root (reading root and interior pages only:
@@ -1705,13 +1867,21 @@ static void lm_build(const char *db_path, const mapped_db_t *dbmap,
     for (uint32_t pg = 1; pg <= np; ++pg) {
         g_lm.n_layer[g_lm.layer[pg]]++;
     }
+    if (g_workload_has_kread && (why = lm_load_k2(db, fd, buf, psz, stack)) != NULL) {
+        goto done;
+    }
     if (g_lm.items_root != 0) {
         for (size_t i = 0; i < wl->count; ++i) {
             op_type_t t = wl->ops[i].type;
-            if (t != OP_READ && t != OP_UPDATE && t != OP_READMODIFYWRITE) {
+            int64_t key = wl->ops[i].target_id;
+            if (t == OP_KREAD) {     /* the index always; items only when the row exists */
+                lm_mark_k2(wl->ops[i].target_id);
+                if (key < 1 || key > g_lm.max_rowid) {
+                    continue;
+                }
+            } else if (t != OP_READ && t != OP_UPDATE && t != OP_READMODIFYWRITE) {
                 continue;
             }
-            int64_t key = wl->ops[i].target_id;
             uint32_t pg = g_lm.items_root;
             while (pg >= 1 && pg <= np && g_lm.layer[pg] != LAYER_LEAF) {
                 const tbl_node_t *node = &g_lm.node[pg];
@@ -1746,6 +1916,14 @@ done:
                           "items_root=%u (page 1 counts as leaf; path_* = union over the workload)\n",
                           g_lm.n_layer[LAYER_ROOT], g_lm.n_layer[LAYER_INTERIOR],
                           g_lm.n_layer[LAYER_LEAF], g_lm.n_path, g_lm.n_path_leaf, g_lm.items_root);
+        if (g_workload_has_kread) {
+            write_record_line(record,
+                              "kread_path k2_root=%u max_rowid=%" PRId64 " k2_interior=%u k2_leaf=%u "
+                              "items_interior=%u items_leaf=%u (parts of layer_map's path_*; a kread "
+                              "of an id in 1..max_rowid also walks items)\n",
+                              g_lm.k2_root, g_lm.max_rowid, g_lm.n_k2[1], g_lm.n_k2[2],
+                              g_lm.n_path - g_lm.n_k2[1], g_lm.n_path_leaf - g_lm.n_k2[2]);
+        }
     } else {
         emit_line(record, "layer_map unavailable: %s\n", why ? why : "?");
     }
@@ -2631,8 +2809,8 @@ int main(int argc, char **argv) {
     record = open_run_record(&opts, record_path, sizeof(record_path));
 
     workload = load_workload(opts.workload_path);
-    /* F8: first_query_latency_us is only a clean TTFQ if op[0] is a read. */
-    if (workload.count > 0 && workload.ops[0].type != OP_READ) {
+    /* F8: first_query_latency_us is only a clean TTFQ if op[0] is a read (kread is one). */
+    if (workload.count > 0 && workload.ops[0].type != OP_READ && workload.ops[0].type != OP_KREAD) {
         fprintf(stderr,
                 "%s: workload op[0] is '%s', not 'read' -- first_query_latency_us is NOT a "
                 "clean TTFQ (F8 violated)\n",
@@ -2872,6 +3050,11 @@ int main(int argc, char **argv) {
         if (opts.require_read_first) {
             exit(1);
         }
+    }
+    if (pager_mode && workload.ops[start].type == OP_KREAD) {
+        /* pager_probe's probe_l2/probe_leaf and path_interior_reads describe a rowid path */
+        fprintf(stderr, "error: op[%zu] is a kread; the pager probe (--mmap-size 0) is rowid-only\n", start);
+        exit(1);
     }
     if (pager_mode) {                   /* per-layer pager misses of the probe op */
         g_probe_db = sqlite_ctx.db;
