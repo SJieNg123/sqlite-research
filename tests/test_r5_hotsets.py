@@ -291,14 +291,16 @@ class Generate(unittest.TestCase):
         self.assertEqual({f: b for f, b in self.state().items() if f in first and f.startswith("results/")}, {f: b for f, b in first.items() if f.startswith("results/")})
         self.assertEqual(RH.check_inputs(RP.build(), self.d)["delivered"], self.want["delivered"])
 
-    def test_a_rowid_hotset_that_is_not_the_final_batchs_stops_it_with_nothing_written(self):
+    def test_a_rowid_hotset_that_is_not_the_final_batchs_stops_it_before_any_regeneration_with_nothing_written(self):
         final = json.loads((self.d / F.LIST).read_text())
         final["delivered"]["s07/A"]["work/hotset_B_orig_2f_slru.csv"] = "1" * 64
         (self.d / F.LIST).write_text(json.dumps(final))
+        before = self.state()
         with self.assertRaisesRegex(RH.HotsetError, "r5/s07/main: work/hotset_B_orig_2f_slru.csv built today has sha256 .* the final batch froze s07/A/"):
             self.run_it()
-        self.assertEqual(json.loads((self.d / RH.LIST).read_text()), {"delivered": {}, RH.REFS: {}})
-        self.assertEqual(list((self.d / RH.STORE).iterdir()), [])
+        self.assertEqual(self.calls(), [], "a seed was regenerated before the rowid hotsets were compared")
+        self.assertEqual(self.state(), before)
+        self.assertEqual(list((self.d / "results").iterdir()), [])
 
     def test_it_refuses_without_the_bench_lock_before_any_regeneration(self):
         self.assertIn("does not hold the bench lock", REAL_REFUSALS(REPO)[0])

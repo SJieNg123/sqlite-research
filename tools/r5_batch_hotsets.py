@@ -28,13 +28,15 @@ no prediction-path files.
   python3 tools/r5_batch_hotsets.py check      check_inputs on this checkout
   scripts/bench_lock.sh python3 tools/r5_batch_hotsets.py generate [--data-root DIR]
       Refuses without the bench lock, in a worktree that differs from its commit, and when the
-      final batch's list and store fail their own check. Then, for each seed without a record:
+      final batch's list and store fail their own check. Then it builds the rowid hotsets and
+      stops if one is not the final batch's frozen bytes, with nothing regenerated and nothing
+      written. Then, for each seed without a record:
       `run_experiment.py run --seed s --regen-hotsets --workload A_idx,B_idx,C_idx --db orig
       --regen-k 10 --no-freeze --yes` (a machine-wide drop-caches and one cold harness run per
       workload), logged under a new results/<date>-<sha12>-<hash12>/ with the seed's record. Then
       it builds every hotset of the plan with the runners' own code
-      (tools/final_batch_hotsets.build), stops if a rowid hotset is not the final batch's frozen
-      bytes, writes the index-path hotsets into STORE and the list, and runs check_inputs. A seed
+      (tools/final_batch_hotsets.build), compares the rowid hotsets again, writes the index-path
+      hotsets into STORE and the list, and runs check_inputs. A seed
       whose record names the files it now has is not regenerated, so a rerun after a stop
       continues, and a rerun after success writes nothing. --data-root is the checkout with the
       gitignored rowid inputs (default: the main checkout).
@@ -303,6 +305,7 @@ def generate(data, dry_run=False, root=ROOT, log=print):
         return 0
     if stop:
         raise HotsetError("; ".join(stop))
+    build(rowid_only(plan), data, root)     # a rowid hotset that is not the final batch's stops it here, before any regeneration
     if pending:
         out = new_run(pending, root)
         for s in pending:
