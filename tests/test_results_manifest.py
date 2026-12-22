@@ -100,7 +100,9 @@ class GenProvenance(unittest.TestCase):
 
 
 PATH_RX = re.compile(r"results/|unified_v\d|aging_v2|2026\d{4}-[0-9a-f]{12}-")
-NOT_A_PATH = ("results/manifest.json", "results/RESULT_PROVENANCE.md")
+NOT_A_PATH = ("results/manifest.json", "results/RESULT_PROVENANCE.md",
+              # launcher scripts whose names hold a batch's name; tools/final_batch_env.py lists them as not started
+              "tools/unified_v7_matrix.sh", "tools/archive/run_unified_v5.sh")
 
 # Explanatory strings inside paper_refresh_claims.py (why a number is unchanged, which
 # directory a TODO is about). No path is opened through them.
@@ -123,6 +125,12 @@ LEGACY = {
     "figures/10_ratio_sweep.py", "figures/11_nsweep_full.py", "figures/12_nsweep_full_churn.py",
     "figures/15_size_scaling_ci.py", "figures/17_lever_ablation.py", "figures/18_competitive_baseline.py",
     "figures/plot_utils.py",
+    # R3's guardrail-4 check and its follow-up diagnostic: both compare a rerun with unified_v7
+    # itself (its CIs, its commit's harness), so they keep reading it when `batch` is repointed
+    "scripts/r3_oldconfig_check.py", "scripts/r3_io_drift_diag.py",
+    # the frozen hotsets are unified_v7's own delivered files (the page lists the predictions read),
+    # whatever `batch` points at
+    "tools/final_batch_hotsets.py",
 }
 SCANNED_DIRS = ("tools", "scripts", "figures", "paper/figures", "paper/tables")
 

@@ -32,7 +32,7 @@
   "aging": {
     "dir": "results/aging_v2",
     "build_sha": "unknown",
-    "note": "driver.log and the seed directories record no commit; read only by the legacy tools/gen_claim_manifest.py, which is not migrated"
+    "note": "driver.log and the seed directories record no commit"
   },
   "r1": {
     "dir": "results/20261111-7c78b7f98b29-2efb1e0b0cbe",
@@ -83,5 +83,10 @@
     "dir": "results/learned_10fold",
     "build_sha": "unknown",
     "note": "C learned_markov_14 and learned_markov_28 of R_ws: seedN/summary.csv, one leave-one-seed-out fold each; batch.log and FINDINGS.md record no commit"
+  },
+  "readahead_pilot": {
+    "dir": "results/pilot_whole_file_delivery",
+    "build_sha": "e764731",
+    "note": "output.txt: git_head e764731; the whole-file readahead(2) pilot of 2026-10-05, read until the final batch's readahead check replaces it"
   }
 }

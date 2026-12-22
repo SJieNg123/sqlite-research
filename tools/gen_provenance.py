@@ -20,6 +20,7 @@ import results_manifest  # noqa: E402
 GENERATORS = (
     "tools/regenerate_paper.sh", "tools/paper_refresh.py", "tools/paper_refresh_claims.py",
     "tools/matched_budget.py", "tools/compare_hosts_e2e.py", "scripts/r1_paper_macros.py",
+    "scripts/aging_paper_macros.py", "scripts/readahead_paper_macros.py", "scripts/r3_analysis.py",
     "figures/13_strategy_firstq_bars.py", "figures/14_strategy_endtoend_stacked.py",
     "figures/16_ram_pressure_sweep.py", "figures/20_lambda_residency.py",
     "paper/figures/batch_stats.py", "paper/figures/gen_headline.py", "paper/figures/gen_reversal.py",

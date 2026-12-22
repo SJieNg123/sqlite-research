@@ -82,6 +82,7 @@ OVERLAP = {"name": "Dump lead L=0us", "bg": "Dump", "bg_hint": "chunked", "bg_le
 HYBRID = {"name": "Dump hybrid", "fg": "Skel", "fg_hint": "perpage", "bg": "Dump-Skel", "bg_hint": "chunked",
           "bg_lead_us": 0}
 UNCHECKED = ("b100", "b14", "u_w200")
+GRID = [L for L in run_r3.load_config()[0]["lead_us_grid"] if L > 0]
 
 
 class LeadRule(unittest.TestCase):
@@ -105,7 +106,7 @@ class LeadRule(unittest.TestCase):
             "op_no,op_type,target_id,rows_returned,bytes_returned,elapsed_ns,majflt_delta,minflt_delta\n"
             "1,read,5,1,100,9,0,0\n2,read,6,1,100,9,0,0\n")
 
-    def judge(self, arm, config, helper_start_ns, helper_wake_ns=0):
+    def judge(self, arm, config, helper_start_ns, helper_wake_ns=0, checked=("a",)):
         fg = {"Skel": 1, "Dump": 3}.get(arm.get("fg"), 0)
         bg = {"Dump": 3, "Dump-Skel": 2}[arm["bg"]]
         start = "" if helper_start_ns is None else f" helper_start={helper_start_ns}"
@@ -114,32 +115,43 @@ class LeadRule(unittest.TestCase):
             f"dispatch fg_plan=x fg_hint=perpage fg_pages={fg} fg_calls=1 bg_plan=y bg_hint=chunked bg_pages={bg} bg_calls=1\n"
             f"dispatch_ns fg_end=1 helper_wake={helper_wake_ns}{start} helper_end=5 t0_minus_wake=0 fg_errors=0 bg_errors=0\n")
         cfg = {"chunk_pages": 32, "timeline_ops": 2, "lead_tolerance_us": 10,
-               "cpu_configs": {name: {"cpu_max": None, "lead_checked": name == "a"} for name in ("a",) + UNCHECKED}}
+               "cpu_configs": {name: {"cpu_max": None, "lead_checked": name in checked} for name in ("a",) + UNCHECKED}}
         reasons, lead, _details = run_r3.validity(cfg, {"arm": arm, "config": config}, self.attempt, self.plans, 0, "128")
         return reasons, lead
 
     def test_a_voids_a_lead_more_than_the_tolerance_off(self):
-        self.assertEqual(self.judge(LEAD, "a", -2_000_000), ([], "2000.0"))
-        self.assertEqual(self.judge(LEAD, "a", -2_009_000)[0], [])
-        self.assertEqual(self.judge(LEAD, "a", -2_011_000)[0], ["lead"])
-        self.assertEqual(self.judge(LEAD, "a", -1_989_000)[0], ["lead"])
+        for L in GRID:
+            with self.subTest(L=L):
+                arm = dict(LEAD, bg_lead_us=L)
+                self.assertEqual(self.judge(arm, "a", -L * 1000), ([], f"{L:.1f}"))
+                self.assertEqual(self.judge(arm, "a", -(L + 9) * 1000)[0], [])
+                self.assertEqual(self.judge(arm, "a", -(L + 11) * 1000), (["lead"], f"{L + 11:.1f}"))
+                self.assertEqual(self.judge(arm, "a", -(L - 11) * 1000), (["lead"], f"{L - 11:.1f}"))
 
     def test_other_configurations_keep_a_far_lead_and_record_it(self):
         for config in UNCHECKED:
-            with self.subTest(config=config):
-                self.assertEqual(self.judge(LEAD, config, -29_000_000), ([], "29000.0"))
-                self.assertEqual(self.judge(LEAD, config, -300_000), ([], "300.0"))
-                self.assertEqual(self.judge(LEAD, config, 0), ([], "-0.0"))
+            for L in GRID:
+                with self.subTest(config=config, L=L):
+                    arm = dict(LEAD, bg_lead_us=L)
+                    self.assertEqual(self.judge(arm, config, -29_000_000), ([], "29000.0"))
+                    self.assertEqual(self.judge(arm, config, -(L + 900) * 1000), ([], f"{L + 900:.1f}"))
+                    self.assertEqual(self.judge(arm, config, 0), ([], "-0.0"))
 
     def test_other_configurations_void_a_missing_lead(self):
         for config in UNCHECKED:
             with self.subTest(config=config):
-                self.assertEqual(self.judge(LEAD, config, None)[0], ["lead"])
+                self.assertEqual(self.judge(LEAD, config, None), (["lead"], "-0.0"))
 
     def test_other_configurations_void_a_negative_lead(self):
         for config in UNCHECKED:
             with self.subTest(config=config):
-                self.assertEqual(self.judge(LEAD, config, 1_000)[0], ["lead"])
+                self.assertEqual(self.judge(LEAD, config, 1_000), (["lead"], "-1.0"))
+
+    def test_the_lead_checked_field_decides_not_the_configuration_name(self):
+        swapped = ("b100",)
+        self.assertEqual(self.judge(LEAD, "a", -29_000_000, checked=swapped), ([], "29000.0"))
+        self.assertEqual(self.judge(LEAD, "b100", -29_000_000, checked=swapped)[0], ["lead"])
+        self.assertEqual(self.judge(LEAD, "b100", -2_000_000, checked=swapped)[0], [])
 
     def test_zero_lead_checks_the_wake_up_in_every_configuration(self):
         for arm in (OVERLAP, HYBRID):

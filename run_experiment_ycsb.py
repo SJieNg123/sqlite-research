@@ -57,7 +57,7 @@ import sys
 import tempfile
 from pathlib import Path
 
-from run_experiment import cpu_flag, cpu_guard, require_bench_lock, system_fingerprint, write_fingerprint
+from run_experiment import cpu_flag, cpu_guard, frozen_hotsets, require_bench_lock, system_fingerprint, write_fingerprint
 
 # ----------------------------------------------------------------------------- config
 # The checkout this file is in; EXPERIMENT_ROOT overrides it. The old default was another
@@ -293,6 +293,7 @@ def _require_hotset(src):
 
 def select_pages(strat, w, layout, classify):
     """Return the set of page numbers a strategy selects for this cell."""
+    frozen_hotsets.no_generation("select_pages")
     kind = strat["kind"]
     if kind == "layers":              # structural: classify only, seed-independent
         interior = sorted((off, pn) for pn, (t, off) in classify.items()
@@ -369,6 +370,7 @@ def build_hotset(pages, classify, dest, order="offset", seed=None):
       shuffle      deterministic seeded permutation that destroys offset locality
                    (the lp_shuf control; seed logged to stderr for reproducibility)
     """
+    frozen_hotsets.no_generation("build_hotset")
     rows = [(classify[pn][1], pn) for pn in pages if pn in classify]
     if order == "offset":
         rows.sort()
@@ -665,6 +667,7 @@ def regen_hotsets(args):
       - 2e = resident-interior(base) U top-K-leaves(workload freq, deterministic) -> re-run gen_hotleaves.
     Step A drops the page cache full-machine (echo 3) once per (w,layout); gated behind --yes.
     """
+    frozen_hotsets.no_generation("--regen-hotsets")
     wls = [x for x in args.workload.split(",") if x]
     layouts = [x for x in args.db.split(",") if x]
     ks = [int(x) for x in args.regen_k.split(",") if x]
@@ -744,7 +747,7 @@ def regen_hotsets(args):
                     subprocess.run(
                         [sys.executable, str(GEN_HOTLEAVES), str(db), str(classify),
                          str(resolve_pointer(base)), str(wl), str(k), str(out)],
-                        capture_output=True, text=True, timeout=600, check=True)
+                        capture_output=True, text=True, timeout=600, check=True, env=frozen_hotsets.child_env())
                 except (subprocess.SubprocessError, OSError) as e:
                     sys.stderr.write(f"  ERROR Step B {w}/{ly}/K{k}: {e}\n"); continue
                 new2e = _resident_count(out)
@@ -943,12 +946,15 @@ def cmd_run(args):
     hotsets = {}
     classify_cache = {}
     for w, ly, s in cells:
+        dest = workdir / f"hotset_{w}_{ly}_{s['name']}.csv"
+        if frozen_hotsets.active():      # the final batch: the frozen file, at the path a built one has
+            hotsets[(w, ly, s["name"])] = (None, frozen_hotsets.count(dest)) if args.dry_run else (dest, frozen_hotsets.install(dest))
+            continue
         classify = classify_cache.get(ly) or classify_cache.setdefault(ly, load_classify(ly))
         pages = select_pages(s, w, ly, classify)
         if args.dry_run:
             hotsets[(w, ly, s["name"])] = (None, len(pages))
             continue
-        dest = workdir / f"hotset_{w}_{ly}_{s['name']}.csv"
         if s["kind"] == "lp":            # libprefetch-style arms carry a delivery order
             npg = build_hotset(pages, classify, dest, order=s["order"], seed=s.get("seed"))
         else:                            # every other kind: unchanged (offset-sorted, bit-identical)
@@ -965,7 +971,9 @@ def cmd_run(args):
         for w, ly in dict.fromkeys((w, ly) for w, ly, _ in cells):
             classify = classify_cache.get(ly) or classify_cache.setdefault(ly, load_classify(ly))
             ref = workdir / f"refhotset_{ly}.csv"
-            if not ref.exists():
+            if not ref.exists() and frozen_hotsets.active():
+                frozen_hotsets.install(ref)
+            elif not ref.exists():
                 build_hotset(set(classify.keys()), classify, ref)
             ref_hotsets[(w, ly)] = ref
 

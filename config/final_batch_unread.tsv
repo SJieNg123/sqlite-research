@@ -1,0 +1,378 @@
+# Plan cell groups no generator reads (tools/final_batch_coverage.py unread, from config/final_batch_coverage.json)
+# and that no flag of an existing invocation removes. The unread arms a flag does remove are out of the plan
+# (tools/final_batch_plan.py, Scope.unread_arms). Columns: dataset/family/workload/db/strategy/arm/setting, runs over
+# the batch, why it stays.
+# warmup: 0 kept reps: run_experiment.py launches the pread and async warmup at --pread-reps 0 and --async-reps 0
+# head-to-head: tools/native_headtohead*.sh have no flag for it: with PREAD_REPS=0 Run-B leaves no summary row and the fold fails its own check
+# aging: the runner measures every checkpoint on the way to the last; no flag skips one
+# shared arm: its arm is read for another cell of the same invocation; removing the cell needs a second invocation, which takes strategies out of the rotation with the baseline and the strategies they are compared with
+batch/A/A/orig/2d/pread/	60	shared arm
+batch/A/A/orig/2e_K10/pread/	60	shared arm
+batch/A/A/orig/2e_K500/pread/	60	shared arm
+batch/A/A/orig/2f_slru/pread/	60	shared arm
+batch/A/A/orig/2f_top100/async_win/	110	shared arm
+batch/A/A/orig/2f_top100/pread/	60	shared arm
+batch/A/A/orig/2f_top14/pread/	60	shared arm
+batch/A/A/orig/2f_top28/pread/	60	shared arm
+batch/A/A/orig/2f_top500/pread/	60	shared arm
+batch/A/A/orig/layers_5/pread/	60	shared arm
+batch/A/A/orig/layers_92/async_win/	110	shared arm
+batch/A/A/orig/layers_92/pread/	60	shared arm
+batch/A/A/orig/leaf_freq_K10/async_win/	110	shared arm
+batch/A/A/orig/leaf_freq_K10/pread/	60	shared arm
+batch/A/A/orig/leaf_rand_K10/async_win/	110	shared arm
+batch/A/A/orig/leaf_rand_K10/pread/	60	shared arm
+batch/A/A/orig/learned_markov_14/async_win/	110	shared arm
+batch/A/A/orig/learned_markov_14/pread/	60	shared arm
+batch/A/A/orig/learned_markov_28/async_win/	110	shared arm
+batch/A/A/orig/learned_markov_28/pread/	60	shared arm
+batch/A/B/orig/2d/pread/	60	shared arm
+batch/A/B/orig/2e_K10/pread/	60	shared arm
+batch/A/B/orig/2e_K500/pread/	60	shared arm
+batch/A/B/orig/2f_slru/pread/	60	shared arm
+batch/A/B/orig/2f_top100/async_win/	110	shared arm
+batch/A/B/orig/2f_top100/pread/	60	shared arm
+batch/A/B/orig/2f_top14/pread/	60	shared arm
+batch/A/B/orig/2f_top28/pread/	60	shared arm
+batch/A/B/orig/2f_top500/pread/	60	shared arm
+batch/A/B/orig/layers_5/pread/	60	shared arm
+batch/A/B/orig/layers_92/async_win/	110	shared arm
+batch/A/B/orig/layers_92/pread/	60	shared arm
+batch/A/B/orig/leaf_freq_K10/async_win/	110	shared arm
+batch/A/B/orig/leaf_freq_K10/pread/	60	shared arm
+batch/A/B/orig/leaf_rand_K10/async_win/	110	shared arm
+batch/A/B/orig/leaf_rand_K10/pread/	60	shared arm
+batch/A/B/orig/learned_markov_14/async_win/	110	shared arm
+batch/A/B/orig/learned_markov_14/pread/	60	shared arm
+batch/A/B/orig/learned_markov_28/async_win/	110	shared arm
+batch/A/B/orig/learned_markov_28/pread/	60	shared arm
+batch/A/C/orig/2d/pread/	60	shared arm
+batch/A/C/orig/2e_K500/pread/	60	shared arm
+batch/A/C/orig/2f_slru/pread/	60	shared arm
+batch/A/C/orig/2f_top100/async_win/	110	shared arm
+batch/A/C/orig/2f_top100/pread/	60	shared arm
+batch/A/C/orig/2f_top14/pread/	60	shared arm
+batch/A/C/orig/2f_top28/async_win/	110	shared arm
+batch/A/C/orig/2f_top28/pread/	60	shared arm
+batch/A/C/orig/2f_top500/pread/	60	shared arm
+batch/A/C/orig/layers_5/pread/	60	shared arm
+batch/A/C/orig/layers_92/async_win/	110	shared arm
+batch/A/C/orig/layers_92/pread/	60	shared arm
+batch/A/C/orig/leaf_freq_K10/async_win/	110	shared arm
+batch/A/C/orig/leaf_freq_K10/pread/	60	shared arm
+batch/A/C/orig/leaf_rand_K10/async_win/	110	shared arm
+batch/A/C/orig/leaf_rand_K10/pread/	60	shared arm
+batch/A/C/orig/learned_markov_14/async_win/	110	shared arm
+batch/A/C/orig/learned_markov_14/pread/	60	shared arm
+batch/A/C/orig/learned_markov_28/async_win/	110	shared arm
+batch/A/C/orig/learned_markov_28/pread/	60	shared arm
+batch/A/C_hit/orig/2d/pread/	60	shared arm
+batch/A/C_hit/orig/2e_K10/pread/	60	shared arm
+batch/A/C_hit/orig/2e_K500/pread/	60	shared arm
+batch/A/C_hit/orig/2f_slru/pread/	60	shared arm
+batch/A/C_hit/orig/2f_top100/async_win/	110	shared arm
+batch/A/C_hit/orig/2f_top100/pread/	60	shared arm
+batch/A/C_hit/orig/2f_top14/pread/	60	shared arm
+batch/A/C_hit/orig/2f_top28/async_win/	110	shared arm
+batch/A/C_hit/orig/2f_top28/pread/	60	shared arm
+batch/A/C_hit/orig/2f_top500/pread/	60	shared arm
+batch/A/C_hit/orig/layers_5/pread/	60	shared arm
+batch/A/C_hit/orig/layers_92/async_win/	110	shared arm
+batch/A/C_hit/orig/layers_92/pread/	60	shared arm
+batch/A/C_hit/orig/leaf_freq_K10/async_win/	110	shared arm
+batch/A/C_hit/orig/leaf_freq_K10/pread/	60	shared arm
+batch/A/C_hit/orig/leaf_rand_K10/async_win/	110	shared arm
+batch/A/C_hit/orig/leaf_rand_K10/pread/	60	shared arm
+batch/A/C_hit/orig/learned_markov_14/async_win/	110	shared arm
+batch/A/C_hit/orig/learned_markov_14/pread/	60	shared arm
+batch/A/C_hit/orig/learned_markov_28/async_win/	110	shared arm
+batch/A/C_hit/orig/learned_markov_28/pread/	60	shared arm
+batch/B/A/orig/lp_shuf/async/	10	warmup
+batch/B/A/orig/lp_sorted/async/	10	warmup
+batch/B/B/orig/lp_shuf/async/	10	warmup
+batch/B/B/orig/lp_sorted/async/	10	warmup
+batch/B/C/orig/lp_shuf/async/	10	warmup
+batch/B/C/orig/lp_sorted/async/	10	warmup
+batch/C/A/1gb/2d/pread/	60	shared arm
+batch/C/A/1gb/2e_K10/pread/	60	shared arm
+batch/C/A/1gb/2e_K500/async_win/	110	shared arm
+batch/C/A/1gb/2e_K500/pread/	60	shared arm
+batch/C/A/1gb/2f_slru/async_win/	110	shared arm
+batch/C/A/1gb/2f_slru/pread/	60	shared arm
+batch/C/A/1gb/2f_top100/async_win/	110	shared arm
+batch/C/A/1gb/2f_top100/pread/	60	shared arm
+batch/C/A/1gb/2f_top14/async_win/	110	shared arm
+batch/C/A/1gb/2f_top14/pread/	60	shared arm
+batch/C/A/1gb/2f_top28/async_win/	110	shared arm
+batch/C/A/1gb/2f_top28/pread/	60	shared arm
+batch/C/A/1gb/2f_top500/async_win/	110	shared arm
+batch/C/A/1gb/2f_top500/pread/	60	shared arm
+batch/C/A/1gb/layers_5/async_win/	110	shared arm
+batch/C/A/1gb/layers_5/pread/	60	shared arm
+batch/C/A/1gb/layers_92/async_win/	110	shared arm
+batch/C/A/1gb/layers_92/pread/	60	shared arm
+batch/C/A/1gb/leaf_freq_K10/async_win/	110	shared arm
+batch/C/A/1gb/leaf_freq_K10/pread/	60	shared arm
+batch/C/A/1gb/leaf_rand_K10/async_win/	110	shared arm
+batch/C/A/1gb/leaf_rand_K10/pread/	60	shared arm
+batch/C/A/ta/2d/async_win/	110	shared arm
+batch/C/A/ta/2d/pread/	60	shared arm
+batch/C/A/ta/2e_K10/async_win/	110	shared arm
+batch/C/A/ta/2e_K10/pread/	60	shared arm
+batch/C/A/ta/2e_K500/async/	110	shared arm
+batch/C/A/ta/2e_K500/async_win/	110	shared arm
+batch/C/A/ta/2e_K500/pread/	60	shared arm
+batch/C/A/ta/2f_slru/async/	110	shared arm
+batch/C/A/ta/2f_slru/async_win/	110	shared arm
+batch/C/A/ta/2f_slru/pread/	60	shared arm
+batch/C/A/ta/2f_top100/async/	110	shared arm
+batch/C/A/ta/2f_top100/async_win/	110	shared arm
+batch/C/A/ta/2f_top100/pread/	60	shared arm
+batch/C/A/ta/2f_top14/async/	110	shared arm
+batch/C/A/ta/2f_top14/async_win/	110	shared arm
+batch/C/A/ta/2f_top14/pread/	60	shared arm
+batch/C/A/ta/2f_top28/async/	110	shared arm
+batch/C/A/ta/2f_top28/async_win/	110	shared arm
+batch/C/A/ta/2f_top28/pread/	60	shared arm
+batch/C/A/ta/2f_top500/async/	110	shared arm
+batch/C/A/ta/2f_top500/async_win/	110	shared arm
+batch/C/A/ta/2f_top500/pread/	60	shared arm
+batch/C/A/ta/baseline/baseline/	110	shared arm
+batch/C/A/ta/layers_5/async/	110	shared arm
+batch/C/A/ta/layers_5/async_win/	110	shared arm
+batch/C/A/ta/layers_5/pread/	60	shared arm
+batch/C/A/ta/layers_92/async/	110	shared arm
+batch/C/A/ta/layers_92/async_win/	110	shared arm
+batch/C/A/ta/layers_92/pread/	60	shared arm
+batch/C/A/ta/leaf_freq_K10/async/	110	shared arm
+batch/C/A/ta/leaf_freq_K10/async_win/	110	shared arm
+batch/C/A/ta/leaf_freq_K10/pread/	60	shared arm
+batch/C/A/ta/leaf_rand_K10/async/	110	shared arm
+batch/C/A/ta/leaf_rand_K10/async_win/	110	shared arm
+batch/C/A/ta/leaf_rand_K10/pread/	60	shared arm
+batch/C/B/1gb/2d/pread/	60	shared arm
+batch/C/B/1gb/2e_K10/pread/	60	shared arm
+batch/C/B/1gb/2e_K500/async_win/	110	shared arm
+batch/C/B/1gb/2e_K500/pread/	60	shared arm
+batch/C/B/1gb/2f_slru/async_win/	110	shared arm
+batch/C/B/1gb/2f_slru/pread/	60	shared arm
+batch/C/B/1gb/2f_top100/async_win/	110	shared arm
+batch/C/B/1gb/2f_top100/pread/	60	shared arm
+batch/C/B/1gb/2f_top14/async_win/	110	shared arm
+batch/C/B/1gb/2f_top14/pread/	60	shared arm
+batch/C/B/1gb/2f_top28/async_win/	110	shared arm
+batch/C/B/1gb/2f_top28/pread/	60	shared arm
+batch/C/B/1gb/2f_top500/async_win/	110	shared arm
+batch/C/B/1gb/2f_top500/pread/	60	shared arm
+batch/C/B/1gb/layers_5/async_win/	110	shared arm
+batch/C/B/1gb/layers_5/pread/	60	shared arm
+batch/C/B/1gb/layers_92/async_win/	110	shared arm
+batch/C/B/1gb/layers_92/pread/	60	shared arm
+batch/C/B/1gb/leaf_freq_K10/async_win/	110	shared arm
+batch/C/B/1gb/leaf_freq_K10/pread/	60	shared arm
+batch/C/B/1gb/leaf_rand_K10/async_win/	110	shared arm
+batch/C/B/1gb/leaf_rand_K10/pread/	60	shared arm
+batch/C/B/ta/2d/async_win/	110	shared arm
+batch/C/B/ta/2d/pread/	60	shared arm
+batch/C/B/ta/2e_K10/async_win/	110	shared arm
+batch/C/B/ta/2e_K10/pread/	60	shared arm
+batch/C/B/ta/2e_K500/async/	110	shared arm
+batch/C/B/ta/2e_K500/async_win/	110	shared arm
+batch/C/B/ta/2e_K500/pread/	60	shared arm
+batch/C/B/ta/2f_slru/async/	110	shared arm
+batch/C/B/ta/2f_slru/async_win/	110	shared arm
+batch/C/B/ta/2f_slru/pread/	60	shared arm
+batch/C/B/ta/2f_top100/async/	110	shared arm
+batch/C/B/ta/2f_top100/async_win/	110	shared arm
+batch/C/B/ta/2f_top100/pread/	60	shared arm
+batch/C/B/ta/2f_top14/async/	110	shared arm
+batch/C/B/ta/2f_top14/async_win/	110	shared arm
+batch/C/B/ta/2f_top14/pread/	60	shared arm
+batch/C/B/ta/2f_top28/async/	110	shared arm
+batch/C/B/ta/2f_top28/async_win/	110	shared arm
+batch/C/B/ta/2f_top28/pread/	60	shared arm
+batch/C/B/ta/2f_top500/async/	110	shared arm
+batch/C/B/ta/2f_top500/async_win/	110	shared arm
+batch/C/B/ta/2f_top500/pread/	60	shared arm
+batch/C/B/ta/baseline/baseline/	110	shared arm
+batch/C/B/ta/layers_5/async/	110	shared arm
+batch/C/B/ta/layers_5/async_win/	110	shared arm
+batch/C/B/ta/layers_5/pread/	60	shared arm
+batch/C/B/ta/layers_92/async/	110	shared arm
+batch/C/B/ta/layers_92/async_win/	110	shared arm
+batch/C/B/ta/layers_92/pread/	60	shared arm
+batch/C/B/ta/leaf_freq_K10/async/	110	shared arm
+batch/C/B/ta/leaf_freq_K10/async_win/	110	shared arm
+batch/C/B/ta/leaf_freq_K10/pread/	60	shared arm
+batch/C/B/ta/leaf_rand_K10/async/	110	shared arm
+batch/C/B/ta/leaf_rand_K10/async_win/	110	shared arm
+batch/C/B/ta/leaf_rand_K10/pread/	60	shared arm
+batch/C/C/1gb/2d/pread/	60	shared arm
+batch/C/C/1gb/2e_K10/pread/	60	shared arm
+batch/C/C/1gb/2e_K500/async_win/	110	shared arm
+batch/C/C/1gb/2e_K500/pread/	60	shared arm
+batch/C/C/1gb/2f_slru/pread/	60	shared arm
+batch/C/C/1gb/2f_top100/async_win/	110	shared arm
+batch/C/C/1gb/2f_top100/pread/	60	shared arm
+batch/C/C/1gb/2f_top14/async_win/	110	shared arm
+batch/C/C/1gb/2f_top14/pread/	60	shared arm
+batch/C/C/1gb/2f_top28/async_win/	110	shared arm
+batch/C/C/1gb/2f_top28/pread/	60	shared arm
+batch/C/C/1gb/2f_top500/async_win/	110	shared arm
+batch/C/C/1gb/2f_top500/pread/	60	shared arm
+batch/C/C/1gb/layers_5/async_win/	110	shared arm
+batch/C/C/1gb/layers_5/pread/	60	shared arm
+batch/C/C/1gb/layers_92/async_win/	110	shared arm
+batch/C/C/1gb/layers_92/pread/	60	shared arm
+batch/C/C/1gb/leaf_freq_K10/async_win/	110	shared arm
+batch/C/C/1gb/leaf_freq_K10/pread/	60	shared arm
+batch/C/C/1gb/leaf_rand_K10/async_win/	110	shared arm
+batch/C/C/1gb/leaf_rand_K10/pread/	60	shared arm
+batch/C/C/ta/2d/async_win/	110	shared arm
+batch/C/C/ta/2d/pread/	60	shared arm
+batch/C/C/ta/2e_K10/async_win/	110	shared arm
+batch/C/C/ta/2e_K500/async/	110	shared arm
+batch/C/C/ta/2e_K500/async_win/	110	shared arm
+batch/C/C/ta/2e_K500/pread/	60	shared arm
+batch/C/C/ta/2f_slru/async/	110	shared arm
+batch/C/C/ta/2f_slru/async_win/	110	shared arm
+batch/C/C/ta/2f_slru/pread/	60	shared arm
+batch/C/C/ta/2f_top100/async/	110	shared arm
+batch/C/C/ta/2f_top100/async_win/	110	shared arm
+batch/C/C/ta/2f_top100/pread/	60	shared arm
+batch/C/C/ta/2f_top14/async/	110	shared arm
+batch/C/C/ta/2f_top14/async_win/	110	shared arm
+batch/C/C/ta/2f_top14/pread/	60	shared arm
+batch/C/C/ta/2f_top28/async/	110	shared arm
+batch/C/C/ta/2f_top28/async_win/	110	shared arm
+batch/C/C/ta/2f_top28/pread/	60	shared arm
+batch/C/C/ta/2f_top500/async/	110	shared arm
+batch/C/C/ta/2f_top500/async_win/	110	shared arm
+batch/C/C/ta/2f_top500/pread/	60	shared arm
+batch/C/C/ta/baseline/baseline/	110	shared arm
+batch/C/C/ta/layers_5/async/	110	shared arm
+batch/C/C/ta/layers_5/async_win/	110	shared arm
+batch/C/C/ta/layers_5/pread/	60	shared arm
+batch/C/C/ta/layers_92/async_win/	110	shared arm
+batch/C/C/ta/layers_92/pread/	60	shared arm
+batch/C/C/ta/leaf_freq_K10/async/	110	shared arm
+batch/C/C/ta/leaf_freq_K10/async_win/	110	shared arm
+batch/C/C/ta/leaf_freq_K10/pread/	60	shared arm
+batch/C/C/ta/leaf_rand_K10/async/	110	shared arm
+batch/C/C/ta/leaf_rand_K10/async_win/	110	shared arm
+batch/C/C/ta/leaf_rand_K10/pread/	60	shared arm
+batch/D/C_hit/orig/2f_top15/pread/	10	warmup
+batch/E/A/orig/whole_file/async/	10	warmup
+batch/E/A/orig/whole_file/pread/	10	warmup
+batch/E/B/orig/whole_file/async/	10	warmup
+batch/E/B/orig/whole_file/pread/	10	warmup
+batch/E/C/orig/whole_file/async/	10	warmup
+batch/E/C/orig/whole_file/pread/	10	warmup
+batch/E/C_hit/orig/whole_file/async/	10	warmup
+batch/E/C_hit/orig/whole_file/pread/	10	warmup
+batch/K/C/orig/2e_K40/pread/	10	warmup
+batch/K/C/orig/2e_K92/pread/	10	warmup
+batch/K/C_hit/orig/2e_K40/pread/	10	warmup
+batch/K/C_hit/orig/2e_K92/pread/	10	warmup
+grace_check/grace/A/orig/2f_slru/pread/sleep0ms	1	warmup
+grace_check/grace/A/orig/2f_slru/pread/sleep20ms	1	warmup
+grace_check/grace/A/orig/2f_slru/pread/sleep5ms	1	warmup
+grace_check/grace/B/orig/2f_slru/pread/sleep0ms	1	warmup
+grace_check/grace/B/orig/2f_slru/pread/sleep20ms	1	warmup
+grace_check/grace/B/orig/2f_slru/pread/sleep5ms	1	warmup
+ram_pressure/ram/A/orig/2d/pread/cap_12M	1	warmup
+ram_pressure/ram/A/orig/2d/pread/cap_16M	1	warmup
+ram_pressure/ram/A/orig/2d/pread/cap_6M	1	warmup
+ram_pressure/ram/A/orig/2d/pread/cap_8M	1	warmup
+ram_pressure/ram/A/orig/2d/pread/cap_unlimited	1	warmup
+ram_pressure/ram/A/orig/2e_K10/pread/cap_12M	1	warmup
+ram_pressure/ram/A/orig/2e_K10/pread/cap_16M	1	warmup
+ram_pressure/ram/A/orig/2e_K10/pread/cap_6M	1	warmup
+ram_pressure/ram/A/orig/2e_K10/pread/cap_8M	1	warmup
+ram_pressure/ram/A/orig/2e_K10/pread/cap_unlimited	1	warmup
+ram_pressure/ram/A/orig/2e_K500/pread/cap_12M	1	warmup
+ram_pressure/ram/A/orig/2e_K500/pread/cap_16M	1	warmup
+ram_pressure/ram/A/orig/2e_K500/pread/cap_6M	1	warmup
+ram_pressure/ram/A/orig/2e_K500/pread/cap_8M	1	warmup
+ram_pressure/ram/A/orig/2e_K500/pread/cap_unlimited	1	warmup
+ram_pressure/ram/A/orig/2f_slru/pread/cap_12M	1	warmup
+ram_pressure/ram/A/orig/2f_slru/pread/cap_16M	1	warmup
+ram_pressure/ram/A/orig/2f_slru/pread/cap_6M	1	warmup
+ram_pressure/ram/A/orig/2f_slru/pread/cap_8M	1	warmup
+ram_pressure/ram/A/orig/2f_slru/pread/cap_unlimited	1	warmup
+ram_pressure/ram/A/orig/layers_5/pread/cap_12M	1	warmup
+ram_pressure/ram/A/orig/layers_5/pread/cap_16M	1	warmup
+ram_pressure/ram/A/orig/layers_5/pread/cap_6M	1	warmup
+ram_pressure/ram/A/orig/layers_5/pread/cap_8M	1	warmup
+ram_pressure/ram/A/orig/layers_5/pread/cap_unlimited	1	warmup
+ram_pressure/ram/A/orig/layers_92/pread/cap_12M	1	warmup
+ram_pressure/ram/A/orig/layers_92/pread/cap_16M	1	warmup
+ram_pressure/ram/A/orig/layers_92/pread/cap_6M	1	warmup
+ram_pressure/ram/A/orig/layers_92/pread/cap_8M	1	warmup
+ram_pressure/ram/A/orig/layers_92/pread/cap_unlimited	1	warmup
+ram_pressure/ram/B/orig/2d/pread/cap_12M	1	warmup
+ram_pressure/ram/B/orig/2d/pread/cap_16M	1	warmup
+ram_pressure/ram/B/orig/2d/pread/cap_6M	1	warmup
+ram_pressure/ram/B/orig/2d/pread/cap_8M	1	warmup
+ram_pressure/ram/B/orig/2d/pread/cap_unlimited	1	warmup
+ram_pressure/ram/B/orig/2e_K10/pread/cap_12M	1	warmup
+ram_pressure/ram/B/orig/2e_K10/pread/cap_16M	1	warmup
+ram_pressure/ram/B/orig/2e_K10/pread/cap_6M	1	warmup
+ram_pressure/ram/B/orig/2e_K10/pread/cap_8M	1	warmup
+ram_pressure/ram/B/orig/2e_K10/pread/cap_unlimited	1	warmup
+ram_pressure/ram/B/orig/2e_K500/pread/cap_12M	1	warmup
+ram_pressure/ram/B/orig/2e_K500/pread/cap_16M	1	warmup
+ram_pressure/ram/B/orig/2e_K500/pread/cap_6M	1	warmup
+ram_pressure/ram/B/orig/2e_K500/pread/cap_8M	1	warmup
+ram_pressure/ram/B/orig/2e_K500/pread/cap_unlimited	1	warmup
+ram_pressure/ram/B/orig/2f_slru/pread/cap_12M	1	warmup
+ram_pressure/ram/B/orig/2f_slru/pread/cap_16M	1	warmup
+ram_pressure/ram/B/orig/2f_slru/pread/cap_6M	1	warmup
+ram_pressure/ram/B/orig/2f_slru/pread/cap_8M	1	warmup
+ram_pressure/ram/B/orig/2f_slru/pread/cap_unlimited	1	warmup
+ram_pressure/ram/B/orig/layers_5/pread/cap_12M	1	warmup
+ram_pressure/ram/B/orig/layers_5/pread/cap_16M	1	warmup
+ram_pressure/ram/B/orig/layers_5/pread/cap_6M	1	warmup
+ram_pressure/ram/B/orig/layers_5/pread/cap_8M	1	warmup
+ram_pressure/ram/B/orig/layers_5/pread/cap_unlimited	1	warmup
+ram_pressure/ram/B/orig/layers_92/pread/cap_12M	1	warmup
+ram_pressure/ram/B/orig/layers_92/pread/cap_16M	1	warmup
+ram_pressure/ram/B/orig/layers_92/pread/cap_6M	1	warmup
+ram_pressure/ram/B/orig/layers_92/pread/cap_8M	1	warmup
+ram_pressure/ram/B/orig/layers_92/pread/cap_unlimited	1	warmup
+ycsb/ycsb/YC/orig/2d/pread/	110	head-to-head
+ycsb/ycsb/YC/orig/2e_K10/pread/	110	head-to-head
+ycsb/ycsb/YC/orig/2e_K500/pread/	110	head-to-head
+ycsb/ycsb/YC/orig/2f_slru/pread/	110	head-to-head
+ycsb/ycsb/YC/orig/2f_top14/pread/	110	head-to-head
+ycsb/ycsb/YC/orig/2f_top28/pread/	110	head-to-head
+ycsb/ycsb/YC/orig/layers_5/pread/	110	head-to-head
+ycsb/ycsb/YC/orig/layers_92/pread/	110	head-to-head
+ycsb/ycsb/YC/orig/learned_markov_14/pread/	110	head-to-head
+ycsb/ycsb/YC/orig/learned_markov_28/pread/	110	head-to-head
+ycsb/ycsb/YC/orig/lp_shuf/pread/	110	head-to-head
+ycsb/ycsb/YC/orig/lp_sorted/pread/	110	head-to-head
+ycsb/ycsb/YCh01/orig/2d/pread/	110	head-to-head
+ycsb/ycsb/YCh01/orig/2e_K10/pread/	110	head-to-head
+ycsb/ycsb/YCh01/orig/2e_K500/pread/	110	head-to-head
+ycsb/ycsb/YCh01/orig/2f_slru/pread/	110	head-to-head
+ycsb/ycsb/YCh01/orig/2f_top14/pread/	110	head-to-head
+ycsb/ycsb/YCh01/orig/2f_top28/pread/	110	head-to-head
+ycsb/ycsb/YCh01/orig/layers_5/pread/	110	head-to-head
+ycsb/ycsb/YCh01/orig/layers_92/pread/	110	head-to-head
+ycsb/ycsb/YCh01/orig/learned_markov_14/pread/	110	head-to-head
+ycsb/ycsb/YCh01/orig/learned_markov_28/pread/	110	head-to-head
+ycsb/ycsb/YCh01/orig/lp_shuf/pread/	110	head-to-head
+ycsb/ycsb/YCh01/orig/lp_sorted/pread/	110	head-to-head
+ycsb/ycsb/YCu/orig/2d/pread/	110	head-to-head
+ycsb/ycsb/YCu/orig/2e_K10/pread/	110	head-to-head
+ycsb/ycsb/YCu/orig/2e_K500/pread/	110	head-to-head
+ycsb/ycsb/YCu/orig/2f_slru/pread/	110	head-to-head
+ycsb/ycsb/YCu/orig/2f_top14/pread/	110	head-to-head
+ycsb/ycsb/YCu/orig/2f_top28/pread/	110	head-to-head
+ycsb/ycsb/YCu/orig/layers_5/pread/	110	head-to-head
+ycsb/ycsb/YCu/orig/layers_92/pread/	110	head-to-head
+ycsb/ycsb/YCu/orig/learned_markov_14/pread/	110	head-to-head
+ycsb/ycsb/YCu/orig/learned_markov_28/pread/	110	head-to-head
+ycsb/ycsb/YCu/orig/lp_shuf/pread/	110	head-to-head
+ycsb/ycsb/YCu/orig/lp_sorted/pread/	110	head-to-head

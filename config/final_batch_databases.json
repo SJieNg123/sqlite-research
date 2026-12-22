@@ -1,0 +1,16 @@
+{
+  "databases": {
+    "pipeline/preparation/layout_rewriter/runs/test.db": {
+      "sha256": "2504a6b15f4b202b11234549ab1d46e22eb808e0b03a5731236083122237fdd1",
+      "source": "git LFS (the sha256 is the LFS oid)"
+    },
+    "pipeline/preparation/layout_rewriter/runs/test_typeaware.db": {
+      "sha256": "4a18c7b732744dba28d7a961d86780c3a7b808d7a8531f0267517e8d1b532d4f",
+      "source": "tools/build_typeaware_db.py from test.db; two builds on 2026-12-22 gave these bytes (sqlite 3.46.1, gcc 15.2.0). The file the earlier batches read (sha256 76f6beeb...) differs in the change counter and in the 100-byte payload of items.id=1, which test.db changed after it was built."
+    },
+    "pipeline/preparation/layout_rewriter/runs/test_db_1gb.db": {
+      "sha256": "b2e626ec860a7ce7dede5758d26f63be1870d615da49ba5dcbae9bee7a79948a",
+      "source": "not reproducible: testdb_builder.py --rows 6000000 fills payload with SQLite randomblob(), which Python cannot seed. These are the bytes of the file built 2026-06-28 that the earlier batches read. It is not in git LFS; whether it goes there is decided after the final batch (PI decision of 2026-12-22)."
+    }
+  }
+}

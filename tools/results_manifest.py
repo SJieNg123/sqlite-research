@@ -3,7 +3,8 @@
 
 Every generator that reads a results directory gets its path here. The manifest maps a name
 to {"dir": path relative to the repo, "build_sha": git sha the runs were made with or
-"unknown", "note": optional}. A name the manifest lacks is an error, never a default.
+"unknown", "note": optional}. An entry of the final batch also has "batch", its batch directory,
+and its build_sha must be a full commit sha, never "unknown". A name the manifest lacks is an error, never a default.
 
   python3 tools/results_manifest.py dir batch       absolute path
   python3 tools/results_manifest.py relpath batch   as the manifest writes it
@@ -11,6 +12,7 @@ to {"dir": path relative to the repo, "build_sha": git sha the runs were made wi
   python3 tools/results_manifest.py list
 """
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -31,6 +33,13 @@ def load(root=ROOT):
         for key in ("dir", "build_sha"):
             if not isinstance(e.get(key), str) or not e[key]:
                 raise ManifestError(f"{path}: entry {name!r} has no string {key!r}")
+        # an entry the final batch wrote (scripts/final_batch.py finalize) names its batch
+        # directory, lies inside it and carries the batch's commit
+        if "batch" in e or name.startswith("final_"):
+            if not re.fullmatch(r"[0-9a-f]{40}", e["build_sha"]):
+                raise ManifestError(f"{path}: final-batch entry {name!r} has build_sha {e['build_sha']!r}, not a full commit sha")
+            if not isinstance(e.get("batch"), str) or not e["dir"].startswith(e["batch"] + "/"):
+                raise ManifestError(f"{path}: final-batch entry {name!r}: dir {e['dir']!r} is not inside its batch {e.get('batch')!r}")
     return entries
 
 

@@ -6,7 +6,7 @@ The supersession rules of the frozen 2026-07-11 result set are in `PROVENANCE_HI
 
 | name | dir | build_sha | read by | note |
 |---|---|---|---|---|
-| `aging` | `results/aging_v2` | `unknown` | none | driver.log and the seed directories record no commit; read only by the legacy tools/gen_claim_manifest.py, which is not migrated |
+| `aging` | `results/aging_v2` | `unknown` | `scripts/aging_paper_macros.py` | driver.log and the seed directories record no commit |
 | `batch` | `results/unified_v7` | `24e9496` | `tools/regenerate_paper.sh`, `tools/paper_refresh.py`, `tools/matched_budget.py`, `tools/compare_hosts_e2e.py`, `figures/13_strategy_firstq_bars.py`, `figures/14_strategy_endtoend_stacked.py`, `paper/figures/batch_stats.py`, `paper/figures/gen_headline.py`, `paper/figures/gen_reversal.py`, `paper/figures/gen_boundary.py`, `paper/tables/gen_tables.py` | README: 'with the batch code of 24e9496'; batch.log names HEAD a78aa8a, a local commit that added only the tools/matched_budget.py change |
 | `grace_check` | `results/grace_check_v7` | `unknown` | `tools/regenerate_paper.sh`, `tools/paper_refresh_claims.py` | README: run_experiment.py and pipeline/engine unchanged since 24e9496; the commit the run itself was made at is not recorded |
 | `lambda_b2` | `results/lambda/b2` | `ec2893d` | `figures/20_lambda_residency.py` | README: deployment/lambda/ at ec2893d, the code the functions ran |
@@ -14,6 +14,7 @@ The supersession rules of the frozen 2026-07-11 result set are in `PROVENANCE_HI
 | `ow_native` | `results/ow_native_e2e` | `dee4cd1` | `tools/regenerate_paper.sh`, `tools/paper_refresh_claims.py`, `tools/compare_hosts_e2e.py` | README: tools/run_ow_native_e2e.sh at HEAD dee4cd1; batch.log also holds the failed first attempt at 2b076ae |
 | `r1` | `results/20261111-7c78b7f98b29-2efb1e0b0cbe` | `7c78b7f98b29f360d1ec96ec3c915f3772e7c190` | `scripts/r1_paper_macros.py` | config.txt (written at start). DONE records git feb6ef6d1ddf8a81f84770157e9f876679a1b3c6, the HEAD when the run completed |
 | `ram_pressure` | `results/ram_pressure` | `unknown` | `figures/16_ram_pressure_sweep.py` | the directory records no commit (env.txt has kernel and load only) |
+| `readahead_pilot` | `results/pilot_whole_file_delivery` | `e764731` | `scripts/readahead_paper_macros.py` | output.txt: git_head e764731; the whole-file readahead(2) pilot of 2026-10-05, read until the final batch's readahead check replaces it |
 | `rws_ablation` | `results/ablation_comp_v2` | `unknown` | `deployment/openwhisk/analysis/compare_effectiveness.py` | C ablation and competitive cells of R_ws: seedNN/summary.csv; env.txt holds kernel and load only, no commit |
 | `rws_chit` | `results/chit_headtohead` | `unknown` | `deployment/openwhisk/analysis/compare_effectiveness.py` | C_hit cells of R_ws: summary.csv with a seed column; the directory records no commit |
 | `rws_chit_k40_k92` | `results/c_hit_v2` | `unknown` | `deployment/openwhisk/analysis/compare_effectiveness.py` | C_hit 2e_K40 and 2e_K92 of R_ws: seedNN/summary.csv; env.txt holds kernel and load only, no commit |
