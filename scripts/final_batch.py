@@ -272,10 +272,10 @@ def wait_quiet(version, batch, label, sleep=time.sleep):
 def runner_env(inv, out, *extra):
     """The environment of the invocation's runner, whose output is `out`. EXPERIMENT_ROOT is
     dropped: the runners read the database, traces and hotsets under it, and the batch reads this
-    checkout's. A runner that reads hotsets is put on the frozen ones (scripts/frozen_hotsets.py)."""
+    checkout's. A runner that reads hotsets is put on the frozen ones (scripts/frozen_hotsets.py);
+    a FROZEN_HOTSETS of the caller is not in os.environ any more, loading that module took it out."""
     env = dict(os.environ, **{k: v.replace("{out}", str(out)) for pairs in extra for k, v in pairs})
-    for k in ("EXPERIMENT_ROOT", H.F.ENV_ID, H.F.ENV_OUT):
-        env.pop(k, None)
+    env.pop("EXPERIMENT_ROOT", None)
     if H.frozen(inv):
         env.update({H.F.ENV_ID: inv.id, H.F.ENV_OUT: str(out)})
     return env
