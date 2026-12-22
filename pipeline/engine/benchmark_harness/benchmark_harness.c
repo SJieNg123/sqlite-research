@@ -1703,21 +1703,29 @@ static const char *lm_load_k2(sqlite3 *db, int fd, uint8_t *buf, size_t psz, uin
         }
         tbl_node_t *node = &g_lm.node[pg];
         if (!read_page_direct(fd, buf, psz, pg) || buf[0] != 2) {
-            return "kread workload: idx_items_k2 interior page unreadable";
+            return "kread workload: idx_items_k2 has a page that is not an index interior page "
+                   "(a root that is a leaf, or an unreadable page)";
         }
-        node->k2 = malloc(((size_t)node->n + 1) * sizeof(idx_key_t));
+        node->k2 = calloc((size_t)node->n + 1, sizeof(idx_key_t));
         if (!node->k2) {
-            die_errno("malloc(k2 keys)");
+            die_errno("calloc(k2 keys)");
         }
         for (uint32_t c = 0; c < node->n; ++c) {
             /* cell: child(4) payload-size header-size serial-type(k2) ... ; one-byte varints
              * and a payload of at most 64 bytes, which no page size spills to overflow. */
-            const uint8_t *cell = buf + rd_be16(buf + 12 + 2 * c);
+            static const char *not_text = "kread workload: an idx_items_k2 interior cell is not a short inline text key";
+            size_t off = rd_be16(buf + 12 + 2 * c);
+            if (off + 7 > psz) {
+                return not_text;
+            }
+            const uint8_t *cell = buf + off;
             uint32_t payload = cell[4], hdr = cell[5], serial = cell[6];
+            if (payload > 64 || hdr < 2 || serial < 13 || serial > 127 || serial % 2 == 0) {
+                return not_text;
+            }
             uint32_t len = (serial - 13) / 2;
-            if (cell + 7 > buf + psz || payload > 64 || hdr < 2 || serial < 13 || serial > 127 ||
-                serial % 2 == 0 || hdr + len > payload || cell + 5 + hdr + len > buf + psz) {
-                return "kread workload: an idx_items_k2 interior cell is not a short inline text key";
+            if (hdr + len > payload || off + 5 + hdr + len > psz) {
+                return not_text;
             }
             node->k2[c].len = len;
             node->k2[c].p = malloc(len + 1);
