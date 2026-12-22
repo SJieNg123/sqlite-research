@@ -18,6 +18,9 @@ wronghotset changes one installed file, nohotset removes one, extrahotset adds h
 beside the first. edit:<tracked file> appends a line to that file of the worktree and leaves it;
 hide:<tracked file> does the same after marking the file assume-unchanged;
 relist rewrites the hotset list so that two hotsets of the next block trade their store files.
+rewrite:<file> writes other bytes into that file of the worktree and then its own bytes again;
+drop:<file> makes that file in the worktree; link:<file> gives it a second name outside the
+worktree; shim:<directory> puts a python3 there that starts this interpreter.
 The record's env holds the FROZEN_HOTSETS values the runner was given and what is left of them
 in os.environ, which is what a harness it started would inherit.
 run_r1.sh leaves three run directories, each with a run log, another log and a trace.
@@ -86,6 +89,17 @@ if action and action.startswith("hide:"):
     subprocess.run(["git", "-C", str(ROOT), "update-index", "--assume-unchanged", action[5:]], check=True)
     with open(ROOT / action[5:], "a") as f:
         f.write("# edit\n")
+if action and action.startswith("rewrite:"):
+    same = (ROOT / action[8:]).read_bytes()
+    (ROOT / action[8:]).write_bytes(b"another build\n")
+    (ROOT / action[8:]).write_bytes(same)
+if action and action.startswith("drop:"):
+    (ROOT / action[5:]).write_text("import sys\n")
+if action and action.startswith("link:"):
+    os.link(ROOT / action[5:], Path(os.environ["STUB_CONTROL"]).with_name("second-name.db"))
+if action and action.startswith("shim:"):
+    Path(action[5:], "python3").write_text(f'#!/bin/sh\nexec {sys.executable} "$@"\n')
+    Path(action[5:], "python3").chmod(0o755)
 if action == "relist":
     lst = json.loads((ROOT / frozen_hotsets.LIST).read_text())
     b, shuf, srt = lst["delivered"]["s02/B"], "work/hotset_A_orig_lp_shuf.csv", "work/hotset_A_orig_lp_sorted.csv"

@@ -51,7 +51,7 @@ class Census(unittest.TestCase):
         self.assertEqual({k: sorted(v) for k, v in census.items() if k not in E.VARS}, {},
                          "classify these in tools/final_batch_env.py VARS: does the caller's value change what the batch runs?")
         self.assertEqual(sorted(set(E.VARS) - set(census)), [], "no started file reads these any more")
-        self.assertEqual({cls for cls, _why in E.VARS.values()}, {E.REFUSE, E.ENTRY, E.PLAN, E.NEUTRAL})
+        self.assertEqual({cls for cls, _why in E.VARS.values()}, {E.REFUSE, E.ENTRY, E.PLAN, E.PINNED, E.NEUTRAL})
 
     def test_a_new_read_in_any_language_is_found(self):
         added = {"scripts/run_r3.py": 'X = os.environ.get("R3_KNOB")\nY = os.getenv(NAME)\nZ = "R3_FLAG" in os.environ\nW = os.environ[KEY]\n',
@@ -93,6 +93,92 @@ class Census(unittest.TestCase):
         self.assertEqual(E.refused({"R1_DRY_RUN": ""}), ["R1_DRY_RUN"], "set and empty is set")
         for var in ("EXPERIMENT_HARNESS", "PREAD_REPS", "ASYNC_REPS", "R1_DRY_RUN", "WARM_METHOD"):
             self.assertEqual(E.VARS[var][0], E.REFUSE, var)
+
+
+class Runtime(unittest.TestCase):
+    """What Python, bash, the loader and git read themselves: no grep of the started files finds it."""
+
+    def test_the_variables_that_change_what_every_process_loads_are_refused(self):
+        for var in ("PYTHONPATH", "PYTHONHOME", "PYTHONSAFEPATH", "PYTHONNOUSERSITE", "PYTHONUSERBASE", "PYTHONINSPECT", "PYTHONHASHSEED",
+                    "PYTHONOPTIMIZE", "PYTHONWARNINGS", "LD_PRELOAD", "LD_LIBRARY_PATH", "LD_AUDIT", "BASH_ENV", "SHELLOPTS", "BASHOPTS",
+                    "POSIXLY_CORRECT", "CDPATH"):
+            self.assertEqual(E.refused({var: ""}), [var])
+            self.assertEqual(E.RUNTIME[var][0], E.REFUSE)
+            self.assertGreater(len(E.RUNTIME[var][1]), 20, f"{var} has its reason")
+
+    def test_a_variable_of_these_families_that_the_table_does_not_name_is_refused(self):
+        for var in ("PYTHONMALLOC", "PYTHON_GIL", "LD_BIND_NOW", "BASH_FUNC_which%%", "GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_CONFIG_KEY_0"):
+            self.assertNotIn(var, E.RUNTIME)
+            self.assertEqual(E.refused({var: "1"}), [var])
+            self.assertEqual(E.why(var)[0], E.REFUSE)
+        self.assertEqual(E.refused({"LDFLAGS": "x", "GITHUB_TOKEN": "x", "BASH": "/bin/bash", "PY": "1", "LANG": "C"}), [])
+
+    def test_the_ones_that_change_no_run_are_not(self):
+        neutral = sorted(v for v, (cls, _why) in E.RUNTIME.items() if cls == E.NEUTRAL)
+        self.assertEqual(neutral, ["ENV", "GIT_ASKPASS", "GIT_EDITOR", "GIT_PAGER", "GIT_SEQUENCE_EDITOR", "GIT_SSH", "GIT_SSH_COMMAND",
+                                   "GIT_TERMINAL_PROMPT", "PYTHONDONTWRITEBYTECODE", "PYTHONSTARTUP", "PYTHON_BASIC_REPL", "PYTHON_HISTORY"])
+        self.assertEqual(E.refused(dict.fromkeys(neutral, "1")), [])
+        self.assertEqual(sorted(set(E.RUNTIME) & set(E.VARS)), [], "one table per variable")
+
+    def test_env_and_pythonstartup_are_not_read_by_a_script(self):
+        """The two the table calls neutral although a shell or Python reads them: only when interactive."""
+        with tempfile.TemporaryDirectory() as t:
+            rc, mark = Path(t) / "rc", Path(t) / "ran"
+            rc.write_text(f"echo x >> {mark}\n")
+            for argv in (["sh", "-c", ":"], ["bash", "-c", ":"], ["sh", str(rc.with_name("script"))]):
+                rc.with_name("script").write_text(":\n")
+                subprocess.run(argv, env={"ENV": str(rc), "PATH": "/usr/bin:/bin"}, check=True)
+            rc.write_text(f"open({str(mark)!r}, 'a').write('x')\n")
+            subprocess.run([sys.executable, "-c", "pass"], env={"PYTHONSTARTUP": str(rc)}, check=True)
+            self.assertFalse(mark.exists())
+
+    def test_the_entry_scripts_git_calls_drop_every_git_variable(self):
+        self.assertEqual(E.git_env({"GIT_DIR": "/x", "GIT_EDITOR": "true", "HOME": "/h", "GITHUB_TOKEN": "t"}), {"HOME": "/h", "GITHUB_TOKEN": "t"})
+        self.assertEqual(E.GIT, ("git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false"))
+
+
+class Harmless(unittest.TestCase):
+    """Variables a started file reads that no run of the plan can be changed by."""
+
+    def test_ra_kb_is_overwritten_by_every_caller_of_env_sh(self):
+        census = E.census()
+        self.assertEqual(census["RA_KB"], {"env.sh"})
+        callers = {f for f in E.STARTED if f.endswith(".py") and "ENV_SH" in (REPO / f).read_text()}
+        self.assertEqual(callers, {"run_experiment.py", "run_experiment_ycsb.py"})
+        for f in callers:
+            text = (REPO / f).read_text()
+            self.assertEqual(text.count("ENV_SH)"), text.count("str(ENV_SH)"), "every use of env.sh is a command")
+            runs = [m.start() for m in re.finditer(r'\["sh", str\(ENV_SH\)', text)]
+            pinned = [i for i in runs if "target" not in text[i:i + 40]]         # the call without a record-only target pins read_ahead_kb
+            self.assertTrue(pinned)
+            for i in pinned:
+                self.assertIn('ev["RA_KB"] = str(args.ra_kb)', text[i - 200:i], f"{f} sets RA_KB before env.sh pins it")
+        self.assertEqual((E.VARS["RA_KB"][0], E.refused({"RA_KB": "64"})), (E.NEUTRAL, []))
+
+    def test_r1_scratch_is_named_only_by_runs_the_plan_does_not_select(self):
+        self.assertEqual(E.census()["R1_SCRATCH"], {"scripts/run_r1.sh"})
+        text = (REPO / "scripts/run_r1.sh").read_text()
+        code = [l for l in text.splitlines() if not l.lstrip().startswith("#")]
+        named = [i for i, l in enumerate(code) if "$SCRATCH" in l]
+        r1b = next(i for i, l in enumerate(code) if l.startswith('R1B="'))
+        files = next(i for i, l in enumerate(code) if l.startswith('if [ "$n_r1b" -gt 0 ]'))
+        self.assertEqual([i for i in named if not (r1b <= i <= r1b + 2 or files <= i <= files + 3)], [],
+                         "only R1b's arguments and the creation of R1b's competitor files name it")
+        self.assertEqual([l for l in code if "$R1B" in l and 'PLAN+=("R1b/' not in l], [], "only R1b's runs get those arguments")
+        r1 = [i for i in P.build() if i.runner == "run_r1"]
+        self.assertEqual(len(r1), 10)
+        for inv in r1:
+            self.assertTrue(dict(inv.env)["R1_ONLY"].startswith("^R1a/"), "the plan selects no R1b run")
+        self.assertEqual((E.VARS["R1_SCRATCH"][0], E.refused({"R1_SCRATCH": "/x"})), (E.NEUTRAL, []))
+
+    @unittest.skipUnless(shutil.which("cc"), "needs a C compiler to preprocess sqlite3.c")
+    def test_the_proxy_locking_code_is_not_compiled_here(self):
+        src = REPO / "pipeline/engine/benchmark_harness/sqlite3.c"
+        self.assertIn('getenv("SQLITE_FORCE_PROXY_LOCKING")', src.read_text(errors="replace"))
+        compiled = subprocess.run(["cc", "-E", "-P", str(src)], capture_output=True, text=True, check=True).stdout
+        self.assertNotIn("SQLITE_FORCE_PROXY_LOCKING", compiled)
+        self.assertIn('getenv("SQLITE_TMPDIR")', compiled, "a variable the built code does read is there")
+        self.assertEqual((E.VARS["SQLITE_FORCE_PROXY_LOCKING"][0], E.refused({"SQLITE_FORCE_PROXY_LOCKING": "1"})), (E.NEUTRAL, []))
 
 
 if __name__ == "__main__":

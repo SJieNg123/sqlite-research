@@ -64,6 +64,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "tools"), str(ROOT / "scripts"), str(ROOT)]      # run_experiment_ycsb.py imports run_experiment
+import final_batch_env as E  # noqa: E402
 import final_batch_plan as P  # noqa: E402
 import frozen_hotsets as F  # noqa: E402
 
@@ -125,7 +126,7 @@ def frozen(inv):
 
 def sha256_at(commit, path, root=ROOT):
     """sha256 of `git show <commit>:<path>`; None when the commit has no such file."""
-    r = subprocess.run(["git", "-C", str(root), "show", f"{commit}:{path}"], capture_output=True)
+    r = subprocess.run([*E.GIT, "-C", str(root), "show", f"{commit}:{path}"], env=E.git_env(), capture_output=True)
     return hashlib.sha256(r.stdout).hexdigest() if r.returncode == 0 else None
 
 
@@ -150,7 +151,7 @@ def check_inputs(plan, root=ROOT):
     if set(lst["prediction_path"]) != PREDICTION_PATHS:
         odd = sorted(set(lst["prediction_path"]) ^ PREDICTION_PATHS)
         raise HotsetError(f"{LIST} does not list the 120 page lists of the predictions: {', '.join(odd[:3])}")
-    if subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True).returncode != 0:
+    if subprocess.run([*E.GIT, "-C", str(root), "cat-file", "-e", f"{commit}^{{commit}}"], env=E.git_env(), capture_output=True).returncode != 0:
         raise HotsetError(f"the prediction commit {commit} is not in this repository, so the page lists cannot be compared with it")
     moved = [f"{p} is not the file of the prediction commit {commit[:7]}" for p, digest in sorted(lst["prediction_path"].items())
              if sha256_at(commit, p, root) != digest]
@@ -452,8 +453,8 @@ def build_aging(plan, data, log=lambda *a: None):
 
 
 def data_root(root=ROOT):
-    common = subprocess.run(["git", "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
-                            capture_output=True, text=True, check=True).stdout.strip()
+    common = subprocess.run([*E.GIT, "-C", str(root), "rev-parse", "--path-format=absolute", "--git-common-dir"],
+                            env=E.git_env(), capture_output=True, text=True, check=True).stdout.strip()
     return Path(common).parent
 
 

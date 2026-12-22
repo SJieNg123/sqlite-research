@@ -11,16 +11,23 @@ set (refused), before it waits for the lock.
     REFUSE     changes what runs; `run` refuses to start while the caller has it set
     ENTRY      the entry script takes the caller's value out and sets its own where a runner needs one
     PLAN       the plan sets it (Invocation.env) for every runner that reads it
+    PINNED     the batch records what the value selects and voids a block in which that changes
     NEUTRAL    does not change which code, inputs or runs the batch has
 
 census() greps the started files for the variables they read: os.environ and os.getenv in Python,
 getenv in C, and in a shell script every variable that is read on a line no earlier line assigned
 it on. tests/test_final_batch_env.py fails when the census finds a variable VARS lacks, when a
 started file names a code file neither tuple lists, and when a PLAN variable is not set for a
-runner that reads it. Two things the grep cannot see: /usr/local/sbin/drop-caches, which is outside
-the repository, and what the interpreters and the loader read themselves (PYTHONPATH, BASH_ENV,
-LD_PRELOAD and the like).
+runner that reads it. The grep cannot see /usr/local/sbin/drop-caches, which is outside the
+repository, nor what Python, bash, the loader and git read themselves: RUNTIME lists those by
+hand, and RUNTIME_PREFIX refuses the rest of each family, so a variable of a later Python or git
+is refused until someone classes it.
+
+git. The runners call git too (run_r3.py and run_r1.sh ask for HEAD and for changed tracked files),
+so a caller's GIT_DIR or GIT_CONFIG_* is refused. The entry script's own git calls do not rely on
+that: each runs with GIT (two settings that would let git answer from a cache) and git_env().
 """
+import os
 import re
 from pathlib import Path
 
@@ -54,21 +61,21 @@ NOT_STARTED = {
     "tests/test_final_batch_env.py": "the test of this table",
 }
 
-REFUSE, ENTRY, PLAN, NEUTRAL = "refuse", "entry", "plan", "neutral"
+REFUSE, ENTRY, PLAN, PINNED, NEUTRAL = "refuse", "entry", "plan", "pinned", "neutral"
 VARS = {
     "EXPERIMENT_HARNESS": (REFUSE, "run_experiment.py and run_experiment_ycsb.py would run this harness, not the one batch.json pins"),
     "PREAD_REPS": (REFUSE, "the head-to-head scripts' pread repetitions"),
     "ASYNC_REPS": (REFUSE, "the head-to-head scripts' async repetitions"),
     "R1_DRY_RUN": (REFUSE, "run_r1.sh would print its plan and run nothing"),
-    "R1_SCRATCH": (REFUSE, "run_r1.sh's competitor files"),
-    "RA_KB": (REFUSE, "env.sh would pin another read_ahead_kb"),
+    "R1_SCRATCH": (NEUTRAL, "run_r1.sh's competitor files, which only R1b's runs name; the plan's R1_ONLY selects R1a"),
+    "RA_KB": (NEUTRAL, "env.sh's read_ahead_kb; run_experiment.py and run_experiment_ycsb.py, its only callers, overwrite it with --ra-kb"),
     "WARM_MODE": (REFUSE, "the warmer's mode"),
     "WARM_METHOD": (REFUSE, "the warmer's method, where a delivery script does not set it"),
     "WARM_DELIVERY": (REFUSE, "the warmer's delivery, where a delivery script does not set it"),
     "WARM_CHUNK_PAGES": (REFUSE, "the warmer's chunk size, where a delivery script does not set it"),
     "WARM_FADV_SEQ": (REFUSE, "the warmer's sequential advice"),
     "SQLITE_TMPDIR": (REFUSE, "where the harness's SQLite puts temporary files"),
-    "SQLITE_FORCE_PROXY_LOCKING": (REFUSE, "SQLite's locking (macOS code, not built here)"),
+    "SQLITE_FORCE_PROXY_LOCKING": (NEUTRAL, "read by SQLite's proxy locking, compiled only with SQLITE_ENABLE_LOCKING_STYLE (macOS); 0 here"),
     "EXPERIMENT_ROOT": (ENTRY, "runner_env drops it: every runner reads this checkout"),
     "FROZEN_HOTSETS": (ENTRY, "scripts/frozen_hotsets.py takes the caller's out when the entry script loads; runner_env sets the invocation's"),
     "FROZEN_HOTSETS_OUT": (ENTRY, "as FROZEN_HOTSETS"),
@@ -77,6 +84,7 @@ VARS = {
     "R1_ONLY": (PLAN, "run_r1.sh's run filter"),
     "SEEDS": (PLAN, "the head-to-head scripts' folds"),
     "NATIVE_H2H_OUT": (PLAN, "the head-to-head scripts' output directory"),
+    "PATH": (PINNED, "picks the runners' python3, bash and sh; batch.json records each one's file, sha256 and version, and every block compares them"),
     "BENCH_LOCK_FILE": (NEUTRAL, "names the lock file; batch.json records it"),
     "BENCH_LOCK_WAIT": (NEUTRAL, "how long to wait for the lock"),
     "XDG_RUNTIME_DIR": (NEUTRAL, "the lock file's default directory"),
@@ -87,6 +95,54 @@ VARS = {
     "TEMP": (NEUTRAL, "as TMP"),
     "USERPROFILE": (NEUTRAL, "as TMP"),
 }
+# What the interpreters, the loader and git read themselves. No started file names these.
+RUNTIME = {
+    "PYTHONPATH": (REFUSE, "its directories come before the standard library on every Python runner's path; a sitecustomize.py there runs in each"),
+    "PYTHONHOME": (REFUSE, "every Python runner would load another standard library"),
+    "PYTHONSAFEPATH": (REFUSE, "takes the script's directory off the path the runners import their neighbours from"),
+    "PYTHONNOUSERSITE": (REFUSE, "whether the packages under ~/.local load"),
+    "PYTHONUSERBASE": (REFUSE, "which user packages load"),
+    "PYTHONINSPECT": (REFUSE, "every Python runner would wait at a prompt after its script"),
+    "PYTHONHASHSEED": (REFUSE, "fixes the order of every set of strings, which each process draws at random otherwise, as in every earlier batch"),
+    "PYTHONOPTIMIZE": (REFUSE, "removes assert statements and, at 2, the docstrings the runners print"),
+    "PYTHONWARNINGS": (REFUSE, "`error` turns a warning into a failed run"),
+    "PYTHONSTARTUP": (NEUTRAL, "read only by an interpreter started without a script; the batch starts none"),
+    "PYTHONDONTWRITEBYTECODE": (NEUTRAL, "whether __pycache__ is written, not which code runs; the tests set it"),
+    "PYTHON_BASIC_REPL": (NEUTRAL, "the interactive prompt's line editor"),
+    "PYTHON_HISTORY": (NEUTRAL, "the interactive prompt's history file"),
+    "LD_PRELOAD": (REFUSE, "a library loaded into the harness, the warmer and every other process"),
+    "LD_LIBRARY_PATH": (REFUSE, "where the harness, the warmer and the interpreters find libc and their other libraries"),
+    "LD_AUDIT": (REFUSE, "a library the loader calls in every process"),
+    "BASH_ENV": (REFUSE, "a file bash runs before each of the batch's bash scripts"),
+    "SHELLOPTS": (REFUSE, "options bash turns on in every script: xtrace, errexit, posix"),
+    "BASHOPTS": (REFUSE, "as SHELLOPTS, for shopt"),
+    "POSIXLY_CORRECT": (REFUSE, "bash and the GNU tools the scripts call follow POSIX where they differ"),
+    "CDPATH": (REFUSE, "a `cd` to a relative directory in a script may land elsewhere"),
+    "ENV": (NEUTRAL, "read only by an interactive sh; `ENV=f sh -c ...` and `ENV=f bash -c ...` do not run f"),
+    "GIT_EDITOR": (NEUTRAL, "the editor of a commit message; neither the batch nor a runner commits"),
+    "GIT_SEQUENCE_EDITOR": (NEUTRAL, "as GIT_EDITOR, for a rebase"),
+    "GIT_PAGER": (NEUTRAL, "git pages only to a terminal; every git call here writes to a pipe"),
+    "GIT_ASKPASS": (NEUTRAL, "asks for a password; no git call here uses a remote"),
+    "GIT_SSH": (NEUTRAL, "as GIT_ASKPASS"),
+    "GIT_SSH_COMMAND": (NEUTRAL, "as GIT_ASKPASS"),
+    "GIT_TERMINAL_PROMPT": (NEUTRAL, "as GIT_ASKPASS"),
+}
+# Every other variable of these families is refused.
+RUNTIME_PREFIX = {
+    "PYTHON": "a Python setting this table has not classed",
+    "LD_": "the loader reads it in every process the batch starts",
+    "BASH_FUNC_": "an exported function, which bash runs in place of the command of that name",
+    "GIT_": "git reads it: GIT_DIR, GIT_WORK_TREE, GIT_INDEX_FILE and GIT_CONFIG_* point run_r3.py's and run_r1.sh's git at another repository or configuration",
+}
+# The entry script's git calls: no file-system monitor and no untracked cache answers for the files.
+GIT = ("git", "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false")
+
+
+def git_env(environ=None):
+    """The environment of the entry script's git calls: the caller's without any GIT_* variable."""
+    return {k: v for k, v in (os.environ if environ is None else environ).items() if not k.startswith("GIT_")}
+
+
 # A Python read whose key is not a literal: (file, expression) -> the variable.
 DYNAMIC = {
     ("scripts/frozen_hotsets.py", "ENV_ID"): "FROZEN_HOTSETS",
@@ -144,6 +200,12 @@ def census(root=ROOT):
     return out
 
 
+def why(var):
+    """(class, reason) of a variable; None when no table knows it."""
+    known = VARS.get(var) or RUNTIME.get(var)
+    return known or next(((REFUSE, reason) for prefix, reason in RUNTIME_PREFIX.items() if var.startswith(prefix)), None)
+
+
 def refused(environ):
     """The variables of `environ` the batch must not start with."""
-    return sorted(k for k, (cls, _why) in VARS.items() if cls == REFUSE and k in environ)
+    return sorted(k for k in environ if (why(k) or (NEUTRAL,))[0] == REFUSE)

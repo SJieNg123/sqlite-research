@@ -25,15 +25,24 @@ HEAD at --commit and no change to a tracked file. batch.json records the commit,
 the harness binaries (final_batch_plan.HARNESS_BINARIES) and the sha256 of the hotset list when
 the batch is created. At the start and at the end of every block HEAD, the binaries and the list
 are compared with batch.json, and no tracked file may differ from the commit or be hidden from
-`git status` by assume-unchanged or skip-worktree.
+`git status` by assume-unchanged or skip-worktree. The worktree may hold no file that git neither
+tracks nor ignores, outside the batch directory: Python would load a json.py beside a runner.
+A block also takes os.lstat of every tracked file and binary at both ends and is void when one
+moved, because a file rewritten and restored while a runner started has the same bytes at both.
+
+The interpreters. The runners start as `python3 ...` and by their `#!` lines, as at 6eb7022, so
+the caller's PATH picks them. batch.json records the file each name resolves to, its sha256 and
+its --version; every `run` compares all of it, every block the path and the file's stat, and
+finalize the sha256.
 
 The databases. Two of the three databases the plan's runs read are gitignored, so no check of the
 tracked files sees them. batch.json records the sha256 of each (final_batch_plan.databases) when
 the batch is created. `run` hashes them again each time it starts or resumes, under the lock, and
-refuses on a difference; finalize does the same. A block compares only os.stat of each (device,
-inode, size, mtime, ctime) with the stat taken at that hash, at its start and at its end, because
-reading a database there would put it in the page cache before the timed runs. No sha256 is
-compared with a reference outside the batch.
+refuses on a difference; finalize does the same. After each hash the database is taken out of
+the page cache again. A block compares only os.stat of each (device, inode, size, mtime) with the
+stat taken at that hash, at its start and at its end, because reading a database there would put
+it in the page cache before the timed runs. No sha256 is compared with a reference outside the
+batch.
 
 A block with a mismatch of any of these is void: its attempt directory is kept and marked void,
 no later block starts, and after the build is restored a rerun redoes the block in a new attempt
@@ -42,7 +51,9 @@ directory.
 The caller's environment. A runner inherits it, so `run` refuses to start, before it waits for
 the lock, while a variable is set that changes what a runner runs: EXPERIMENT_HARNESS, PREAD_REPS,
 R1_DRY_RUN and the others tools/final_batch_env.py classes as refused. That file lists every
-variable the batch's code reads.
+variable the batch's code reads, and the ones Python, bash, the loader and git read themselves
+(PYTHONPATH, LD_PRELOAD, BASH_ENV, GIT_DIR). The entry script's own git calls run without any
+GIT_* variable and without a file-system monitor.
 
 Blocks. Block s runs the seed-s invocations in the order final_batch_plan.block_order gives; the
 order is written to the attempt's block.json before the first invocation starts. Before each block
@@ -51,12 +62,13 @@ while they fail and block.json records the wait. The readahead check runs before
 after block 10.
 
 Layout, append-only, under --batch-dir (default results/final-<sha12>):
-  batch.json                               commit, binaries, databases, plan hash, order seed
+  batch.json                               commit, binaries, databases, interpreters, plan hash, order seed, quiet check
   log.tsv                                  one line per event
   readahead/{start,end}.jsonl
   finalize.json                            what finalize --write-manifest wrote
   blocks/seedNN/attempt-K/block.json       state: running, done, failed, interrupted or void
   blocks/seedNN/attempt-K/<invocation outdir>, logs/
+  blocks/seedNN/attempt-K/seal.json        sha256 of every file of a done attempt, written when its last invocation ended
 Resume: rerun the same command. A block with a done attempt is skipped; any other block starts a
 new attempt directory (a `running` attempt left by a killed batch is marked interrupted), so no
 runner ever writes into a directory an earlier attempt wrote.
@@ -65,22 +77,29 @@ runner ever writes into a directory an earlier attempt wrote.
 block's done attempt (for R1 at least one run directory), and the worktree as the blocks had it:
 HEAD, the hotset list, the databases, and no tracked file changed but the ones this batch's
 finalize staged or wrote. Those are the R1 run logs of the completed attempts, and the files
---write-manifest wrote, whose sha256 it keeps in the batch directory's finalize.json. It links the completed
+--write-manifest wrote, whose sha256 it puts in the batch directory's finalize.json as each is
+written. Every done attempt must hold exactly the files of its seal, so nothing added, removed or
+changed after a block ended is taken. --write-manifest also needs every submodule of the commit
+checked out at its revision (tools/gen_provenance.py reads the paper's generators). It links the completed
 attempts under view/ in the layout the generators read, and prints the results-manifest entries,
 each with the batch's commit as build_sha; --write-manifest adds them to results/manifest.json
 under final_* names. Pointing the generators' names (`batch`, `r1`, ...) at them is a separate,
 deliberate edit (tools/repoint_manifest.py, on its own branch).
 finalize also stages the R1 run logs of the completed attempts with `git add -f`:
-scripts/r1_paper_macros.py reads them and *.log is gitignored. It stages exactly those
-r1/R1a/<run>/attempt-N/run-*.log files, nothing else that is ignored, and commits nothing.
+scripts/r1_paper_macros.py reads them and *.log is gitignored. It stages exactly the
+r1/R1a/<run>/attempt-N/run-*.log files the seals list, nothing else that is ignored, and commits nothing.
 """
 import argparse
+import ctypes
 import datetime
 import hashlib
 import json
 import os
+import mmap
 import re
+import shutil
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -105,8 +124,14 @@ def now():
     return datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
 
 
+def git_run(*args, root=None, check=True):
+    """One git call of the entry script, as tools/final_batch_env.py says they run: no GIT_* variable
+    of the caller, no file-system monitor, no untracked cache."""
+    return subprocess.run([*E.GIT, "-C", str(root or ROOT), *args], env=E.git_env(), capture_output=True, text=True, check=check)
+
+
 def git(*args, root=None):
-    return subprocess.run(["git", "-C", str(root or ROOT), *args], capture_output=True, text=True, check=True).stdout.strip()
+    return git_run(*args, root=root).stdout.strip()
 
 
 def sha256(path):
@@ -121,13 +146,14 @@ class Refused(Exception):
     pass
 
 
-def check_worktree(commit, root=ROOT):
-    """The batch runs only in a linked worktree whose detached HEAD is `commit`, tracked files clean."""
+def check_worktree(commit, root=ROOT, batch_dir=None):
+    """The batch runs only in a linked worktree whose detached HEAD is `commit`, tracked files clean,
+    with no untracked file outside its own directory."""
     if not re.fullmatch(r"[0-9a-f]{40}", commit):
         raise Refused(f"--commit must be a full 40-hex sha, got {commit!r}")
     if git("rev-parse", "--path-format=absolute", "--git-dir", root=root) == git("rev-parse", "--path-format=absolute", "--git-common-dir", root=root):
         raise Refused(f"{root} is the main checkout; the final batch runs in a dedicated worktree (git worktree add --detach <dir> {commit})")
-    if subprocess.run(["git", "-C", str(root), "symbolic-ref", "-q", "HEAD"], capture_output=True).returncode == 0:
+    if git_run("symbolic-ref", "-q", "HEAD", root=root, check=False).returncode == 0:
         raise Refused("HEAD is on a branch; the dedicated worktree must have a detached HEAD so a commit elsewhere cannot move it")
     if git("rev-parse", "HEAD", root=root) != commit:
         raise Refused(f"HEAD is {git('rev-parse', 'HEAD', root=root)}, not --commit {commit}")
@@ -135,7 +161,14 @@ def check_worktree(commit, root=ROOT):
         raise Refused("tracked files have uncommitted changes; the commit must describe the code")
     hidden = hidden_tracked(root)
     if hidden:
-        raise Refused(f"{HIDDEN}: {', '.join(hidden[:5])}{' ...' if len(hidden) > 5 else ''}")
+        raise Refused(f"{HIDDEN}: {some(hidden)}")
+    stray = untracked(root, batch_dir)
+    if stray:
+        raise Refused(f"{UNTRACKED}: {some(stray)}. Commit, remove or ignore them")
+
+
+def some(items):
+    return f"{', '.join(items[:5])}{' ...' if len(items) > 5 else ''}"
 
 
 def frozen_hotsets(plan):
@@ -155,8 +188,7 @@ def changed_tracked(root=None, finalize_of=None):
     the R1 run logs finalize stages, staged and unchanged since, and a file an earlier
     finalize --write-manifest wrote that still has the bytes it wrote (FINALIZE_RECORD)."""
     root = root or ROOT
-    lines = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--untracked-files=no"],       # git() strips the first line's status
-                           capture_output=True, text=True, check=True).stdout.splitlines()
+    lines = git_run("status", "--porcelain", "--untracked-files=no", root=root).stdout.splitlines()      # git() strips the first line's status
     if finalize_of is None:
         return lines
     staged = {p.relative_to(root.resolve()).as_posix() for p in r1_run_logs(finalize_of)}
@@ -170,57 +202,203 @@ HIDDEN = "git does not compare these tracked files with the commit (assume-uncha
 def hidden_tracked(root=None):
     """Tracked files whose index entry carries assume-unchanged or skip-worktree. `git status`
     reports no change to them whatever their bytes, so one of them makes changed_tracked blind."""
-    lines = subprocess.run(["git", "-C", str(root or ROOT), "ls-files", "-v"], capture_output=True, text=True, check=True).stdout.splitlines()
+    lines = git_run("ls-files", "-v", root=root).stdout.splitlines()
     return [l[2:] for l in lines if l[:1] != "H"]
 
 
-def worktree_state(root=None, finalize_of=None):
-    """The commit's side of what every block must run on: HEAD, the hotset list, the tracked files."""
+UNTRACKED = "untracked files that git does not ignore (a runner could load or read one)"
+
+
+def untracked(root=None, batch_dir=None):
+    """Files of the worktree that are neither tracked nor ignored, but for the batch's own
+    directory, the one place the batch writes that git may not ignore. No tracked-file check
+    sees one, and Python loads a module from a runner's directory before the standard library's."""
+    root = root or ROOT
+    files = git_run("ls-files", "--others", "--exclude-standard", "-z", root=root).stdout.split("\0")[:-1]
+    own = Path(batch_dir).resolve().relative_to(root.resolve()).as_posix() + "/" if batch_dir else None
+    return sorted(f for f in files if not (own and f.startswith(own)))
+
+
+def worktree_state(root=None, finalize_of=None, batch_dir=None):
+    """The commit's side of what every block must run on: HEAD, the hotset list, the tracked
+    files, and no untracked file outside the batch directory."""
     root = root or ROOT
     return {"head": git("rev-parse", "HEAD", root=root), "hotsets_sha256": sha256(root / H.LIST) if (root / H.LIST).is_file() else None,
-            "changed_tracked": changed_tracked(root, finalize_of), "hidden_tracked": hidden_tracked(root)}
+            "changed_tracked": changed_tracked(root, finalize_of), "hidden_tracked": hidden_tracked(root),
+            "untracked": untracked(root, batch_dir)}
+
+
+def stat_of(path, follow=True):
+    """[st_dev, st_ino, st_size, st_mtime_ns]; None for a missing file, "dir" for a directory. A
+    write, a replacement and a `git checkout` each move one of the four. st_ctime_ns is left out:
+    a hard link made or removed elsewhere, as by another session's worktree, moves it and changes
+    no byte."""
+    try:
+        st = os.stat(path) if follow else os.lstat(path)
+    except FileNotFoundError:
+        return None
+    return "dir" if stat.S_ISDIR(st.st_mode) else [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns]
 
 
 def database_stat(root=None):
-    """{database: [st_dev, st_ino, st_size, st_mtime_ns, st_ctime_ns]} of the databases the plan
-    reads. A block compares these and never reads a database: the bytes would be in the page cache
-    when its first timed run starts."""
+    """{database: stat_of} of the databases the plan reads. A block compares these and never reads
+    a database: the bytes would be in the page cache when its first timed run starts. A change of
+    content that keeps all four is left to the sha256 of `run`, a resume and finalize."""
     root, out = root or ROOT, {}
     for db in P.databases(P.build(root=root)):
         if not (root / db).is_file():
             raise Refused(f"{db} is missing; the plan's runs read it")
-        st = os.stat(root / db)
-        out[db] = [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
+        out[db] = stat_of(root / db)
     return out
+
+
+def code_stat(root=None):
+    """{path: stat_of} of every tracked file and harness binary, without opening one. The content
+    checks at a block's two ends miss a file that changed and changed back in between, while a
+    runner started; this map, taken at both ends, differs."""
+    root = root or ROOT
+    out = {f: stat_of(root / f, follow=False) for f in git_run("ls-files", "-z", root=root).stdout.split("\0")[:-1]}
+    out = {f: st for f, st in out.items() if st != "dir"}           # a submodule's directory changes with its files
+    out.update({b: stat_of(root / b) for b in P.HARNESS_BINARIES})
+    return out
+
+
+def stat_digest(stats):
+    return {"files": len(stats), "sha256": hashlib.sha256(json.dumps(stats, sort_keys=True).encode()).hexdigest()}
+
+
+INSIDE = ("python3", "bash", "sh")      # the names the runners start themselves
+
+
+def interpreter_names(plan, root=None):
+    """The programs the plan's commands start by name: each argv's first word, or the program
+    its `#!` line names when that word is a script of the checkout, and INSIDE."""
+    root, names = root or ROOT, set(INSIDE)
+    for first in sorted({inv.argv[0] for inv in plan}):
+        if (root / first).is_file():
+            with open(root / first, "rb") as f:
+                words = f.readline().decode(errors="replace")[2:].split()
+            first = next(w for w in words[1:] if not w.startswith("-")) if Path(words[0]).name == "env" else words[0]
+        names.add(first)
+    return sorted(names)
+
+
+def which(name):
+    path = name if "/" in name else shutil.which(name)
+    if not path or not Path(path).is_file():
+        raise Refused(f"{name} is not on PATH; the plan's commands start it")
+    return os.path.abspath(path)
+
+
+def interpreter_stat(root=None):
+    """{name: [path on PATH, the file it resolves to, *stat_of that file]}: what a block compares.
+    A program put earlier on PATH moves the first, a replaced link the second, a rewrite the rest."""
+    return {n: [which(n), os.path.realpath(which(n)), *stat_of(os.path.realpath(which(n)))] for n in interpreter_names(P.build(root=root or ROOT), root)}
+
+
+def interpreters(root=None):
+    """{name: path, realpath, sha256, version}, for batch.json. The runners are started as
+    `python3 ...` and by `#!/usr/bin/env bash`, as at 6eb7022, so the caller's PATH picks them."""
+    out = {}
+    for n, (path, real, *_st) in interpreter_stat(root).items():
+        r = subprocess.run([path, "--version"], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        out[n] = {"path": path, "realpath": real, "sha256": sha256(real), "version": ((r.stdout or r.stderr).strip().splitlines() or [""])[0]}
+    return out
+
+
+def check_interpreters(meta, root=None):
+    """Compare every interpreter with batch.json, sha256 included; the stat of each, the same before
+    and after, is what the blocks that follow compare. Called when `run` starts or resumes."""
+    if "interpreters" not in meta:
+        raise Refused("batch.json records no interpreter; it was made before they were pinned")
+    before = interpreter_stat(root)
+    have = interpreters(root)
+    bad = [f"{n}: {have.get(n)} != {want}" for n, want in meta["interpreters"].items() if have.get(n) != want]
+    bad += [f"{n} is not in batch.json" for n in have if n not in meta["interpreters"]]
+    if bad:
+        raise Refused("an interpreter differs from batch.json (the caller's PATH picks the runners' python3, bash and sh): " + "; ".join(bad))
+    if interpreter_stat(root) != before:
+        raise Refused("an interpreter changed while it was hashed")
+    return before
+
+
+_libc = ctypes.CDLL(None, use_errno=True)
+_libc.mmap.restype = ctypes.c_void_p
+_libc.mmap.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_long]
+_libc.mincore.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_char_p]
+_libc.munmap.argtypes = [ctypes.c_void_p, ctypes.c_size_t]
+
+
+def resident_pages(path):
+    """How many pages of the file are in the page cache (mincore). Mapping a file reads no page."""
+    size = os.path.getsize(path)
+    if size == 0:
+        return 0
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        addr = _libc.mmap(None, size, mmap.PROT_READ, mmap.MAP_SHARED, fd, 0)
+        if addr in (None, ctypes.c_void_p(-1).value):
+            raise OSError(ctypes.get_errno(), f"mmap {path}")
+        try:
+            vec = ctypes.create_string_buffer((size + mmap.PAGESIZE - 1) // mmap.PAGESIZE)
+            if _libc.mincore(addr, size, vec) != 0:
+                raise OSError(ctypes.get_errno(), f"mincore {path}")
+            return sum(b & 1 for b in vec.raw)
+        finally:
+            _libc.munmap(addr, size)
+    finally:
+        os.close(fd)
+
+
+def sha256_uncached(path):
+    """(sha256, pages left in the page cache). Hashing a database reads all of it, and the plan's
+    first harness would start with it resident until its own drop-caches; POSIX_FADV_DONTNEED
+    takes the pages out again, as scripts/check_readahead.py does before its cold read."""
+    digest = sha256(path)
+    fd = os.open(path, os.O_RDONLY)
+    try:
+        for _ in range(5):
+            os.posix_fadvise(fd, 0, 0, os.POSIX_FADV_DONTNEED)
+            left = resident_pages(path)
+            if left == 0:
+                break
+            time.sleep(0.01)
+    finally:
+        os.close(fd)
+    return digest, left
 
 
 def check_databases(meta, root=None):
     """Hash every database the plan reads and compare it with batch.json. The stat of each, the
     same before and after it was hashed, is what the blocks that follow compare. Called where
-    nothing is timed: when `run` starts or resumes, under the lock, and in finalize."""
+    nothing is timed: when `run` starts or resumes, under the lock, and in finalize.
+    (the stat, {database: pages still in the page cache after the hash})."""
     root = root or ROOT
     if "databases" not in meta:
         raise Refused("batch.json records no database sha256; it was made before the databases were pinned")
     before = database_stat(root)
-    bad = [f"{db} sha256 {sha256(root / db)} != {want}" for db, want in meta["databases"].items() if sha256(root / db) != want]
+    have = {db: sha256_uncached(root / db) for db in meta["databases"]}
+    bad = [f"{db} sha256 {have[db][0]} != {want}" for db, want in meta["databases"].items() if have[db][0] != want]
     if bad:
         raise Refused("a database differs from batch.json: " + "; ".join(bad))
     if database_stat(root) != before:
         raise Refused("a database changed while it was hashed")
-    return before
+    return before, {db: left for db, (_digest, left) in have.items()}
 
 
-def build_state(root=None):
-    """What every block must run on: the worktree, the harness binaries and the databases."""
+def build_state(root=None, batch_dir=None):
+    """What every block must run on: the worktree, the harness binaries, the databases and the
+    interpreters."""
     root, binaries = root or ROOT, {}
     for b in P.HARNESS_BINARIES:
         if not (root / b).is_file():
             raise Refused(f"{b} is missing; build it at the batch commit first")
         binaries[b] = sha256(root / b)
-    return {**worktree_state(root), "binaries": binaries, "databases": database_stat(root)}
+    return {**worktree_state(root, batch_dir=batch_dir), "binaries": binaries, "databases": database_stat(root),
+            "interpreters": interpreter_stat(root)}
 
 
-def worktree_mismatch(batch, state):
+def worktree_mismatch(batch, state, untracked_too=True):
     out = []
     if state["head"] != batch["commit"]:
         out.append(f"HEAD {state['head']} != {batch['commit']}")
@@ -228,22 +406,35 @@ def worktree_mismatch(batch, state):
         out.append(f"{H.LIST} sha256 {state.get('hotsets_sha256')} != {batch['hotsets_sha256']}")
     changed = state.get("changed_tracked", ["not recorded"])
     if changed:
-        out.append(f"tracked files changed: {', '.join(l.strip() for l in changed[:5])}{' ...' if len(changed) > 5 else ''}")
+        out.append(f"tracked files changed: {some([l.strip() for l in changed])}")
     hidden = state.get("hidden_tracked", ["not recorded"])
     if hidden:
-        out.append(f"{HIDDEN}: {', '.join(hidden[:5])}{' ...' if len(hidden) > 5 else ''}")
+        out.append(f"{HIDDEN}: {some(hidden)}")
+    stray = state.get("untracked", ["not recorded"]) if untracked_too else []
+    if stray:
+        out.append(f"{UNTRACKED}: {some(stray)}")
     return out
 
 
 def build_mismatch(batch, state):
-    """batch: batch.json, and under database_stat the stat check_databases took of the databases."""
+    """batch: batch.json, and under database_stat and interpreter_stat the stats check_databases
+    and check_interpreters took."""
     out = worktree_mismatch(batch, state) + [f"{b} sha256 {state['binaries'].get(b)} != {h}" for b, h in batch["binaries"].items()
                                              if state["binaries"].get(b) != h]
     for db, want in batch["database_stat"].items():
         have = state.get("databases", {}).get(db)
         if have != want:
-            out.append(f"{db} changed: (dev, ino, size, mtime_ns, ctime_ns) {have} != {want}")
+            out.append(f"{db} changed: (dev, ino, size, mtime_ns) {have} != {want}")
+    for name, want in batch["interpreter_stat"].items():
+        have = state.get("interpreters", {}).get(name)
+        if have != want:
+            out.append(f"{name} changed: (path, file, dev, ino, size, mtime_ns) {have} != {want}")
     return out
+
+
+def moved_files(before, after):
+    """The files whose stat differs between two code_stat maps."""
+    return sorted(f for f in set(before) | set(after) if before.get(f) != after.get(f))
 
 
 # ------------------------------------------------------------------------------ batch state
@@ -267,17 +458,18 @@ class Batch:
         return json.loads(record.read_text()) if record.exists() else {}
 
     def create_or_check(self, commit, plan, quiet):
-        """batch.json is written once. A rerun must match it: same commit, same plan."""
+        """batch.json is written once. A rerun must match it: same commit, same plan, same quiet check."""
         want = {"commit": commit, "plan_hash": P.plan_hash(plan), "order_seed": P.ORDER_SEED, "scope": P.PI._asdict(),
-                "hotsets_sha256": sha256(ROOT / H.LIST)}
+                "hotsets_sha256": sha256(ROOT / H.LIST), "quiet_check": quiet}
         if (self.dir / "batch.json").exists():
             have = self.meta()
             diff = [k for k, v in want.items() if have.get(k) != v]
             if diff:
-                raise Refused(f"{self.dir}/batch.json was created with another {', '.join(diff)}; one batch is one commit and one plan")
+                raise Refused(f"{self.dir}/batch.json was created with another {', '.join(diff)}; one batch is one commit, one plan and one quiet check")
             return have
-        meta = dict(want, binaries=build_state()["binaries"], databases={db: sha256(ROOT / db) for db in P.databases(plan)},
-                    created_utc=now(), quiet_check=quiet, lock=os.environ.get("BENCH_LOCK_FILE", ""), argv=sys.argv)
+        meta = dict(want, binaries=build_state(batch_dir=self.dir)["binaries"], databases={db: sha256_uncached(ROOT / db)[0] for db in P.databases(plan)},
+                    interpreters=interpreters(), PATH=os.environ.get("PATH", ""),
+                    created_utc=now(), lock=os.environ.get("BENCH_LOCK_FILE", ""), argv=sys.argv)
         self.dir.mkdir(parents=True, exist_ok=True)
         (self.dir / "batch.json").write_text(json.dumps(meta, indent=1) + "\n")
         self.log("created", commit)
@@ -304,10 +496,59 @@ class Batch:
         return a
 
 
-def write_json(path, obj):
+def write_text(path, text):
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(obj, indent=1) + "\n")
+    tmp.write_text(text)
     os.replace(tmp, path)
+
+
+def write_json(path, obj):
+    write_text(path, json.dumps(obj, indent=1) + "\n")
+
+
+# ------------------------------------------------------------------------------ the seal of an attempt
+SEAL = "seal.json"
+OUTSIDE_SEAL = ("block.json", "block.json.tmp", SEAL, SEAL + ".tmp")       # the block's own record, and the seal
+R1_RUN_LOG = re.compile(r"r1/R1a/[^/]+/attempt-[^/]+/run-[^/]+\.log")
+
+
+def tree(a):
+    """{path under the attempt directory: sha256, or "-> target" for a link} of all it holds."""
+    out = {}
+    for d, dirs, files in os.walk(a):
+        for name in files + [n for n in dirs if os.path.islink(os.path.join(d, n))]:
+            path = os.path.join(d, name)
+            rel = os.path.relpath(path, a)
+            if rel not in OUTSIDE_SEAL:
+                out[rel] = f"-> {os.readlink(path)}" if os.path.islink(path) else sha256(path)
+    return out
+
+
+def seal(a):
+    """Write the attempt's seal, after its last invocation: what the block produced, file by file.
+    {files, sha256 of the seal} goes into block.json."""
+    files = tree(a)
+    write_json(a / SEAL, files)
+    return {"files": len(files), "sha256": sha256(a / SEAL)}
+
+
+def sealed(a, rec, name):
+    """The seal of a done attempt, {path: sha256}, once the attempt directory holds exactly that:
+    finalize takes nothing that was added, removed or changed after the block ended. A delivered
+    hotset must also be the one block.json hashed when its invocation ended."""
+    if "seal" not in rec:
+        raise Refused(f"{name} has no seal; it ran before attempts were sealed")
+    if not (a / SEAL).is_file() or sha256(a / SEAL) != rec["seal"]["sha256"]:
+        raise Refused(f"{name}: {SEAL} is not the one block.json records")
+    want, have = json.loads((a / SEAL).read_text()), tree(a)
+    diff = [f"{what} {some(files)}" for what, files in (("added", sorted(set(have) - set(want))), ("removed", sorted(set(want) - set(have))),
+                                                        ("changed", sorted(f for f in set(want) & set(have) if want[f] != have[f]))) if files]
+    if diff:
+        raise Refused(f"{name} is not as its block left it: {'; '.join(diff)}")
+    late = [f"{inv} {f}" for inv, v in rec["invocations"].items() for f, digest in v["hotsets"].items() if want.get(f"{v['outdir']}/{f}") != digest]
+    if late:
+        raise Refused(f"{name}: a delivered hotset changed after its invocation ended: {some(late)}")
+    return want
 
 
 # ------------------------------------------------------------------------------ quiet machine
@@ -409,7 +650,8 @@ def run_block(batch, meta, plan, seed, quiet):
     order = P.block_order(plan, seed)
     rec = {"seed": seed, "attempt": a.name, "state": "running", "order_seed": P.ORDER_SEED,
            "order": [i.id for i in order], "invocations": {}}
-    start = build_state()
+    stats = code_stat()
+    start = dict(build_state(batch_dir=batch.dir), code_stat=stat_digest(stats))
     bad = build_mismatch(meta, start)
     try:
         hotsets = frozen_hotsets(plan)
@@ -436,8 +678,14 @@ def run_block(batch, meta, plan, seed, quiet):
         if rc != 0 or wrong:
             state = "failed"
             break
-    end = build_state()
+    if state == "done":
+        rec["seal"] = seal(a)                               # after the last invocation: nothing timed follows in this block
+    end_stats = code_stat()
+    end = dict(build_state(batch_dir=batch.dir), code_stat=stat_digest(end_stats))
     bad = build_mismatch(meta, end)
+    moved = moved_files(stats, end_stats)
+    if moved:
+        bad.append(f"files were written or replaced during the block, whatever their bytes are now: {some(moved)}")
     rec["end"] = {"utc": now(), **end}
     if bad:
         state, rec["void_reason"] = "void", "end: " + "; ".join(bad)
@@ -451,11 +699,15 @@ def run_readahead(batch, meta, plan, when):
     out = batch.dir / inv.outdir
     if out.exists() and out.read_text().strip():
         return
-    bad = build_mismatch(meta, build_state())
+    stats = code_stat()
+    bad = build_mismatch(meta, build_state(batch_dir=batch.dir))
     if bad:
         raise Refused("readahead check: " + "; ".join(bad))
     rc = launch(inv, out, batch.dir / "readahead")
     batch.log("readahead", when, f"rc={rc}")
+    moved = moved_files(stats, code_stat())
+    if moved:
+        raise Refused(f"readahead check ({when}): files were written or replaced while it ran: {some(moved)}")
     if rc != 0:
         raise Refused(f"the readahead check ({when}) failed; see {batch.dir}/readahead/")
 
@@ -464,7 +716,7 @@ def cmd_run(a):
     caller = E.refused(os.environ)
     if caller:
         raise Refused("unset " + ", ".join(caller) + ": a runner would inherit " + ("it" if len(caller) == 1 else "them") + ". "
-                      + "; ".join(f"{k}: {E.VARS[k][1]}" for k in caller) + " (tools/final_batch_env.py)")
+                      + "; ".join(f"{k}: {E.why(k)[1]}" for k in caller) + " (tools/final_batch_env.py)")
     plan = P.build()
     frozen_hotsets(plan)                    # before the lock: a batch that cannot start does not queue
     if not holds_bench_lock():
@@ -473,12 +725,15 @@ def cmd_run(a):
         env = dict(os.environ, FINAL_BATCH_LOCKED="1", BENCH_LOCK_WAIT=os.environ.get("BENCH_LOCK_WAIT", str(7 * 86400)))
         os.execve(str(ROOT / "scripts/bench_lock.sh"), [str(ROOT / "scripts/bench_lock.sh"), sys.executable, *sys.argv], env)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(143))
-    check_worktree(a.commit)
     batch = Batch(a.batch_dir or ROOT / "results" / f"final-{a.commit[:12]}")
+    check_worktree(a.commit, batch_dir=batch.dir)
     meta = batch.create_or_check(a.commit, plan, a.quiet_check)
-    meta = dict(meta, database_stat=check_databases(meta))
-    batch.log("databases", "sha256 as batch.json", json.dumps(meta["database_stat"], sort_keys=True))
-    bad = build_mismatch(meta, build_state())
+    database_stats, resident = check_databases(meta)
+    meta = dict(meta, database_stat=database_stats, interpreter_stat=check_interpreters(meta))
+    batch.log("databases", "sha256 as batch.json", json.dumps(meta["database_stat"], sort_keys=True),
+              "pages left in the page cache: " + json.dumps(resident, sort_keys=True))
+    batch.log("interpreters", "as batch.json", json.dumps(meta["interpreter_stat"], sort_keys=True))
+    bad = build_mismatch(meta, build_state(batch_dir=batch.dir))
     if bad:
         raise Refused("the build differs from batch.json: " + "; ".join(bad))
     gate(plan, batch)
@@ -533,8 +788,29 @@ def view_links(batch, plan):
 
 
 def r1_run_logs(batch):
-    """The R1 run logs of the completed attempts, the only ignored files finalize stages."""
-    return sorted(p for seed in P.SEEDS for p in (batch.done_attempt(seed) / "r1" / "R1a").glob("*/attempt-*/run-*.log"))
+    """The R1 run logs the completed attempts' seals list, the only ignored files finalize stages."""
+    out = []
+    for seed in P.SEEDS:
+        a = batch.done_attempt(seed)
+        files = json.loads((a / SEAL).read_text()) if (a / SEAL).is_file() else {}
+        out += [a / f for f in files if R1_RUN_LOG.fullmatch(f)]
+    return sorted(out)
+
+
+def check_submodules(root=None):
+    """tools/gen_provenance.py names a generator as a reader only if its file exists, and some are
+    in the paper submodule: without it the provenance table would lose those readers."""
+    root = root or ROOT
+    for line in git_run("ls-files", "-s", "-z", root=root).stdout.split("\0")[:-1]:
+        head, path = line.split("\t", 1)
+        mode, want = head.split()[:2]
+        if mode != "160000":
+            continue
+        if not (root / path / ".git").exists():
+            raise Refused(f"--write-manifest: the submodule {path} is not checked out (git submodule update --init {path})")
+        have = git("rev-parse", "HEAD", root=root / path)
+        if have != want or git("status", "--porcelain", "--untracked-files=no", root=root / path):
+            raise Refused(f"--write-manifest: the submodule {path} is not at the commit's {want[:12]} with its tracked files unchanged (HEAD {have[:12]})")
 
 
 def manifest_entries(batch, meta, links, root=ROOT):
@@ -553,21 +829,33 @@ def cmd_finalize(a):
     meta, plan = batch.meta(), P.build()
     if meta["commit"] != a.commit or meta["plan_hash"] != P.plan_hash(plan):
         raise Refused("batch.json was made at another commit or plan")
+    if a.write_manifest:
+        check_submodules()
     links = view_links(batch, plan)
     for when in ("start", "end"):
         if not (batch.dir / "readahead" / f"{when}.jsonl").exists():
             raise Refused(f"the readahead check ({when}) has not run")
     for seed in P.SEEDS:
-        rec = json.loads((batch.done_attempt(seed) / "block.json").read_text())
-        at_start = dict(meta, database_stat=rec["start"].get("databases") or dict.fromkeys(meta.get("databases", ()), "not recorded"))
+        attempt = batch.done_attempt(seed)
+        rec = json.loads((attempt / "block.json").read_text())
+        name = f"seed{seed:02d} {rec['attempt']}"
+        at_start = dict(meta, database_stat=rec["start"].get("databases") or dict.fromkeys(meta.get("databases", ()), "not recorded"),
+                        interpreter_stat=rec["start"].get("interpreters") or dict.fromkeys(meta.get("interpreters", ["python3"]), "not recorded"))
         for when in ("start", "end"):
             bad = build_mismatch(at_start, rec[when])
             if bad:
-                raise Refused(f"seed{seed:02d} {rec['attempt']} is marked done but its {when} build differs: {'; '.join(bad)}")
-    bad = worktree_mismatch(meta, worktree_state(finalize_of=batch))
+                raise Refused(f"{name} is marked done but its {when} build differs: {'; '.join(bad)}")
+        if not rec["start"].get("code_stat") or rec["start"]["code_stat"] != rec["end"].get("code_stat"):
+            raise Refused(f"{name} is marked done but files were written or replaced during the block (code_stat)")
+        sealed(attempt, rec, name)
+    bad = worktree_mismatch(meta, worktree_state(finalize_of=batch), untracked_too=False)
     if bad:
         raise Refused("the worktree is not the one the blocks ran on: " + "; ".join(bad))
     check_databases(meta)
+    moved = [f"{n}: {v['realpath']}" for n, v in meta.get("interpreters", {"python3": {"realpath": "not recorded"}}).items()
+             if not os.path.isfile(v["realpath"]) or sha256(v["realpath"]) != v["sha256"]]
+    if moved:
+        raise Refused("an interpreter is not the file batch.json hashed: " + "; ".join(moved))
     for view, target in links.items():
         link = batch.dir / "view" / view
         want = os.path.relpath(batch.dir / target, link.parent)
@@ -579,7 +867,7 @@ def cmd_finalize(a):
         link.symlink_to(want)
     logs = [str(p) for p in r1_run_logs(batch)]
     for i in range(0, len(logs), 500):
-        subprocess.run(["git", "-C", str(ROOT), "add", "-f", "--", *logs[i:i + 500]], check=True)
+        git_run("add", "-f", "--", *logs[i:i + 500])
     print(f"final_batch: staged {len(logs)} R1 run logs (git add -f); nothing is committed", file=sys.stderr)
     entries = manifest_entries(batch, meta, links)
     print(json.dumps(entries, indent=2))
@@ -589,9 +877,20 @@ def cmd_finalize(a):
         clash = [n for n, e in entries.items() if n in manifest and manifest[n] != e]
         if clash:
             raise Refused(f"results/manifest.json already has other entries named {clash}")
-        path.write_text(json.dumps({**manifest, **entries}, indent=2) + "\n")
-        subprocess.run([sys.executable, str(ROOT / "tools/gen_provenance.py")], check=True)
-        write_json(batch.dir / FINALIZE_RECORD, {f: sha256(ROOT / f) for f in FINALIZE_WRITES if (ROOT / f).is_file()})
+        text = json.dumps({**manifest, **entries}, indent=2) + "\n"
+        # Each file's sha256 is on record as soon as the file is there, so a finalize that stops
+        # half way leaves nothing the next one takes for a stranger's edit. The manifest's goes
+        # first: until the file follows, it is the commit's and needs no record.
+        wrote = dict(batch.wrote(), **{FINALIZE_WRITES[0]: hashlib.sha256(text.encode()).hexdigest()})
+        write_json(batch.dir / FINALIZE_RECORD, wrote)
+        write_text(path, text)
+        try:
+            r = subprocess.run([sys.executable, str(ROOT / "tools/gen_provenance.py")])
+        finally:
+            if (ROOT / FINALIZE_WRITES[1]).is_file():
+                write_json(batch.dir / FINALIZE_RECORD, dict(wrote, **{FINALIZE_WRITES[1]: sha256(ROOT / FINALIZE_WRITES[1])}))
+        if r.returncode != 0:
+            raise Refused(f"tools/gen_provenance.py failed ({r.returncode}); {FINALIZE_WRITES[0]} has the entries, and finalize --write-manifest can be rerun")
     return 0
 
 

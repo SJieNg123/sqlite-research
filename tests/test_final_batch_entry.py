@@ -118,11 +118,11 @@ class Scratch:
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(f"binary {b}\n")
 
-    def run(self, *args, root=None, control=None, commit=None, cmd="run"):
+    def run(self, *args, root=None, control=None, commit=None, cmd="run", quiet="off"):
         self.control.write_text(json.dumps(control or {}))
         argv = [sys.executable, str((root or self.wt) / "scripts/final_batch.py"), cmd, "--commit", commit or self.commit, *args]
         if cmd == "run":
-            argv += ["--quiet-check", "off"]
+            argv += ["--quiet-check", quiet]
         return subprocess.run(argv, env=self.env, capture_output=True, text=True)
 
     def recommit(self, changes):
@@ -162,7 +162,7 @@ def run_block(s, seed, database_stat=None):
     old = final_batch.ROOT
     final_batch.ROOT = s.wt
     try:
-        meta = dict(batch.meta(), database_stat=database_stat or final_batch.database_stat())
+        meta = dict(batch.meta(), database_stat=database_stat or final_batch.database_stat(), interpreter_stat=final_batch.interpreter_stat())
         return final_batch.run_block(batch, meta, P.build(), seed, "off")
     finally:
         final_batch.ROOT = old
@@ -275,7 +275,7 @@ class WholeBatch(EntryCase):
         self.ok(s.run(cmd="finalize"))
         done = sorted((s.batch / "blocks/seed02/attempt-2/r1").rglob("run-*.log"))[0]
         done.write_text("changed after finalize staged it\n")
-        self.assertIn(f"tracked files changed: AM {done.relative_to(s.wt)}", s.run(cmd="finalize").stderr)
+        self.assertIn(f"seed02 attempt-2 is not as its block left it: changed {done.relative_to(s.batch / 'blocks/seed02/attempt-2')}", s.run(cmd="finalize").stderr)
 
     def test_finalize_refuses_a_manifest_it_did_not_write(self):
         s, manifest = self.s, self.s.wt / "results/manifest.json"
@@ -595,7 +595,7 @@ class Databases(EntryCase):
         self.assertEqual(meta["databases"], {db: hashlib.sha256((s.wt / db).read_bytes()).hexdigest() for db in (P.DATABASES["orig"], GB, TA)})
         st = os.stat(s.wt / TA)
         for when in ("start", "end"):
-            self.assertEqual(s.state(1)[when]["databases"][TA], [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns])
+            self.assertEqual(s.state(1)[when]["databases"][TA], [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns])
 
     def test_a_database_that_changes_inside_a_block_voids_it(self):
         s, before = self.s, (self.s.wt / TA).read_bytes()
@@ -603,7 +603,7 @@ class Databases(EntryCase):
         self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
         rec = s.state(1)
         self.assertEqual(rec["state"], "void")
-        self.assertIn(f"end: {TA} changed: (dev, ino, size, mtime_ns, ctime_ns)", rec["void_reason"])
+        self.assertIn(f"end: {TA} changed: (dev, ino, size, mtime_ns)", rec["void_reason"])
         self.assertEqual(rec["end"]["changed_tracked"], [], "git saw nothing")
         self.assertFalse(s.attempts(2), "no block starts after a void one")
         r = s.run()
@@ -625,7 +625,7 @@ class Databases(EntryCase):
         st = os.stat(s.wt / GB)
         os.utime(s.wt / GB, ns=(st.st_atime_ns, st.st_mtime_ns + 1))        # same size, same bytes
         self.assertEqual(run_block(s, 2, as_hashed), "void")
-        self.assertIn(f"start: {GB} changed: (dev, ino, size, mtime_ns, ctime_ns)", s.state(2)["void_reason"])
+        self.assertIn(f"start: {GB} changed: (dev, ino, size, mtime_ns)", s.state(2)["void_reason"])
         self.assertFalse(list((s.batch / "blocks/seed02/attempt-1").rglob("stub.json")), "no invocation ran")
         self.ok(s.run("--max-blocks", "1"))         # a new `run` hashes the databases again: the bytes are batch.json's
         self.assertEqual(s.state(2, 2)["state"], "done")
@@ -638,10 +638,13 @@ class Databases(EntryCase):
         final_batch.open = lambda path, *a, **k: opened.append(Path(path).name) or open(path, *a, **k)
         try:
             state = final_batch.build_state(self.s.wt)          # what run_block compares at a block's start and end
+            stats = final_batch.code_stat(self.s.wt)
         finally:
             del final_batch.open
         self.assertEqual(sorted(state["databases"]), P.databases(P.build()))
-        self.assertEqual(sorted(opened), ["benchmark_harness", "final_batch_hotsets.json", "warmer"])
+        self.assertIn("scripts/run_r3.py", stats, "the stat of the tracked files is taken, and opens none")
+        self.assertEqual(sorted(opened), ["benchmark_harness", "final_batch_hotsets.json", "native_headtohead.sh", "native_headtohead_multi.sh",
+                                          "run_r1.sh", "warmer"], "the binaries, the list, and the first line of the plan's scripts")
 
     def test_finalize_refuses_a_database_that_is_not_the_one_the_blocks_read(self):
         s = self.s
