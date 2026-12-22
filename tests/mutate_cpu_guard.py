@@ -51,20 +51,36 @@ MUT = {
         (GUARD, "cpus.update(_cpu_list(siblings))", "cpus.add(n)"),
     "the mask is hardcoded":
         (GUARD, "for n in sorted(lock_cpus(lock_sh)):", "for n in range(8, 16):"),
-    "limit ignores the per-second part":
-        (GUARD, "return a + b * T_s", "return a"),
-    "limit ignores the constant part":
-        (GUARD, "return a + b * T_s", "return b * T_s"),
-    "the rq measure does not decide":
-        (GUARD, 'return res.rq_ms > self.limit("rq", res.T_s) or res.stat_ms', "return res.stat_ms"),
-    "the stat measure does not decide":
-        (GUARD, ' or res.stat_ms > self.limit("stat", res.T_s)', ""),
-    "a residual at its limit counts as load":
-        (GUARD, 'return res.rq_ms > self.limit("rq", res.T_s)', 'return res.rq_ms >= self.limit("rq", res.T_s)'),
+    "span limit ignores the per-second part":
+        (GUARD, "self.thresholds[m].a_span_ms + self.thresholds[m].b_ms_per_s * res.T_s", "self.thresholds[m].a_span_ms"),
+    "span limit ignores the constant part":
+        (GUARD, "self.thresholds[m].a_span_ms + self.thresholds[m].b_ms_per_s * res.T_s", "self.thresholds[m].b_ms_per_s * res.T_s"),
+    "span limit uses the gate's a":
+        (GUARD, "self.thresholds[m].a_span_ms + self.thresholds[m].b_ms_per_s * res.T_s", "self.thresholds[m].a_gate_ms + self.thresholds[m].b_ms_per_s * res.T_s"),
+    "gate limit uses the span's a":
+        (GUARD, 'return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_gate_ms for m in MEASURES)',
+         'return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_span_ms for m in MEASURES)'),
+    "gate limit adds b times the window":
+        (GUARD, 'return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_gate_ms for m in MEASURES)',
+         'return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_gate_ms + self.thresholds[m].b_ms_per_s * res.T_s for m in MEASURES)'),
+    "the gate judges only rq":
+        (GUARD, 'return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_gate_ms for m in MEASURES)',
+         'return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_gate_ms for m in ("rq",))'),
+    "the span judges only stat":
+        (GUARD, "                   for m in MEASURES)\n", '                   for m in ("stat",))\n'),
+    "a gate residual at its limit counts as load":
+        (GUARD, 'getattr(res, f"{m}_ms") > self.thresholds[m].a_gate_ms', 'getattr(res, f"{m}_ms") >= self.thresholds[m].a_gate_ms'),
+    "a span residual at its limit counts as load":
+        (GUARD, 'return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_span_ms', 'return any(getattr(res, f"{m}_ms") >= self.thresholds[m].a_span_ms'),
+    "the earlier threshold format is accepted":
+        (GUARD, "                not isinstance(th[m], dict) or set(th[m]) != set(LIMIT_KEYS) for m in MEASURES):",
+         "                not isinstance(th[m], dict) or not set(th[m]) & set(LIMIT_KEYS + ('a_ms',)) for m in MEASURES):"),
+    "an extra measure is accepted":
+        (GUARD, "set(th) != set(MEASURES)", "not set(MEASURES) <= set(th)"),
     "record mode reports enforce":
         (GUARD, 'return "record" if self.thresholds is None else "enforce"', 'return "enforce"'),
     "record mode voids like enforce with zero limits":
-        (GUARD, "if self.thresholds is None:\n            return False", "if self.thresholds is None:\n            return res.rq_ms > 0 or res.stat_ms > 0"),
+        (GUARD, [('if self.thresholds is None:\n            return False\n        return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_gate_ms', 'if self.thresholds is None:\n            return res.rq_ms > 0 or res.stat_ms > 0\n        return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_gate_ms')], None),
     "config: default wait 60 s":
         (CONFIG, '"max_wait_s": 600,', '"max_wait_s": 60,'),
     "config: default wait 6000 s":
@@ -74,23 +90,23 @@ MUT = {
     "config: default window 1 s":
         (CONFIG, '"window_s": 0.1,', '"window_s": 1,'),
     "config: shipped with thresholds set":
-        (CONFIG, '"thresholds": null', '"thresholds": {"rq": {"a_ms": 1, "b_ms_per_s": 1}, "stat": {"a_ms": 1, "b_ms_per_s": 1}}'),
+        (CONFIG, '"thresholds": null', '"thresholds": {"rq": {"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1}, "stat": {"a_gate_ms": 1, "a_span_ms": 1, "b_ms_per_s": 1}}'),
     "the default guard ignores the registered file":
         (GUARD, "self.cfg = cfg or load_config()", "self.cfg = cfg or Config(0.1, 5, 60, None)"),
     "the window does not let the scan's CPU time settle":
         (GUARD, "        self.sleep(SETTLE_S)\n", ""),
     "gate returns clear on timeout":
-        (GUARD, "return Gate(not cfg.over(res),", "return Gate(True,"),
+        (GUARD, "return Gate(not cfg.gate_over(res),", "return Gate(True,"),
     "gate gives up one poll too late":
         (GUARD, "waited() + cfg.poll_s <= cfg.max_wait_s", "waited() <= cfg.max_wait_s"),
     "gate never waits":
-        (GUARD, "while cfg.over(w[2]) and", "while False and"),
+        (GUARD, "while cfg.gate_over(w[2]) and", "while False and"),
     "gate judges the first window, not the last":
         (GUARD, "            w = self._window()\n        s0, s1, res, threads, scan = w", "            self._window()\n        s0, s1, res, threads, scan = w"),
     "span starts at the start of the gate window":
         (GUARD, "res = residual(g.s1, end)", "res = residual(g.s0, end)"),
     "span never voids":
-        (GUARD, "over = self.cfg.over(res)\n        threads", "over = False\n        threads"),
+        (GUARD, "over = self.cfg.span_over(res)\n        threads", "over = False\n        threads"),
     "span is taken before the harness runs":
         (GUARD, [("    try:\n        out = launch()\n", "    sp = span(g)\n    try:\n        out = launch()\n"), ("    sp = span(g)\n    if sp.over:", "    if sp.over:")], None),
     "the harness runs although the gate did not clear":
@@ -128,7 +144,7 @@ MUT = {
     "explanation: only the process-level stat is scanned":
         (GUARD, 'tasks = list((d / "task").iterdir())', 'tasks = [d]'),
     "explanation threads decide the gate":
-        (GUARD, "return Gate(not cfg.over(res),", "return Gate(not cfg.over(res) and not threads,"),
+        (GUARD, "return Gate(not cfg.gate_over(res),", "return Gate(not cfg.gate_over(res) and not threads,"),
     "enforce mode accepts an affinity off the measurement CPUs":
         (GUARD, 'if self.cfg.mode == "enforce" and not self.affinity_ok:', "if False:"),
     "record mode exits on an affinity off the measurement CPUs":

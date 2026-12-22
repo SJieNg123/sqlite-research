@@ -31,19 +31,23 @@ that never leaves shows up only in jumps, up to about 190 ms late. /proc/stat se
 but only in 10 ms ticks, and many runs are shorter than a tick. Because of the lag a residual can
 be negative. It is recorded as it is and never clamped.
 
-Limits (config/load_guard.json). For an interval of T seconds the limit of a measure is
-a_ms + b_ms_per_s * T. A measure over its limit means load. The thresholds are registered from a
-calibration on a quiet machine. While "thresholds" is null the guard is in record mode: it
-measures and records everything, never waits and never voids, and every record says
+Limits (config/load_guard.json), LG1's shape (i): each measure has its own a for the gate window
+and for the span, and a b for the span. A gate window is over when a residual > a_gate_ms (the
+window's length is fixed, window_s). A span of T seconds is over when a residual >
+a_span_ms + b_ms_per_s * T. A measure over its limit means load. The file's "thresholds" is null or
+{"rq": {"a_gate_ms", "a_span_ms", "b_ms_per_s"}, "stat": {...}} with exactly these keys; any other
+shape, the earlier {"a_ms", "b_ms_per_s"} included, is refused. The thresholds are registered from
+a calibration on a quiet machine (prereg/LG1.md). While "thresholds" is null the guard is in record
+mode: it measures and records everything, never waits and never voids, and every record says
 guard_mode=record. With numbers it says guard_mode=enforce.
 
 Before the run, gate() takes one window of window_s. It is clear when both residuals are within
-their limits for that window. Otherwise it polls every poll_s until waiting longer would pass
+their gate limits for that window. Otherwise it polls every poll_s until waiting longer would pass
 max_wait_s, and then the run is void with reason load_before and the harness is not run.
 
 During the run, span() takes a sample when the harness and everything the run launched have
 exited, and computes both residuals from the gate's last sample to that one. If either is over
-its limit for the span's length the run is void with reason load_during. The run happened. It
+its span limit for the span's length the run is void with reason load_during. The run happened. It
 does not count.
 
 Affinity. Our own time is subtracted from a sum over the measurement CPUs only, so a process of
@@ -188,32 +192,49 @@ def pin_runner(harness_cpus, affinity=os.sched_getaffinity, setaffinity=os.sched
 
 
 @dataclass(frozen=True)
+class Limits:
+    a_gate_ms: float
+    a_span_ms: float
+    b_ms_per_s: float
+
+
+LIMIT_KEYS = tuple(f.name for f in dataclasses.fields(Limits))
+
+
+@dataclass(frozen=True)
 class Config:
     window_s: float
     poll_s: float
     max_wait_s: float
-    thresholds: dict | None   # {"rq": (a_ms, b_ms_per_s), "stat": (a_ms, b_ms_per_s)}, None = record mode
+    thresholds: dict | None   # {"rq": Limits, "stat": Limits}, None = record mode
 
     @property
     def mode(self):
         return "record" if self.thresholds is None else "enforce"
 
-    def limit(self, measure, T_s):
-        a, b = self.thresholds[measure]
-        return a + b * T_s
-
-    def over(self, res):
-        """True when a residual is over its limit. Never in record mode."""
+    def gate_over(self, res):
+        """True when a gate window's residual is over its measure's a_gate. Never in record mode."""
         if self.thresholds is None:
             return False
-        return res.rq_ms > self.limit("rq", res.T_s) or res.stat_ms > self.limit("stat", res.T_s)
+        return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_gate_ms for m in MEASURES)
+
+    def span_over(self, res):
+        """True when a span's residual is over a_span + b * T. Never in record mode."""
+        if self.thresholds is None:
+            return False
+        return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_span_ms + self.thresholds[m].b_ms_per_s * res.T_s
+                   for m in MEASURES)
 
 
 def load_config(path=CONFIG):
     d = json.loads(Path(path).read_text())
     th = d.pop("thresholds")
     if th is not None:
-        th = {m: (float(th[m]["a_ms"]), float(th[m]["b_ms_per_s"])) for m in MEASURES}
+        if not isinstance(th, dict) or set(th) != set(MEASURES) or any(
+                not isinstance(th[m], dict) or set(th[m]) != set(LIMIT_KEYS) for m in MEASURES):
+            raise SystemExit(f"cpu_guard: {path}: thresholds must be null or, for each of {list(MEASURES)}, exactly "
+                             f"{list(LIMIT_KEYS)} (LG1 shape (i)); got {json.dumps(th)}")
+        th = {m: Limits(**{k: float(th[m][k]) for k in LIMIT_KEYS}) for m in MEASURES}
     return Config(thresholds=th, **{k: float(v) for k, v in d.items()})
 
 
@@ -448,18 +469,18 @@ class Guard:
 
         def waited():
             return (self.clock_ns() - t0) / 1e9
-        while cfg.over(w[2]) and waited() + cfg.poll_s <= cfg.max_wait_s:
+        while cfg.gate_over(w[2]) and waited() + cfg.poll_s <= cfg.max_wait_s:
             self.sleep(cfg.poll_s)
             w = self._window()
         s0, s1, res, threads, scan = w
-        return Gate(not cfg.over(res), round(waited(), 1), s0, s1, res, threads, scan)
+        return Gate(not cfg.gate_over(res), round(waited(), 1), s0, s1, res, threads, scan)
 
     def span(self, g):
         """Call when the harness and everything the run launched have exited. The residuals run
         from the gate's last sample to now."""
         end = self.sample()
         res = residual(g.s1, end)
-        over = self.cfg.over(res)
+        over = self.cfg.span_over(res)
         threads = busy_threads(g.scan, _scan(self.proc), self.cpus, res.T_s, self.root_pid) if over else []
         return Span(res, over, threads, end)
 
