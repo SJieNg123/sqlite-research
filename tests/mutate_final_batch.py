@@ -268,6 +268,10 @@ def tests(module):
     return subprocess.run([sys.executable, "-m", "unittest", *module.split()], capture_output=True, text=True, env=env)
 
 
+def status():
+    return subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True, check=True).stdout.splitlines()
+
+
 def main():
     want = sys.argv[1] if len(sys.argv) > 1 else ""
     i, n = map(int, os.environ.get("MUTATE_SHARD", "0/1").split("/"))
@@ -276,7 +280,7 @@ def main():
     for m in mods:
         if tests(m).returncode != 0:
             sys.exit(f"{m} fails without any mutation")
-    missed = 0
+    missed, clean = 0, status()
     for name in picked:
         path, module, old, new = MUT[name]
         orig = open(path).read()
@@ -287,8 +291,9 @@ def main():
         finally:
             open(path, "w").write(orig)
         tail = r.stderr.strip().splitlines()[-1] if r.stderr.strip() else ""
-        missed += r.returncode == 0
-        print(f"{'MISSED' if r.returncode == 0 else 'caught'}  {name}: {tail}", flush=True)
+        left = sorted(set(status()) - set(clean))        # a test that writes into the checkout when the code is wrong
+        missed += r.returncode == 0 or bool(left)
+        print(f"{'MISSED' if r.returncode == 0 else 'LEFT ' + ', '.join(left) if left else 'caught'}  {name}: {tail}", flush=True)
     return 1 if missed else 0
 
 

@@ -168,8 +168,9 @@ class Generation(unittest.TestCase):
     def test_the_generator_of_the_hot_leaves_stops(self):
         with tempfile.TemporaryDirectory() as t:
             env = dict(os.environ, **{H.F.ENV_ID: "s01/A", H.F.ENV_OUT: t}, PYTHONDONTWRITEBYTECODE="1")
-            r = subprocess.run([sys.executable, str(REPO / "strategies/access/runs/gen_hotleaves.py"), "db", "classify", "hot", "workload", "10", t + "/out.csv"],
-                               env=env, capture_output=True, text=True)
+            args = [f"{t}/{name}" for name in ("db", "classify", "hot", "workload")]      # under t: sqlite3 creates a database it is asked to open
+            r = subprocess.run([sys.executable, str(REPO / "strategies/access/runs/gen_hotleaves.py"), *args, "10", t + "/out.csv"],
+                               cwd=t, env=env, capture_output=True, text=True)
             self.stops(r, "gen_hotleaves.py")
             self.assertEqual(os.listdir(t), [], "nothing was written")
 
