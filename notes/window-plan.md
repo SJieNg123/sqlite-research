@@ -16,7 +16,7 @@
 | # | 段 | 內容 | 執行次數 | 預估時間 | 出處 |
 |---|---|---|---|---|---|
 | 1 | 校準第一段 | C1（run_r3，2 rep）、C4（run_experiment）、C5（aging）、C6（YCSB YC） | 22,568 | 約 7.8 h | LG1 的 C1 5.4 h、C4 1.5 h、C5 0.2 h、C6 0.7 h；次數來自 `tools/lg1_period1.py plan` |
-| 2 | 校準第二段 | C2（smoke）、C3（護欄第 4 條，新舊 runner 交錯）；接著合併兩段的資料、計算門檻、驗證；最後是 C7（正向對照 P1–P4） | 1,188 + 9,600，加上 C7 | 約 5.0 h，另加計算門檻的時間 | LG1 的 C2 0.6 h、C3 4.1 h、C7 0.3 h |
+| 2 | 校準第二段 | C2（smoke）、C3（護欄第 4 條，新舊 runner 交錯）；接著合併兩段的資料、計算門檻、驗證；最後是 C7（正向對照 P1–P4） | 1,188 + 11,520，加上 C7 | 約 5.8 h，另加計算門檻的時間 | LG1 的 C2 0.6 h、C7 0.3 h；C3 是 LG1 的 4.1 h 乘上 11,520 / 9,600。LG1 的 9,600 沒有算 warmup，每格是 5 個 rep 加 1 個 warmup（`tools/lg1_period2.py` 的 C3_REPS） |
 | 3 | final batch | 10 個 block，每個 block 是一個 seed | 96,710 | 約 31.3 h，每個 block 約 3.1 h | `python3 tools/final_batch_plan.py summary` |
 | 4 | R5 | 等 R5 登記後補上 | | | |
 
@@ -28,14 +28,33 @@
 
 1. **沒有其他 benchmark。** `scripts/bench_lock.sh --status` 的第一行是 `free`。
 2. **sjie 沒有其他工作。** 沒有其他 Claude session、subagent、測試或 build。
-3. **系統不會自動更新或重開機。** PI 已請管理員在校準和 final batch 期間暫停這兩件事。開始前看一次：
+3. **自動更新。** 下面兩種情況都放行，但兩種都要把指令的輸出記進這一段的紀錄（PI 決定，2026-12-23）。兩種都不符時，這一段不開始。
+
+   **(a) 管理員已經關掉自動更新。** 三個 unit 都是 `disabled` 或 `masked`：
 
    ```bash
    systemctl is-enabled unattended-upgrades apt-daily-upgrade.timer apt-daily.timer
-   systemctl list-timers apt-daily-upgrade.timer apt-daily.timer
+   systemctl list-timers --all apt-daily-upgrade.timer apt-daily.timer
    ```
 
-   2026-12-23 時三者都還是 `enabled`。暫停之後，應該是 disabled，或者下一次觸發的時間落在這一段結束之後。
+   **(b) 沒有關掉，但現在沒有東西可升級。** 要記兩件事：
+
+   - apt 的更新來源最後一次更新的日期，分成兩個：本機最後一次抓取來源的時間（`pkgcache.bin` 的時間），以及每個來源 InRelease 的發布日期。
+   - python3、bash、dash 都沒有可升級的版本，也就是 `apt-cache policy` 的 Installed 等於 Candidate。python3 只是 meta 套件，實際的直譯器在 python3.13 和 python3.13-minimal，2026-04-01 被自動升級的也是 python3.13-minimal，所以這兩個一起查。五個套件的 Installed 都必須等於 Candidate。
+
+   ```bash
+   ls -l --time-style=+%FT%T /var/cache/apt/pkgcache.bin
+   for f in /var/lib/apt/lists/*InRelease; do printf '%s  %s\n' "$(grep -m1 '^Date:' "$f" | cut -d' ' -f2-)" "$(basename "$f")"; done
+   apt-cache policy python3 python3.13 python3.13-minimal bash dash | grep -E '^[a-z]|Installed|Candidate'
+   ```
+
+   2026-12-23 查過，符合 (b)：
+   - 三個 unit 都還是 `enabled`。
+   - 本機最後一次抓取是 2026-12-22T02:26。
+   - questing-security 的 InRelease 日期是 2026-07-20，questing-updates 是 2026-07-17。
+   - 五個套件的 Installed 都等於 Candidate。
+
+   (b) 只保證開始那一刻沒有可升級的版本。如果這一段進行中，apt 抓到了新版本並升級了直譯器，final batch 的入口腳本會把正在跑的 block 作廢，之後照樣續跑，並記下這次變化（PI 決定，2026-12-22）。校準的那兩段不檢查直譯器，所以 (b) 之下，要在這一段結束時再查一次 `apt-cache policy` 和 `/var/log/apt/history.log`，並記錄下來。
 4. **build 沒有變。**
    - final-batch worktree 停在這一段要用的 commit，而且 `git status --short` 沒有輸出。第一、二段用的是 d915a7f。final batch 用的 commit 見下面的〈final batch〉。
    - `sha256sum pipeline/engine/benchmark_harness/benchmark_harness` 是 `77e4e937…`。
@@ -94,7 +113,7 @@ cd $FB && BENCH_LOCK_WAIT=600 setsid nohup scripts/bench_lock.sh python3 $L/tool
 - 第二段的快照不符條件，或 runner 失敗：第二段作廢，目錄保留，下一個時段重跑整個第二段。第一段的資料仍然有效，因為 LG1 規定每一段各自判斷。
 - 樣本數不足（LG1〈Minimum sample counts〉）、驗證沒通過、P1–P3 任何一項失敗，或 fallback (ii) 之後仍然失敗：門檻不能用，停在這裡，結果交給 PI。final batch 不開始。
 
-**這一段完成之後。** 依 LG1〈Output〉，門檻要寫進 `config/load_guard.json` 並 commit，然後才能開始 final batch。這會在 d915a7f 之上多出一個只改 `config/load_guard.json` 的 commit，final batch 就在那個 commit 上跑。harness 和資料庫都不變。這一點要 PI 確認。
+**這一段完成之後。** 依 LG1〈Output〉，門檻要寫進 `config/load_guard.json` 並 commit，然後才能開始 final batch。但 LG1 的形狀 (i) 給 gate 和 span 各自一個 a（`a_m,gate`、`a_m,span`），而 d915a7f 的 `scripts/cpu_guard.py` 每個量測只能放一組 `a_ms` 和 `b_ms_per_s`，gate 和 span 共用同一條 `a + b × T`。所以要寫進去之前，得先由 PI 決定怎麼處理：讓 cpu_guard 能放兩個 a（這是量測路徑的修改，要走護欄第 4 條），或是另外登記一個寫法。C7 的腳本自己照 LG1 的兩個 a 判定，不受這個限制。這會在 d915a7f 之上多出一個只改 `config/load_guard.json` 的 commit，final batch 就在那個 commit 上跑。harness 和資料庫都不變。這一點要 PI 確認。
 
 ## 3. final batch
 
