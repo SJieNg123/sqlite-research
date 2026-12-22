@@ -174,6 +174,23 @@ class Generation(unittest.TestCase):
             self.stops(r, "gen_hotleaves.py")
             self.assertEqual(os.listdir(t), [], "nothing was written")
 
+    def test_the_generator_of_the_hot_leaves_stops_when_a_runner_starts_it(self):
+        """The runner's own environment has lost the two variables; its call of the generator hands them back."""
+        fixture = str(REPO / "tests/fixtures/spawn_gen_hotleaves.py")
+        clean = {k: v for k, v in os.environ.items() if k not in (H.F.ENV_ID, H.F.ENV_OUT, "EXPERIMENT_ROOT")}
+        for site in ("run_experiment", "run_experiment_ycsb", "churn"):
+            with self.subTest(site):
+                r = subprocess.run([sys.executable, fixture, site], env=dict(clean, **{H.F.ENV_ID: "s01/A", H.F.ENV_OUT: "/nonexistent/out"}, PYTHONDONTWRITEBYTECODE="1"),
+                                   cwd=REPO, capture_output=True, text=True)
+                calls = json.loads(r.stdout or "[]")
+                self.assertEqual(len(calls), 1, r.stderr[-1500:])
+                self.assertNotEqual(calls[0]["rc"], 0)
+                self.assertIn(f"gen_hotleaves.py: FROZEN_HOTSETS=s01/A is set, so this run reads the frozen hotsets of {H.LIST} and generates none", calls[0]["stderr"])
+                r = subprocess.run([sys.executable, fixture, site], env=dict(clean, PYTHONDONTWRITEBYTECODE="1"), cwd=REPO, capture_output=True, text=True)
+                calls = json.loads(r.stdout or "[]")
+                self.assertEqual([c["env_given"] for c in calls], [False], "off the frozen hotsets the generator starts as it always did")
+                self.assertNotIn("FROZEN_HOTSETS", calls[0]["stderr"])
+
     def test_the_variables_stop_at_the_runner(self):
         r = frozen_python("import os, run_experiment as R; print(R.frozen_hotsets.invocation(), R.frozen_hotsets.out(), "
                           "[k for k in os.environ if k.startswith('FROZEN_HOTSETS')])")

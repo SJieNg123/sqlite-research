@@ -912,7 +912,7 @@ def regen_hotsets(args):
                     subprocess.run(
                         [sys.executable, str(GEN_HOTLEAVES), str(db), str(classify),
                          str(resolve_pointer(base)), str(wl), str(k), str(out)],
-                        capture_output=True, text=True, timeout=600, check=True)
+                        capture_output=True, text=True, timeout=600, check=True, env=frozen_hotsets.child_env())
                 except (subprocess.SubprocessError, OSError) as e:
                     sys.stderr.write(f"  ERROR Step B {w}/{ly}/K{k}: {e}\n"); continue
                 new2e = _resident_count(out)

@@ -243,7 +243,7 @@ def _build_t0_hotsets(workdb, w, layout, classify, probe, workdir):
     subprocess.run(
         [sys.executable, str(R.GEN_HOTLEAVES), str(workdb), str(classify_path),
          str(base), str(probe), "10", str(hot2e_raw)],
-        capture_output=True, text=True, timeout=600)
+        capture_output=True, text=True, timeout=600, env=R.frozen_hotsets.child_env())
     R.build_hotset(R._resident_pages(hot2e_raw), classify, hot_2e)
     return hot_2e, hot_l92
 

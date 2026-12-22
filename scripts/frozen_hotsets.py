@@ -15,7 +15,9 @@ run (no_generation). Without FROZEN_HOTSETS the runners build their hotsets as b
 
 The two variables stop at the runner. Loading this module takes them out of os.environ, so the
 harness, the warmer and drop-caches, which inherit the runner's environment, get the environment
-they had before the hotsets were frozen. invocation() and out() give the values.
+they had before the hotsets were frozen. invocation() and out() give the values. The runners'
+three calls of gen_hotleaves.py pass child_env(), so that generator still sees the variables and
+refuses.
 """
 import hashlib
 import json
@@ -44,6 +46,15 @@ def out():
 
 def active():
     return bool(_ID)
+
+
+def child_env():
+    """The environment for a child that must know the run is on the frozen hotsets, which is
+    gen_hotleaves.py and its refusal: this process's environment with the two variables back.
+    None when the run is not on them, so the child starts as it always did."""
+    if not active():
+        return None
+    return dict(os.environ, **{ENV_ID: _ID}, **({ENV_OUT: _OUT} if _OUT else {}))
 
 
 def store_path(digest, root=ROOT):
