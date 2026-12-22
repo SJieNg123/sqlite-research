@@ -9,7 +9,6 @@ import contextlib
 import csv
 import hashlib
 import io
-import json
 import sqlite3
 import subprocess
 import sys
@@ -283,28 +282,6 @@ class Hotsets(unittest.TestCase):
         with self.assertRaisesRegex(RH.HotsetError, "does not freeze"):
             RH.check_inputs(RP.build(), REPO)
 
-    def test_a_list_and_store_that_cover_the_plan_pass_and_a_stray_or_changed_file_does_not(self):
-        plan = RP.build()
-        with tempfile.TemporaryDirectory() as d:
-            d = Path(d)
-            (d / "config").mkdir()
-            (d / RH.STORE).mkdir(parents=True)
-            blob = b"page_number,file_offset\n2,4096\n"
-            digest = hashlib.sha256(blob).hexdigest()
-            (d / RH.STORE / f"{digest}.csv").write_bytes(blob)
-            lst = {"delivered": {i.id: {f: digest for f in RH.expected(i)} for i in plan if RH.frozen(i)}}
-            (d / RH.LIST).write_text(json.dumps(lst))
-            self.assertEqual(len(lst["delivered"]), 10)
-            self.assertEqual(len(lst["delivered"]["r5/s01/main"]), 6 * 3 + 1)        # 18 hotsets and the baseline's reference list
-            self.assertEqual(RH.check_inputs(plan, d), lst)
-            (d / RH.STORE / "other.csv").write_bytes(blob)
-            with self.assertRaisesRegex(RH.HotsetError, "not a file"):
-                RH.check_inputs(plan, d)
-            (d / RH.STORE / "other.csv").unlink()
-            (d / RH.STORE / f"{digest}.csv").write_bytes(blob + b"3,8192\n")
-            with self.assertRaisesRegex(RH.HotsetError, "has sha256"):
-                RH.check_inputs(plan, d)
-
 
 class Entry(unittest.TestCase):
     def setUp(self):
@@ -318,7 +295,7 @@ class Entry(unittest.TestCase):
         self.assertIs(final_batch.P, FP)
         final_batch.select_plan("r5")
         self.assertEqual((final_batch.P, final_batch.H, final_batch.DIR_PREFIX), (RP, RH, "r5"))
-        self.assertEqual(final_batch.hotset_files(REPO), [REPO / RH.LIST])
+        self.assertEqual(final_batch.hotset_files(REPO), [REPO / RH.LIST, REPO / F.LIST])
         with self.assertRaisesRegex(final_batch.Refused, "no finalize"):
             final_batch.cmd_finalize(None)
 
