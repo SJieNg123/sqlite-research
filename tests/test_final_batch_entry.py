@@ -582,16 +582,10 @@ class VoidBlocks(EntryCase):
         self.ok(s.run(cmd="finalize"))
         self.assertIn("attempt-2", os.readlink(s.batch / "view/r3/seed01"))
 
-    def hide_from_git(self, path):
-        """The index entry stops following the file, so only a comparison of its bytes sees a change."""
-        self.s.git("update-index", "--assume-unchanged", path)
-
     def test_a_hotset_list_that_changes_inside_a_block_voids_it(self):
         s = self.s
-        self.hide_from_git(H.LIST)
         r = s.run(control={"seed01/attempt-1/r1": "relist"})
         self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
-        self.assertEqual(s.git("status", "--porcelain", "--untracked-files=no"), "", "git does not see the change")
         rec, meta = s.state(1), json.loads((s.batch / "batch.json").read_text())
         self.assertEqual(rec["state"], "void")
         self.assertIn(f"end: {H.LIST} sha256 {hashlib.sha256((s.wt / H.LIST).read_bytes()).hexdigest()} != {meta['hotsets_sha256']}", rec["void_reason"])
@@ -614,7 +608,6 @@ class VoidBlocks(EntryCase):
     def test_a_hotset_list_that_changes_between_blocks_voids_the_next_block_at_its_start(self):
         s = self.s
         self.ok(s.run("--max-blocks", "1"))
-        self.hide_from_git(H.LIST)
         lst = s.frozen()
         b, shuf, srt = lst["delivered"]["s02/B"], "work/hotset_A_orig_lp_shuf.csv", "work/hotset_A_orig_lp_sorted.csv"
         b[shuf], b[srt] = b[srt], b[shuf]          # the list and the store still agree: the hotset check passes
@@ -647,11 +640,43 @@ class VoidBlocks(EntryCase):
         s.git("add", "run_extra.py")
         self.assertIn("the worktree is not the one the blocks ran on: tracked files changed: A  run_extra.py", s.run(cmd="finalize").stderr)
         s.git("rm", "-q", "--cached", "run_extra.py")
-        self.hide_from_git(H.LIST)
         (s.wt / H.LIST).write_text(json.dumps(s.frozen()) + "\n")
         r = s.run(cmd="finalize")
         self.assertIn(f"the worktree is not the one the blocks ran on: {H.LIST} sha256", r.stderr)
         self.assertFalse((s.batch / "view").exists(), "nothing was linked")
+
+    FLAGS = {"--assume-unchanged": "--no-assume-unchanged", "--skip-worktree": "--no-skip-worktree"}
+
+    def test_a_tracked_file_hidden_from_git_status_is_refused_and_voids_a_block(self):
+        """With either flag on its index entry, `git status` says nothing about a file whatever its bytes."""
+        s, hidden = self.s, "git does not compare these tracked files with the commit (assume-unchanged or skip-worktree): scripts/run_r3.py"
+        for n, (flag, undo) in enumerate(self.FLAGS.items(), 1):
+            with self.subTest(flag):
+                s.git("update-index", flag, "scripts/run_r3.py")
+                with open(s.wt / "scripts/run_r3.py", "a") as f:
+                    f.write("# edit\n")
+                self.assertEqual(s.git("status", "--porcelain", "--untracked-files=no"), "", "git does not see the change")
+                r = s.run("--max-blocks", "1")
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn(hidden, r.stderr)
+                self.assertEqual(len(s.attempts(n)), 0, "nothing ran")
+                self.assertEqual(s.batch.exists(), n > 1, "the first refusal comes before the batch directory is made")
+                self.assertEqual(self.run_block(n), "void") if n > 1 else None
+                s.git("update-index", undo, "scripts/run_r3.py")
+                s.git("checkout", "--", "scripts/run_r3.py")
+                self.ok(s.run("--max-blocks", "1"))
+        self.assertIn(f"start: {hidden}", s.state(2, 1)["void_reason"])
+        self.assertEqual(s.state(2, 2)["state"], "done")
+
+    def test_a_tracked_file_hidden_from_git_status_inside_a_block_voids_it(self):
+        s = self.s
+        r = s.run(control={"seed01/attempt-1/r3": "hide:scripts/run_r3.py"})
+        self.assertEqual(r.returncode, 3, r.stdout + r.stderr)
+        self.assertEqual(s.git("status", "--porcelain", "--untracked-files=no"), "", "git does not see the change")
+        self.assertIn("end: git does not compare these tracked files with the commit (assume-unchanged or skip-worktree): scripts/run_r3.py",
+                      s.state(1)["void_reason"])
+        self.assertEqual(s.state(1)["start"]["hidden_tracked"], [])
+        self.assertNotEqual(s.run(cmd="finalize").returncode, 0)
 
     def test_a_binary_that_changes_between_blocks_voids_the_next_block_at_its_start(self):
         s = self.s

@@ -16,6 +16,7 @@ file the list or the store lacks; a planning call reads them without writing (ru
 none). It refuses (95) to run without FROZEN_HOTSETS, and any other runner refuses to run with it.
 wronghotset changes one installed file, nohotset removes one, extrahotset adds hotset_extra.csv
 beside the first. edit:<tracked file> appends a line to that file of the worktree and leaves it;
+hide:<tracked file> does the same after marking the file assume-unchanged;
 relist rewrites the hotset list so that two hotsets of the next block trade their store files.
 The record's env holds the FROZEN_HOTSETS values the runner was given and what is left of them
 in os.environ, which is what a harness it started would inherit.
@@ -81,6 +82,10 @@ if action == "mutate":
 if action and action.startswith("edit:"):
     with open(ROOT / action[5:], "a") as f:
         f.write("999999,4095995904\n")
+if action and action.startswith("hide:"):
+    subprocess.run(["git", "-C", str(ROOT), "update-index", "--assume-unchanged", action[5:]], check=True)
+    with open(ROOT / action[5:], "a") as f:
+        f.write("# edit\n")
 if action == "relist":
     lst = json.loads((ROOT / frozen_hotsets.LIST).read_text())
     b, shuf, srt = lst["delivered"]["s02/B"], "work/hotset_A_orig_lp_shuf.csv", "work/hotset_A_orig_lp_sorted.csv"

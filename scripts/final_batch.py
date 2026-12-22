@@ -24,7 +24,8 @@ One build. `run` refuses to start unless the checkout is a linked git worktree w
 HEAD at --commit and no change to a tracked file. batch.json records the commit, the sha256 of
 the harness binaries (final_batch_plan.HARNESS_BINARIES) and the sha256 of the hotset list when
 the batch is created. At the start and at the end of every block HEAD, the binaries and the list
-are compared with batch.json, and no tracked file may differ from the commit. A block with a
+are compared with batch.json, and no tracked file may differ from the commit or be hidden from
+`git status` by assume-unchanged or skip-worktree. A block with a
 mismatch is void: its attempt directory is kept and marked void, no later block starts, and after
 the build is restored a rerun redoes the block in a new attempt directory.
 
@@ -112,6 +113,9 @@ def check_worktree(commit, root=ROOT):
         raise Refused(f"HEAD is {git('rev-parse', 'HEAD', root=root)}, not --commit {commit}")
     if git("status", "--porcelain", "--untracked-files=no", root=root):
         raise Refused("tracked files have uncommitted changes; the commit must describe the code")
+    hidden = hidden_tracked(root)
+    if hidden:
+        raise Refused(f"{HIDDEN}: {', '.join(hidden[:5])}{' ...' if len(hidden) > 5 else ''}")
 
 
 def frozen_hotsets(plan):
@@ -136,11 +140,21 @@ def changed_tracked(root=None, finalize_of=None):
     return [l for l in lines if not (l[:2] == "A " and logs.fullmatch(l[3:])) and not (l[:2] == " M" and l[3:] in FINALIZE_WRITES)]
 
 
+HIDDEN = "git does not compare these tracked files with the commit (assume-unchanged or skip-worktree)"
+
+
+def hidden_tracked(root=None):
+    """Tracked files whose index entry carries assume-unchanged or skip-worktree. `git status`
+    reports no change to them whatever their bytes, so one of them makes changed_tracked blind."""
+    lines = subprocess.run(["git", "-C", str(root or ROOT), "ls-files", "-v"], capture_output=True, text=True, check=True).stdout.splitlines()
+    return [l[2:] for l in lines if l[:1] != "H"]
+
+
 def worktree_state(root=None, finalize_of=None):
     """The commit's side of what every block must run on: HEAD, the hotset list, the tracked files."""
     root = root or ROOT
     return {"head": git("rev-parse", "HEAD", root=root), "hotsets_sha256": sha256(root / H.LIST) if (root / H.LIST).is_file() else None,
-            "changed_tracked": changed_tracked(root, finalize_of)}
+            "changed_tracked": changed_tracked(root, finalize_of), "hidden_tracked": hidden_tracked(root)}
 
 
 def build_state(root=None):
@@ -162,6 +176,9 @@ def worktree_mismatch(batch, state):
     changed = state.get("changed_tracked", ["not recorded"])
     if changed:
         out.append(f"tracked files changed: {', '.join(l.strip() for l in changed[:5])}{' ...' if len(changed) > 5 else ''}")
+    hidden = state.get("hidden_tracked", ["not recorded"])
+    if hidden:
+        out.append(f"{HIDDEN}: {', '.join(hidden[:5])}{' ...' if len(hidden) > 5 else ''}")
     return out
 
 
