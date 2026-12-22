@@ -8,6 +8,7 @@ run_experiment.py. Nothing here regenerates a hotset, drops a cache or runs the 
 import hashlib
 import json
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -24,27 +25,47 @@ import r5_batch_hotsets as RH  # noqa: E402
 import r5_batch_plan as RP  # noqa: E402
 
 PLAN = [i for i in RP.build() if RH.frozen(i)]
-# Stands in for run_experiment.py: writes the six files of its seed and reports them as --regen-hotsets does.
+# Stands in for run_experiment.py: writes the six files of its seed and reports them as --regen-hotsets
+# does, with the backups and the work files it leaves. STUB_MODE makes it also write somewhere else.
 STUB = r'''
-import os, sys
+import os, shutil, sys
 from pathlib import Path
 a = sys.argv
 seed, mode = a[a.index("--seed") + 1], os.environ.get("STUB_MODE", "")
-with open("calls", "a") as f:
+with open(os.environ["STUB_CALLS"], "a") as f:
     f.write(seed + "\n")
 if mode == f"fail{seed}":
     sys.exit(1)
+if not os.environ.get("PYTHONDONTWRITEBYTECODE"):      # as python does for the modules run_experiment.py imports
+    Path("__pycache__").mkdir(exist_ok=True)
+    Path("__pycache__/frozen_hotsets.pyc").write_text(seed)
+work = Path(a[a.index("--outdir") + 1]) / "regen_work"
+work.mkdir(parents=True, exist_ok=True)
+(work / "warmup_ops.csv").write_text("ops\n")
+def put(path, text):
+    if Path(path).exists() and not Path(path + ".orig.bak").exists():
+        shutil.copy2(path, path + ".orig.bak")
+    Path(path).write_text(text)
 for w in "abc":
     if mode == "skip" and w == "c":
         continue
-    Path(f"strategies/slru/runs/hotpages_{w}_idx_seed{seed}.csv").write_text(f"base {w} {seed}\n")
+    put(f"strategies/slru/runs/hotpages_{w}_idx_seed{seed}.csv", f"base {w} {seed}\n")
     sys.stderr.write(f"[regen-A] {w.upper()}_idx orig hotpages_{w}_idx_seed{seed}.csv: resident None -> 5\n")
-    Path(f"strategies/access/runs/hot2e_{w.upper()}_idx_orig_K10_seed{seed}.csv").write_text(f"2e {w} {seed}\n")
+    put(f"strategies/access/runs/hot2e_{w.upper()}_idx_orig_K10_seed{seed}.csv", f"2e {w} {seed}\n")
     sys.stderr.write(f"[regen-B] {w.upper()}_idx orig hot2e_{w.upper()}_idx_orig_K10_seed{seed}.csv: marked None -> 5\n")
 if mode == "rowid":
     Path(f"strategies/slru/runs/hotpages_a_seed{seed}.csv").write_text("overwritten\n")
+if mode.startswith("write:"):
+    Path(mode[6:]).parent.mkdir(parents=True, exist_ok=True)
+    Path(mode[6:]).write_text("written by the regeneration\n")
+if mode.startswith("remove:"):
+    os.unlink(mode[7:])
+if mode.startswith("link:"):
+    os.unlink(mode[5:])
+    os.symlink("elsewhere", mode[5:])
 sys.stderr.write("ENV kernel=test\n")
 '''
+STUB_ENV = {"STUB_MODE", "STUB_CALLS"}
 
 
 def blob(text):
@@ -217,7 +238,7 @@ class CheckInputs(unittest.TestCase):
 class Generate(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
-        self.d = Path(self.tmp.name)
+        self.d = Path(self.tmp.name) / "repo"
         self.want = tree(self.d, generated=False)
         (self.d / "run_experiment.py").write_text(STUB)
         for t in RH.REGEN_TOOLS:
@@ -243,15 +264,15 @@ class Generate(unittest.TestCase):
 
     def run_it(self, mode="", **kw):
         out = []
-        with mock.patch.dict(os.environ, {"STUB_MODE": mode}):
+        with mock.patch.dict(os.environ, {"STUB_MODE": mode, "STUB_CALLS": str(self.d.parent / "calls")}):
             RH.generate(self.d, root=self.d, log=out.append, **kw)
         return out
 
     def state(self):
-        return {p.relative_to(self.d).as_posix(): p.read_bytes() for p in sorted(self.d.rglob("*")) if p.is_file() and p.name != "calls"}
+        return {p.relative_to(self.d).as_posix(): p.read_bytes() for p in sorted(self.d.rglob("*")) if p.is_file()}
 
     def calls(self):
-        return (self.d / "calls").read_text().split() if (self.d / "calls").exists() else []
+        return (self.d.parent / "calls").read_text().split() if (self.d.parent / "calls").exists() else []
 
     def test_it_writes_the_index_path_hotsets_and_references_the_rowid_ones(self):
         self.run_it()
@@ -343,6 +364,77 @@ class Generate(unittest.TestCase):
 
 
 REAL_REFUSALS = RH.refusals
+
+
+class RegenScope(unittest.TestCase):
+    """regen() on a git checkout with a tracked, an untracked and an ignored file: the run may
+    change its seed's six files, their backups and its own log files, and nothing else."""
+    TRACKED, UNTRACKED, IGNORED = "config/final_batch_hotsets.json", "notes/untracked.txt", "pipeline/test.db"
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.d, self.calls = Path(tmp.name) / "repo", Path(tmp.name) / "calls"
+        for f in (self.TRACKED, ".gitignore", "hotsets/final_batch/aa.csv", self.UNTRACKED, self.IGNORED, "run_experiment.py",
+                  "strategies/slru/runs/hotpages_a_seed1.csv", "strategies/access/runs/hot2e_A_orig_K10_seed1.csv"):
+            (self.d / f).parent.mkdir(parents=True, exist_ok=True)
+            (self.d / f).write_text({".gitignore": "*.db\n*.pyc\nresults/\nstrategies/*/runs/*_idx_*\n", "run_experiment.py": STUB}.get(f, f"{f} as committed\n"))
+        os.symlink("hotpages_a_seed1.csv", self.d / "strategies/slru/runs/link.csv")
+        git = ["git", "-C", str(self.d), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        for c in (["init", "-q"], ["add", "-A"], ["reset", "-q", "--", self.UNTRACKED], ["commit", "-qm", "fixture"]):
+            subprocess.run([*git, *c], check=True, env={k: v for k, v in os.environ.items() if not k.startswith("GIT_")})
+        status = subprocess.run([*git, "status", "--porcelain", "--ignored", "-uall"], capture_output=True, text=True, check=True).stdout.split("\n")
+        self.assertEqual(sorted(filter(None, status)), [f"!! {self.IGNORED}", f"?? {self.UNTRACKED}"])
+        self.out = self.d / "results/run"
+        self.out.mkdir(parents=True)
+        lock = os.open(os.devnull, os.O_RDONLY)       # regen passes fd 9 on, as under bench_lock.sh
+        try:
+            saved = os.dup(9)
+            self.addCleanup(lambda: (os.dup2(saved, 9), os.close(saved)))
+        except OSError:
+            self.addCleanup(os.close, 9)
+        os.dup2(lock, 9)
+        os.close(lock)
+
+    def regen(self, mode="", seed=1):
+        with mock.patch.dict(os.environ, {"STUB_MODE": mode, "STUB_CALLS": str(self.calls)}):
+            RH.regen(seed, self.out, self.d)
+
+    def test_a_run_that_changes_only_its_own_files_gets_a_record(self):
+        self.regen()
+        rec = json.loads((self.out / "seed01.json").read_text())
+        self.assertEqual(sorted(rec["files"]), sorted(RH.regen_files(1)))
+        self.assertTrue((self.out / "seed01/regen_work/warmup_ops.csv").is_file())
+        self.regen()                                    # a second run backs its six files up, as _backup_once does
+        self.assertTrue((self.d / "strategies/slru/runs/hotpages_a_idx_seed1.csv.orig.bak").is_file())
+
+    def test_a_change_anywhere_else_is_an_error_and_leaves_no_record(self):
+        other_seed = "strategies/slru/runs/hotpages_a_idx_seed2.csv"
+        (self.d / other_seed).write_text("seed 2, already regenerated\n")
+        (self.out / "seed02.json").write_text("{}")
+        for what, mode, path in (("a tracked file's content", f"write:{self.TRACKED}", self.TRACKED),
+                                 ("a new file beside tracked ones", "write:hotsets/final_batch/bb.csv", "hotsets/final_batch/bb.csv"),
+                                 ("a tracked file removed", "remove:hotsets/final_batch/aa.csv", "hotsets/final_batch/aa.csv"),
+                                 ("an untracked file's content", f"write:{self.UNTRACKED}", self.UNTRACKED),
+                                 ("an ignored file's content", f"write:{self.IGNORED}", self.IGNORED),
+                                 ("a new ignored file", "write:pipeline/other.db", "pipeline/other.db"),
+                                 ("a rowid input", "write:strategies/slru/runs/hotpages_a_seed1.csv", "strategies/slru/runs/hotpages_a_seed1.csv"),
+                                 ("a link's target", "link:strategies/slru/runs/link.csv", "strategies/slru/runs/link.csv"),
+                                 ("another seed's index-path input", f"write:{other_seed}", other_seed),
+                                 ("another seed's backup", f"write:{other_seed}.orig.bak", f"{other_seed}.orig.bak"),
+                                 ("another seed's record", "write:results/run/seed02.json", "results/run/seed02.json"),
+                                 ("another run's directory", "write:results/earlier/seed01.json", "results/earlier/seed01.json")):
+            with self.subTest(what):
+                with self.assertRaisesRegex(RH.HotsetError, f"seed 1: --regen-hotsets changed files that are not this seed's .*{path}"):
+                    self.regen(mode)
+                self.assertFalse((self.out / "seed01.json").exists())
+
+    def test_the_run_is_told_not_to_write_bytecode_into_the_worktree(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("PYTHONDONTWRITEBYTECODE", None)
+            self.regen()
+        self.assertFalse((self.d / "__pycache__").exists())
+        self.assertTrue((self.out / "seed01.json").is_file())
 
 
 class Final(unittest.TestCase):

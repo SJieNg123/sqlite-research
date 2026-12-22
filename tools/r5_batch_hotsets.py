@@ -47,6 +47,7 @@ no prediction-path files.
 import datetime
 import json
 import os
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -66,7 +67,7 @@ REGEN_K = 10
 RUN_RECORD = "r5_hotsets_run.json"      # marks a results directory as one of `generate`'s
 REGEN_TOOLS = ("pipeline/engine/benchmark_harness/benchmark_harness", "pipeline/engine/residency_checker/residency_checker",
                "pipeline/preparation/layout_rewriter/runs/test.db")
-REGEN_DIRS = ("strategies/slru/runs", "strategies/access/runs")
+REGEN_DIRS = ("strategies/slru/runs", "strategies/access/runs")      # where --regen-hotsets writes regen_files
 
 
 def rowid_paths(inv):
@@ -188,23 +189,38 @@ def refusals(root=ROOT):
 
 
 def _state(root):
-    return {p.relative_to(root).as_posix(): sha256(p) for d in REGEN_DIRS for p in sorted((root / d).iterdir()) if p.is_file() and not p.is_symlink()}
+    """{path: what it holds} of everything under root but git's own files: a file's sha256, a
+    link's target, and the kind of anything else. It reads the tree and not `git status`, which
+    cannot tell that an ignored or untracked file it already lists has other bytes now."""
+    root, state = Path(root), {}
+    for d, dirs, names in os.walk(root):
+        if Path(d) == root:
+            dirs[:], names = [x for x in dirs if x != ".git"], [x for x in names if x != ".git"]
+        for p in (Path(d, n) for n in dirs + names):
+            mode = p.lstat().st_mode
+            state[p.relative_to(root).as_posix()] = (f"link to {os.readlink(p)}" if stat.S_ISLNK(mode) else "directory" if stat.S_ISDIR(mode)
+                                                     else sha256(p) if stat.S_ISREG(mode) else f"mode {stat.S_IFMT(mode):o}")
+    return state
 
 
 def regen(seed, out, root=ROOT):
     """Regenerate one seed's index-path residency and selection files, log the run under `out`
-    and write the seed's record there. Anything but a complete regeneration that touched only
-    regen_files(seed) is an error, and leaves no record."""
+    and write the seed's record there. Anything but a complete regeneration is an error and
+    leaves no record, and so is a run after which the worktree differs in anything but
+    regen_files(seed), their backups and the run's own log and work files under `out`."""
     root, files = Path(root), regen_files(seed)
+    logs = out.relative_to(root).as_posix() if out.is_relative_to(root) else None
     argv = [sys.executable, str(root / "run_experiment.py"), "run", "--seed", str(seed), "--regen-hotsets", "--workload", ",".join(P.INDEX),
             "--db", "orig", "--regen-k", str(REGEN_K), "--no-freeze", "--yes", "--cpu", str(P.CPU), "--outdir", str(out / f"seed{seed:02d}")]
     before, start = _state(root), datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
     with open(out / f"seed{seed:02d}.stdout", "w") as o, open(out / f"seed{seed:02d}.stderr", "w") as e:
         rc = subprocess.run(argv, cwd=root, stdout=o, stderr=e, pass_fds=(bench_lock_held.LOCK_FD,),
-                            env={k: v for k, v in os.environ.items() if not k.startswith("EXPERIMENT_")}).returncode
+                            env={**{k: v for k, v in os.environ.items() if not k.startswith("EXPERIMENT_")},
+                                 "PYTHONDONTWRITEBYTECODE": "1"}).returncode     # or its imports would write __pycache__ here
     after, err = _state(root), (out / f"seed{seed:02d}.stderr").read_text()
     touched = {f for f in before.keys() | after.keys() if before.get(f) != after.get(f)}
-    other = sorted(touched - set(files) - {f"{f}.orig.bak" for f in files})
+    mine = (f"{logs}/seed{seed:02d}.stdout", f"{logs}/seed{seed:02d}.stderr", f"{logs}/seed{seed:02d}") if logs else ()
+    other = sorted(f for f in touched - set(files) - {f"{f}.orig.bak" for f in files} if f not in mine and not f.startswith(f"{logs}/seed{seed:02d}/"))
     if other:
         raise HotsetError(f"seed {seed}: --regen-hotsets changed files that are not this seed's index-path inputs: {', '.join(other[:5])}; see {out}")
     made = [l.split()[3].rstrip(":") for l in err.splitlines() if l.startswith(("[regen-A]", "[regen-B]"))]
