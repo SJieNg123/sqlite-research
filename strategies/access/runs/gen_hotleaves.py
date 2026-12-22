@@ -5,6 +5,8 @@
 
 A `kread <id>` line (prereg R5) counts for the idx_items_k2 leaf its seek ends on and, when the
 row exists, for the items leaf; the top K are taken over the leaves of both trees together.
+idx_items_k2 is not unique, so after a hit SQLite steps to the next index entry. When the key is a
+separator, which lives only in an interior cell, that step reads the next leaf too, and it counts.
 
 Output: page_number,is_resident (only listed if is_resident=1; layered with classify
 to drive prefetch_access's interior-or-leaf selection).
@@ -90,10 +92,10 @@ for k, c in keycnt.items():
     if pn is not None:
         leafcnt[pn] += c
 
-def first_k2(page_bytes):
-    """k2 of the first cell of an idx_items_k2 leaf, as bytes."""
+def cell_k2(page_bytes, cell):
+    """k2 of cell `cell` of an idx_items_k2 leaf, as bytes."""
     assert page_bytes[0] == 0x0A, "not an index leaf"
-    cp0 = (page_bytes[8] << 8) | page_bytes[9]
+    cp0 = (page_bytes[8 + 2 * cell] << 8) | page_bytes[9 + 2 * cell]
     _, off = varint(page_bytes, cp0)            # payload size
     hdr, h = varint(page_bytes, off)            # record header size
     serial, _ = varint(page_bytes, h)           # k2's serial type: text
@@ -101,18 +103,24 @@ def first_k2(page_bytes):
     return bytes(page_bytes[off + hdr: off + hdr + (serial - 13) // 2])
 
 if kreadcnt:
-    k2_first = sorted((first_k2(db.execute("SELECT data FROM sqlite_dbpage WHERE pgno=?", (pn,)).fetchone()[0]), pn)
-                      for (pn,) in db.execute("SELECT pageno FROM temp.s WHERE name='idx_items_k2' AND pagetype='leaf' AND ncell>0"))
+    def first_last(pn):
+        data = db.execute("SELECT data FROM sqlite_dbpage WHERE pgno=?", (pn,)).fetchone()[0]
+        return cell_k2(data, 0), pn, cell_k2(data, ((data[3] << 8) | data[4]) - 1)
+    k2_first = sorted(first_last(pn) for (pn,) in
+                      db.execute("SELECT pageno FROM temp.s WHERE name='idx_items_k2' AND pagetype='leaf' AND ncell>0"))
     if not k2_first:
         sys.exit("gen_hotleaves.py: the workload has kread lines and the database has no idx_items_k2 leaf")
-    k2_firsts = [k for k, _ in k2_first]
+    k2_firsts = [k for k, _, _ in k2_first]
     max_rowid = db.execute("SELECT max(id) FROM items").fetchone()[0]
     for k, c in kreadcnt.items():
         # the seek descends to the last leaf whose first key is <= the key (BINARY order)
-        i = bisect.bisect_right(k2_firsts, b"tag_%06d" % k) - 1
-        leafcnt[k2_first[max(i, 0)][1]] += c
+        key = b"tag_%06d" % k
+        i = max(bisect.bisect_right(k2_firsts, key) - 1, 0)
+        leafcnt[k2_first[i][1]] += c
         if 1 <= k <= max_rowid:
             leafcnt[page_for_key(k)] += c
+            if key > k2_first[i][2] and i + 1 < len(k2_first):     # a separator: the step reads the next leaf
+                leafcnt[k2_first[i + 1][1]] += c
     print(f"workload has {len(kreadcnt)} unique kread keys, {sum(kreadcnt.values())} kread ops "
           f"over {len(k2_first)} idx_items_k2 leaves", file=sys.stderr)
 # Deterministic, trace-order-INDEPENDENT ranking: frequency descending, then

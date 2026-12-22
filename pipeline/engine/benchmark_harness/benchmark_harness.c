@@ -1761,16 +1761,20 @@ static const char *lm_load_k2(sqlite3 *db, int fd, uint8_t *buf, size_t psz, uin
  * key k2 = printf('tag_%06d', id) and descends into the first child whose separator is >= the key
  * under the BINARY collation, down to a leaf (an entry that is itself a separator is then read
  * from the interior page the seek already passed). */
+static void lm_mark_k2_page(uint32_t pg, uint8_t kind) {
+    if (g_lm.on_path[pg] == 0) {
+        g_lm.on_path[pg] = kind;
+        g_lm.n_k2[kind]++;
+    }
+}
+
 static void lm_mark_k2(uint32_t id) {
     char key[32];
     uint32_t klen = (uint32_t)snprintf(key, sizeof(key), "tag_%06" PRIu32, id);
-    uint32_t pg = g_lm.k2_root;
+    uint32_t pg = g_lm.k2_root, next = 0;
     while (pg >= 1 && pg <= g_lm.npages && g_lm.layer[pg] != LAYER_LEAF) {
         const tbl_node_t *node = &g_lm.node[pg];
-        if (g_lm.on_path[pg] == 0) {
-            g_lm.on_path[pg] = 1;
-            g_lm.n_k2[1]++;
-        }
+        lm_mark_k2_page(pg, 1);
         uint32_t lo = 0, hi = node->n;       /* first c with key <= k2[c] */
         while (lo < hi) {
             uint32_t mid = (lo + hi) / 2;
@@ -1778,11 +1782,23 @@ static void lm_mark_k2(uint32_t id) {
             int cmp = memcmp(key, k->p, klen < k->len ? klen : k->len);
             if (cmp < 0 || (cmp == 0 && klen <= k->len)) hi = mid; else lo = mid + 1;
         }
+        if (lo < node->n && node->k2[lo].len == klen && memcmp(key, node->k2[lo].p, klen) == 0) {
+            next = node->child[lo + 1];      /* the key is this separator */
+        }
         pg = node->child[lo];
     }
-    if (pg >= 1 && pg <= g_lm.npages && g_lm.on_path[pg] == 0) {
-        g_lm.on_path[pg] = 2;
-        g_lm.n_k2[2]++;
+    if (pg >= 1 && pg <= g_lm.npages) {
+        lm_mark_k2_page(pg, 2);
+    }
+    /* idx_items_k2 is not unique, so after the row SQLite steps to the next entry; from a separator
+     * that is the leftmost leaf of the next child, read through that child's leftmost interiors. */
+    while (next >= 1 && next <= g_lm.npages) {
+        if (g_lm.layer[next] == LAYER_LEAF) {
+            lm_mark_k2_page(next, 2);
+            break;
+        }
+        lm_mark_k2_page(next, 1);
+        next = g_lm.node[next].child[0];
     }
 }
 

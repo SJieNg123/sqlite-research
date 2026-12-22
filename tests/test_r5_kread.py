@@ -45,6 +45,18 @@ def make_db(path, k2_index=True):
     con.close()
 
 
+def separator_id(path):
+    """An id whose k2 is a separator of idx_items_k2's root, so it lives only in that interior cell."""
+    con = sqlite3.connect(path)
+    root = con.execute("SELECT rootpage FROM sqlite_schema WHERE name = 'idx_items_k2'").fetchone()[0]
+    page = con.execute("SELECT data FROM sqlite_dbpage WHERE pgno = ?", (root,)).fetchone()[0]
+    con.close()
+    assert page[0] == 2, "the fixture's idx_items_k2 root is an interior page"
+    cell = (page[12] << 8) | page[13]
+    hdr, serial = page[cell + 5], page[cell + 6]                 # one-byte varints: short text keys
+    return int(page[cell + 5 + hdr: cell + 5 + hdr + (serial - 13) // 2].decode()[4:])
+
+
 @unittest.skipUnless(HARNESS.is_file(), "the harness is not built")
 class Harness(unittest.TestCase):
     def run_harness(self, lines, k2_index=True, extra=()):
@@ -80,6 +92,15 @@ class Harness(unittest.TestCase):
         self.assertEqual((kp["k2_interior"], kp["k2_leaf"], kp["items_interior"], kp["items_leaf"], kp["max_rowid"]), ("1", "1", "1", "1", str(ROWS)))
         interior, leaf, kp = path([f"kread {ROWS + 7}"])
         self.assertEqual((interior, leaf, kp["items_interior"], kp["items_leaf"]), (1, 1, "0", "0"))    # a miss stops in the index
+
+    def test_a_separator_key_also_counts_the_leaf_the_next_step_reads(self):
+        d = Path(self.enterContext(tempfile.TemporaryDirectory(dir=REPO / "tests")))
+        make_db(d / "t.db")
+        sep = separator_id(d / "t.db")
+        r, _, record = self.run_harness([f"kread {sep}"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        kp = dict(f.split("=") for f in next(ln for ln in record.splitlines() if ln.startswith("kread_path ")).split() if "=" in f)
+        self.assertEqual((kp["k2_interior"], kp["k2_leaf"]), ("1", "2"), f"kread {sep}: root, the leaf left of it and the next leaf")
 
     def test_the_layer_map_leaves_no_page_off_the_path_resident(self):
         import ctypes, mmap, os, struct
@@ -192,6 +213,28 @@ class HotLeaves(unittest.TestCase):
                 return {int(r["page_number"]) for r in csv.DictReader((d / "out.csv").read_text().splitlines()) if r["is_resident"] == "1"}
             self.assertEqual(top(1), {last_k2})
             self.assertEqual(top(3), {last_k2, k2_leaf[0], items_leaf[0]})
+
+    def test_a_separator_key_counts_both_index_leaves_it_reads(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            make_db(d / "t.db")
+            sep = separator_id(d / "t.db")
+            con = sqlite3.connect(d / "t.db")
+            pages = con.execute("SELECT pageno, name, pagetype FROM dbstat").fetchall()
+            data = {pn: con.execute("SELECT data FROM sqlite_dbpage WHERE pgno = ?", (pn,)).fetchone()[0] for pn, _, _ in pages}
+            con.close()
+            holds = lambda name, needle: [pn for pn, n, t in pages if n == name and t == "leaf" and needle in data[pn]]  # noqa: E731
+            left, right = holds("idx_items_k2", b"tag_%06d" % (sep - 1)), holds("idx_items_k2", b"tag_%06d" % (sep + 1))
+            items_leaf = holds("items", b"P%06d" % sep)
+            self.assertEqual((len(left), len(right), len(items_leaf), holds("idx_items_k2", b"tag_%06d" % sep)), (1, 1, 1, []))
+            (d / "classify.csv").write_text("page_number,page_type,file_offset\n" + "".join(
+                f"{pn},{'interior' if t == 'internal' else 'leaf'}_{'table' if n == 'items' else 'index'},{(pn - 1) * 4096}\n" for pn, n, t in pages))
+            (d / "hot.csv").write_text("page_number,is_resident\n" + "".join(f"{pn},0\n" for pn, _, _ in pages))
+            (d / "w.txt").write_text(f"kread {sep}\n" * 3 + "kread 1\n")
+            subprocess.run([sys.executable, str(GEN_HOTLEAVES), str(d / "t.db"), str(d / "classify.csv"), str(d / "hot.csv"),
+                            str(d / "w.txt"), "3", str(d / "out.csv")], check=True, capture_output=True)
+            top = {int(r["page_number"]) for r in csv.DictReader((d / "out.csv").read_text().splitlines()) if r["is_resident"] == "1"}
+            self.assertEqual(top, {left[0], right[0], items_leaf[0]})
 
 
 class Plan(unittest.TestCase):
