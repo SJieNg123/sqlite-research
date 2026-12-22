@@ -45,8 +45,18 @@ class Parse(unittest.TestCase):
     def test_defaults_and_options(self):
         a = self.parse("run", "--old", "a1", "--new", "b2")
         self.assertEqual((a.old, a.new, a.old_label, a.new_label, a.old_sha256, a.new_sha256), ("a1", "b2", "old", "new", None, None))
-        a = self.parse("run", "--old", "a1", "--old-label", "v7", "--new", "HEAD", "--old-sha256", "ab")
-        self.assertEqual((a.old_label, a.new_label, a.old_sha256), ("v7", "new", "ab"))
+        a = self.parse("run", "--old", "a1", "--old-label", "v7", "--new", "HEAD", "--old-sha256", "ab" * 32)
+        self.assertEqual((a.old_label, a.new_label, a.old_sha256), ("v7", "new", "ab" * 32))
+
+    def test_an_expected_sha256_is_64_hex_characters_and_is_compared_in_lowercase(self):
+        for cmd in ("run", "plan"):
+            for opt in ("--old-sha256", "--new-sha256"):
+                for bad in ("", " ", "ab", "g" * 64, "a" * 63, "a" * 65, "sha256:" + "a" * 57):
+                    with self.assertRaises(SystemExit, msg=(cmd, opt, bad)) as cm:
+                        self.parse(cmd, "--old", "a", "--new", "b", opt, bad)
+                    self.assertEqual(cm.exception.code, 2)
+        a = self.parse("run", "--old", "a", "--new", "b", "--old-sha256", "AB" * 32, "--new-sha256", "Cd" * 32)
+        self.assertEqual((a.old_sha256, a.new_sha256), ("ab" * 32, "cd" * 32))
 
     def test_labels_must_differ_and_be_path_safe(self):
         with self.assertRaises(SystemExit):

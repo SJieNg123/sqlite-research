@@ -70,7 +70,7 @@ def build(out, name, rev, expect_sha=None):
     subprocess.run([GCC, "-O2", f"-I{ROOT / SRC}", "-o", str(d / "benchmark_harness"), str(d / "benchmark_harness.c"),
                     str(ROOT / SRC / "sqlite3.c"), "-lpthread", "-ldl", "-lm"], check=True)
     got = hashlib.sha256((d / "benchmark_harness").read_bytes()).hexdigest()
-    if expect_sha and got != expect_sha:
+    if expect_sha is not None and got != expect_sha:
         sys.exit(f"r3_binary_ab.py: build {name} at {rev} hashes {got}, expected {expect_sha}")
     return d / "benchmark_harness"
 
@@ -164,6 +164,12 @@ def label(x):
     return x
 
 
+def sha256_hex(x):
+    if not re.fullmatch(r"[0-9a-fA-F]{64}", x):
+        raise argparse.ArgumentTypeError(f"{x!r} is not a sha256: it must be 64 hex characters")
+    return x.lower()
+
+
 def parse(argv):
     p = argparse.ArgumentParser(prog="r3_binary_ab.py", description=__doc__.split("\n")[0])
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -173,8 +179,8 @@ def parse(argv):
         q.add_argument("--new", required=True, help="git revision of the new benchmark_harness.c")
         q.add_argument("--old-label", type=label, default="old")
         q.add_argument("--new-label", type=label, default="new")
-        q.add_argument("--old-sha256", help="refuse unless the compiled old binary has this sha256")
-        q.add_argument("--new-sha256", help="refuse unless the compiled new binary has this sha256")
+        q.add_argument("--old-sha256", type=sha256_hex, help="refuse unless the compiled old binary has this sha256")
+        q.add_argument("--new-sha256", type=sha256_hex, help="refuse unless the compiled new binary has this sha256")
     q = sub.add_parser("judge")
     q.add_argument("dir")
     q.add_argument("--rng-seed", type=int, required=True, help="bootstrap rng seed (R3 used 20261211)")
