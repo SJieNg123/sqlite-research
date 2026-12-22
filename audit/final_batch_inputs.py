@@ -1,7 +1,8 @@
 """The repository files the final batch, the paper's generators and the prediction path read.
 
-Each reader runs under `strace -f -y -e trace=open,openat`, which prints the resolved path of every
-file it opens. Nothing is measured, no cache is dropped and no lock is taken.
+Each reader runs under `strace -f -y -e trace=open,openat,openat2,creat`, which prints the resolved
+path of every file it opens, also for an open relative to a directory descriptor and for one
+that strace reports in two halves because another process's call came between. Nothing is measured, no cache is dropped and no lock is taken.
 
   batch       every invocation of tools/final_batch_plan.py. run_experiment.py, aging and the
               head-to-head runs are made by their own command builders on the frozen hotsets with a
@@ -42,7 +43,36 @@ import final_batch_hotsets as H  # noqa: E402
 import final_batch_plan as P  # noqa: E402
 
 CODE = (".py", ".pyc", ".sh", ".c", ".h")
-OPEN = re.compile(r'^\d+\s+open(?:at)?\((?:AT_FDCWD(?:<[^>]*>)?, )?"(?:[^"\\]|\\.)*", ([A-Z_|0-9x]+)[^)]*\)\s+= \d+<(.*)>$')
+TRACE = "trace=open,openat,openat2,creat"
+# One finished call: pid, the syscall, its arguments, and the path strace -y resolved the new
+# descriptor to. That path is right whatever the call named the file by: an absolute path, one
+# relative to the working directory, or one relative to a directory descriptor.
+CALL = re.compile(r"^(\d+)\s+(open|openat|openat2|creat)\((.*)\)\s+= \d+<(.*)>$")
+UNFINISHED = re.compile(r"^(\d+)\s+((?:open|openat|openat2|creat)\(.*) <unfinished \.\.\.>$")
+RESUMED = re.compile(r"^(\d+)\s+<\.\.\. (?:open|openat|openat2|creat) resumed>(.*)$")
+QUOTED = re.compile(r'"(?:[^"\\]|\\.)*"(?:\.\.\.)?')
+
+
+def parse_trace(trace):
+    """[(resolved path, read only?)] of the opens that succeeded, in the order they finished.
+    With -f, strace splits a call another process interrupts into `<unfinished ...>` and
+    `<... resumed>`; the two halves are joined per pid before the call is read."""
+    out, pending = [], {}
+    for line in trace.splitlines():
+        m = UNFINISHED.match(line)
+        if m:
+            pending[m.group(1)] = m.group(2)
+            continue
+        m = RESUMED.match(line)
+        if m:
+            if m.group(1) not in pending:
+                sys.exit(f"strace: a resumed open without its first half: {line}")
+            line = f"{m.group(1)} {pending.pop(m.group(1))}{m.group(2)}"
+        m = CALL.match(line)
+        if m:
+            flags = QUOTED.sub("", m.group(3), count=1)
+            out.append((m.group(4), m.group(2) != "creat" and not re.search(r"O_WRONLY|O_RDWR|O_CREAT", flags)))
+    return out
 CPUS = "0-7,16-23"
 
 
@@ -51,16 +81,11 @@ def traced(argv, cwd, env):
     A command that fails stops the audit."""
     with tempfile.TemporaryDirectory() as t:
         log = Path(t) / "trace"
-        r = subprocess.run(["taskset", "-c", CPUS, "strace", "-f", "-y", "-e", "trace=open,openat", "-o", str(log), *argv],
+        r = subprocess.run(["taskset", "-c", CPUS, "strace", "-f", "-y", "-e", TRACE, "-o", str(log), *argv],
                            cwd=cwd, env=env, capture_output=True, text=True)
         if r.returncode != 0:
             sys.exit(f"{' '.join(map(str, argv))} failed ({r.returncode}), so its trace is short:\n{(r.stderr or r.stdout)[-2000:]}")
-        out = []
-        for line in log.read_text(errors="replace").splitlines():
-            m = OPEN.match(line)
-            if m:
-                out.append((m.group(2), not re.search(r"O_WRONLY|O_RDWR|O_CREAT", m.group(1))))
-        return out, r
+        return parse_trace(log.read_text(errors="replace")), r
 
 
 def inputs(opens, roots):
