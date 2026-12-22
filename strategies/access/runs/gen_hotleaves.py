@@ -3,6 +3,9 @@
   - All currently-resident INTERIOR pages (from baseline hotpages)
   - Top-K hottest LEAF pages by workload query frequency
 
+A `kread <id>` line (prereg R5) counts for the idx_items_k2 leaf its seek ends on and, when the
+row exists, for the items leaf; the top K are taken over the leaves of both trees together.
+
 Output: page_number,is_resident (only listed if is_resident=1; layered with classify
 to drive prefetch_access's interior-or-leaf selection).
 
@@ -69,12 +72,15 @@ def page_for_key(k):
 # and divide-by-zero below). A scan's start key maps to the leaf it begins on --
 # a reasonable hot-leaf proxy without expanding the whole [start,start+len) range.
 keycnt = Counter()
+kreadcnt = Counter()
 with open(WL) as f:
     for line in f:
         parts = line.split()
         if len(parts) >= 2 and parts[0] in ('read', 'scan'):
             try: keycnt[int(parts[1])] += 1
             except ValueError: pass
+        elif len(parts) == 2 and parts[0] == 'kread':
+            kreadcnt[int(parts[1])] += 1
 print(f"workload has {len(keycnt)} unique keys, {sum(keycnt.values())} ops", file=sys.stderr)
 
 # ---- 3) Aggregate frequency per leaf page ----
@@ -83,6 +89,32 @@ for k, c in keycnt.items():
     pn = page_for_key(k)
     if pn is not None:
         leafcnt[pn] += c
+
+def first_k2(page_bytes):
+    """k2 of the first cell of an idx_items_k2 leaf, as bytes."""
+    assert page_bytes[0] == 0x0A, "not an index leaf"
+    cp0 = (page_bytes[8] << 8) | page_bytes[9]
+    _, off = varint(page_bytes, cp0)            # payload size
+    hdr, h = varint(page_bytes, off)            # record header size
+    serial, _ = varint(page_bytes, h)           # k2's serial type: text
+    assert serial >= 13 and serial % 2 == 1, "k2 is not text"
+    return bytes(page_bytes[off + hdr: off + hdr + (serial - 13) // 2])
+
+if kreadcnt:
+    k2_first = sorted((first_k2(db.execute("SELECT data FROM sqlite_dbpage WHERE pgno=?", (pn,)).fetchone()[0]), pn)
+                      for (pn,) in db.execute("SELECT pageno FROM temp.s WHERE name='idx_items_k2' AND pagetype='leaf' AND ncell>0"))
+    if not k2_first:
+        sys.exit("gen_hotleaves.py: the workload has kread lines and the database has no idx_items_k2 leaf")
+    k2_firsts = [k for k, _ in k2_first]
+    max_rowid = db.execute("SELECT max(id) FROM items").fetchone()[0]
+    for k, c in kreadcnt.items():
+        # the seek descends to the last leaf whose first key is <= the key (BINARY order)
+        i = bisect.bisect_right(k2_firsts, b"tag_%06d" % k) - 1
+        leafcnt[k2_first[max(i, 0)][1]] += c
+        if 1 <= k <= max_rowid:
+            leafcnt[page_for_key(k)] += c
+    print(f"workload has {len(kreadcnt)} unique kread keys, {sum(kreadcnt.values())} kread ops "
+          f"over {len(k2_first)} idx_items_k2 leaves", file=sys.stderr)
 # Deterministic, trace-order-INDEPENDENT ranking: frequency descending, then
 # page_number ascending. (The old `Counter.most_common(TOPK)` broke ties by
 # insertion order = first-seen-leaf order, which on tied-count workloads -- C /
