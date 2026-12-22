@@ -1,6 +1,6 @@
 # Final batch: entry-script design
 
-Status: the design of 2026-12-21, implemented in `scripts/final_batch.py`, `tools/final_batch_plan.py`, `tools/final_batch_hotsets.py` and `tools/final_batch_coverage.py`. The sections "Frozen hotsets" and "After the batch" record the PI decisions of 2026-12-22.
+Status: the design of 2026-12-21, implemented in `scripts/final_batch.py`, `tools/final_batch_plan.py`, `tools/final_batch_hotsets.py` and `tools/final_batch_coverage.py`. The sections "Frozen hotsets" and "After the batch" record the PI decisions of 2026-12-22, and "Inputs git does not see" the guardrail round of the same day.
 
 ## Frozen hotsets (PI decisions of 2026-12-22)
 
@@ -14,12 +14,29 @@ Status: the design of 2026-12-21, implemented in `scripts/final_batch.py`, `tool
   - `run_r3.py`'s page lists, five per workload and seed: its copies of the three prediction-path lists (`Skel`, `Skel+10`, `Dump`), and the two it derives from them, `Dump-Skel` (the hybrid arm's `--bg-plan`) and `union` (`--verify-hotset`), as `run_r3.plan_files` writes them. `oracle.csv` is not a hotset and is still computed from the database.
   - Aging's two t = 0 hotsets per seed and workload, generated on 2026-12-22 by `churn.py`'s own steps from each seed's first window. 39 of the 40 equal the files `results/aging_v2` used; seed 6's Short-Scan set differs from aging_v2's by one page and came out the same in four generations.
 - **How a runner gets them.** The entry script starts `run_experiment.py run`, `run_experiment.py aging`, the head-to-head scripts and `run_r3.py` with `FROZEN_HOTSETS` (the invocation) and `FROZEN_HOTSETS_OUT` (its output directory). The runner then writes each hotset file at the path it always used by copying the store file (`scripts/frozen_hotsets.py`), so the harness and warmer commands are the ones of a run that builds its hotsets. `tests/test_frozen_hotsets.py` records both for every invocation and compares commands, order, the environment the harness starts in, delivery scripts and bytes.
-- **The two variables stop at the runner.** `scripts/frozen_hotsets.py` takes them out of the runner's environment when it loads, so the harness, the warmer and drop-caches start in the environment they had at 6eb7022.
+- **The two variables stop at the runner.** `scripts/frozen_hotsets.py` takes them out of the runner's environment when it loads, so the harness, the warmer and drop-caches start in the environment they had at 6eb7022. One child gets them back: the runners' three calls of `gen_hotleaves.py` pass `frozen_hotsets.child_env()`, so that generator's refusal can fire. Off the frozen hotsets `child_env()` is `None` and the call is the one it was.
 - **A step that would generate a hotset stops the run** when `FROZEN_HOTSETS` is set: `select_pages`, `build_hotset`, `--regen-hotsets`, aging's t = 0 builder, `train_markov.py` and `gen_hotleaves.py`. So does a hotset file the list or the store lacks.
 - **The entry script refuses to start**, before it waits for the lock, unless the list names the prediction commit and the 120 paths that are fixed in `tools/final_batch_hotsets.py`, covers every hotset file the plan's runners write, each listed sha256 has its store file with those bytes, the store holds no other file, and the prediction-path files are the prediction commit's. The same check runs at every block start, and a block that fails it is void.
-- **Nothing tracked changes during the batch.** At the start and at the end of every block, no tracked file of the batch worktree may differ from the commit, and the list's sha256 must be the one in batch.json. A block that fails either is void. `finalize` makes the same two checks and leaves out only the files an earlier `finalize` wrote or staged.
+- **Nothing tracked changes during the batch.** At the start and at the end of every block, no tracked file of the batch worktree may differ from the commit, and the list's sha256 must be the one in batch.json. A block that fails either is void. A tracked file marked assume-unchanged or skip-worktree counts as changed, because `git status` does not compare it (`git ls-files -v`); `run` also refuses to start with one.
+- **`finalize` makes the same checks and leaves out only what it did itself.** These are the R1 run logs of the done attempts, staged and unchanged since, and the files `--write-manifest` wrote, while each still has the sha256 `finalize` recorded in the batch directory's `finalize.json`. A log of a failed attempt staged by hand, or a manifest edited before any `finalize`, stops it.
 - **Each invocation's hotset files are hashed into block.json.** An invocation that left anything but its frozen set fails the block.
 - **The residency and selection files under `strategies/` are no longer inputs of the batch.** The list keeps their sha256 (`sources`) as the record of what the store was built from; `generate` and `verify` read them from the main checkout.
+
+## Inputs git does not see (guardrail round of 2026-12-22)
+
+- **The databases.** The plan's cells name three: `test.db` (tracked, Git LFS), and `test_typeaware.db` and `test_db_1gb.db`, which family C reads and git ignores. `final_batch_plan.databases` derives the set from the plan.
+  - batch.json records the sha256 of each when the batch is created.
+  - Every `run`, a first one or a resume, hashes them again under the lock and refuses on a difference. `finalize` does the same.
+  - A block compares only `os.stat` of each (device, inode, size, mtime, ctime) with the stat taken at that hash, at its start and at its end. It never reads a database, because the bytes would be in the page cache when its first timed run starts. A difference voids the block.
+  - No sha256 is compared with a reference outside the batch (a generator's output or an LFS oid). That waits for a PI decision.
+- **The caller's environment.** A runner inherits the environment of the shell that starts the batch, as at 6eb7022, so the harness starts in the environment it always had. `tools/final_batch_env.py` lists every variable the files the batch starts read, each with a class.
+  - Refused: `run` does not start, a first time or on a resume, while one is set, and names it. These are `EXPERIMENT_HARNESS`, `PREAD_REPS`, `ASYNC_REPS`, `R1_DRY_RUN`, `R1_SCRATCH`, `RA_KB`, the warmer's five `WARM_*` variables, `SQLITE_TMPDIR` and `SQLITE_FORCE_PROXY_LOCKING`.
+  - Taken out by the entry script: `EXPERIMENT_ROOT`, `FROZEN_HOTSETS`, `FROZEN_HOTSETS_OUT`.
+  - Set by the plan for every runner that reads them: `R1_SEEDS`, `R1_OUT`, `R1_ONLY`, `SEEDS`, `NATIVE_H2H_OUT`.
+  - Without effect on what runs: the lock's variables, `HOME`, `TMPDIR` and the like.
+  - `tests/test_final_batch_env.py` greps the started files and fails on a variable the table lacks.
+  - Not covered: `/usr/local/sbin/drop-caches`, which is outside the repository, and what the interpreters and the loader read themselves (`PYTHONPATH`, `BASH_ENV`, `LD_PRELOAD`, `LD_LIBRARY_PATH`).
+- **`finalize` needs every invocation's output.** A done attempt without the output directory of one of its invocations, or without an R1 run directory, stops it, so a batch cannot finalize without `final_r1`.
 
 ## After the batch (PI decisions 7 and 8 of 2026-12-22)
 

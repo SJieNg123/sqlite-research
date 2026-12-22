@@ -530,7 +530,7 @@ class CallerEnvironment(EntryCase):
                 finally:
                     s.env = env
                 self.assertNotEqual(r.returncode, 0)
-                self.assertIn(f"final_batch.py: unset {var}: a runner would inherit it, and {var} is {E.VARS[var][1]}", r.stderr)
+                self.assertIn(f"final_batch.py: unset {var}: a runner would inherit it. {var}: {E.VARS[var][1]}", r.stderr)
                 self.assertFalse(s.batch.exists(), "nothing ran")
         s.env.update(PREAD_REPS="1", EXPERIMENT_HARNESS="/tmp/other-build/benchmark_harness")
         self.assertIn("unset EXPERIMENT_HARNESS, PREAD_REPS: a runner would inherit them", s.run().stderr)

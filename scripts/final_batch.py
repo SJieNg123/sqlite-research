@@ -33,9 +33,11 @@ the batch is created. `run` hashes them again each time it starts or resumes, un
 refuses on a difference; finalize does the same. A block compares only os.stat of each (device,
 inode, size, mtime, ctime) with the stat taken at that hash, at its start and at its end, because
 reading a database there would put it in the page cache before the timed runs. No sha256 is
-compared with a reference outside the batch. A block with a
-mismatch is void: its attempt directory is kept and marked void, no later block starts, and after
-the build is restored a rerun redoes the block in a new attempt directory.
+compared with a reference outside the batch.
+
+A block with a mismatch of any of these is void: its attempt directory is kept and marked void,
+no later block starts, and after the build is restored a rerun redoes the block in a new attempt
+directory.
 
 The caller's environment. A runner inherits it, so `run` refuses to start, before it waits for
 the lock, while a variable is set that changes what a runner runs: EXPERIMENT_HARNESS, PREAD_REPS,
@@ -60,10 +62,10 @@ new attempt directory (a `running` attempt left by a killed batch is marked inte
 runner ever writes into a directory an earlier attempt wrote.
 
 `finalize` needs every block done at --commit, the output directory of every invocation in its
-block's done attempt (for R1 at least one run directory), and the worktree as the blocks had it: HEAD, the
-hotset list, and no tracked file changed but the ones this batch's finalize staged or wrote: the
-R1 run logs of the completed attempts, and the files --write-manifest wrote, whose sha256 it
-keeps in the batch directory's finalize.json. It links the completed
+block's done attempt (for R1 at least one run directory), and the worktree as the blocks had it:
+HEAD, the hotset list, the databases, and no tracked file changed but the ones this batch's
+finalize staged or wrote. Those are the R1 run logs of the completed attempts, and the files
+--write-manifest wrote, whose sha256 it keeps in the batch directory's finalize.json. It links the completed
 attempts under view/ in the layout the generators read, and prints the results-manifest entries,
 each with the batch's commit as build_sha; --write-manifest adds them to results/manifest.json
 under final_* names. Pointing the generators' names (`batch`, `r1`, ...) at them is a separate,
@@ -354,8 +356,8 @@ def runner_env(inv, out, *extra):
     EXPERIMENT_ROOT is dropped: the runners read the database, traces and hotsets under it, and
     the batch reads this checkout's. A runner that reads hotsets is put on the frozen ones
     (scripts/frozen_hotsets.py); loading that module took the caller's FROZEN_HOTSETS out of this
-    process's environment. cmd_run refused every other variable of the caller that changes what a runner
-    runs (tools/final_batch_env.py)."""
+    process's environment. cmd_run refused every other variable of the caller that changes what
+    a runner runs (tools/final_batch_env.py)."""
     env = dict(os.environ, **{k: v.replace("{out}", str(out)) for pairs in extra for k, v in pairs})
     env.pop("EXPERIMENT_ROOT", None)
     if H.frozen(inv):
@@ -461,8 +463,8 @@ def run_readahead(batch, meta, plan, when):
 def cmd_run(a):
     caller = E.refused(os.environ)
     if caller:
-        raise Refused("unset " + ", ".join(caller) + ": a runner would inherit " + ("it" if len(caller) == 1 else "them") + ", and "
-                      + "; ".join(f"{k} is {E.VARS[k][1]}" for k in caller) + " (tools/final_batch_env.py)")
+        raise Refused("unset " + ", ".join(caller) + ": a runner would inherit " + ("it" if len(caller) == 1 else "them") + ". "
+                      + "; ".join(f"{k}: {E.VARS[k][1]}" for k in caller) + " (tools/final_batch_env.py)")
     plan = P.build()
     frozen_hotsets(plan)                    # before the lock: a batch that cannot start does not queue
     if not holds_bench_lock():
@@ -557,7 +559,7 @@ def cmd_finalize(a):
             raise Refused(f"the readahead check ({when}) has not run")
     for seed in P.SEEDS:
         rec = json.loads((batch.done_attempt(seed) / "block.json").read_text())
-        at_start = dict(meta, database_stat=rec["start"].get("databases") or dict.fromkeys(meta["databases"], "not recorded"))
+        at_start = dict(meta, database_stat=rec["start"].get("databases") or dict.fromkeys(meta.get("databases", ()), "not recorded"))
         for when in ("start", "end"):
             bad = build_mismatch(at_start, rec[when])
             if bad:
