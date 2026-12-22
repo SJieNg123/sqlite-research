@@ -1,6 +1,6 @@
 # R2 計時 pilot：操作手冊
 
-目的：在不碰 R2 的 4 個函式、handler、bundle 與 DB 的前提下，量 driver 迴圈每個點的牆鐘時間（`UpdateFunctionConfiguration`、waiter、冷啟動加 invoke），並同時驗證正式 batch 要用的整條流程：EC2、tmux、instance role。結果用 R2a〈Lambda 計時 batch 的時間估算〉登記的決定規則，決定用 1 個還是 4 個 driver。
+目的：在不碰 R2 的 4 個函式、handler、bundle 與 DB 的前提下，驗證正式 batch 要用的整條流程（EC2、tmux、instance role、waiter），並量 driver 迴圈每個點的牆鐘時間（`UpdateFunctionConfiguration`、waiter、冷啟動加 invoke），用來估計整批的實際時間。pilot 不做任何決策：正式 batch 用已釘住的單一 driver（R2a〈Lambda 計時 batch 的時間估算〉）。
 
 - 測試函式：`r2-timing-pilot`。handler 是 `pilot/noop.py`，什麼都不做，只回傳是否為新環境與它收到的 point id。
 - 每個記憶體大小（128 MB、256 MB）各 30 個點。每點的流程與 `driver.py run` 相同：換環境變數、waiter、invoke 一次。
@@ -50,13 +50,13 @@ AWS_DEFAULT_REGION=ap-southeast-2 python3 deployment/lambda/r2/pilot/timing_pilo
 - 中斷後用同一個指令續跑，已有的點不重跑。
 - 跑完把 `pilot.jsonl` 與 `pilot_env.txt` 傳回本機，並記下 EC2 的 instance type 與 AMI。
 
-## 4. 本機：套用決定規則
+## 4. 本機：估計整批時間
 
 ```bash
 python3 -I deployment/lambda/r2/pilot/timing_pilot.py estimate pilot.jsonl
 ```
 
-輸出每個記憶體大小「update 加 waiter」的 p90、每點 10 s 的 init 上界（AWS on-demand init 的硬性上限）、提前量與 invoke 上界的合計、整批小時數，與決定（`one driver` 或 `four drivers, one per function`）。init 上界一項就有 75.0 h，所以決定必定是 4 個 driver，pilot 量出的是每個 driver 要跑多久。只有新環境、point id 相符、沒有 function error、沒有重試的點才計入。
+輸出每個記憶體大小「update 加 waiter」的 p90、每點 10 s 的 init 上界（AWS on-demand init 的硬性上限，實際應該短得多）、提前量與 invoke 上界的合計，與整批時間的上界。只有新環境、point id 相符、沒有 function error、沒有重試的點才計入。輸出不含決定。
 
 ## 5. CloudShell：刪除測試函式與暫時權限
 

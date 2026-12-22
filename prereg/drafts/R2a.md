@@ -314,19 +314,25 @@ R2a 與 R2b 在同一個 Lambda 計時 batch 裡交錯執行，費用一起估�
 | invoke | 前景 delivery 加 100 個 query 加區域內的網路；delivery 的尺度取 #4 已 commit 的 t_deliver 預測（最長約 2.6 s） | 0.1 到 3 s |
 | **合計** | | **約 2 到 11 s** |
 
-27,000 點依序跑，約 15 到 83 小時。範圍的上半段超過 48 小時。
+27,000 點依序跑，約 15 到 83 小時。
 
-**計時 pilot 與決定規則（登記前先跑 pilot）。**
+**用單一 driver（PI 2026-12-22）。** 計時 batch 用〈要跑的程式〉釘住的單一 driver 依序跑完 27,000 點，不拆成每個函式一個 driver。理由：
+- 不改已釘住的 driver。拆成 4 個要改 driver、重新釘 commit、再過一次護欄第 4 條。
+- driver 在 EC2 的 tmux 裡跑，無人看管也能跑完，中斷後以同一個指令續跑（〈樣本、執行與有效性〉）。
+- 每一對的兩點在排程上相鄰（`driver.py schedule` 的 13,500 對全部相鄰），所以批次長短不影響配對，只影響一對的兩點有沒有隔著中斷，而隔著中斷的對數另外回報。
+
+**整批時間的上界**（`timing_pilot.py estimate`），對登記排程的每一點加總四項：
+- pilot 在該點記憶體大小實測的「update 加 waiter」的 p90。p90 取最近秩，即該大小有效列中第 ⌈0.9 n⌉ 小的值。128 MB 有 12,600 點，256 MB 有 14,400 點；
+- 10 s，即 AWS on-demand init 的硬性上限，作為冷啟動加 R2 handler 自己 init（讀 bundle、parse、開 handle；R2b 另加複製 103 MB 到 /tmp）的上界。init 超過 10 s 的點沒有 REPORT 的 `Init Duration`，本來就作廢（〈樣本、執行與有效性〉的 `valid`）。這是上限，實際的 init 應該短得多。全排程合計 27,000 × 10 s = 75.0 h；
+- 該點登記的 L（`bg_lead_us`），全排程合計 0.73 h；
+- 該點的 invoke 時間，上界取 #4 對該點的 storage、記憶體與 workload 預測的 t_deliver 上端中最大的一個（`17927e6:predictions/summary.txt`，也是 `lead_grid.json` 的來源），全排程合計 6.38 h。
+
+所以整批時間 ≤ 82.1 h + (12,600 × p90₁₂₈ + 14,400 × p90₂₅₆) / 3600。
+
+**計時 pilot（驗證流程與估計時間，不做決策）。**
 - pilot 用獨立的測試函式 `r2-timing-pilot`（`deployment/lambda/r2/pilot/`），handler 什麼都不做，不用 R2 的 handler、bundle 與 DB。128 MB 與 256 MB 各 30 個點，每點照正式流程：`UpdateFunctionConfiguration`、waiter、冷啟動加 invoke。只記錄 driver 迴圈三段的牆鐘時間（`update_s`、`waiter_s`、`invoke_s`），不要求 log tail，不讀 REPORT。只計入新環境、point id 相符、沒有 function error、沒有重試的點。
-- pilot 在 ap-southeast-2 的 EC2 上用 tmux 跑，用 instance role 與只開這個測試函式的暫時權限，同時驗證正式 batch 的執行流程。跑完刪除測試函式與暫時權限（`pilot/RUNBOOK-timing-pilot.md`）。
-- 整批時間的估算（`timing_pilot.py estimate`，PI 2026-12-22 定的規則），對登記排程的每一點加總四項：
-  - pilot 在該點記憶體大小實測的「update 加 waiter」的 p90。p90 取最近秩，即該大小有效列中第 ⌈0.9 n⌉ 小的值。128 MB 有 12,600 點，256 MB 有 14,400 點。pilot 的 `invoke_s` 照樣記錄（有效列要求新環境），但不計入估算；
-  - 10 s，即 AWS on-demand init 的硬性上限，作為冷啟動加 R2 handler 自己 init（讀 bundle、parse、開 handle；R2b 另加複製 103 MB 到 /tmp）的上界。init 超過 10 s 的點沒有 REPORT 的 `Init Duration`，本來就作廢（〈有效性〉）。全排程合計 27,000 × 10 s = 75.0 h；
-  - 該點登記的 L（`bg_lead_us`），全排程合計 0.73 h；
-  - 該點的 invoke 時間，上界取 #4 對該點的 storage、記憶體與 workload 預測的 t_deliver 上端中最大的一個（`17927e6:predictions/summary.txt`，也是 `lead_grid.json` 的來源），全排程合計 6.38 h。
-  - 後三項合計 82.1 h，已超過 48 小時。所以不論 pilot 量到的 p90 是多少，這條規則的結論都是 4 個 driver。pilot 的 p90 決定的是整批與每個 driver 的時間：整批 = 82.1 h + (12,600 × p90₁₂₈ + 14,400 × p90₂₅₆) / 3600。
-- 估算 ≤ 48 小時：用單一 driver，程式不改。估算 > 48 小時：實作 4 個 driver（每個函式一個），重新釘 commit，過護欄第 4 條，再登記。
-- pilot 的結果與決定先回報 PI，之後才登記。pilot 的資料存進 `results/`，與本檔一起引用。
+- pilot 在 ap-southeast-2 的 EC2 上用 tmux 跑，用 instance role 與只開這個測試函式的暫時權限。它驗證正式 batch 的執行流程（EC2、tmux、instance role、waiter），並給出上面公式裡的兩個 p90。跑完刪除測試函式與暫時權限（`pilot/RUNBOOK-timing-pilot.md`）。
+- pilot 不影響本檔的任何內容，也不決定 driver 的數目。結果回報 PI，資料存進 `results/`。
 
 ## 判定規則
 

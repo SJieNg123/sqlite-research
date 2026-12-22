@@ -100,10 +100,13 @@ class Estimate(unittest.TestCase):
         self.assertAlmostEqual(e["init_bound_h"], 27000 * 10.0 / 3600)
         want_h = (12600 * 1.5 + 14400 * 4.1 + 27000 * 10.0 + lead + inv) / 3600
         self.assertAlmostEqual(e["total_h"], want_h)
-        self.assertEqual(e["decision"], "four drivers, one per function")
         small = T.estimate(self.rows(cold=0.4), {128: 100, 256: 100}, 0, 0)
         self.assertAlmostEqual(small["total_h"], (200 * 0.3 + 200 * 10.0) / 3600)
-        self.assertEqual(small["decision"], "one driver")
+
+    def test_the_estimate_decides_nothing(self):
+        e = T.estimate(self.rows(cold=2.0), {128: 12600, 256: 14400}, 0.73 * 3600, 6.4 * 3600)
+        self.assertNotIn("decision", e)
+        self.assertFalse(hasattr(T, "LIMIT_H"))
 
     def test_the_init_bound_is_aws_on_demand_init_limit_per_point(self):
         self.assertEqual(T.INIT_LIMIT_S, 10.0)

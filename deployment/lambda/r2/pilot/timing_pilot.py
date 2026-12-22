@@ -12,17 +12,18 @@ test function that does nothing (pilot/noop.py), never on the R2 functions, hand
       Refuses the four R2 function names. Appends to --out and resumes after the rows already there.
 
   timing_pilot.py estimate pilot.jsonl
-      The decision rule in R2a (time estimate section; PI 2026-12-22). Each R2 point costs
+      The time estimate in R2a (time estimate section; PI 2026-12-22). It decides nothing: the batch
+      runs on the one pinned driver whatever it gives. Each R2 point costs
         p90 at its memory size of the pilot's update + waiter
         + INIT_LIMIT_S, AWS's hard limit on an on-demand init, as the upper bound of the cold start
-          with the handler's own init (a point whose init runs longer has no Init Duration and is void)
+          with the handler's own init (a point whose init runs longer has no Init Duration and is void);
+          the real init is expected to be much shorter
         + its registered L (bg_lead_us)
         + its invoke time, bounded by the largest t_deliver hi #4 predicts for its storage, memory
           and workload (17927e6:predictions/summary.txt, the source of lead_grid.json)
-      and the batch is the sum over the registered schedule. One driver if the sum is <= LIMIT_H
-      hours; otherwise four drivers, one per function. p90 is the nearest-rank value,
-      the ceil(0.9 n)-th smallest of the valid rows at that size. The pilot's invoke_s is recorded
-      (a valid row needs a fresh environment) but is not part of the estimate.
+      summed over the registered schedule: an upper bound on the batch's wall-clock time. p90 is the
+      nearest-rank value, the ceil(0.9 n)-th smallest of the valid rows at that size. The pilot's
+      invoke_s is recorded (a valid row needs a fresh environment) but is not part of the estimate.
 """
 import argparse
 import json
@@ -38,7 +39,6 @@ sys.path.insert(0, os.path.dirname(HERE))
 MEMS = (128, 256)
 R2_FUNCTIONS = {"r2-package-m128", "r2-package-m256", "r2-tmp-m128", "r2-tmp-m256"}
 PRED_REV = "17927e6"
-LIMIT_H = 48.0
 SEGMENTS = ("update_s", "waiter_s")       # the driver segments the estimate takes from the pilot
 INIT_LIMIT_S = 10.0                       # AWS Lambda: an on-demand init phase ends at 10 s
 
@@ -128,8 +128,7 @@ def estimate(rows, per_mem, lead_s, invoke_s):
     total_h = (update_total + init_s + lead_s + invoke_s) / 3600
     out.update(r2_points=sum(per_mem.values()), update_waiter_h=update_total / 3600,
                init_bound_h=init_s / 3600, lead_h=lead_s / 3600,
-               invoke_bound_h=invoke_s / 3600, total_h=total_h, limit_h=LIMIT_H,
-               decision="one driver" if total_h <= LIMIT_H else "four drivers, one per function")
+               invoke_bound_h=invoke_s / 3600, total_h=total_h)
     return out
 
 
