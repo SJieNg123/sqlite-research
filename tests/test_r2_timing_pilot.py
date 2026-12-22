@@ -87,21 +87,27 @@ class Estimate(unittest.TestCase):
                             "function_error": None, "retry_attempts": 0})
         return out
 
-    def test_the_registered_rule_is_p90_cold_path_plus_lead_plus_invoke_bound(self):
-        rows = self.rows(cold=2.0)
+    def test_the_registered_rule_is_p90_update_waiter_plus_init_limit_plus_lead_plus_invoke_bound(self):
+        rows = self.rows(cold=2.0)                       # update 1.0 + waiter 0.5 at both sizes
         for r in rows:
+            r["invoke_s"] = 50.0 + r["i"]                # the pilot's invoke is recorded, not counted
             if r["mem"] == 256:
-                r["update_s"] = 1.0 + r["i"] / 10        # cold path 2.0 + i/10, i = 0..29: p90 is i = 26
+                r["update_s"] = 1.0 + r["i"] / 10        # update + waiter 1.5 + i/10, i = 0..29: p90 is i = 26
         per_mem, lead, inv = {128: 12600, 256: 14400}, 0.73 * 3600, 6.4 * 3600
         e = T.estimate(rows, per_mem, lead, inv)
-        self.assertAlmostEqual(e["per_mem"][128]["p90_cold_path_s"], 2.0)
-        self.assertAlmostEqual(e["per_mem"][256]["p90_cold_path_s"], 2.0 + 2.6)
-        want_h = (12600 * 2.0 + 14400 * 4.6 + lead + inv) / 3600
+        self.assertAlmostEqual(e["per_mem"][128]["p90_update_waiter_s"], 1.5)
+        self.assertAlmostEqual(e["per_mem"][256]["p90_update_waiter_s"], 1.5 + 2.6)
+        self.assertAlmostEqual(e["init_bound_h"], 27000 * 10.0 / 3600)
+        want_h = (12600 * 1.5 + 14400 * 4.1 + 27000 * 10.0 + lead + inv) / 3600
         self.assertAlmostEqual(e["total_h"], want_h)
-        self.assertEqual(e["decision"], "one driver")
-        big = T.estimate(self.rows(cold=6.0), per_mem, lead, inv)
-        self.assertGreater(big["total_h"], 48)
-        self.assertEqual(big["decision"], "four drivers, one per function")
+        self.assertEqual(e["decision"], "four drivers, one per function")
+        small = T.estimate(self.rows(cold=0.4), {128: 100, 256: 100}, 0, 0)
+        self.assertAlmostEqual(small["total_h"], (200 * 0.3 + 200 * 10.0) / 3600)
+        self.assertEqual(small["decision"], "one driver")
+
+    def test_the_init_bound_is_aws_on_demand_init_limit_per_point(self):
+        self.assertEqual(T.INIT_LIMIT_S, 10.0)
+        self.assertEqual(T.SEGMENTS, ("update_s", "waiter_s"))
 
     def test_p90_is_the_nearest_rank_value(self):
         self.assertEqual(T.p90(list(range(1, 31))), 27)

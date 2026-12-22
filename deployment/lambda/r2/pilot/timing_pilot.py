@@ -12,14 +12,17 @@ test function that does nothing (pilot/noop.py), never on the R2 functions, hand
       Refuses the four R2 function names. Appends to --out and resumes after the rows already there.
 
   timing_pilot.py estimate pilot.jsonl
-      The decision rule in R2a (time estimate section). Each R2 point costs
-        p90 at its memory size of the pilot's update + waiter + cold-start invoke
+      The decision rule in R2a (time estimate section; PI 2026-12-22). Each R2 point costs
+        p90 at its memory size of the pilot's update + waiter
+        + INIT_LIMIT_S, AWS's hard limit on an on-demand init, as the upper bound of the cold start
+          with the handler's own init (a point whose init runs longer has no Init Duration and is void)
         + its registered L (bg_lead_us)
         + its invoke time, bounded by the largest t_deliver hi #4 predicts for its storage, memory
           and workload (17927e6:predictions/summary.txt, the source of lead_grid.json)
       and the batch is the sum over the registered schedule. One driver if the sum is <= LIMIT_H
       hours; otherwise four drivers, one per function. p90 is the nearest-rank value,
-      the ceil(0.9 n)-th smallest of the valid rows at that size.
+      the ceil(0.9 n)-th smallest of the valid rows at that size. The pilot's invoke_s is recorded
+      (a valid row needs a fresh environment) but is not part of the estimate.
 """
 import argparse
 import json
@@ -36,7 +39,8 @@ MEMS = (128, 256)
 R2_FUNCTIONS = {"r2-package-m128", "r2-package-m256", "r2-tmp-m128", "r2-tmp-m256"}
 PRED_REV = "17927e6"
 LIMIT_H = 48.0
-SEGMENTS = ("update_s", "waiter_s", "invoke_s")
+SEGMENTS = ("update_s", "waiter_s")       # the driver segments the estimate takes from the pilot
+INIT_LIMIT_S = 10.0                       # AWS Lambda: an on-demand init phase ends at 10 s
 
 
 def run(function, points, out_path, lam=None):
@@ -113,15 +117,17 @@ def estimate(rows, per_mem, lead_s, invoke_s):
     good = [r for r in rows if r["fresh_environment"] is True and r["point_matches"]
             and not r["function_error"] and r["retry_attempts"] == 0]
     out = {"rows": len(rows), "valid": len(good), "per_mem": {}}
-    cold_total = 0.0
+    update_total = 0.0
     for m in MEMS:
-        cold = [sum(r[k] for k in SEGMENTS) for r in good if r["mem"] == m]
-        if not cold:
+        upd = [sum(r[k] for k in SEGMENTS) for r in good if r["mem"] == m]
+        if not upd:
             raise SystemExit(f"no valid pilot row at {m} MB")
-        out["per_mem"][m] = {"n": len(cold), "p90_cold_path_s": p90(cold), "r2_points": per_mem[m]}
-        cold_total += per_mem[m] * p90(cold)
-    total_h = (cold_total + lead_s + invoke_s) / 3600
-    out.update(r2_points=sum(per_mem.values()), cold_path_h=cold_total / 3600, lead_h=lead_s / 3600,
+        out["per_mem"][m] = {"n": len(upd), "p90_update_waiter_s": p90(upd), "r2_points": per_mem[m]}
+        update_total += per_mem[m] * p90(upd)
+    init_s = sum(per_mem.values()) * INIT_LIMIT_S
+    total_h = (update_total + init_s + lead_s + invoke_s) / 3600
+    out.update(r2_points=sum(per_mem.values()), update_waiter_h=update_total / 3600,
+               init_bound_h=init_s / 3600, lead_h=lead_s / 3600,
                invoke_bound_h=invoke_s / 3600, total_h=total_h, limit_h=LIMIT_H,
                decision="one driver" if total_h <= LIMIT_H else "four drivers, one per function")
     return out
