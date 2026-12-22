@@ -273,18 +273,19 @@ def _train(data, w, seed, dest):
 
 
 INPUT_DIRS = ("strategies/access/runs", "strategies/slru/runs")
+INPUT_FILES = (".csv", ".json")
 
 
 def merged_inputs(data, dest):
     """A tree the runners can read: this checkout, with the per-seed inputs it lacks (gitignored)
-    taken from `data`, and results/ from `data`. A file both hold must be the same file, except a
-    script: the code is this checkout's."""
+    taken from `data`, and results/ from `data`. An input both hold (INPUT_FILES) must be the same
+    file. The scripts and the links to binaries in those directories are this checkout's."""
     data, dest = Path(data), Path(dest)
     for d in INPUT_DIRS:
         (dest / d).mkdir(parents=True)
         for f in sorted({p.name for base in (ROOT, data) for p in (base / d).iterdir() if p.is_file()}):
             mine, theirs = ROOT / d / f, data / d / f
-            if not f.endswith((".py", ".sh")) and mine.is_file() and theirs.is_file() and mine.read_bytes() != theirs.read_bytes():
+            if f.endswith(INPUT_FILES) and mine.is_file() and theirs.is_file() and mine.read_bytes() != theirs.read_bytes():
                 raise HotsetError(f"{d}/{f} differs between {ROOT} and {data}")
             (dest / d / f).symlink_to(mine if mine.is_file() else theirs)
     (dest / "strategies/learned").symlink_to(ROOT / "strategies/learned")

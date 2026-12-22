@@ -167,6 +167,8 @@ MUT = {
     "head-to-head: Run-C of the YC script still gets --learned-dir": (H2H, T_H2H, "  LEARNED_DIR=()\n", ""),
     "head-to-head: Run-C of the multi script still gets --learned-dir": (H2M, T_H2H, "  LEARNED_DIR=()\n", ""),
     "head-to-head: the YC script makes a models directory on the frozen hotsets": (H2H, T_H2H, '[[ -n "${FROZEN_HOTSETS:-}" ]] || mkdir "$OUT/models"', 'mkdir "$OUT/models"'),
+    "hotsets: an input that differs from the data root's is built from": (HOT, T_HOT, "            if f.endswith(INPUT_FILES) and mine.is_file() and theirs.is_file() and mine.read_bytes() != theirs.read_bytes():", "            if False:"),
+    "hotsets: a script must equal the data root's": (HOT, T_HOT, "            if f.endswith(INPUT_FILES) and mine.is_file()", "            if mine.is_file()"),
     "hotsets: lp_shuf is built in offset order": (HOT, T_HOT, '        if st["kind"] == "lp":', '        if False:'),
     "hotsets: every block is built with seed 1": (HOT, T_HOT, "                    rx.SEED = inv.block\n                    got = {", "                    rx.SEED = 1\n                    got = {"),
     "plan: the unread arms stay": (PLAN, T_PLAN, "k40_k92=True, r1_full=False, unread_arms=False)", "k40_k92=True, r1_full=False, unread_arms=True)"),

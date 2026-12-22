@@ -16,6 +16,7 @@ import collections
 import hashlib
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -180,6 +181,30 @@ class Sources(unittest.TestCase):
 
     def test_sources_are_hotset_inputs(self):
         self.assertTrue(all(p.startswith(H.SOURCE_DIRS) and p.endswith((".csv", ".meta.json")) for p in LST["sources"]))
+
+
+class MergedInputs(unittest.TestCase):
+    """The tree generate and verify build from: this checkout's files, the gitignored ones from the data root."""
+    def merged(self, name, data):
+        with tempfile.TemporaryDirectory() as t:
+            for d in H.INPUT_DIRS:
+                (Path(t) / "data" / d).mkdir(parents=True)
+            (Path(t) / "data" / H.INPUT_DIRS[0] / name).write_bytes(data)
+            tree = H.merged_inputs(Path(t) / "data", Path(t) / "tree")
+            return (tree / H.INPUT_DIRS[0] / name).resolve().read_bytes()
+
+    def test_an_input_that_differs_from_the_data_roots_is_refused(self):
+        name = "classify_before.csv"
+        self.assertTrue((REPO / H.INPUT_DIRS[0] / name).is_file())
+        with self.assertRaises(H.HotsetError) as e:
+            self.merged(name, b"page_number,page_type\n")
+        self.assertIn(f"{H.INPUT_DIRS[0]}/{name} differs between", str(e.exception))
+
+    def test_a_script_is_this_checkouts_whatever_the_data_root_has(self):
+        self.assertEqual(self.merged("gen_hotleaves.py", b"# an older copy\n"), (REPO / H.INPUT_DIRS[0] / "gen_hotleaves.py").read_bytes())
+
+    def test_an_input_only_the_data_root_has_is_taken_from_it(self):
+        self.assertEqual(self.merged("hot2e_only_there.csv", b"x\n"), b"x\n")
 
 
 class Rebuild(unittest.TestCase):
