@@ -1,6 +1,6 @@
 # R5-ab：R5 護欄第 4 條計時比對的種子與指令
 
-> 起草：2026-12-23。branch `r5-workload`。這是草稿，PI 確認後才登記（存成 `prereg/R5-ab.md`）。
+> 起草：2026-12-23。branch `r5-workload`。PI 確認後登記（2026-12-23），存成 `prereg/R5-ab.md`，之後不再修改。
 > 原因：`prereg/R5.md`（320f8bb）〈護欄第 4 條的計時比對〉寫明 bootstrap 的 rng seed「另行登記」。R5.md 登記後不再修改，所以種子與確切指令另寫一份，在比對開跑前登記。
 
 ## 登記的內容
