@@ -33,6 +33,8 @@ Four seeds would give 192 of each. LG1's other minimum, at least 200 runs per ar
 
 **If fallback (ii) is taken.** The final batch runs with `window_s` 0.3 and the recomputed `a_m,gate`. Each run costs about 0.2 s more.
 
+**A limit of this step.** The rerun is of run_r3 only, while LG1 computes `a_m,gate` pooled over every runner. The false-positive rate of the new `a_m,gate` on run_experiment, aging and YCSB is therefore not validated. If it is high there, the effect is voids and retries, not wrong data: a run voided for load is retried (LG1, "The final batch's void rate and retries"), and the final batch reports the void rate of every runner and arm as LG1 requires.
+
 ## b. C3's run count
 
 **What LG1 says.** "4 configurations × 2 settings × 3 workloads × 4 arms × seeds 1–10 × 5 reps × old and new runner = 9,600 runs; the new runner's 4,800 go into the halves by rep parity", with an estimated 4.1 h.
