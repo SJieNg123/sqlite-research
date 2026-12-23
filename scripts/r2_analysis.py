@@ -29,7 +29,7 @@ Followed, rule by rule (R2a unless named):
   void rate per (storage, arm): void pairs / scheduled pairs. Above 20% the arm gives no verdict, only
             a description (样本、執行與有效性).
   R2b init  R2b at a memory size is void when the copy to /tmp exceeded the init limit (R2b,
-            額外的有效性條件).
+            額外的有效性條件): more than 20% of that memory's /tmp points without Init Duration.
   split     pairs whose two points' utc_start are more than SPLIT_GAP_S apart are counted as split
             by an interruption, and listed (样本、執行與有效性). They are used as any pair.
   H-sync    package, M = 1, per (memory, pragma): c_q = median over valid baseline points of
@@ -56,14 +56,15 @@ Followed, rule by rule (R2a unless named):
             min, max) per point label; lead arms' median lead_actual_us next to L; c_init's three
             parts (bundle_read_us, bundle_parse_us, hint_build_us) as medians.
 
-Choices the registrations leave open, made here:
-  - an instance with no valid pair in a cell is left out and n_instances says so; a cell needs
-    MIN_INSTANCES (2) instances for a CI (the bootstrap needs two), else "no verdict".
+Choices the registrations leave open, made here and registered in prereg/R2R3-analysis.md:
+  - an instance with no valid pair in a cell is left out and n_instances says so; a cell with fewer
+    than MIN_INSTANCES (8) instances gives no verdict, as in R3 and R5.
   - SPLIT_GAP_S = 120: one point's update, waiter, init (at most 10 s, lead included) and invoke
     take well under that, so a longer gap means the driver stopped in between.
-  - R2b's init limit counts as exceeded at a memory size when any /tmp point there lacks REPORT's
-    Init Duration while its record or REPORT shows the environment ran (on-demand init over 10 s
-    is not reported as Init Duration).
+  - R2b's init limit counts as exceeded at a memory size when more than INIT_VOID_MAX (20%) of that
+    memory's scheduled /tmp points have a row without REPORT's Init Duration (on-demand init over
+    10 s is not reported as Init Duration). Below that, such a point voids only itself and its pair,
+    by the validity rule.
 """
 import argparse
 import hashlib
@@ -82,7 +83,8 @@ MARGIN = 0.10
 M_GRID = (1, 10, 100)
 BOOT_N, BOOT_SEED, ALPHA = 10000, 20261221, 0.05
 VOID_RATE_MAX = 0.20
-MIN_INSTANCES = 2
+MIN_INSTANCES = 8
+INIT_VOID_MAX = 0.20
 SPLIT_GAP_S = 120
 HSYNC_HOLDS, HSYNC_FAILS = 0.5, 0.1
 SERIAL = {"Skel serial-perpage": "Skel", "Skel+10 serial-perpage": "Skel+10", "Dump-N serial-perpage": "Dump-N",
@@ -231,17 +233,19 @@ def void_rates(prs):
     return {k: tuple(v) for k, v in out.items()}
 
 
-def r2b_init_void(rows, sched):
-    """{memory: number of /tmp points over the init limit}; a memory with any is void for R2b."""
-    over = Counter()
+def r2b_init_limit(rows, sched):
+    """{memory: (scheduled /tmp points, those whose row lacks Init Duration, void)}: R2b at a memory
+    size is void when the share is above INIT_VOID_MAX."""
+    n, missing = Counter(), Counter()
     for e in sched["points"]:
-        r = rows.get(e["point"]["point_id"])
-        if e["point"]["storage"] != "tmp" or r is None or "init_duration" in r:
+        if e["point"]["storage"] != "tmp":
             continue
-        ran = isinstance(r.get("record"), dict) or r.get("report") is not None
-        if ran:
-            over[memory(e["function"])] += 1
-    return dict(over)
+        m = memory(e["function"])
+        n[m] += 1
+        r = rows.get(e["point"]["point_id"])
+        if r is not None and "init_duration" not in r:
+            missing[m] += 1
+    return {m: (n[m], missing[m], missing[m] / n[m] > INIT_VOID_MAX) for m in sorted(n)}
 
 
 def split_pairs(prs):
@@ -263,13 +267,13 @@ def _utc(s):
 
 def judge(prs, sched, rows):
     rates = void_rates(prs)
-    init_void = r2b_init_void(rows, sched)
+    init_limit = r2b_init_limit(rows, sched)
     out = []
     for key, ps in sorted(cells(prs).items()):
         storage, w, arm, mem, prag = key
         sched_n, void_n, _why = rates[(storage, arm)]
         blocked = ("void rate" if void_n / sched_n > VOID_RATE_MAX else
-                   "R2b init limit" if storage == "tmp" and init_void.get(mem) else None)
+                   "R2b init limit" if storage == "tmp" and init_limit[mem][2] else None)
         for m in M_GRID:
             vals = instance_values(ps, lambda p, m=m: R(p, m))
             mean = statistics.fmean(vals) if vals else None
@@ -458,7 +462,8 @@ def analyse(res, bundle_bytes):
             "void_rates": [{"storage": s, "arm": a, "scheduled": n, "void": v, "rate": v / n,
                             "reasons": dict(sorted(why.items())), "judged": v / n <= VOID_RATE_MAX}
                            for (s, a), (n, v, why) in sorted(rates.items())],
-            "r2b_init_limit": r2b_init_void(rows, sched),
+            "r2b_init_limit": {m: {"tmp_points": n, "without_init_duration": k, "void": v}
+                               for m, (n, k, v) in r2b_init_limit(rows, sched).items()},
             "split_pairs": split_pairs(prs), "hsync": hsync(prs, blocks),
             "compressed_block_bytes": compressed_block_bytes(),
             "blocks": block_conversion(prs, blocks, compressed_block_bytes()),

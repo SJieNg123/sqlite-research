@@ -175,16 +175,55 @@ class Validity(Case):
         cell = v[("package", "A", "Skel serial-perpage", 128, "harness", 1)]
         self.assertEqual((cell["n_instances"], cell["verdict"], cell["ci_low"]), (1, "no verdict", None))
 
-    def test_r2b_at_a_memory_whose_copy_ran_past_the_init_limit_is_not_judged(self):
-        b = Batch(functions=(("package", 128), ("tmp", 128), ("tmp", 256))).fill()
-        row = b.rows[b.point("r2-tmp-m128|A|1|Skel serial-perpage|harness|0", "baseline")]
-        del row["init_duration"]
-        row["valid"] = False
-        sched, rows, prs, v = self.run_batch(b)
-        self.assertEqual(A.r2b_init_void(rows, sched), {128: 1})
+    def drop_init(self, b, fn, k):
+        """The first k points of function fn lose REPORT's Init Duration (driver.py: not valid)."""
+        pts = [e["point"]["point_id"] for e in b.entries if e["function"] == fn][:k]
+        for pid in pts:
+            del b.rows[pid]["init_duration"]
+            b.rows[pid]["valid"] = False
+        return pts
+
+    def test_r2b_at_a_memory_is_void_above_20_percent_of_its_points_without_init_duration(self):
+        b = Batch(functions=(("package", 128), ("tmp", 128), ("tmp", 256))).fill()     # 60 points per function
+        self.drop_init(b, "r2-tmp-m128", 13)                                            # 13 / 60 = 21.7 %
+        self.drop_init(b, "r2-tmp-m256", 12)                                            # 12 / 60 = 20 %
+        self.drop_init(b, "r2-package-m128", 30)
+        with mock.patch.object(A, "VOID_RATE_MAX", 1.0):
+            sched, rows, prs, v = self.run_batch(b)
+        self.assertEqual(A.r2b_init_limit(rows, sched), {128: (60, 13, True), 256: (60, 12, False)})
         self.assertEqual(v[("tmp", "A", "Skel serial-perpage", 128, "harness", 1)]["verdict"], "not judged (R2b init limit)")
         self.assertNotIn("not judged", v[("tmp", "A", "Skel serial-perpage", 256, "harness", 1)]["verdict"])
-        self.assertNotIn("not judged", v[("package", "A", "Skel serial-perpage", 128, "harness", 1)]["verdict"])
+        self.assertNotIn("not judged", v[("package", "A", "Skel serial-perpage", 128, "harness", 1)]["verdict"], "R2a has no such rule")
+
+    def test_a_single_point_without_init_duration_voids_only_its_pair(self):
+        b = Batch(functions=(("tmp", 128),)).fill()
+        pid = self.drop_init(b, "r2-tmp-m128", 1)[0]
+        sched, rows, prs, v = self.run_batch(b)
+        self.assertEqual(A.r2b_init_limit(rows, sched), {128: (60, 1, False)})
+        void = [p for p in prs if p["void"]]
+        self.assertEqual(len(void), 1)
+        self.assertIn("no Init Duration", void[0]["void"])
+        self.assertIn(pid, {void[0]["base"]["point"]["point_id"], void[0]["arm_row"]["point"]["point_id"]})
+        self.assertEqual(v[("tmp", "A", "Skel serial-perpage", 128, "harness", 1)]["verdict"], "higher")
+
+    def test_points_that_did_not_run_do_not_count_toward_the_init_limit(self):
+        b = Batch(functions=(("tmp", 128),)).fill()
+        for e in b.entries[:13]:                                    # 13 / 60 not run: void "not run", not over the init limit
+            del b.rows[e["point"]["point_id"]]
+        sched, rows, prs, _v = self.run_batch(b)
+        self.assertEqual(A.r2b_init_limit(rows, sched), {128: (60, 0, False)})
+
+    def test_eight_instances_are_judged_and_seven_are_not(self):
+        for valid_seeds, want in ((8, "higher"), (7, "no verdict")):
+            b = Batch().fill()
+            for e in b.entries:
+                if e["point"]["seed"] > valid_seeds and e["point"]["label"] == "baseline":
+                    b.rows[e["point"]["point_id"]]["valid"] = False
+            with mock.patch.object(A, "VOID_RATE_MAX", 1.0):
+                _s, _r, _p, v = self.run_batch(b)
+            cell = v[("package", "A", "Skel serial-perpage", 128, "harness", 1)]
+            self.assertEqual((cell["n_instances"], cell["verdict"]), (valid_seeds, want))
+        self.assertEqual(A.MIN_INSTANCES, 8)
 
 
 class Split(Case):
