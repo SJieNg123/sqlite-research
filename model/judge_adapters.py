@@ -49,8 +49,9 @@ Interpretations (each one a choice the sources leave to the reader)
            the predicted t_deliver interval [lo, hi] that rule B used (prereg/design/r2_lead_grid.py:
            hi alone when hi / lo < 2, else lo and hi), and L = 0 is x = 0. Where rule B used both ends,
            two L values feed one x record, and the judge pools their pairs within a seed; lead_end
-           (lo, hi) says which, so a filtered table can keep one end. lead_grid_from_predictions()
-           rebuilds the driver's grid from predictions/heldout.json and is tested against lead_grid.json.
+           (lo, hi) says which, so a filtered table can keep one end. lead_labels() takes
+           the L values from lead_grid.json itself (r2-lambda 5bf0ec0, rule B from predictions 17927e6)
+           and labels each with its unique (x, end) from the predictions' t_deliver interval.
   t_deliver per row, not aggregated: serial arms the fg delivery (Lambda fg_deliver_us, workstation
            fg_end); lead and hybrid arms the helper's first-to-last hint span (R4 判定規則 item 4,
            which names the helper span for hybrid although the hybrid prediction is fg plus bg;
@@ -64,6 +65,7 @@ import hashlib
 import json
 import math
 import re
+import subprocess
 import sys
 from collections import Counter, defaultdict
 from dataclasses import astuple, dataclass, fields
@@ -134,13 +136,27 @@ class Run:
 RUN_COLUMNS = tuple(f.name for f in fields(Run))
 
 
+LEAD_GRID_REV = "5bf0ec0"   # r2-lambda: the driver.py whose lead arms the batch runs
+LEAD_GRID_PATH = "deployment/lambda/r2/lead_grid.json"
+LEAD_GRID_SOURCE = "17927e6:predictions/summary.txt"
+
+
+def load_lead_grid(path=None):
+    """lead_grid.json as R2's driver reads it: a file, or by default the blob at LEAD_GRID_REV."""
+    if path is not None:
+        return json.loads(Path(path).read_text())
+    root = Path(__file__).resolve().parents[1]
+    return json.loads(subprocess.run(["git", "-C", str(root), "show", f"{LEAD_GRID_REV}:{LEAD_GRID_PATH}"],
+                                     capture_output=True, check=True).stdout)
+
+
 class Coverage:
     """What the predictions define: config_ids, cell prefixes and Lambda's lead arm names by L."""
 
-    def __init__(self, records):
+    def __init__(self, records, lead_grid=None):
         self.ids = {r["config_id"] for r in records}
         self.prefixes = {cid.rsplit("/", 2)[0] for cid in self.ids}
-        self.lead = lead_grid_from_predictions(records)
+        self.lead = lead_labels(load_lead_grid() if lead_grid is None else lead_grid, records)
 
     def check(self, cell, plan, M):
         if plan == BASELINE:
@@ -154,10 +170,9 @@ def _x_name(f):
     return f"{f:g}"
 
 
-def lead_grid_from_predictions(records):
-    """{(storage, memory_mb, workload, plan): {L_ms: (x, end)}} by rule B (prereg/design/r2_lead_grid.py)
-    from each Lambda "<plan> lead@1*t_deliver" record's t_deliver interval. An L two (x, end) give is
-    mapped to None and refused when it is met."""
+def lead_t_deliver_ms(records):
+    """{(storage, memory_mb, workload, plan): (lo, hi)} in ms: the predicted t_deliver interval of each
+    Lambda "<plan> lead@1*t_deliver" record, the same on every (setting, M) record of that key."""
     ends = {}
     for r in records:
         m = re.fullmatch(r"(Dump|Skel) lead@1\*t_deliver", r["plan"]["name"])
@@ -166,14 +181,44 @@ def lead_grid_from_predictions(records):
             key = (r["storage"], r["memory_mb"], r["workload"], m.group(1))
             if ends.setdefault(key, (lo, hi)) != (lo, hi):
                 raise Refuse(f"{key}: lead@1 t_deliver differs between records")
+    return ends
+
+
+def lead_labels(lead_grid, records):
+    """{(storage, memory_mb, workload, plan): {L_ms: (x, end)}}: every L of R2's lead_grid.json, which
+    names the lead arms the batch ran, labelled with the predictions' multiple x of t_deliver and the
+    end (lo, hi) it was taken from: the unique (x, end) with round(x * end, 3) == L (L = 0 is x = 0).
+    Refuses a grid that is not rule B's from predictions 17927e6, a lead plan of the predictions the grid
+    has no L values for, an L that no (x, end) or more than one gives, and a key whose L values do not
+    cover every x of the predictions (0, 0.5, 1, 2)."""
+    if lead_grid.get("rule") != "B" or lead_grid.get("source") != LEAD_GRID_SOURCE:
+        raise Refuse(f"lead_grid.json: rule {lead_grid.get('rule')!r}, source {lead_grid.get('source')!r}; "
+                     f"want rule 'B' from {LEAD_GRID_SOURCE}")
+    ends = lead_t_deliver_ms(records)
+    grid = {}
+    for name, Ls in lead_grid["L_ms"].items():
+        storage, mem, w, plan = name.split("/")
+        grid[storage, int(mem.removeprefix("m")), w, plan] = Ls
+    if set(ends) - set(grid):
+        raise Refuse(f"lead_grid.json has no L values for the predictions' lead plans {sorted(set(ends) - set(grid))}")
     out = {}
-    for key, (lo, hi) in ends.items():
-        grid = {0.0: ("0", "")}
-        for name, e in ([("hi", hi)] if hi / lo < 2 else [("lo", lo), ("hi", hi)]):
-            for f in LEAD_FACTORS:
-                L = round(f * e, 3)
-                grid[L] = None if L in grid else (_x_name(f), name)
-        out[key] = grid
+    for key, Ls in grid.items():
+        if key not in ends:      # a lead plan the given predictions do not hold: its rows are refused later
+            continue
+        lo, hi = ends[key]
+        labels = {}
+        for L in Ls:
+            found = [("0", "")] if L == 0 else []
+            found += [(_x_name(f), end) for end, e in (("lo", lo), ("hi", hi)) for f in LEAD_FACTORS
+                      if round(f * e, 3) == L]
+            if len(found) != 1:
+                raise Refuse(f"lead_grid.json {key}: L = {L} ms is {'no' if not found else 'more than one'} "
+                             f"x * t_deliver end of the predictions (t_deliver {lo}, {hi} ms): {found}")
+            labels[float(L)] = found[0]
+        xs = {x for x, _ in labels.values()}
+        if xs != {"0"} | {_x_name(f) for f in LEAD_FACTORS}:
+            raise Refuse(f"lead_grid.json {key}: its L values cover x {sorted(xs)}, not every x the predictions have")
+        out[key] = labels
     return out
 
 
@@ -228,9 +273,7 @@ def r2_identity(row, cov):
         want = dict(R2_NO_PLAN, bg=bg, bg_hint="chunked", bg_start="init" if us else "request", bg_lead_us=us)
         grid = cov.lead.get((R2_STORAGE[storage], mem, w, bg), {})
         if L not in grid:
-            raise Refuse(f"arm {arm!r} of {cell}: L is not on rule B's grid {sorted(grid)}")
-        if grid[L] is None:
-            raise Refuse(f"arm {arm!r} of {cell}: L is x * t_deliver for two (x, end)")
+            raise Refuse(f"arm {arm!r} of {cell}: L is not in lead_grid.json {sorted(grid)}")
         x, end = grid[L]
         plan = f"{bg} lead@{x}*t_deliver"
     else:
@@ -398,9 +441,10 @@ def write_drops(path, drops):
         w.writerows([b, reason, arm, n] for (b, reason, arm), n in sorted(drops.items()))
 
 
-def adapt(records, r2=None, r3=None):
-    """(runs, drops) for the given batch outputs; drops keyed (batch, reason, arm)."""
-    cov = Coverage(records)
+def adapt(records, r2=None, r3=None, lead_grid=None):
+    """(runs, drops) for the given batch outputs; drops keyed (batch, reason, arm). lead_grid: the
+    parsed lead_grid.json, by default the blob at LEAD_GRID_REV."""
+    cov = Coverage(records, lead_grid)
     runs, drops = [], Counter()
     for batch, src, fn in (("r2", r2, r2_runs), ("r3", r3, r3_runs)):
         if src is not None:
@@ -416,11 +460,13 @@ def main(argv=None):
     ap.add_argument("--r2", help="driver.py run's r2.jsonl")
     ap.add_argument("--r3", help="run_r3.py's output directory (index.tsv, runs/, r3_dispatch.json)")
     ap.add_argument("--out", required=True, help="level-0 CSV for judge_heldout.py --runs")
+    ap.add_argument("--lead-grid", help=f"lead_grid.json (default: {LEAD_GRID_PATH} at r2-lambda {LEAD_GRID_REV})")
     a = ap.parse_args(argv)
     if not a.r2 and not a.r3:
         ap.error("give --r2, --r3, or both")
     try:
-        runs, drops = adapt(json.loads(Path(a.predictions).read_text())["records"], a.r2, a.r3)
+        runs, drops = adapt(json.loads(Path(a.predictions).read_text())["records"], a.r2, a.r3,
+                            load_lead_grid(a.lead_grid))
     except Refuse as e:
         print(f"refused: {e}", file=sys.stderr)
         return 2

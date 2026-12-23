@@ -11,6 +11,7 @@ import base64
 import copy
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -249,28 +250,88 @@ class Tmp(unittest.TestCase):
 
 # ---- tests --------------------------------------------------------------------------------------
 
+LEAD_GRID = json.loads(git_show(DRIVER_REV, "deployment/lambda/r2/lead_grid.json"))
+
+
+def one_key_grid(Ls, lo, hi):
+    rec = {"platform": "lambda", "plan": {"name": "Dump lead@1*t_deliver"}, "storage": "tmp", "memory_mb": 128,
+           "workload": "A", "t_deliver": {"mean": [lo * 1000, hi * 1000]}}
+    return {"rule": "B", "source": ja.LEAD_GRID_SOURCE, "L_ms": {"tmp/m128/A/Dump": Ls}}, [rec]
+
+
 class LeadGrid(unittest.TestCase):
-    def test_rule_b_from_the_predictions_is_the_grid_driver_scheduled(self):
-        got = {f"{s}/m{m}/{w}/{p}": sorted(g) for (s, m, w, p), g in ja.lead_grid_from_predictions(PREDICTIONS).items()}
-        self.assertEqual(got, json.loads(git_show(DRIVER_REV, "deployment/lambda/r2/lead_grid.json"))["L_ms"])
+    def test_every_L_of_lead_grid_json_gets_one_x_and_end_and_every_x_is_covered(self):
+        labels = ja.lead_labels(LEAD_GRID, PREDICTIONS)
+        self.assertEqual(len(labels), len(LEAD_GRID["L_ms"]))
+        for name, Ls in LEAD_GRID["L_ms"].items():
+            s, m, w, p = name.split("/")
+            got = labels[s, int(m[1:]), w, p]
+            self.assertEqual(sorted(got), sorted(Ls))
+            self.assertEqual({x for x, _ in got.values()}, {"0", "0.5", "1", "2"})
+        self.assertEqual(ja.load_lead_grid(), LEAD_GRID)
 
     def test_two_ends_name_one_x_and_one_end_names_hi(self):
-        g = ja.lead_grid_from_predictions(PREDICTIONS)
+        g = ja.lead_labels(LEAD_GRID, PREDICTIONS)
         self.assertEqual(g["tmp", 256, "A", "Skel"][0.02], ("0.5", "lo"))
         self.assertEqual(g["tmp", 256, "A", "Skel"][0.195], ("0.5", "hi"))
         self.assertEqual(g["squashfs", 128, "A", "Dump"][1321.114], ("0.5", "hi"))
         self.assertEqual(g["squashfs", 128, "A", "Dump"][0.0], ("0", ""))
 
+    def test_an_L_that_two_x_give_is_refused(self):
+        # hi = 4 lo: 2 * lo = 0.5 * hi = 2.0
+        grid, recs = one_key_grid([0.0, 0.5, 1.0, 2.0, 4.0, 8.0], 1.0, 4.0)
+        with self.assertRaisesRegex(ja.Refuse, "more than one"):
+            ja.lead_labels(grid, recs)
 
-    def test_an_L_that_two_x_give_is_marked_ambiguous(self):
-        # hi = 4 lo: 2 * lo = 0.5 * hi
-        rec = {"platform": "lambda", "plan": {"name": "Dump lead@1*t_deliver"}, "storage": "tmp", "memory_mb": 128,
-               "workload": "A", "t_deliver": {"mean": [1000.0, 4000.0]}}
-        g = ja.lead_grid_from_predictions([rec])["tmp", 128, "A", "Dump"]
-        self.assertEqual((g[1.0], g[2.0], g[4.0]), (("1", "lo"), None, ("1", "hi")))
+    def test_an_L_no_x_gives_is_refused(self):
+        grid, recs = one_key_grid([0.0, 0.5, 1.0, 2.0, 1.5, 3.0, 6.0, 3.3], 1.0, 3.0)
+        with self.assertRaisesRegex(ja.Refuse, "is no x"):
+            ja.lead_labels(grid, recs)
+
+    def test_a_grid_that_misses_an_x_is_refused(self):
+        grid, recs = one_key_grid([0.0, 0.5, 1.0, 1.5, 3.0], 1.0, 3.0)   # x = 2 (L = 2.0, 6.0) absent
+        with self.assertRaisesRegex(ja.Refuse, "not every x"):
+            ja.lead_labels(grid, recs)
+
+    def test_a_predicted_lead_plan_the_grid_lacks_is_refused(self):
+        grid, recs = one_key_grid([0.0, 0.5, 1.0, 2.0, 1.5, 3.0, 6.0], 1.0, 3.0)
+        recs.append(dict(recs[0], memory_mb=256))
+        with self.assertRaisesRegex(ja.Refuse, "has no L values"):
+            ja.lead_labels(grid, recs)
+        self.assertEqual(ja.lead_labels(grid, recs[:1])["tmp", 128, "A", "Dump"][6.0], ("2", "hi"))
+
+    def test_a_grid_from_another_source_is_refused(self):
+        grid, recs = one_key_grid([0.0, 0.5, 1.0, 2.0, 1.5, 3.0, 6.0], 1.0, 3.0)
+        grid["source"] = "fdf8442:predictions/summary.txt"
+        with self.assertRaisesRegex(ja.Refuse, "source"):
+            ja.lead_labels(grid, recs)
 
 
 class Coverage(unittest.TestCase):
+    def test_every_lead_arm_the_driver_schedules_has_a_prediction(self):
+        """Every lead arm of driver.registered_schedule() (named by L in ms from lead_grid.json) maps to
+        a "<plan> lead@<x>*t_deliver" record of the predictions at every M; every Lambda lead record is
+        reached by at least one scheduled arm."""
+        cov = ja.Coverage(PREDICTIONS)
+        lead_arms, reached = set(), set()
+        for e in SCHEDULE["points"]:
+            arm = e["pair_id"].split("|")[3]
+            if not ja.R2_LEAD_ARM.fullmatch(arm):
+                continue
+            cell, plan, *_ = ja.r2_identity(e, cov)
+            if plan == jh.BASELINE:      # the baseline point of a lead pair
+                continue
+            self.assertRegex(plan, r"^(Dump|Skel) lead@(0|0\.5|1|2)\*t_deliver$")
+            for M in jh.GRIDS["lambda"]:
+                cov.check(cell, plan, M)
+                reached.add(f"{cell}/{plan}/M{M}")
+            lead_arms.add((cell, arm))
+        want = {r["config_id"] for r in PREDICTIONS if r["platform"] == "lambda"
+                and re.fullmatch(r"(Dump|Skel) lead@.*", r["plan"]["name"])}
+        self.assertEqual(reached, want)
+        self.assertGreater(len(lead_arms), 0)
+
+
     def test_every_scheduled_r2_point_maps_onto_the_lambda_records_and_covers_them(self):
         cov = ja.Coverage(PREDICTIONS)
         got = set()
@@ -403,7 +464,7 @@ class R2Refusals(Tmp):
         row = r2_row(e, base_t_end(1, 0))
         row["pair_id"] = row["pair_id"].replace("1321.114", "1321.115")
         row["point"]["label"] = row["point"]["label"].replace("1321.114", "1321.115")
-        self.refused([json.dumps(row)], "not on rule B's grid")
+        self.refused([json.dumps(row)], "not in lead_grid.json")
 
     def test_plan_not_the_arms(self):
         rows = self.rows()
