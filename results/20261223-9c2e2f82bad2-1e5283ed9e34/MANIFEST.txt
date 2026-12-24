@@ -1,0 +1,17 @@
+kind        r2
+built_utc   2026-12-23T14:16:06Z
+git_head    9c2e2f82bad2a9a8425a04d2ad337d4134743ed4
+pinned      5bf0ec095d1ee0cfb0268978bf3645bd0301e949 (R2_HANDLER_COMMIT of the registered R2 preregs)
+lambda      REGION=ap-southeast-2
+lambda      RUNTIME=python3.12
+lambda      ARCH=x86_64
+lambda      TIMEOUT_S=300
+lambda      EPHEMERAL_MB=512
+lambda      MEMS="128 256"
+96fbb5ee71c18e57f99358b5e15436f3254f6d6f5c0556de4e2b7a27cc202254  bundle.json
+536935a3c0f0ae278f9c36a191a174c8e2d675751e48fc15b060cb03d1651391  handler.py
+9d56764ac896a086dad887dbb64d7d088cd62d88cfc891ca6883f08ed28a2644  libr2deliver.so
+892ea8777745b7da4047546dc19ce872c6d92c3a26095953dad81496be015c15  oracle.py
+96e31ebe0fca39d277d3996621c12015de90b0cd0c6d51f63ecba2afd099cca4  residency.py
+2d4c99c43fdf7cbd8f3045e071ded0d012de49748a7c7d704bf135e1fc58748d  sqlite_bridge.py
+2504a6b15f4b202b11234549ab1d46e22eb808e0b03a5731236083122237fdd1  test.db

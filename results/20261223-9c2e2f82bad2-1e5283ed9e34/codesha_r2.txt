@@ -1,0 +1,12 @@
+r2-package-m128 CodeSha256 expected=<CODE_SHA256> zip=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4= deployed=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4=
+!!! r2-package-m128: CodeSha256 mismatch, refusing to invoke
+r2-package-m128 CodeSha256 expected=<CODE_SHA256> zip=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4= deployed=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4=
+!!! r2-package-m128: CodeSha256 mismatch, refusing to invoke
+r2-package-m128 CodeSha256 expected=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4= zip=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4= deployed=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4=
+r2-package-m128 settings python3.12 x86_64 300 128 512
+r2-tmp-m128 CodeSha256 expected=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4= zip=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4= deployed=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4=
+r2-tmp-m128 settings python3.12 x86_64 300 128 512
+r2-package-m256 CodeSha256 expected=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4= zip=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4= deployed=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4=
+r2-package-m256 settings python3.12 x86_64 300 256 512
+r2-tmp-m256 CodeSha256 expected=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4= zip=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4= deployed=wZo4AbI7iVKN12Ji2/hrYQWagV/7GkZouKVNNGgrhk4=
+r2-tmp-m256 settings python3.12 x86_64 300 256 512
