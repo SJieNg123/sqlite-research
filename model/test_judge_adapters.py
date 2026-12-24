@@ -419,8 +419,10 @@ class R2(Tmp):
                          [410.0] * 5 + [(40 * 2 + 1) * 10 / 2] + [410.0] * 4)
         self.assertEqual(level1[f"{PKG_CELL}/Skel serial-perpage/M1"]["dT"], [51.0] * 2 + [50.5] + [51.0] * 7)
         self.assertEqual(level1[f"{PKG_CELL}/Dump serial-perpage/M100"]["dT"][3], (-200 * 2 + 2) * 100 / 2)
-        # two L values (0.5 lo and 0.5 hi) feed lead@0.5: six pairs per seed, mean (3+1 + 6+1) / 2
-        self.assertEqual(level1[f"{TMP_CELL}/Skel lead@0.5*t_deliver/M1"]["dT"], [5.5] * 10)
+        # two L values (0.5 lo and 0.5 hi) of lead@0.5 are two measured records, never pooled (R4-judge 4)
+        lead = f"{TMP_CELL}/Skel lead@0.5*t_deliver/M1"
+        self.assertNotIn(lead, level1)
+        self.assertEqual((level1[lead + "@lo"]["dT"], level1[lead + "@hi"]["dT"]), ([4.0] * 10, [7.0] * 10))
 
     def test_judged_against_small_predictions_and_the_real_ones(self):
         level1, _ = jh.derive_level1([{k: getattr(r, k) for k in ja.RUN_COLUMNS} for r in self.runs])
@@ -610,7 +612,7 @@ class CLI(Tmp):
                             "--runs", str(runs), "--out", str(self.d / "j")], capture_output=True, text=True)
         self.assertEqual(p.returncode, 0, p.stderr)
         rows = {l.split("\t")[0]: l.split("\t") for l in (self.d / "j/records.tsv").read_text().splitlines()}
-        head = rows["config_id"]
+        head = rows["record"]
         self.assertEqual(rows[f"{PKG_CELL}/Skel serial-perpage/M1"][head.index("dT_verdict")], jh.MATCH)
         self.assertEqual(rows["ws/a/harness/A/Skel serial-perpage/M10"][head.index("dT_verdict")], jh.MATCH)
 

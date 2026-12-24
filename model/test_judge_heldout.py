@@ -9,6 +9,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections import Counter
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -19,10 +20,18 @@ PREFIX = "lambda/squashfs/m128/harness/A"
 SMALL, BULK = "small set", "bulk"
 
 
+def plan_fields(name):
+    """serial unless the name says lead (bg only) or hybrid (fg and bg), as in the predictions."""
+    p = name.split()[0]
+    if "hybrid" in name:
+        return {"name": name, "fg": "Skel", "bg": "Dump-Skel"}
+    return {"name": name, "fg": None, "bg": p} if "lead" in name else {"name": name, "fg": p, "bg": None}
+
+
 def rec(plan, M, family, point=None, interval=None, region=SMALL, cands=None, xo=None, td=None,
         role=jh.REQUEST_PATH, prefix=PREFIX, group="T1-sq128", missing=()):
     return {"config_id": f"{prefix}/{plan}/M{M}", "group": group, "platform": "lambda", "storage": "squashfs",
-            "setting": "harness", "memory_mb": 128, "workload": "A", "plan": {"name": plan}, "family": family,
+            "setting": "harness", "memory_mb": 128, "workload": "A", "plan": plan_fields(plan), "family": family,
             "role": role, "M": M, "dT_point": point, "dT_interval": interval, "best_region": region,
             "best_region_candidates": cands or [region], "crossover_M": xo, "t_deliver": td,
             "missing": list(missing)}
@@ -272,6 +281,43 @@ class Level0(unittest.TestCase):
         self.assertEqual(out[f"{cell}/Dump/M10"]["dT"][3], -500)
         self.assertEqual(notes, {"Lambda pair without a baseline row (its plan rows unpaired)": 1})
 
+    def test_delivery_quantities_are_the_rep_median_within_a_seed(self):
+        cell = "lambda/squashfs/m128/harness/A"
+        rows = []
+        for rep, (td, fg, lead) in enumerate(((10, 1, 7), (50, 3, 7), (12, 2, 7))):
+            pair = f"p{rep}"
+            rows.append({"cell": cell, "plan": "baseline", "M": 1, "seed": 2, "rep": rep, "T_us": 100, "pair": pair})
+            rows.append({"cell": cell, "plan": "Skel", "M": 1, "seed": 2, "rep": rep, "T_us": 90, "pair": pair,
+                         "t_deliver_us": td, "fg_deliver_us": fg, "bg_span_us": "", "lead_actual_us": str(lead)})
+        out, _ = jh.derive_level1(rows)
+        e = out[f"{cell}/Skel/M1"]
+        self.assertEqual((e["t_deliver"][1], e["fg_deliver"][1], e["lead_actual"][1]), (12, 2, 7))
+        self.assertEqual(e["t_deliver"][0], None)
+        self.assertNotIn("bg_span", e)
+        ws_rows = [{"cell": "ws/a/harness/A", "plan": p, "M": 1, "seed": 1, "rep": i, "T_us": 100, "pair": "",
+                    "t_deliver_us": t} for p in ("baseline", "Skel") for i, t in enumerate((4, 40, 5, 6))]
+        self.assertEqual(jh.derive_level1(ws_rows)[0]["ws/a/harness/A/Skel/M1"]["t_deliver"][0], 5.5)
+
+    def test_lead_end_splits_lambda_records_and_pairs(self):
+        cell = "lambda/tmp/m256/harness/B"
+        rows = []
+        for pair, end, t in (("a", "lo", 90), ("b", "hi", 60), ("c", "lo", 80)):
+            rows.append({"cell": cell, "plan": "baseline", "M": 1, "seed": 1, "rep": 0, "T_us": 100, "pair": pair})
+            rows.append({"cell": cell, "plan": "Dump lead@1*t_deliver", "M": 1, "seed": 1, "rep": 0, "T_us": t,
+                         "pair": pair, "lead_end": end})
+        out, _ = jh.derive_level1(rows)
+        plan = f"{cell}/Dump lead@1*t_deliver/M1"
+        self.assertEqual(sorted(out), [plan + "@hi", plan + "@lo"])
+        self.assertEqual((out[plan + "@lo"]["dT"][0], out[plan + "@hi"]["dT"][0]), (15, 40))
+        with self.assertRaisesRegex(jh.Refuse, "holds an arm twice"):      # two ends sharing one baseline
+            jh.derive_level1(rows[:2] + [dict(rows[1], lead_end="hi")])
+        base = {"cell": cell, "plan": "baseline", "M": 1, "seed": 1, "rep": 0, "T_us": 5, "pair": "p"}
+        for bad in (dict(base, lead_end="lo"), dict(rows[1], lead_end="mid"),
+                    {"cell": "ws/a/harness/A", "plan": "Dump lead@40us", "M": 1, "seed": 1, "rep": 0, "T_us": 5,
+                     "pair": "", "lead_end": "lo"}):
+            with self.assertRaises(jh.Refuse):
+                jh.derive_level1([bad])
+
     def test_malformed_run_tables_are_refused(self):
         cell = "lambda/tmp/m256/harness/B"
         base = {"cell": cell, "plan": "baseline", "M": 1, "seed": 1, "rep": 0, "T_us": 5, "pair": "p"}
@@ -287,8 +333,10 @@ class Level0(unittest.TestCase):
     def test_dT_from_both_levels_is_refused(self):
         with self.assertRaises(jh.Refuse):
             jh.merge_measured({"x": {"dT": const(1)}}, {"x": {"dT": const(2)}})
-        self.assertEqual(jh.merge_measured({"x": {"t_deliver": const(1)}}, {"x": {"dT": const(2)}}),
-                         {"x": {"t_deliver": const(1), "dT": const(2)}})
+        self.assertEqual(jh.merge_measured({"x": {"lead_actual": const(1)}}, {"x": {"dT": const(2)}}),
+                         {"x": {"lead_actual": const(1), "dT": const(2)}})
+        with self.assertRaisesRegex(jh.Refuse, "t_deliver given both"):
+            jh.merge_measured({"x": {"t_deliver": const(1)}}, {"x": {"dT": const(2), "t_deliver": const(1)}})
 
     def test_unknown_measured_config_id_is_refused(self):
         with self.assertRaises(jh.Refuse):
@@ -348,6 +396,132 @@ class Labels(unittest.TestCase):
         del measured[f"{PREFIX}/Dump lead/M10"]
         g = jh.judge(records, measured)["groups"]["T1-sq128"]
         self.assertEqual((g["label"], g["interval-only 無實測"]), (jh.HOLDS, 1))
+
+
+LEAD_KEY = "squashfs/m128/A/Dump"
+BOTH_ENDS = [0.0, 0.5, 1.0, 2.0, 1.5, 3.0, 6.0]      # t_deliver [1, 3] ms: x * lo, then x * hi
+HI_ONLY = [0.0, 1.5, 3.0, 6.0]
+
+
+def lead_set(Ls=BOTH_ENDS, role=jh.REQUEST_PATH):
+    """Lambda Dump lead@x records on the Lambda grid, t_deliver [1000, 3000] us, and their lead_grid.json."""
+    records = [rec(f"Dump lead@{x}*t_deliver", M, BULK, interval=[0.0, 10.0], region=BULK, xo=1, role=role,
+                   td={"mean": [1000.0, 3000.0]}) for x in ("0", "0.5", "1", "2") for M in LAM]
+    return records, {"rule": "B", "source": jh.LEAD_GRID_SOURCE, "L_ms": {LEAD_KEY: Ls}}
+
+
+def cid(plan, M):
+    return f"{PREFIX}/{plan}/M{M}"
+
+
+class MeasuredRecords(unittest.TestCase):
+    """prereg/R4-judge.md 4: each L of a Lambda lead@x record is a measured record of its own."""
+
+    def test_each_end_rule_b_used_is_a_record_and_x0_is_one(self):
+        records, grid = lead_set()
+        units = jh.measured_units(records, grid)
+        self.assertEqual(units[cid("Dump lead@0.5*t_deliver", 1)],
+                         [(cid("Dump lead@0.5*t_deliver", 1) + "@hi", "hi", 1.5),
+                          (cid("Dump lead@0.5*t_deliver", 1) + "@lo", "lo", 0.5)])
+        self.assertEqual(units[cid("Dump lead@0*t_deliver", 1)], [(cid("Dump lead@0*t_deliver", 1), "", 0.0)])
+        records, grid = lead_set(HI_ONLY)
+        self.assertEqual(jh.measured_units(records, grid)[cid("Dump lead@2*t_deliver", 10)],
+                         [(cid("Dump lead@2*t_deliver", 10) + "@hi", "hi", 6.0)])
+        self.assertEqual(jh.measured_units([rec("Skel", 1, SMALL)])[cid("Skel", 1)], [(cid("Skel", 1), "", None)])
+
+    def test_two_ends_are_judged_separately_against_one_prediction(self):
+        records, grid = lead_set()
+        units = jh.measured_units(records, grid)
+        measured = {u: {"dT": const(5)} for us in units.values() for u, _, _ in us}
+        measured[cid("Dump lead@1*t_deliver", 10) + "@lo"] = {"dT": const(50)}
+        res = jh.judge(records, measured, grid)
+        rows = {r["unit"]: r for r in res["records"]}
+        self.assertEqual(len(rows), 3 * (1 + 2 + 2 + 2))
+        lo, hi = rows[cid("Dump lead@1*t_deliver", 10) + "@lo"], rows[cid("Dump lead@1*t_deliver", 10) + "@hi"]
+        self.assertEqual((lo["config_id"], lo["pred_dT"], lo["dT_verdict"], lo["L_ms"]),
+                         (cid("Dump lead@1*t_deliver", 10), (0.0, 10.0), jh.MISS, 1.0))
+        self.assertEqual((hi["config_id"], hi["pred_dT"], hi["dT_verdict"], hi["L_ms"]),
+                         (cid("Dump lead@1*t_deliver", 10), (0.0, 10.0), jh.MATCH, 3.0))
+        g = res["groups"]["T1-sq128"]
+        self.assertEqual((g["request-path judged"], g["request-path 符合"]), (21, 20))
+        cells = {c["cell"]: c for c in res["cells"]}
+        self.assertEqual((cells[f"{PREFIX}/M10"]["best_plan"], cells[f"{PREFIX}/M10"]["best_mean"]),
+                         ("Dump lead@1*t_deliver@lo", 50.0))
+        self.assertEqual(sorted(m["plan_series"] for m in res["mstar"]),
+                         sorted([f"{PREFIX}/Dump lead@{x}*t_deliver" + e for x in ("0.5", "1", "2") for e in ("@hi", "@lo")]
+                                + [f"{PREFIX}/Dump lead@0*t_deliver"]))
+
+    def test_an_end_without_data_is_unmeasured_and_leaves_its_cell_incomplete(self):
+        records, grid = lead_set()
+        units = jh.measured_units(records, grid)
+        measured = {u: {"dT": const(5)} for us in units.values() for u, _, _ in us}
+        del measured[cid("Dump lead@2*t_deliver", 100) + "@lo"]
+        res = jh.judge(records, measured, grid)
+        row = next(r for r in res["records"] if r["unit"] == cid("Dump lead@2*t_deliver", 100) + "@lo")
+        self.assertEqual(row["dT_verdict"], jh.NO_MEAS)
+        cell = next(c for c in res["cells"] if c["cell"] == f"{PREFIX}/M100")
+        self.assertEqual((cell["verdict"], cell["unmeasured_plans"]), (jh.INCOMPLETE, ["Dump lead@2*t_deliver@lo"]))
+        self.assertEqual(res["groups"]["T1-sq128"]["label"], jh.INCOMPLETE)
+
+    def test_a_pooled_or_unknown_end_is_refused(self):
+        records, grid = lead_set(HI_ONLY)
+        for bad in (cid("Dump lead@1*t_deliver", 1), cid("Dump lead@1*t_deliver", 1) + "@lo",
+                    cid("Dump lead@0*t_deliver", 1) + "@hi"):
+            with self.assertRaisesRegex(jh.Refuse, "lead ends"):
+                jh.judge(records, {bad: {"dT": const(1)}}, grid)
+
+    def test_lead_actual_is_reported_and_changes_nothing(self):
+        records, grid = lead_set()
+        units = jh.measured_units(records, grid)
+        base = {u: {"dT": const(5)} for us in units.values() for u, _, _ in us}
+        late = {u: dict(v, lead_actual=const(9e6)) for u, v in base.items()}
+        a, b = jh.judge(records, base, grid), jh.judge(records, late, grid)
+        strip = [{k: v for k, v in r.items() if k != "lead_actual"} for r in a["records"]]
+        self.assertEqual(strip, [{k: v for k, v in r.items() if k != "lead_actual"} for r in b["records"]])
+        self.assertEqual((a["cells"], a["mstar"], a["groups"]), (b["cells"], b["mstar"], b["groups"]))
+        self.assertEqual(b["records"][0]["lead_actual"], jh.Stat(9e6, 9e6, 9e6))
+        self.assertIsNone(a["records"][0]["lead_actual"])
+
+
+def ws(rec_):
+    """The record moved to the workstation (configuration a, M = 1)."""
+    return dict(rec_, platform="workstation", config_id=rec_["config_id"].replace(PREFIX, "ws/a/harness/A"),
+                memory_mb=None, cpu_config="a")
+
+
+class TDeliver(unittest.TestCase):
+    """prereg/R4-judge.md 5, 6: judgement 4 is Lambda serial and lead only."""
+
+    def test_lambda_serial_and_lead_are_judged(self):
+        for name in ("Skel serial-perpage", "Dump lead@x"):
+            row = jh.judge_record(rec(name, 1, SMALL, point=1.0, td={"mean": [90.0, 110.0]}),
+                                  {"dT": const(1), "t_deliver": const(200)})
+            self.assertEqual((row["t_deliver_verdict"], row["t_deliver"].mean), (jh.MISS, 200.0))
+
+    def test_hybrid_is_described_with_both_parts(self):
+        row = jh.judge_record(rec("Dump hybrid", 1, BULK, interval=[0.0, 1.0], td={"mean": [300.0, 330.0]}),
+                              {"dT": const(1), "t_deliver": const(200), "fg_deliver": const(100), "bg_span": const(200)})
+        self.assertEqual((row["t_deliver_verdict"], row["t_deliver_strict"]), (jh.DESCRIBED, None))
+        self.assertIn("hybrid", row["t_deliver_reason"])
+        self.assertEqual((row["fg_deliver"].mean, row["bg_span"].mean, row["pred_t_deliver"]), (100.0, 200.0, (300.0, 330.0)))
+        self.assertEqual(row["dT_verdict"], jh.MATCH)
+
+    def test_workstation_is_described_even_when_it_would_match(self):
+        for name in ("Skel serial-perpage", "Dump lead@200us", "Dump hybrid"):
+            row = jh.judge_record(ws(rec(name, 1, SMALL, point=1.0, td={"mean": 200.0})),
+                                  {"dT": const(1), "t_deliver": const(200)})
+            self.assertEqual(row["t_deliver_verdict"], jh.DESCRIBED)
+            self.assertIn("workstation", row["t_deliver_reason"])
+            self.assertEqual(row["t_deliver"].mean, 200.0)
+
+    def test_summary_tallies_judged_and_described_apart(self):
+        records = [rec("Skel", M, SMALL, point=1.0, xo=1, td={"mean": 5.0}) for M in LAM]
+        records += [rec("Dump hybrid", M, BULK, interval=[0.0, 1.0], role=jh.INTERVAL_ONLY, td={"mean": 5.0}) for M in LAM]
+        measured = {r["config_id"]: {"dT": const(1), "t_deliver": const(5)} for r in records}
+        text = "\n".join(jh.summary_lines(jh.judge(records, measured), None, {}))
+        self.assertIn("# judgement 4, t_deliver (Lambda serial and lead records with a measured t_deliver)\nall\t3\t符合 3", text)
+        self.assertIn("all\t3\thybrid: the prediction is fg plus bg", text)
+        self.assertIn("registered in prereg/R4-judge.md", text)
 
 
 def git(repo, *args, date=None):
@@ -432,6 +606,28 @@ class CLI(unittest.TestCase):
             self.assertFalse((d / "out2").exists())
 
 
+class CLILeadGrid(unittest.TestCase):
+    def test_lead_grid_flag_gives_one_row_per_end(self):
+        records, grid = lead_set()
+        units = jh.measured_units(records, grid)
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            (d / "p.json").write_text(json.dumps({"meta": {}, "records": records}))
+            (d / "g.json").write_text(json.dumps(grid))
+            (d / "m.json").write_text(json.dumps({u: {"dT": const(5)} for us in units.values() for u, _, _ in us}))
+            run = subprocess.run([sys.executable, "-I", str(HERE / "judge_heldout.py"), "--predictions", str(d / "p.json"),
+                                  "--measured", str(d / "m.json"), "--lead-grid", str(d / "g.json"), "--out", str(d / "o")],
+                                 capture_output=True, text=True)
+            self.assertEqual(run.returncode, 0, run.stderr)
+            lines = [l.split("\t") for l in (d / "o" / "records.tsv").read_text().splitlines()]
+            head, body = lines[0], lines[1:]
+            self.assertEqual(len(body), 21)
+            got = {(r[head.index("record")], r[head.index("lead_end")], r[head.index("L_ms")]) for r in body}
+            self.assertIn((cid("Dump lead@2*t_deliver", 1) + "@hi", "hi", "6.000"), got)
+            self.assertIn((cid("Dump lead@0*t_deliver", 1), "-", "0.000"), got)
+            self.assertIn("measured records: 21 for 12 predictions", (d / "o" / "summary.txt").read_text())
+
+
 class RealPredictionsSchema(unittest.TestCase):
     """Synthetic measurement built from the predictions themselves: each seed's dT is that seed's
     predicted point or interval midpoint, t_deliver the predicted mean or its midpoint."""
@@ -441,22 +637,36 @@ class RealPredictionsSchema(unittest.TestCase):
 
         def mid(v):
             return (v[0] + v[1]) / 2 if isinstance(v, list) else v
-        measured = {r["config_id"]: {"dT": [mid(v) for v in r["per_seed"]], "t_deliver": const(mid(r["t_deliver"]["mean"]))}
-                    for r in records}
+        units = jh.measured_units(records)
+        rec_of = {r["config_id"]: r for r in records}
+        measured = {u: {"dT": [mid(v) for v in r["per_seed"]], "t_deliver": const(mid(r["t_deliver"]["mean"]))}
+                    for cid, r in rec_of.items() for u, _, _ in units[cid]}
         res = jh.judge(records, measured)
         rows, cells, mstar = res["records"], res["cells"], res["mstar"]
-        self.assertEqual(len(rows), 3528)
-        self.assertEqual(sum(r["role"] == jh.REQUEST_PATH for r in rows), 1032)
+        # Lambda lead@x, x > 0: 3 x * 24 (storage, memory, workload, plan) * 2 settings * 3 M = 432 records,
+        # each one measured record per end rule B used
+        split = [r for r in rows if r["lead_end"]]
+        two = sum(len(us) == 2 for us in units.values())
+        self.assertEqual(len({r["config_id"] for r in split}), 432)
+        self.assertEqual(len(rows), 3528 + two)
+        self.assertGreater(two, 0)
+        self.assertEqual({r["lead_end"] for r in split}, {"lo", "hi"})
+        self.assertTrue(all(r["L_ms"] > 0 for r in split))
         self.assertEqual({r["dT_verdict"] for r in rows}, {jh.MATCH})
-        self.assertEqual({r["t_deliver_verdict"] for r in rows}, {jh.MATCH})
+        judged = [r for r in rows if r["platform"] == "lambda" and r["kind"] != jh.HYBRID]
+        self.assertEqual({r["t_deliver_verdict"] for r in judged}, {jh.MATCH})
+        self.assertEqual({r["t_deliver_verdict"] for r in rows if r not in judged}, {jh.DESCRIBED})
+        self.assertEqual(Counter(r["t_deliver_reason"].split(":")[0] for r in rows if r not in judged),
+                         {"workstation": 2520, "hybrid": 72})
         self.assertTrue(all(r["t_deliver_strict"] in (None, True) for r in rows))
-        self.assertTrue(all(r["dT_strict"] for r, p in zip(rows, records)
-                            if isinstance(r["pred_dT"], tuple) and len({tuple(v) for v in p["per_seed"]}) == 1))
+        self.assertTrue(all(r["dT_strict"] for r in rows if isinstance(r["pred_dT"], tuple)
+                            and len({tuple(v) for v in rec_of[r["config_id"]]["per_seed"]}) == 1))
         self.assertEqual(len(cells), 240)
         undet = sum(c["pred_region"] == jh.UNDETERMINED for c in cells)
         self.assertEqual(sum(c["verdict"] == jh.MATCH for c in cells), 240 - undet)
         self.assertEqual(sum(c["verdict"] == jh.UNDET and c["in_candidates"] for c in cells), undet)
-        self.assertEqual(len(mstar), 216)
+        path_split = {(r["prefix"], r["plan"]) for r in split if r["role"] == jh.REQUEST_PATH and r["lead_end"] == "lo"}
+        self.assertEqual(len(mstar), 216 + len(path_split))
         self.assertEqual({m["verdict"] for m in mstar}, {jh.MATCH})
         self.assertEqual({g: v["label"] for g, v in res["groups"].items()}, {g: jh.HOLDS for g in jh.GROUPS})
 
