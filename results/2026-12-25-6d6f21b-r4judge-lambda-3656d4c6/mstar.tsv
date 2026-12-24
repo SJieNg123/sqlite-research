@@ -1,0 +1,217 @@
+plan_series	group	grid	pred_M*	meas_M*	verdict	seed_means
+ws/a/harness/A/Skel serial-perpage	T2-a	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/a/harness/A/Skel+10 serial-perpage	T2-a	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/a/harness/A/Dump serial-perpage	T2-a	1|2|5|10|20|50|100	50	-	無實測	-|-|-|-|-|-|-
+ws/a/harness/A/Dump serial-chunked	T2-a	1|2|5|10|20|50|100	10	-	無實測	-|-|-|-|-|-|-
+ws/a/harness/B/Skel serial-perpage	T2-a	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/a/harness/B/Skel+10 serial-perpage	T2-a	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/a/harness/B/Dump serial-perpage	T2-a	1|2|5|10|20|50|100	50	-	無實測	-|-|-|-|-|-|-
+ws/a/harness/B/Dump serial-chunked	T2-a	1|2|5|10|20|50|100	10	-	無實測	-|-|-|-|-|-|-
+ws/a/harness/C/Skel serial-perpage	T2-a	1|2|5|10|20|50|100	>100	-	無實測	-|-|-|-|-|-|-
+ws/a/harness/C/Skel+10 serial-perpage	T2-a	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/a/harness/C/Dump serial-perpage	T2-a	1|2|5|10|20|50|100	10	-	無實測	-|-|-|-|-|-|-
+ws/a/harness/C/Dump serial-chunked	T2-a	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/b100/harness/A/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/b100/harness/A/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/b100/harness/A/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	50	-	無實測	-|-|-|-|-|-|-
+ws/b100/harness/A/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	10	-	無實測	-|-|-|-|-|-|-
+ws/b100/harness/B/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/b100/harness/B/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/b100/harness/B/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	50	-	無實測	-|-|-|-|-|-|-
+ws/b100/harness/B/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	10	-	無實測	-|-|-|-|-|-|-
+ws/b100/harness/C/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": "">100""}"	-	無實測	-|-|-|-|-|-|-
+ws/b100/harness/C/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/b100/harness/C/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	5	-	無實測	-|-|-|-|-|-|-
+ws/b100/harness/C/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/b14/harness/A/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 2, ""late"": 2}"	-	無實測	-|-|-|-|-|-|-
+ws/b14/harness/A/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 5, ""late"": 5}"	-	無實測	-|-|-|-|-|-|-
+ws/b14/harness/A/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	>100	-	無實測	-|-|-|-|-|-|-
+ws/b14/harness/A/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	>100	-	無實測	-|-|-|-|-|-|-
+ws/b14/harness/B/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 2, ""late"": 2}"	-	無實測	-|-|-|-|-|-|-
+ws/b14/harness/B/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 5, ""late"": 5}"	-	無實測	-|-|-|-|-|-|-
+ws/b14/harness/B/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	>100	-	無實測	-|-|-|-|-|-|-
+ws/b14/harness/B/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	>100	-	無實測	-|-|-|-|-|-|-
+ws/b14/harness/C/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": "">100"", ""late"": "">100""}"	-	無實測	-|-|-|-|-|-|-
+ws/b14/harness/C/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": "">100"", ""late"": "">100""}"	-	無實測	-|-|-|-|-|-|-
+ws/b14/harness/C/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	>100	-	無實測	-|-|-|-|-|-|-
+ws/b14/harness/C/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	50	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/harness/A/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/harness/A/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/harness/A/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	50	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/harness/A/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	10	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/harness/B/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/harness/B/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/harness/B/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	50	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/harness/B/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	10	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/harness/C/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": "">100""}"	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/harness/C/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/harness/C/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	5	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/harness/C/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/a/sqlite_default/A/Skel serial-perpage	T2-a	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/a/sqlite_default/A/Skel+10 serial-perpage	T2-a	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/a/sqlite_default/A/Dump serial-perpage	T2-a	1|2|5|10|20|50|100	>100	-	無實測	-|-|-|-|-|-|-
+ws/a/sqlite_default/A/Dump serial-chunked	T2-a	1|2|5|10|20|50|100	50	-	無實測	-|-|-|-|-|-|-
+ws/a/sqlite_default/B/Skel serial-perpage	T2-a	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/a/sqlite_default/B/Skel+10 serial-perpage	T2-a	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/a/sqlite_default/B/Dump serial-perpage	T2-a	1|2|5|10|20|50|100	100	-	無實測	-|-|-|-|-|-|-
+ws/a/sqlite_default/B/Dump serial-chunked	T2-a	1|2|5|10|20|50|100	50	-	無實測	-|-|-|-|-|-|-
+ws/a/sqlite_default/C/Skel serial-perpage	T2-a	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/a/sqlite_default/C/Skel+10 serial-perpage	T2-a	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/a/sqlite_default/C/Dump serial-perpage	T2-a	1|2|5|10|20|50|100	20	-	無實測	-|-|-|-|-|-|-
+ws/a/sqlite_default/C/Dump serial-chunked	T2-a	1|2|5|10|20|50|100	5	-	無實測	-|-|-|-|-|-|-
+ws/b100/sqlite_default/A/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/b100/sqlite_default/A/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/b100/sqlite_default/A/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	100	-	無實測	-|-|-|-|-|-|-
+ws/b100/sqlite_default/A/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	50	-	無實測	-|-|-|-|-|-|-
+ws/b100/sqlite_default/B/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/b100/sqlite_default/B/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/b100/sqlite_default/B/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	100	-	無實測	-|-|-|-|-|-|-
+ws/b100/sqlite_default/B/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	50	-	無實測	-|-|-|-|-|-|-
+ws/b100/sqlite_default/C/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/b100/sqlite_default/C/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/b100/sqlite_default/C/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	20	-	無實測	-|-|-|-|-|-|-
+ws/b100/sqlite_default/C/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+ws/b14/sqlite_default/A/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 5, ""late"": 5}"	-	無實測	-|-|-|-|-|-|-
+ws/b14/sqlite_default/A/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 10, ""late"": 10}"	-	無實測	-|-|-|-|-|-|-
+ws/b14/sqlite_default/A/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	>100	-	無實測	-|-|-|-|-|-|-
+ws/b14/sqlite_default/A/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	>100	-	無實測	-|-|-|-|-|-|-
+ws/b14/sqlite_default/B/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 5, ""late"": 5}"	-	無實測	-|-|-|-|-|-|-
+ws/b14/sqlite_default/B/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 10, ""late"": 10}"	-	無實測	-|-|-|-|-|-|-
+ws/b14/sqlite_default/B/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	>100	-	無實測	-|-|-|-|-|-|-
+ws/b14/sqlite_default/B/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	>100	-	無實測	-|-|-|-|-|-|-
+ws/b14/sqlite_default/C/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/b14/sqlite_default/C/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 20, ""late"": 50}"	-	無實測	-|-|-|-|-|-|-
+ws/b14/sqlite_default/C/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	>100	-	無實測	-|-|-|-|-|-|-
+ws/b14/sqlite_default/C/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	100	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/sqlite_default/A/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/sqlite_default/A/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/sqlite_default/A/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	100	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/sqlite_default/A/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	20	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/sqlite_default/B/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/sqlite_default/B/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/sqlite_default/B/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	100	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/sqlite_default/B/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	20	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/sqlite_default/C/Skel serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/sqlite_default/C/Skel+10 serial-perpage	T2-sleep	1|2|5|10|20|50|100	"{""early"": 1, ""late"": 1}"	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/sqlite_default/C/Dump serial-perpage	T2-sleep	1|2|5|10|20|50|100	20	-	無實測	-|-|-|-|-|-|-
+ws/u_w200/sqlite_default/C/Dump serial-chunked	T2-sleep	1|2|5|10|20|50|100	1	-	無實測	-|-|-|-|-|-|-
+lambda/squashfs/m128/harness/A/Skel serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-106162.012|-13392.274|61786.198
+lambda/squashfs/m128/harness/A/Skel+10 serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-193263.328|-62266.811|88718.230
+lambda/squashfs/m128/harness/A/Dump-N serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-238754.076|-103810.931|40091.977
+lambda/squashfs/m128/harness/A/Dump serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-1656363.772|-1391013.841|-512503.518
+lambda/squashfs/m128/harness/A/Dump serial-chunked	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-1725849.190|-1450652.546|-553317.315
+lambda/squashfs/m128/harness/B/Skel serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-107051.137|-37547.991|7096.627
+lambda/squashfs/m128/harness/B/Skel+10 serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-203867.750|-92941.856|12380.080
+lambda/squashfs/m128/harness/B/Dump-N serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-234092.483|-94198.464|47216.964
+lambda/squashfs/m128/harness/B/Dump serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-1672311.357|-1357094.461|-329457.573
+lambda/squashfs/m128/harness/B/Dump serial-chunked	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-1721232.600|-1416686.536|-420972.321
+lambda/squashfs/m128/harness/C/Skel serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	1	不符	10107.067|5140.752|4315.461
+lambda/squashfs/m128/harness/C/Skel+10 serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	2779.312|-2865.048|-1582.201
+lambda/squashfs/m128/harness/C/Dump-N serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-1606.395|861.391|-4251.259
+lambda/squashfs/m128/harness/C/Dump serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-117883.016|-71105.859|24941.715
+lambda/squashfs/m128/harness/C/Dump serial-chunked	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-115469.843|-67581.294|27581.107
+lambda/squashfs/m128/sqlite_default/A/Skel serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-113316.783|-76284.466|-22750.446
+lambda/squashfs/m128/sqlite_default/A/Skel+10 serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-205080.231|-150444.503|-41043.051
+lambda/squashfs/m128/sqlite_default/A/Dump-N serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-239177.968|-167760.641|-12190.726
+lambda/squashfs/m128/sqlite_default/A/Dump serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-1654723.729|-1506713.614|-790022.547
+lambda/squashfs/m128/sqlite_default/A/Dump serial-chunked	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-1748684.619|-1602539.254|-887629.057
+lambda/squashfs/m128/sqlite_default/B/Skel serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-118064.876|-78167.628|-55931.602
+lambda/squashfs/m128/sqlite_default/B/Skel+10 serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-217785.223|-172150.326|-63873.798
+lambda/squashfs/m128/sqlite_default/B/Dump-N serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-243261.839|-194105.518|-74777.457
+lambda/squashfs/m128/sqlite_default/B/Dump serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-1676723.671|-1520768.192|-686750.917
+lambda/squashfs/m128/sqlite_default/B/Dump serial-chunked	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-1709201.143|-1561441.547|-749777.245
+lambda/squashfs/m128/sqlite_default/C/Skel serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-1209.689|-3264.390|-4580.211
+lambda/squashfs/m128/sqlite_default/C/Skel+10 serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-8084.051|-11020.816|-10948.598
+lambda/squashfs/m128/sqlite_default/C/Dump-N serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-12350.550|-8859.719|-6482.192
+lambda/squashfs/m128/sqlite_default/C/Dump serial-perpage	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-131778.537|-95747.760|21086.451
+lambda/squashfs/m128/sqlite_default/C/Dump serial-chunked	T1-sq128	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-122623.431|-88464.854|25894.595
+lambda/squashfs/m256/harness/A/Skel serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-47356.562|-5885.382|35461.972
+lambda/squashfs/m256/harness/A/Skel+10 serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-92929.851|-33976.503|27293.782
+lambda/squashfs/m256/harness/A/Dump-N serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-109251.129|-39403.237|59635.802
+lambda/squashfs/m256/harness/A/Dump serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-789492.763|-664739.962|-246048.008
+lambda/squashfs/m256/harness/A/Dump serial-chunked	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-832042.894|-705503.930|-292944.482
+lambda/squashfs/m256/harness/B/Skel serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-49798.745|-1390.781|14387.552
+lambda/squashfs/m256/harness/B/Skel+10 serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-93839.777|-45465.879|3494.064
+lambda/squashfs/m256/harness/B/Dump-N serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-110741.324|-43845.739|28323.281
+lambda/squashfs/m256/harness/B/Dump serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-787783.656|-652190.964|-196501.092
+lambda/squashfs/m256/harness/B/Dump serial-chunked	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-811252.432|-669335.797|-199922.894
+lambda/squashfs/m256/harness/C/Skel serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	2956.789|2313.357|-52.941
+lambda/squashfs/m256/harness/C/Skel+10 serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	1175.478|-4208.798|-2220.426
+lambda/squashfs/m256/harness/C/Dump-N serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	388.274|-1423.279|-2535.914
+lambda/squashfs/m256/harness/C/Dump serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-53897.165|-35896.069|4276.157
+lambda/squashfs/m256/harness/C/Dump serial-chunked	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-49889.482|-32760.984|6744.735
+lambda/squashfs/m256/sqlite_default/A/Skel serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-53240.331|-36734.297|-15871.700
+lambda/squashfs/m256/sqlite_default/A/Skel+10 serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-96019.208|-75326.307|-17454.703
+lambda/squashfs/m256/sqlite_default/A/Dump-N serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-114378.917|-87460.416|-11479.204
+lambda/squashfs/m256/sqlite_default/A/Dump serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-805190.270|-739326.889|-403814.483
+lambda/squashfs/m256/sqlite_default/A/Dump serial-chunked	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-842244.793|-779839.840|-458957.901
+lambda/squashfs/m256/sqlite_default/B/Skel serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-53155.346|-41242.514|-27164.800
+lambda/squashfs/m256/sqlite_default/B/Skel+10 serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-96757.072|-78507.047|-16851.673
+lambda/squashfs/m256/sqlite_default/B/Dump-N serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-119938.248|-106285.569|-55699.492
+lambda/squashfs/m256/sqlite_default/B/Dump serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-844612.873|-781873.913|-410267.096
+lambda/squashfs/m256/sqlite_default/B/Dump serial-chunked	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-805540.763|-743464.704|-376656.408
+lambda/squashfs/m256/sqlite_default/C/Skel serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	1	不符	16.115|3241.074|4544.108
+lambda/squashfs/m256/sqlite_default/C/Skel+10 serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-2822.220|-717.311|1858.868
+lambda/squashfs/m256/sqlite_default/C/Dump-N serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	>100	符合	-3303.867|-6730.171|-3850.717
+lambda/squashfs/m256/sqlite_default/C/Dump serial-perpage	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-56042.495|-44122.585|3366.649
+lambda/squashfs/m256/sqlite_default/C/Dump serial-chunked	T1-sq256	1|10|100	"{""early"": "">100"", ""late"": "">100""}"	100	不符	-56697.763|-44897.651|1196.358
+lambda/tmp/m128/harness/A/Skel serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-645.385|20.774|-68.480
+lambda/tmp/m128/harness/A/Skel+10 serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	100	符合	73.633|-813.513|2096.407
+lambda/tmp/m128/harness/A/Dump-N serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-119.671|3735.586|5374.110
+lambda/tmp/m128/harness/A/Dump serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-242711.180|-236066.296|-180934.709
+lambda/tmp/m128/harness/A/Dump serial-chunked	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	100	符合	-41079.368|-37138.196|22325.702
+lambda/tmp/m128/harness/B/Skel serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-2446.974|736.349|5218.879
+lambda/tmp/m128/harness/B/Skel+10 serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-3875.747|-1195.171|-5405.667
+lambda/tmp/m128/harness/B/Dump-N serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-502.793|1063.027|-1973.513
+lambda/tmp/m128/harness/B/Dump serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-242564.949|-235440.486|-180015.404
+lambda/tmp/m128/harness/B/Dump serial-chunked	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	100	符合	-41183.021|-39348.630|28078.285
+lambda/tmp/m128/harness/C/Skel serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	1	符合	345.398|1807.929|473.252
+lambda/tmp/m128/harness/C/Skel+10 serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	2356.996|-419.647|-1633.156
+lambda/tmp/m128/harness/C/Dump-N serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	1133.265|565.375|-3213.859
+lambda/tmp/m128/harness/C/Dump serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	100	符合	-6369.477|-2053.949|11532.447
+lambda/tmp/m128/harness/C/Dump serial-chunked	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	100	符合	-3922.434|-157.119|20274.154
+lambda/tmp/m128/sqlite_default/A/Skel serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-2671.417|1274.156|-466.465
+lambda/tmp/m128/sqlite_default/A/Skel+10 serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-2668.209|534.162|4550.012
+lambda/tmp/m128/sqlite_default/A/Dump-N serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	100	符合	-2689.161|-215.384|20.518
+lambda/tmp/m128/sqlite_default/A/Dump serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-240827.804|-234837.172|-222722.200
+lambda/tmp/m128/sqlite_default/A/Dump serial-chunked	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-45823.468|-40086.050|-2805.513
+lambda/tmp/m128/sqlite_default/B/Skel serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-1305.158|548.097|1998.467
+lambda/tmp/m128/sqlite_default/B/Skel+10 serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-3967.189|-1913.216|-6958.190
+lambda/tmp/m128/sqlite_default/B/Dump-N serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-3559.929|-3198.321|-4011.290
+lambda/tmp/m128/sqlite_default/B/Dump serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-245971.396|-236461.723|-210820.451
+lambda/tmp/m128/sqlite_default/B/Dump serial-chunked	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	100	符合	-43264.375|-41589.623|644.568
+lambda/tmp/m128/sqlite_default/C/Skel serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	100	符合	-1207.072|-1682.345|2583.263
+lambda/tmp/m128/sqlite_default/C/Skel+10 serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	520.336|-3128.921|-1138.711
+lambda/tmp/m128/sqlite_default/C/Dump-N serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-518.510|-4005.509|-4878.878
+lambda/tmp/m128/sqlite_default/C/Dump serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	100	符合	-11718.004|-7357.391|5311.863
+lambda/tmp/m128/sqlite_default/C/Dump serial-chunked	T1-tmp	1|10|100	"{""early"": 1, ""late"": 100}"	100	符合	-9436.206|-2387.312|23544.703
+lambda/tmp/m256/harness/A/Skel serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	1	符合	66.872|721.215|128.409
+lambda/tmp/m256/harness/A/Skel+10 serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	1	符合	54.603|1409.189|3306.588
+lambda/tmp/m256/harness/A/Dump-N serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-0.766|657.752|3743.352
+lambda/tmp/m256/harness/A/Dump serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-114607.720|-113550.138|-101031.426
+lambda/tmp/m256/harness/A/Dump serial-chunked	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-21426.514|-21829.686|-1028.723
+lambda/tmp/m256/harness/B/Skel serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	20.937|710.098|-983.521
+lambda/tmp/m256/harness/B/Skel+10 serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-38.081|221.218|3287.237
+lambda/tmp/m256/harness/B/Dump-N serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-10.822|545.902|352.768
+lambda/tmp/m256/harness/B/Dump serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-127699.767|-126214.383|-106892.780
+lambda/tmp/m256/harness/B/Dump serial-chunked	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	100	符合	-23074.091|-23273.354|2137.193
+lambda/tmp/m256/harness/C/Skel serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	115.066|91.896|-234.766
+lambda/tmp/m256/harness/C/Skel+10 serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	1	符合	121.287|147.872|2932.110
+lambda/tmp/m256/harness/C/Dump-N serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	123.787|171.371|-232.577
+lambda/tmp/m256/harness/C/Dump serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-2107.729|-2722.463|-1861.177
+lambda/tmp/m256/harness/C/Dump serial-chunked	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	100	符合	-744.485|-487.768|4878.549
+lambda/tmp/m256/sqlite_default/A/Skel serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-58.284|46.579|2730.182
+lambda/tmp/m256/sqlite_default/A/Skel+10 serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-90.347|35.347|2828.058
+lambda/tmp/m256/sqlite_default/A/Dump-N serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-118.015|31.976|1040.883
+lambda/tmp/m256/sqlite_default/A/Dump serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-117589.552|-117179.817|-122608.707
+lambda/tmp/m256/sqlite_default/A/Dump serial-chunked	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-24231.708|-26710.473|-16770.279
+lambda/tmp/m256/sqlite_default/B/Skel serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-25.856|75.686|3669.346
+lambda/tmp/m256/sqlite_default/B/Skel+10 serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-93.947|22.410|3431.826
+lambda/tmp/m256/sqlite_default/B/Dump-N serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-104.148|-2.181|-1569.011
+lambda/tmp/m256/sqlite_default/B/Dump serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-104061.676|-106542.203|-101395.100
+lambda/tmp/m256/sqlite_default/B/Dump serial-chunked	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-23678.314|-25681.787|-18041.357
+lambda/tmp/m256/sqlite_default/C/Skel serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	>100	符合	-0.846|-3.289|-1644.698
+lambda/tmp/m256/sqlite_default/C/Skel+10 serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-1.836|7.239|56.246
+lambda/tmp/m256/sqlite_default/C/Dump-N serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	10	符合	-8.862|47.141|111.740
+lambda/tmp/m256/sqlite_default/C/Dump serial-perpage	T1-tmp	1|10|100	"{""early"": 1, ""late"": "">100""}"	100	符合	-3760.320|-4625.367|1734.231
+lambda/tmp/m256/sqlite_default/C/Dump serial-chunked	T1-tmp	1|10|100	"{""early"": 1, ""late"": 100}"	100	符合	-894.189|-930.198|3914.262

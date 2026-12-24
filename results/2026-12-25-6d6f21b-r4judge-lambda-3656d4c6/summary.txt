@@ -1,0 +1,946 @@
+# held-out judgement (model/judge_heldout.py; prereg/R4.md 判定規則 + R4-amend1.md 修訂 a, d + R4-judge.md)
+bootstrap: 10000 resamples of the 10 seeds, random.Random(20261223) (registered in prereg/R4-judge.md), percentile 95% CI
+measured records: 3870 for 3528 predictions (each Lambda lead L its own record, R4-judge 4)
+
+order check: ok
+  predictions/heldout.json: 17927e6c31360c811a58095c2383549dcce064b8 2026-12-20 03:39:51 +0800
+  results/20261223-9c2e2f82bad2-1e5283ed9e34: first commit 88f3d0e4f125cab40d265c3782b7ea77d08d312c 2026-12-25 03:43:42 +0800
+
+# judgement 2, dT per record: group, records, verdicts
+all	3870	不符 166, 無實測 2520, 符合 1184
+T1-sq128	270	不符 93, 符合 177
+T1-sq256	360	不符 13, 符合 347
+T1-tmp	720	不符 60, 符合 660
+T2-a	630	無實測 630
+T2-sleep	1890	無實測 1890
+
+# judgement 2, request path
+all	1032	不符 121, 無實測 672, 符合 239
+T1-sq128	90	不符 74, 符合 16
+T1-sq256	90	不符 8, 符合 82
+T1-tmp	180	不符 39, 符合 141
+T2-a	168	無實測 168
+T2-sleep	504	無實測 504
+
+# judgement 2, interval only
+all	2838	不符 45, 無實測 1848, 符合 945
+T1-sq128	180	不符 19, 符合 161
+T1-sq256	270	不符 5, 符合 265
+T1-tmp	540	不符 21, 符合 519
+T2-a	462	無實測 462
+T2-sleep	1386	無實測 1386
+
+# judgement 2, strict (interval predictions judged)
+all	1350	strict no 281, strict yes 1069
+T1-sq128	270	strict no 154, strict yes 116
+T1-sq256	360	strict no 47, strict yes 313
+T1-tmp	720	strict no 80, strict yes 640
+
+# judgement 1, best region per cell
+all	240	不完整 168, 不符 14, 未定（模型） 36, 符合 22
+T1-sq128	18	不符 6, 符合 12
+T1-sq256	18	不符 8, 符合 10
+T1-tmp	36	未定（模型） 36
+T2-a	42	不完整 42
+T2-sleep	126	不完整 126
+
+# judgement 1, measured separable (complete cells)
+all	72	separable no 36, separable yes 36
+T1-sq128	18	separable no 7, separable yes 11
+T1-sq256	18	separable no 9, separable yes 9
+T1-tmp	36	separable no 20, separable yes 16
+
+# judgement 1, 未定（模型） cells: measured region in candidates
+all	36	in candidates yes 36
+T1-tmp	36	in candidates yes 36
+
+# judgement 3, M* per request-path plan
+all	216	不符 23, 無實測 96, 符合 97
+T1-sq128	30	不符 11, 符合 19
+T1-sq256	30	不符 12, 符合 18
+T1-tmp	60	符合 60
+T2-a	24	無實測 24
+T2-sleep	72	無實測 72
+
+# judgement 4, t_deliver (Lambda serial and lead records with a measured t_deliver)
+all	1278	不符 534, 符合 744
+T1-sq128	252	不符 243, 符合 9
+T1-sq256	342	不符 207, 符合 135
+T1-tmp	684	不符 84, 符合 600
+
+# t_deliver described, not judged (R4-judge 5, 6): reason
+all	2592	hybrid: the prediction is fg plus bg, the helper span only bg (R4-judge 5) 72, workstation: R4 registers only Lambda's deliver_us (R4-judge 6) 2520
+T1-sq128	18	hybrid: the prediction is fg plus bg, the helper span only bg (R4-judge 5) 18
+T1-sq256	18	hybrid: the prediction is fg plus bg, the helper span only bg (R4-judge 5) 18
+T1-tmp	36	hybrid: the prediction is fg plus bg, the helper span only bg (R4-judge 5) 36
+T2-a	630	workstation: R4 registers only Lambda's deliver_us (R4-judge 6) 630
+T2-sleep	1890	workstation: R4 registers only Lambda's deliver_us (R4-judge 6) 1890
+
+# judgement 4, strict
+all	1278	strict no 600, strict yes 678
+T1-sq128	252	strict no 252
+T1-sq256	342	strict no 210, strict yes 132
+T1-tmp	684	strict no 138, strict yes 546
+
+# no measurement: dT reason
+all	2520	no measurement 2520
+T2-a	630	no measurement 630
+T2-sleep	1890	no measurement 1890
+
+# no prediction: dT missing reason
+
+# group labels (R4-amend1 修訂 d; labels, not tests)
+T1-sq128	不成立
+	cells	18
+	cells determined	18
+	determined 符合	12
+	determined 不符	6
+	determined 平手（實測）	0
+	determined 不完整	0
+	cells 未定（模型）	0
+	未定 with measured region in candidates	0
+	cells 不完整	0
+	request-path records	90
+	request-path with dT prediction	90
+	request-path judged	90
+	request-path 符合	16
+	request-path 符合 rate	0.178
+	request-path interval judged	90
+	request-path strict	0
+	request-path strict rate	0.000
+	interval-only judged	180
+	interval-only 符合	161
+	interval-only 符合 rate	0.894
+	interval-only strict rate	0.644
+	interval-only 無實測	0
+T1-sq256	不成立
+	cells	18
+	cells determined	18
+	determined 符合	10
+	determined 不符	8
+	determined 平手（實測）	0
+	determined 不完整	0
+	cells 未定（模型）	0
+	未定 with measured region in candidates	0
+	cells 不完整	0
+	request-path records	90
+	request-path with dT prediction	90
+	request-path judged	90
+	request-path 符合	82
+	request-path 符合 rate	0.911
+	request-path interval judged	90
+	request-path strict	57
+	request-path strict rate	0.633
+	interval-only judged	270
+	interval-only 符合	265
+	interval-only 符合 rate	0.981
+	interval-only strict rate	0.948
+	interval-only 無實測	0
+T1-tmp	不成立
+	cells	36
+	cells determined	0
+	determined 符合	0
+	determined 不符	0
+	determined 平手（實測）	0
+	determined 不完整	0
+	cells 未定（模型）	36
+	未定 with measured region in candidates	36
+	cells 不完整	0
+	request-path records	180
+	request-path with dT prediction	180
+	request-path judged	180
+	request-path 符合	141
+	request-path 符合 rate	0.783
+	request-path interval judged	180
+	request-path strict	133
+	request-path strict rate	0.739
+	interval-only judged	540
+	interval-only 符合	519
+	interval-only 符合 rate	0.961
+	interval-only strict rate	0.939
+	interval-only 無實測	0
+T2-a	不完整
+	cells	42
+	cells determined	42
+	determined 符合	0
+	determined 不符	0
+	determined 平手（實測）	0
+	determined 不完整	42
+	cells 未定（模型）	0
+	未定 with measured region in candidates	0
+	cells 不完整	42
+	request-path records	168
+	request-path with dT prediction	168
+	request-path judged	0
+	request-path 符合	0
+	request-path 符合 rate	-
+	request-path interval judged	0
+	request-path strict	0
+	request-path strict rate	-
+	interval-only judged	0
+	interval-only 符合	0
+	interval-only 符合 rate	-
+	interval-only strict rate	-
+	interval-only 無實測	462
+T2-sleep	不完整
+	cells	126
+	cells determined	126
+	determined 符合	0
+	determined 不符	0
+	determined 平手（實測）	0
+	determined 不完整	126
+	cells 未定（模型）	0
+	未定 with measured region in candidates	0
+	cells 不完整	126
+	request-path records	504
+	request-path with dT prediction	504
+	request-path judged	0
+	request-path 符合	0
+	request-path 符合 rate	-
+	request-path interval judged	0
+	request-path strict	0
+	request-path strict rate	-
+	interval-only judged	0
+	interval-only 符合	0
+	interval-only 符合 rate	-
+	interval-only strict rate	-
+	interval-only 無實測	1386
+
+# misses (every 不符)
+dT	lambda/squashfs/m128/harness/A/Skel serial-perpage/M1
+dT	lambda/squashfs/m128/harness/A/Skel serial-perpage/M10
+dT	lambda/squashfs/m128/harness/A/Skel serial-perpage/M100
+dT	lambda/squashfs/m128/harness/A/Skel+10 serial-perpage/M1
+dT	lambda/squashfs/m128/harness/A/Skel+10 serial-perpage/M10
+dT	lambda/squashfs/m128/harness/A/Skel+10 serial-perpage/M100
+dT	lambda/squashfs/m128/harness/A/Dump-N serial-perpage/M1
+dT	lambda/squashfs/m128/harness/A/Dump-N serial-perpage/M10
+dT	lambda/squashfs/m128/harness/A/Dump-N serial-perpage/M100
+dT	lambda/squashfs/m128/harness/A/Dump serial-perpage/M1
+dT	lambda/squashfs/m128/harness/A/Dump serial-perpage/M10
+dT	lambda/squashfs/m128/harness/A/Dump serial-perpage/M100
+dT	lambda/squashfs/m128/harness/A/Dump serial-chunked/M1
+dT	lambda/squashfs/m128/harness/A/Dump serial-chunked/M10
+dT	lambda/squashfs/m128/harness/A/Dump serial-chunked/M100
+dT	lambda/squashfs/m128/harness/A/Dump lead@0.5*t_deliver/M1@hi
+dT	lambda/squashfs/m128/harness/A/Dump lead@0.5*t_deliver/M10@hi
+dT	lambda/squashfs/m128/harness/A/Dump lead@1*t_deliver/M1@hi
+dT	lambda/squashfs/m128/harness/A/Dump lead@1*t_deliver/M10@hi
+dT	lambda/squashfs/m128/harness/A/Dump lead@2*t_deliver/M1@hi
+dT	lambda/squashfs/m128/harness/A/Dump lead@2*t_deliver/M10@hi
+dT	lambda/squashfs/m128/harness/A/Skel lead@1*t_deliver/M1@hi
+dT	lambda/squashfs/m128/harness/A/Skel lead@1*t_deliver/M10@hi
+dT	lambda/squashfs/m128/harness/B/Skel serial-perpage/M1
+dT	lambda/squashfs/m128/harness/B/Skel+10 serial-perpage/M1
+dT	lambda/squashfs/m128/harness/B/Skel+10 serial-perpage/M10
+dT	lambda/squashfs/m128/harness/B/Skel+10 serial-perpage/M100
+dT	lambda/squashfs/m128/harness/B/Dump-N serial-perpage/M1
+dT	lambda/squashfs/m128/harness/B/Dump-N serial-perpage/M10
+dT	lambda/squashfs/m128/harness/B/Dump-N serial-perpage/M100
+dT	lambda/squashfs/m128/harness/B/Dump serial-perpage/M1
+dT	lambda/squashfs/m128/harness/B/Dump serial-perpage/M10
+dT	lambda/squashfs/m128/harness/B/Dump serial-perpage/M100
+dT	lambda/squashfs/m128/harness/B/Dump serial-chunked/M1
+dT	lambda/squashfs/m128/harness/B/Dump serial-chunked/M10
+dT	lambda/squashfs/m128/harness/B/Dump serial-chunked/M100
+dT	lambda/squashfs/m128/harness/B/Dump lead@0.5*t_deliver/M10@hi
+dT	lambda/squashfs/m128/harness/B/Dump lead@1*t_deliver/M10@hi
+dT	lambda/squashfs/m128/harness/B/Dump lead@2*t_deliver/M1@hi
+dT	lambda/squashfs/m128/harness/B/Dump lead@2*t_deliver/M10@hi
+dT	lambda/squashfs/m128/harness/B/Skel lead@0.5*t_deliver/M10@hi
+dT	lambda/squashfs/m128/harness/B/Skel lead@1*t_deliver/M10@hi
+dT	lambda/squashfs/m128/harness/B/Skel lead@2*t_deliver/M10@hi
+dT	lambda/squashfs/m128/harness/C/Skel serial-perpage/M1
+dT	lambda/squashfs/m128/harness/C/Skel+10 serial-perpage/M1
+dT	lambda/squashfs/m128/harness/C/Skel+10 serial-perpage/M10
+dT	lambda/squashfs/m128/harness/C/Dump-N serial-perpage/M1
+dT	lambda/squashfs/m128/harness/C/Dump-N serial-perpage/M10
+dT	lambda/squashfs/m128/harness/C/Dump serial-perpage/M1
+dT	lambda/squashfs/m128/harness/C/Dump serial-perpage/M10
+dT	lambda/squashfs/m128/harness/C/Dump serial-perpage/M100
+dT	lambda/squashfs/m128/harness/C/Dump serial-chunked/M1
+dT	lambda/squashfs/m128/harness/C/Dump serial-chunked/M10
+dT	lambda/squashfs/m128/harness/C/Dump serial-chunked/M100
+dT	lambda/squashfs/m128/harness/C/Dump hybrid/M100
+dT	lambda/squashfs/m128/harness/C/Dump lead@0*t_deliver/M100
+dT	lambda/squashfs/m128/sqlite_default/A/Skel serial-perpage/M1
+dT	lambda/squashfs/m128/sqlite_default/A/Skel serial-perpage/M10
+dT	lambda/squashfs/m128/sqlite_default/A/Skel+10 serial-perpage/M1
+dT	lambda/squashfs/m128/sqlite_default/A/Skel+10 serial-perpage/M10
+dT	lambda/squashfs/m128/sqlite_default/A/Dump-N serial-perpage/M1
+dT	lambda/squashfs/m128/sqlite_default/A/Dump-N serial-perpage/M10
+dT	lambda/squashfs/m128/sqlite_default/A/Dump-N serial-perpage/M100
+dT	lambda/squashfs/m128/sqlite_default/A/Dump serial-perpage/M1
+dT	lambda/squashfs/m128/sqlite_default/A/Dump serial-perpage/M10
+dT	lambda/squashfs/m128/sqlite_default/A/Dump serial-perpage/M100
+dT	lambda/squashfs/m128/sqlite_default/A/Dump serial-chunked/M1
+dT	lambda/squashfs/m128/sqlite_default/A/Dump serial-chunked/M10
+dT	lambda/squashfs/m128/sqlite_default/A/Dump serial-chunked/M100
+dT	lambda/squashfs/m128/sqlite_default/B/Skel serial-perpage/M1
+dT	lambda/squashfs/m128/sqlite_default/B/Skel serial-perpage/M10
+dT	lambda/squashfs/m128/sqlite_default/B/Skel+10 serial-perpage/M1
+dT	lambda/squashfs/m128/sqlite_default/B/Skel+10 serial-perpage/M10
+dT	lambda/squashfs/m128/sqlite_default/B/Dump-N serial-perpage/M1
+dT	lambda/squashfs/m128/sqlite_default/B/Dump-N serial-perpage/M10
+dT	lambda/squashfs/m128/sqlite_default/B/Dump-N serial-perpage/M100
+dT	lambda/squashfs/m128/sqlite_default/B/Dump serial-perpage/M1
+dT	lambda/squashfs/m128/sqlite_default/B/Dump serial-perpage/M10
+dT	lambda/squashfs/m128/sqlite_default/B/Dump serial-perpage/M100
+dT	lambda/squashfs/m128/sqlite_default/B/Dump serial-chunked/M1
+dT	lambda/squashfs/m128/sqlite_default/B/Dump serial-chunked/M10
+dT	lambda/squashfs/m128/sqlite_default/B/Dump serial-chunked/M100
+dT	lambda/squashfs/m128/sqlite_default/C/Skel+10 serial-perpage/M1
+dT	lambda/squashfs/m128/sqlite_default/C/Dump-N serial-perpage/M1
+dT	lambda/squashfs/m128/sqlite_default/C/Dump-N serial-perpage/M10
+dT	lambda/squashfs/m128/sqlite_default/C/Dump serial-perpage/M1
+dT	lambda/squashfs/m128/sqlite_default/C/Dump serial-perpage/M10
+dT	lambda/squashfs/m128/sqlite_default/C/Dump serial-perpage/M100
+dT	lambda/squashfs/m128/sqlite_default/C/Dump serial-chunked/M1
+dT	lambda/squashfs/m128/sqlite_default/C/Dump serial-chunked/M10
+dT	lambda/squashfs/m128/sqlite_default/C/Dump serial-chunked/M100
+dT	lambda/squashfs/m128/sqlite_default/C/Dump hybrid/M100
+dT	lambda/squashfs/m128/sqlite_default/C/Dump lead@0*t_deliver/M100
+dT	lambda/squashfs/m256/harness/A/Skel serial-perpage/M100
+dT	lambda/squashfs/m256/harness/A/Dump-N serial-perpage/M100
+dT	lambda/squashfs/m256/harness/B/Dump-N serial-perpage/M100
+dT	lambda/squashfs/m256/harness/C/Skel serial-perpage/M1
+dT	lambda/squashfs/m256/harness/C/Dump serial-perpage/M100
+dT	lambda/squashfs/m256/harness/C/Dump serial-chunked/M100
+dT	lambda/squashfs/m256/harness/C/Dump hybrid/M100
+dT	lambda/squashfs/m256/harness/C/Dump lead@0*t_deliver/M100
+dT	lambda/squashfs/m256/harness/C/Skel lead@0*t_deliver/M10
+dT	lambda/squashfs/m256/harness/C/Skel lead@0*t_deliver/M100
+dT	lambda/squashfs/m256/sqlite_default/C/Skel serial-perpage/M10
+dT	lambda/squashfs/m256/sqlite_default/C/Skel serial-perpage/M100
+dT	lambda/squashfs/m256/sqlite_default/C/Dump hybrid/M100
+dT	lambda/tmp/m128/harness/A/Dump serial-perpage/M1
+dT	lambda/tmp/m128/harness/A/Dump serial-perpage/M10
+dT	lambda/tmp/m128/harness/A/Dump serial-perpage/M100
+dT	lambda/tmp/m128/harness/A/Dump serial-chunked/M1
+dT	lambda/tmp/m128/harness/A/Dump serial-chunked/M10
+dT	lambda/tmp/m128/harness/A/Dump hybrid/M10
+dT	lambda/tmp/m128/harness/A/Dump lead@0*t_deliver/M10
+dT	lambda/tmp/m128/harness/B/Dump serial-perpage/M1
+dT	lambda/tmp/m128/harness/B/Dump serial-perpage/M10
+dT	lambda/tmp/m128/harness/B/Dump serial-perpage/M100
+dT	lambda/tmp/m128/harness/B/Dump serial-chunked/M1
+dT	lambda/tmp/m128/harness/B/Dump serial-chunked/M10
+dT	lambda/tmp/m128/harness/B/Dump hybrid/M10
+dT	lambda/tmp/m128/harness/B/Dump lead@0*t_deliver/M10
+dT	lambda/tmp/m128/harness/C/Dump serial-chunked/M1
+dT	lambda/tmp/m128/sqlite_default/A/Dump serial-perpage/M1
+dT	lambda/tmp/m128/sqlite_default/A/Dump serial-perpage/M10
+dT	lambda/tmp/m128/sqlite_default/A/Dump serial-perpage/M100
+dT	lambda/tmp/m128/sqlite_default/A/Dump serial-chunked/M1
+dT	lambda/tmp/m128/sqlite_default/A/Dump serial-chunked/M10
+dT	lambda/tmp/m128/sqlite_default/A/Dump hybrid/M10
+dT	lambda/tmp/m128/sqlite_default/A/Dump hybrid/M100
+dT	lambda/tmp/m128/sqlite_default/A/Dump lead@0*t_deliver/M10
+dT	lambda/tmp/m128/sqlite_default/A/Dump lead@0*t_deliver/M100
+dT	lambda/tmp/m128/sqlite_default/B/Dump serial-perpage/M1
+dT	lambda/tmp/m128/sqlite_default/B/Dump serial-perpage/M10
+dT	lambda/tmp/m128/sqlite_default/B/Dump serial-perpage/M100
+dT	lambda/tmp/m128/sqlite_default/B/Dump serial-chunked/M1
+dT	lambda/tmp/m128/sqlite_default/B/Dump serial-chunked/M10
+dT	lambda/tmp/m128/sqlite_default/B/Dump hybrid/M10
+dT	lambda/tmp/m128/sqlite_default/B/Dump hybrid/M100
+dT	lambda/tmp/m128/sqlite_default/B/Dump lead@0*t_deliver/M10
+dT	lambda/tmp/m128/sqlite_default/B/Dump lead@0*t_deliver/M100
+dT	lambda/tmp/m128/sqlite_default/C/Dump serial-chunked/M1
+dT	lambda/tmp/m256/harness/A/Dump serial-perpage/M1
+dT	lambda/tmp/m256/harness/A/Dump serial-perpage/M10
+dT	lambda/tmp/m256/harness/A/Dump serial-chunked/M1
+dT	lambda/tmp/m256/harness/A/Dump serial-chunked/M10
+dT	lambda/tmp/m256/harness/A/Dump hybrid/M10
+dT	lambda/tmp/m256/harness/A/Dump lead@0*t_deliver/M10
+dT	lambda/tmp/m256/harness/B/Dump serial-perpage/M1
+dT	lambda/tmp/m256/harness/B/Dump serial-perpage/M10
+dT	lambda/tmp/m256/harness/B/Dump serial-chunked/M1
+dT	lambda/tmp/m256/harness/B/Dump serial-chunked/M10
+dT	lambda/tmp/m256/harness/B/Dump hybrid/M10
+dT	lambda/tmp/m256/harness/B/Dump lead@0*t_deliver/M10
+dT	lambda/tmp/m256/sqlite_default/A/Dump serial-perpage/M1
+dT	lambda/tmp/m256/sqlite_default/A/Dump serial-perpage/M10
+dT	lambda/tmp/m256/sqlite_default/A/Dump serial-perpage/M100
+dT	lambda/tmp/m256/sqlite_default/A/Dump serial-chunked/M1
+dT	lambda/tmp/m256/sqlite_default/A/Dump serial-chunked/M10
+dT	lambda/tmp/m256/sqlite_default/A/Dump serial-chunked/M100
+dT	lambda/tmp/m256/sqlite_default/A/Dump hybrid/M100
+dT	lambda/tmp/m256/sqlite_default/A/Dump lead@0*t_deliver/M100
+dT	lambda/tmp/m256/sqlite_default/B/Dump serial-chunked/M1
+dT	lambda/tmp/m256/sqlite_default/B/Dump serial-chunked/M10
+dT	lambda/tmp/m256/sqlite_default/B/Dump serial-chunked/M100
+dT	lambda/tmp/m256/sqlite_default/B/Dump hybrid/M100
+dT	lambda/tmp/m256/sqlite_default/B/Dump lead@0*t_deliver/M10
+dT	lambda/tmp/m256/sqlite_default/B/Dump lead@0*t_deliver/M100
+region	lambda/squashfs/m128/harness/A/M100	predicted no-prefetch	measured small set
+region	lambda/squashfs/m128/harness/B/M100	predicted no-prefetch	measured small set
+region	lambda/squashfs/m128/harness/C/M1	predicted no-prefetch	measured small set
+region	lambda/squashfs/m128/harness/C/M10	predicted no-prefetch	measured small set
+region	lambda/squashfs/m128/harness/C/M100	predicted no-prefetch	measured bulk
+region	lambda/squashfs/m128/sqlite_default/C/M100	predicted no-prefetch	measured bulk
+region	lambda/squashfs/m256/harness/A/M100	predicted no-prefetch	measured small set
+region	lambda/squashfs/m256/harness/B/M100	predicted no-prefetch	measured small set
+region	lambda/squashfs/m256/harness/C/M1	predicted no-prefetch	measured small set
+region	lambda/squashfs/m256/harness/C/M10	predicted no-prefetch	measured small set
+region	lambda/squashfs/m256/harness/C/M100	predicted no-prefetch	measured bulk
+region	lambda/squashfs/m256/sqlite_default/C/M1	predicted no-prefetch	measured small set
+region	lambda/squashfs/m256/sqlite_default/C/M10	predicted no-prefetch	measured small set
+region	lambda/squashfs/m256/sqlite_default/C/M100	predicted no-prefetch	measured small set
+M*	lambda/squashfs/m128/harness/A/Skel serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m128/harness/A/Skel+10 serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m128/harness/A/Dump-N serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m128/harness/B/Skel serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m128/harness/B/Skel+10 serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m128/harness/B/Dump-N serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m128/harness/C/Skel serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 1
+M*	lambda/squashfs/m128/harness/C/Dump serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m128/harness/C/Dump serial-chunked	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m128/sqlite_default/C/Dump serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m128/sqlite_default/C/Dump serial-chunked	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m256/harness/A/Skel serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m256/harness/A/Skel+10 serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m256/harness/A/Dump-N serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m256/harness/B/Skel serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m256/harness/B/Skel+10 serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m256/harness/B/Dump-N serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m256/harness/C/Dump serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m256/harness/C/Dump serial-chunked	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m256/sqlite_default/C/Skel serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 1
+M*	lambda/squashfs/m256/sqlite_default/C/Skel+10 serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m256/sqlite_default/C/Dump serial-perpage	predicted {"early": ">100", "late": ">100"}	measured 100
+M*	lambda/squashfs/m256/sqlite_default/C/Dump serial-chunked	predicted {"early": ">100", "late": ">100"}	measured 100
+t_deliver	lambda/squashfs/m128/harness/A/Skel serial-perpage/M1
+t_deliver	lambda/squashfs/m128/harness/A/Skel serial-perpage/M10
+t_deliver	lambda/squashfs/m128/harness/A/Skel serial-perpage/M100
+t_deliver	lambda/squashfs/m128/harness/A/Skel+10 serial-perpage/M1
+t_deliver	lambda/squashfs/m128/harness/A/Skel+10 serial-perpage/M10
+t_deliver	lambda/squashfs/m128/harness/A/Skel+10 serial-perpage/M100
+t_deliver	lambda/squashfs/m128/harness/A/Dump-N serial-perpage/M1
+t_deliver	lambda/squashfs/m128/harness/A/Dump-N serial-perpage/M10
+t_deliver	lambda/squashfs/m128/harness/A/Dump-N serial-perpage/M100
+t_deliver	lambda/squashfs/m128/harness/A/Dump serial-perpage/M1
+t_deliver	lambda/squashfs/m128/harness/A/Dump serial-perpage/M10
+t_deliver	lambda/squashfs/m128/harness/A/Dump serial-perpage/M100
+t_deliver	lambda/squashfs/m128/harness/A/Dump serial-chunked/M1
+t_deliver	lambda/squashfs/m128/harness/A/Dump serial-chunked/M10
+t_deliver	lambda/squashfs/m128/harness/A/Dump serial-chunked/M100
+t_deliver	lambda/squashfs/m128/harness/A/Dump lead@0*t_deliver/M1
+t_deliver	lambda/squashfs/m128/harness/A/Dump lead@0*t_deliver/M10
+t_deliver	lambda/squashfs/m128/harness/A/Dump lead@0*t_deliver/M100
+t_deliver	lambda/squashfs/m128/harness/A/Dump lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/A/Dump lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/A/Dump lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/A/Dump lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/A/Dump lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/A/Dump lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/A/Dump lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/A/Dump lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/A/Dump lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/A/Skel lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/A/Skel lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/A/Skel lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/A/Skel lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/A/Skel lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/A/Skel lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/A/Skel lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/A/Skel lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/A/Skel lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/B/Skel serial-perpage/M1
+t_deliver	lambda/squashfs/m128/harness/B/Skel serial-perpage/M10
+t_deliver	lambda/squashfs/m128/harness/B/Skel serial-perpage/M100
+t_deliver	lambda/squashfs/m128/harness/B/Skel+10 serial-perpage/M1
+t_deliver	lambda/squashfs/m128/harness/B/Skel+10 serial-perpage/M10
+t_deliver	lambda/squashfs/m128/harness/B/Skel+10 serial-perpage/M100
+t_deliver	lambda/squashfs/m128/harness/B/Dump-N serial-perpage/M1
+t_deliver	lambda/squashfs/m128/harness/B/Dump-N serial-perpage/M10
+t_deliver	lambda/squashfs/m128/harness/B/Dump-N serial-perpage/M100
+t_deliver	lambda/squashfs/m128/harness/B/Dump serial-perpage/M1
+t_deliver	lambda/squashfs/m128/harness/B/Dump serial-perpage/M10
+t_deliver	lambda/squashfs/m128/harness/B/Dump serial-perpage/M100
+t_deliver	lambda/squashfs/m128/harness/B/Dump serial-chunked/M1
+t_deliver	lambda/squashfs/m128/harness/B/Dump serial-chunked/M10
+t_deliver	lambda/squashfs/m128/harness/B/Dump serial-chunked/M100
+t_deliver	lambda/squashfs/m128/harness/B/Dump lead@0*t_deliver/M1
+t_deliver	lambda/squashfs/m128/harness/B/Dump lead@0*t_deliver/M10
+t_deliver	lambda/squashfs/m128/harness/B/Dump lead@0*t_deliver/M100
+t_deliver	lambda/squashfs/m128/harness/B/Dump lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/B/Dump lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/B/Dump lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/B/Dump lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/B/Dump lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/B/Dump lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/B/Dump lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/B/Dump lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/B/Dump lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/B/Skel lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/B/Skel lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/B/Skel lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/B/Skel lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/B/Skel lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/B/Skel lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/B/Skel lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/B/Skel lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/B/Skel lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/C/Skel serial-perpage/M1
+t_deliver	lambda/squashfs/m128/harness/C/Skel serial-perpage/M10
+t_deliver	lambda/squashfs/m128/harness/C/Skel serial-perpage/M100
+t_deliver	lambda/squashfs/m128/harness/C/Skel+10 serial-perpage/M1
+t_deliver	lambda/squashfs/m128/harness/C/Skel+10 serial-perpage/M10
+t_deliver	lambda/squashfs/m128/harness/C/Skel+10 serial-perpage/M100
+t_deliver	lambda/squashfs/m128/harness/C/Dump-N serial-perpage/M1
+t_deliver	lambda/squashfs/m128/harness/C/Dump-N serial-perpage/M10
+t_deliver	lambda/squashfs/m128/harness/C/Dump-N serial-perpage/M100
+t_deliver	lambda/squashfs/m128/harness/C/Dump serial-perpage/M1
+t_deliver	lambda/squashfs/m128/harness/C/Dump serial-perpage/M10
+t_deliver	lambda/squashfs/m128/harness/C/Dump serial-perpage/M100
+t_deliver	lambda/squashfs/m128/harness/C/Dump serial-chunked/M1
+t_deliver	lambda/squashfs/m128/harness/C/Dump serial-chunked/M10
+t_deliver	lambda/squashfs/m128/harness/C/Dump serial-chunked/M100
+t_deliver	lambda/squashfs/m128/harness/C/Dump lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/C/Dump lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/C/Dump lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/C/Dump lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/C/Dump lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/C/Dump lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/C/Dump lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/C/Dump lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/C/Dump lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@0*t_deliver/M1
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@0*t_deliver/M10
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@0*t_deliver/M100
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@0.5*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@0.5*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@0.5*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/harness/C/Skel lead@2*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel serial-perpage/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel serial-perpage/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel serial-perpage/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel+10 serial-perpage/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel+10 serial-perpage/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel+10 serial-perpage/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump-N serial-perpage/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump-N serial-perpage/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump-N serial-perpage/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump serial-perpage/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump serial-perpage/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump serial-perpage/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump serial-chunked/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump serial-chunked/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump serial-chunked/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump lead@0*t_deliver/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump lead@0*t_deliver/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump lead@0*t_deliver/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Dump lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel lead@0*t_deliver/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel lead@0*t_deliver/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel lead@0*t_deliver/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/A/Skel lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel serial-perpage/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel serial-perpage/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel serial-perpage/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel+10 serial-perpage/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel+10 serial-perpage/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel+10 serial-perpage/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump-N serial-perpage/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump-N serial-perpage/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump-N serial-perpage/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump serial-perpage/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump serial-perpage/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump serial-perpage/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump serial-chunked/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump serial-chunked/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump serial-chunked/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump lead@0*t_deliver/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump lead@0*t_deliver/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump lead@0*t_deliver/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Dump lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel lead@0*t_deliver/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel lead@0*t_deliver/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel lead@0*t_deliver/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/B/Skel lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel serial-perpage/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel serial-perpage/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel serial-perpage/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel+10 serial-perpage/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel+10 serial-perpage/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel+10 serial-perpage/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump-N serial-perpage/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump-N serial-perpage/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump-N serial-perpage/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump serial-perpage/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump serial-perpage/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump serial-perpage/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump serial-chunked/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump serial-chunked/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump serial-chunked/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump lead@0*t_deliver/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump lead@0*t_deliver/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump lead@0*t_deliver/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Dump lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@0*t_deliver/M1
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@0*t_deliver/M10
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@0*t_deliver/M100
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@0.5*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@0.5*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@0.5*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m128/sqlite_default/C/Skel lead@2*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/A/Dump lead@2*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/A/Skel lead@2*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/B/Dump lead@2*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/B/Skel lead@2*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/harness/C/Skel serial-perpage/M1
+t_deliver	lambda/squashfs/m256/harness/C/Skel serial-perpage/M10
+t_deliver	lambda/squashfs/m256/harness/C/Skel serial-perpage/M100
+t_deliver	lambda/squashfs/m256/harness/C/Skel+10 serial-perpage/M1
+t_deliver	lambda/squashfs/m256/harness/C/Skel+10 serial-perpage/M10
+t_deliver	lambda/squashfs/m256/harness/C/Skel+10 serial-perpage/M100
+t_deliver	lambda/squashfs/m256/harness/C/Dump-N serial-perpage/M1
+t_deliver	lambda/squashfs/m256/harness/C/Dump-N serial-perpage/M10
+t_deliver	lambda/squashfs/m256/harness/C/Dump-N serial-perpage/M100
+t_deliver	lambda/squashfs/m256/harness/C/Dump lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/C/Dump lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/C/Dump lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/C/Dump lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/C/Dump lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/harness/C/Dump lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/C/Dump lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/harness/C/Dump lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/C/Dump lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/harness/C/Dump lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/harness/C/Dump lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/harness/C/Dump lead@2*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@0*t_deliver/M1
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@0*t_deliver/M10
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@0*t_deliver/M100
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@0.5*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@0.5*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@0.5*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/harness/C/Skel lead@2*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Dump lead@2*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/A/Skel lead@2*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Dump lead@2*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/B/Skel lead@2*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel serial-perpage/M1
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel serial-perpage/M10
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel serial-perpage/M100
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel+10 serial-perpage/M1
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel+10 serial-perpage/M10
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel+10 serial-perpage/M100
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump-N serial-perpage/M1
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump-N serial-perpage/M10
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump-N serial-perpage/M100
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Dump lead@2*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@0*t_deliver/M1
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@0*t_deliver/M10
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@0*t_deliver/M100
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@0.5*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@0.5*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@0.5*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@0.5*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@0.5*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@0.5*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@1*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@1*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@1*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@1*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@1*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@1*t_deliver/M100@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@2*t_deliver/M1@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@2*t_deliver/M1@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@2*t_deliver/M10@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@2*t_deliver/M10@lo
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@2*t_deliver/M100@hi
+t_deliver	lambda/squashfs/m256/sqlite_default/C/Skel lead@2*t_deliver/M100@lo
+t_deliver	lambda/tmp/m128/harness/A/Dump serial-perpage/M1
+t_deliver	lambda/tmp/m128/harness/A/Dump serial-perpage/M10
+t_deliver	lambda/tmp/m128/harness/A/Dump serial-perpage/M100
+t_deliver	lambda/tmp/m128/harness/A/Dump serial-chunked/M1
+t_deliver	lambda/tmp/m128/harness/A/Dump serial-chunked/M10
+t_deliver	lambda/tmp/m128/harness/A/Dump serial-chunked/M100
+t_deliver	lambda/tmp/m128/harness/A/Dump lead@0*t_deliver/M1
+t_deliver	lambda/tmp/m128/harness/A/Dump lead@0*t_deliver/M10
+t_deliver	lambda/tmp/m128/harness/A/Dump lead@0*t_deliver/M100
+t_deliver	lambda/tmp/m128/harness/B/Dump serial-perpage/M1
+t_deliver	lambda/tmp/m128/harness/B/Dump serial-perpage/M10
+t_deliver	lambda/tmp/m128/harness/B/Dump serial-perpage/M100
+t_deliver	lambda/tmp/m128/harness/B/Dump serial-chunked/M1
+t_deliver	lambda/tmp/m128/harness/B/Dump serial-chunked/M10
+t_deliver	lambda/tmp/m128/harness/B/Dump serial-chunked/M100
+t_deliver	lambda/tmp/m128/harness/B/Dump lead@0*t_deliver/M1
+t_deliver	lambda/tmp/m128/harness/B/Dump lead@0*t_deliver/M10
+t_deliver	lambda/tmp/m128/harness/B/Dump lead@0*t_deliver/M100
+t_deliver	lambda/tmp/m128/harness/C/Dump serial-chunked/M1
+t_deliver	lambda/tmp/m128/harness/C/Dump serial-chunked/M10
+t_deliver	lambda/tmp/m128/harness/C/Dump serial-chunked/M100
+t_deliver	lambda/tmp/m128/sqlite_default/A/Dump serial-perpage/M1
+t_deliver	lambda/tmp/m128/sqlite_default/A/Dump serial-perpage/M10
+t_deliver	lambda/tmp/m128/sqlite_default/A/Dump serial-perpage/M100
+t_deliver	lambda/tmp/m128/sqlite_default/A/Dump serial-chunked/M1
+t_deliver	lambda/tmp/m128/sqlite_default/A/Dump serial-chunked/M10
+t_deliver	lambda/tmp/m128/sqlite_default/A/Dump serial-chunked/M100
+t_deliver	lambda/tmp/m128/sqlite_default/A/Dump lead@0*t_deliver/M1
+t_deliver	lambda/tmp/m128/sqlite_default/A/Dump lead@0*t_deliver/M10
+t_deliver	lambda/tmp/m128/sqlite_default/A/Dump lead@0*t_deliver/M100
+t_deliver	lambda/tmp/m128/sqlite_default/B/Dump serial-perpage/M1
+t_deliver	lambda/tmp/m128/sqlite_default/B/Dump serial-perpage/M10
+t_deliver	lambda/tmp/m128/sqlite_default/B/Dump serial-perpage/M100
+t_deliver	lambda/tmp/m128/sqlite_default/B/Dump serial-chunked/M1
+t_deliver	lambda/tmp/m128/sqlite_default/B/Dump serial-chunked/M10
+t_deliver	lambda/tmp/m128/sqlite_default/B/Dump serial-chunked/M100
+t_deliver	lambda/tmp/m128/sqlite_default/B/Dump lead@0*t_deliver/M1
+t_deliver	lambda/tmp/m128/sqlite_default/B/Dump lead@0*t_deliver/M10
+t_deliver	lambda/tmp/m128/sqlite_default/B/Dump lead@0*t_deliver/M100
+t_deliver	lambda/tmp/m128/sqlite_default/C/Dump serial-chunked/M1
+t_deliver	lambda/tmp/m128/sqlite_default/C/Dump serial-chunked/M10
+t_deliver	lambda/tmp/m128/sqlite_default/C/Dump serial-chunked/M100
+t_deliver	lambda/tmp/m128/sqlite_default/C/Dump lead@0*t_deliver/M1
+t_deliver	lambda/tmp/m128/sqlite_default/C/Dump lead@0*t_deliver/M10
+t_deliver	lambda/tmp/m128/sqlite_default/C/Dump lead@0*t_deliver/M100
+t_deliver	lambda/tmp/m128/sqlite_default/C/Skel lead@0*t_deliver/M1
+t_deliver	lambda/tmp/m128/sqlite_default/C/Skel lead@0*t_deliver/M10
+t_deliver	lambda/tmp/m128/sqlite_default/C/Skel lead@0*t_deliver/M100
+t_deliver	lambda/tmp/m256/harness/A/Dump serial-perpage/M1
+t_deliver	lambda/tmp/m256/harness/A/Dump serial-perpage/M10
+t_deliver	lambda/tmp/m256/harness/A/Dump serial-perpage/M100
+t_deliver	lambda/tmp/m256/harness/A/Dump serial-chunked/M1
+t_deliver	lambda/tmp/m256/harness/A/Dump serial-chunked/M10
+t_deliver	lambda/tmp/m256/harness/A/Dump serial-chunked/M100
+t_deliver	lambda/tmp/m256/harness/A/Dump lead@0*t_deliver/M1
+t_deliver	lambda/tmp/m256/harness/A/Dump lead@0*t_deliver/M10
+t_deliver	lambda/tmp/m256/harness/A/Dump lead@0*t_deliver/M100
+t_deliver	lambda/tmp/m256/harness/B/Dump serial-perpage/M1
+t_deliver	lambda/tmp/m256/harness/B/Dump serial-perpage/M10
+t_deliver	lambda/tmp/m256/harness/B/Dump serial-perpage/M100
+t_deliver	lambda/tmp/m256/harness/B/Dump serial-chunked/M1
+t_deliver	lambda/tmp/m256/harness/B/Dump serial-chunked/M10
+t_deliver	lambda/tmp/m256/harness/B/Dump serial-chunked/M100
+t_deliver	lambda/tmp/m256/harness/B/Dump lead@0*t_deliver/M1
+t_deliver	lambda/tmp/m256/harness/B/Dump lead@0*t_deliver/M10
+t_deliver	lambda/tmp/m256/harness/B/Dump lead@0*t_deliver/M100
+t_deliver	lambda/tmp/m256/sqlite_default/A/Dump serial-perpage/M1
+t_deliver	lambda/tmp/m256/sqlite_default/A/Dump serial-perpage/M10
+t_deliver	lambda/tmp/m256/sqlite_default/A/Dump serial-perpage/M100
+t_deliver	lambda/tmp/m256/sqlite_default/A/Dump serial-chunked/M1
+t_deliver	lambda/tmp/m256/sqlite_default/A/Dump serial-chunked/M10
+t_deliver	lambda/tmp/m256/sqlite_default/A/Dump serial-chunked/M100
+t_deliver	lambda/tmp/m256/sqlite_default/A/Dump lead@0*t_deliver/M1
+t_deliver	lambda/tmp/m256/sqlite_default/A/Dump lead@0*t_deliver/M10
+t_deliver	lambda/tmp/m256/sqlite_default/A/Dump lead@0*t_deliver/M100
+t_deliver	lambda/tmp/m256/sqlite_default/B/Dump serial-chunked/M1
+t_deliver	lambda/tmp/m256/sqlite_default/B/Dump serial-chunked/M10
+t_deliver	lambda/tmp/m256/sqlite_default/B/Dump serial-chunked/M100
+t_deliver	lambda/tmp/m256/sqlite_default/B/Dump lead@0*t_deliver/M1
+t_deliver	lambda/tmp/m256/sqlite_default/B/Dump lead@0*t_deliver/M10
+t_deliver	lambda/tmp/m256/sqlite_default/B/Dump lead@0*t_deliver/M100
+t_deliver	lambda/tmp/m256/sqlite_default/C/Skel lead@0*t_deliver/M1
+t_deliver	lambda/tmp/m256/sqlite_default/C/Skel lead@0*t_deliver/M10
+t_deliver	lambda/tmp/m256/sqlite_default/C/Skel lead@0*t_deliver/M100

@@ -1,0 +1,241 @@
+cell	group	pred_region	pred_candidates	meas_region	meas_tied	best_plan	best_mean	separable	verdict	in_candidates	unmeasured_plans
+ws/a/harness/A/M1	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/A/M2	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/A/M5	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/A/M10	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/A/M20	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/A/M50	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/A/M100	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/B/M1	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/B/M2	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/B/M5	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/B/M10	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/B/M20	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/B/M50	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/B/M100	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/C/M1	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/C/M2	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/C/M5	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/C/M10	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/C/M20	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/C/M50	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/harness/C/M100	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/A/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/A/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/A/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/A/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/A/M20	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/A/M50	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/A/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/B/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/B/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/B/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/B/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/B/M20	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/B/M50	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/B/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/C/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/C/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/C/M5	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/C/M10	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/C/M20	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/C/M50	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/harness/C/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/A/M1	T2-sleep	no-prefetch	no-prefetch	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/A/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/A/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/A/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/A/M20	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/A/M50	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/A/M100	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/B/M1	T2-sleep	no-prefetch	no-prefetch	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/B/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/B/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/B/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/B/M20	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/B/M50	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/B/M100	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/C/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/C/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/C/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/C/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/C/M20	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/C/M50	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/harness/C/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/A/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/A/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/A/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/A/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/A/M20	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/A/M50	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/A/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/B/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/B/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/B/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/B/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/B/M20	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/B/M50	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/B/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/C/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/C/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/C/M5	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/C/M10	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/C/M20	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/C/M50	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/harness/C/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/A/M1	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/A/M2	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/A/M5	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/A/M10	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/A/M20	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/A/M50	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/A/M100	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/B/M1	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/B/M2	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/B/M5	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/B/M10	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/B/M20	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/B/M50	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/B/M100	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/C/M1	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/C/M2	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/C/M5	T2-a	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/C/M10	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/C/M20	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/C/M50	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/a/sqlite_default/C/M100	T2-a	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/A/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/A/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/A/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/A/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/A/M20	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/A/M50	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/A/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/B/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/B/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/B/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/B/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/B/M20	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/B/M50	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/B/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/C/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/C/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/C/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/C/M10	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/C/M20	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/C/M50	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b100/sqlite_default/C/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/A/M1	T2-sleep	no-prefetch	no-prefetch	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/A/M2	T2-sleep	no-prefetch	no-prefetch	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/A/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/A/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/A/M20	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/A/M50	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/A/M100	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/B/M1	T2-sleep	no-prefetch	no-prefetch	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/B/M2	T2-sleep	no-prefetch	no-prefetch	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/B/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/B/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/B/M20	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/B/M50	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/B/M100	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/C/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/C/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/C/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/C/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/C/M20	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/C/M50	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/b14/sqlite_default/C/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/A/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/A/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/A/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/A/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/A/M20	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/A/M50	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/A/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/B/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/B/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/B/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/B/M10	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/B/M20	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/B/M50	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/B/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/C/M1	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/C/M2	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/C/M5	T2-sleep	small set	small set	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/C/M10	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/C/M20	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/C/M50	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+ws/u_w200/sqlite_default/C/M100	T2-sleep	bulk	bulk	-	-	-	-	-	不完整	-	Skel serial-perpage|Skel+10 serial-perpage|Dump serial-perpage|Dump serial-chunked
+lambda/squashfs/m128/harness/A/M1	T1-sq128	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	yes	符合	yes	-
+lambda/squashfs/m128/harness/A/M10	T1-sq128	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	no	符合	yes	-
+lambda/squashfs/m128/harness/A/M100	T1-sq128	no-prefetch	no-prefetch	small set	small set	Skel+10 serial-perpage	88718.230	yes	不符	no	-
+lambda/squashfs/m128/harness/B/M1	T1-sq128	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	yes	符合	yes	-
+lambda/squashfs/m128/harness/B/M10	T1-sq128	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	no	符合	yes	-
+lambda/squashfs/m128/harness/B/M100	T1-sq128	no-prefetch	no-prefetch	small set	small set	Dump-N serial-perpage	47216.964	yes	不符	no	-
+lambda/squashfs/m128/harness/C/M1	T1-sq128	no-prefetch	no-prefetch	small set	small set	Skel serial-perpage	10107.067	yes	不符	no	-
+lambda/squashfs/m128/harness/C/M10	T1-sq128	no-prefetch	no-prefetch	small set	small set	Skel serial-perpage	5140.752	no	不符	no	-
+lambda/squashfs/m128/harness/C/M100	T1-sq128	no-prefetch	no-prefetch	bulk	bulk	Dump serial-chunked	27581.107	yes	不符	no	-
+lambda/squashfs/m128/sqlite_default/A/M1	T1-sq128	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	yes	符合	yes	-
+lambda/squashfs/m128/sqlite_default/A/M10	T1-sq128	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	yes	符合	yes	-
+lambda/squashfs/m128/sqlite_default/A/M100	T1-sq128	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	no	符合	yes	-
+lambda/squashfs/m128/sqlite_default/B/M1	T1-sq128	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	yes	符合	yes	-
+lambda/squashfs/m128/sqlite_default/B/M10	T1-sq128	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	yes	符合	yes	-
+lambda/squashfs/m128/sqlite_default/B/M100	T1-sq128	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	no	符合	yes	-
+lambda/squashfs/m128/sqlite_default/C/M1	T1-sq128	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	no	符合	yes	-
+lambda/squashfs/m128/sqlite_default/C/M10	T1-sq128	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	no	符合	yes	-
+lambda/squashfs/m128/sqlite_default/C/M100	T1-sq128	no-prefetch	no-prefetch	bulk	bulk	Dump serial-chunked	25894.595	yes	不符	no	-
+lambda/squashfs/m256/harness/A/M1	T1-sq256	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	yes	符合	yes	-
+lambda/squashfs/m256/harness/A/M10	T1-sq256	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	no	符合	yes	-
+lambda/squashfs/m256/harness/A/M100	T1-sq256	no-prefetch	no-prefetch	small set	small set	Dump-N serial-perpage	59635.802	yes	不符	no	-
+lambda/squashfs/m256/harness/B/M1	T1-sq256	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	yes	符合	yes	-
+lambda/squashfs/m256/harness/B/M10	T1-sq256	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	no	符合	yes	-
+lambda/squashfs/m256/harness/B/M100	T1-sq256	no-prefetch	no-prefetch	small set	small set	Dump-N serial-perpage	28323.281	no	不符	no	-
+lambda/squashfs/m256/harness/C/M1	T1-sq256	no-prefetch	no-prefetch	small set	small set	Skel serial-perpage	2956.789	yes	不符	no	-
+lambda/squashfs/m256/harness/C/M10	T1-sq256	no-prefetch	no-prefetch	small set	small set	Skel serial-perpage	2313.357	no	不符	no	-
+lambda/squashfs/m256/harness/C/M100	T1-sq256	no-prefetch	no-prefetch	bulk	bulk	Dump serial-chunked	6744.735	no	不符	no	-
+lambda/squashfs/m256/sqlite_default/A/M1	T1-sq256	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	yes	符合	yes	-
+lambda/squashfs/m256/sqlite_default/A/M10	T1-sq256	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	yes	符合	yes	-
+lambda/squashfs/m256/sqlite_default/A/M100	T1-sq256	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	no	符合	yes	-
+lambda/squashfs/m256/sqlite_default/B/M1	T1-sq256	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	yes	符合	yes	-
+lambda/squashfs/m256/sqlite_default/B/M10	T1-sq256	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	yes	符合	yes	-
+lambda/squashfs/m256/sqlite_default/B/M100	T1-sq256	no-prefetch	no-prefetch	no-prefetch	no-prefetch	-	-	no	符合	yes	-
+lambda/squashfs/m256/sqlite_default/C/M1	T1-sq256	no-prefetch	no-prefetch	small set	small set	Skel serial-perpage	16.115	no	不符	no	-
+lambda/squashfs/m256/sqlite_default/C/M10	T1-sq256	no-prefetch	no-prefetch	small set	small set	Skel serial-perpage	3241.074	yes	不符	no	-
+lambda/squashfs/m256/sqlite_default/C/M100	T1-sq256	no-prefetch	no-prefetch	small set	small set	Skel serial-perpage	4544.108	no	不符	no	-
+lambda/tmp/m128/harness/A/M1	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel+10 serial-perpage	73.633	no	未定（模型）	yes	-
+lambda/tmp/m128/harness/A/M10	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Dump-N serial-perpage	3735.586	yes	未定（模型）	yes	-
+lambda/tmp/m128/harness/A/M100	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	bulk	bulk	Dump serial-chunked	22325.702	yes	未定（模型）	yes	-
+lambda/tmp/m128/harness/B/M1	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	no-prefetch	no-prefetch	-	-	no	未定（模型）	yes	-
+lambda/tmp/m128/harness/B/M10	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Dump-N serial-perpage	1063.027	no	未定（模型）	yes	-
+lambda/tmp/m128/harness/B/M100	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	bulk	bulk	Dump serial-chunked	28078.285	yes	未定（模型）	yes	-
+lambda/tmp/m128/harness/C/M1	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel+10 serial-perpage	2356.996	yes	未定（模型）	yes	-
+lambda/tmp/m128/harness/C/M10	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel serial-perpage	1807.929	no	未定（模型）	yes	-
+lambda/tmp/m128/harness/C/M100	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	bulk	bulk	Dump serial-chunked	20274.154	yes	未定（模型）	yes	-
+lambda/tmp/m128/sqlite_default/A/M1	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	no-prefetch	no-prefetch	-	-	yes	未定（模型）	yes	-
+lambda/tmp/m128/sqlite_default/A/M10	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel serial-perpage	1274.156	no	未定（模型）	yes	-
+lambda/tmp/m128/sqlite_default/A/M100	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel+10 serial-perpage	4550.012	no	未定（模型）	yes	-
+lambda/tmp/m128/sqlite_default/B/M1	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	no-prefetch	no-prefetch	-	-	no	未定（模型）	yes	-
+lambda/tmp/m128/sqlite_default/B/M10	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel serial-perpage	548.097	no	未定（模型）	yes	-
+lambda/tmp/m128/sqlite_default/B/M100	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel serial-perpage	1998.467	no	未定（模型）	yes	-
+lambda/tmp/m128/sqlite_default/C/M1	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel+10 serial-perpage	520.336	no	未定（模型）	yes	-
+lambda/tmp/m128/sqlite_default/C/M10	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	no-prefetch	no-prefetch	-	-	no	未定（模型）	yes	-
+lambda/tmp/m128/sqlite_default/C/M100	T1-tmp	undetermined (model)	bulk|small set	bulk	bulk	Dump serial-chunked	23544.703	yes	未定（模型）	yes	-
+lambda/tmp/m256/harness/A/M1	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel serial-perpage	66.872	yes	未定（模型）	yes	-
+lambda/tmp/m256/harness/A/M10	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel+10 serial-perpage	1409.189	yes	未定（模型）	yes	-
+lambda/tmp/m256/harness/A/M100	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Dump-N serial-perpage	3743.352	no	未定（模型）	yes	-
+lambda/tmp/m256/harness/B/M1	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel serial-perpage	20.937	no	未定（模型）	yes	-
+lambda/tmp/m256/harness/B/M10	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel serial-perpage	710.098	yes	未定（模型）	yes	-
+lambda/tmp/m256/harness/B/M100	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel+10 serial-perpage	3287.237	no	未定（模型）	yes	-
+lambda/tmp/m256/harness/C/M1	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Dump-N serial-perpage	123.787	yes	未定（模型）	yes	-
+lambda/tmp/m256/harness/C/M10	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Dump-N serial-perpage	171.371	yes	未定（模型）	yes	-
+lambda/tmp/m256/harness/C/M100	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	bulk	bulk	Dump serial-chunked	4878.549	no	未定（模型）	yes	-
+lambda/tmp/m256/sqlite_default/A/M1	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	no-prefetch	no-prefetch	-	-	yes	未定（模型）	yes	-
+lambda/tmp/m256/sqlite_default/A/M10	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel serial-perpage	46.579	no	未定（模型）	yes	-
+lambda/tmp/m256/sqlite_default/A/M100	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel+10 serial-perpage	2828.058	yes	未定（模型）	yes	-
+lambda/tmp/m256/sqlite_default/B/M1	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	no-prefetch	no-prefetch	-	-	yes	未定（模型）	yes	-
+lambda/tmp/m256/sqlite_default/B/M10	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel serial-perpage	75.686	no	未定（模型）	yes	-
+lambda/tmp/m256/sqlite_default/B/M100	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Skel serial-perpage	3669.346	no	未定（模型）	yes	-
+lambda/tmp/m256/sqlite_default/C/M1	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	no-prefetch	no-prefetch	-	-	no	未定（模型）	yes	-
+lambda/tmp/m256/sqlite_default/C/M10	T1-tmp	undetermined (model)	bulk|no-prefetch|small set	small set	small set	Dump-N serial-perpage	47.141	yes	未定（模型）	yes	-
+lambda/tmp/m256/sqlite_default/C/M100	T1-tmp	undetermined (model)	bulk|small set	bulk	bulk	Dump serial-chunked	3914.262	no	未定（模型）	yes	-

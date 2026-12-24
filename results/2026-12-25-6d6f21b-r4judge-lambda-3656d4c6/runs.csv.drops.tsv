@@ -1,0 +1,7 @@
+batch	reason	arm	count
+r2	measured_valid false, no REPORT Init Duration	Dump lead@16.429ms	2
+r2	measured_valid false, no REPORT Init Duration	Dump-N serial-perpage	1
+r2	measured_valid false, no REPORT Init Duration	Skel serial-perpage	2
+r2	measured_valid false, no REPORT Init Duration	Skel+10 serial-perpage	2
+r2	pair partner void	Dump lead@16.429ms	2
+r2	pair partner void	Dump-N serial-perpage	1
