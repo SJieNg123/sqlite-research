@@ -1,0 +1,32 @@
+{
+ "bundle_sha256": "96fbb5ee71c18e57f99358b5e15436f3254f6d6f5c0556de4e2b7a27cc202254",
+ "r2b_init_limit": {
+  "128": {
+   "tmp_points": 7200,
+   "without_init_duration": 0,
+   "void": false
+  },
+  "256": {
+   "tmp_points": 7200,
+   "without_init_duration": 3,
+   "void": false
+  }
+ },
+ "compressed_block_bytes": [
+  81920,
+  98304
+ ],
+ "split_pairs": 0,
+ "verdicts": {
+  "higher": 327,
+  "lower": 581,
+  "undetermined": 397,
+  "equivalent": 45
+ },
+ "agreement": {
+  "no prediction": 1278,
+  "match": 49,
+  "undetermined": 13,
+  "mismatch": 10
+ }
+}

@@ -1,0 +1,5 @@
+memory	pragma	c_q_us_per_block	c_d_us_per_block	ratio	verdict	n_q	n_d
+128	harness	13190.290500	9436.065192	0.715380	H-sync holds	1349	359
+128	sqlite_default	4667.774250	9575.630470	2.051434	H-sync holds	1350	360
+256	harness	3386.438000	4177.253890	1.233524	H-sync holds	1800	360
+256	sqlite_default	787.951000	4203.870542	5.335193	H-sync holds	1799	359

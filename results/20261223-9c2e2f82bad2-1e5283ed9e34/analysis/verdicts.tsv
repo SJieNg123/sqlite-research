@@ -1,0 +1,1351 @@
+storage	workload	arm	memory	pragma	M	n_instances	R_mean	ci_low	ci_high	verdict	predicted	agreement	dT4_point	dT4_interval
+package	A	Dump hybrid	128	harness	1	10	11.719648	8.329485	16.337698	higher		no prediction		[-2606787.933, 17951.151]
+package	A	Dump hybrid	128	harness	10	10	1.119619	0.929660	1.305777	higher		no prediction		[-2369450.495, 255432.313]
+package	A	Dump hybrid	128	harness	100	10	0.452940	0.364813	0.554893	higher		no prediction		[-1385924.154, 1239554.251]
+package	A	Dump hybrid	128	sqlite_default	1	10	57.352833	22.181471	103.426540	higher		no prediction		[-2606774.084, 17950.854]
+package	A	Dump hybrid	128	sqlite_default	10	10	1.969158	1.605406	2.347580	higher		no prediction		[-2369345.534, 255430.067]
+package	A	Dump hybrid	128	sqlite_default	100	10	0.577803	0.496554	0.668017	higher		no prediction		[-1385441.622, 1239543.923]
+package	A	Dump hybrid	256	harness	1	10	18.845111	11.109183	28.848465	higher		no prediction		[-2606787.933, 17951.151]
+package	A	Dump hybrid	256	harness	10	10	1.108207	0.860433	1.371975	higher		no prediction		[-2369450.495, 255432.313]
+package	A	Dump hybrid	256	harness	100	10	0.510979	0.415698	0.602499	higher		no prediction		[-1385924.154, 1239554.251]
+package	A	Dump hybrid	256	sqlite_default	1	10	62.180884	53.805806	72.996390	higher		no prediction		[-2606774.084, 17950.854]
+package	A	Dump hybrid	256	sqlite_default	10	10	2.301939	2.025311	2.554914	higher		no prediction		[-2369345.534, 255430.067]
+package	A	Dump hybrid	256	sqlite_default	100	10	0.806298	0.670944	0.935166	higher		no prediction		[-1385441.622, 1239543.923]
+package	A	Dump lead@0.0ms	128	harness	1	10	2.478992	0.828084	5.364417	higher		no prediction		
+package	A	Dump lead@0.0ms	128	harness	10	10	1.180019	1.015274	1.334974	higher		no prediction		
+package	A	Dump lead@0.0ms	128	harness	100	10	0.611505	0.496653	0.723393	higher		no prediction		
+package	A	Dump lead@0.0ms	128	sqlite_default	1	10	1.430229	0.554185	2.494696	higher		no prediction		
+package	A	Dump lead@0.0ms	128	sqlite_default	10	10	1.191616	1.065909	1.307069	higher		no prediction		
+package	A	Dump lead@0.0ms	128	sqlite_default	100	10	0.755945	0.673180	0.846056	higher		no prediction		
+package	A	Dump lead@0.0ms	256	harness	1	10	2.234114	1.283341	3.144903	higher		no prediction		
+package	A	Dump lead@0.0ms	256	harness	10	10	1.343095	1.102352	1.582391	higher		no prediction		
+package	A	Dump lead@0.0ms	256	harness	100	10	0.654213	0.531901	0.784165	higher		no prediction		
+package	A	Dump lead@0.0ms	256	sqlite_default	1	10	1.081601	0.349730	2.201639	higher		no prediction		
+package	A	Dump lead@0.0ms	256	sqlite_default	10	10	1.477779	1.269650	1.692144	higher		no prediction		
+package	A	Dump lead@0.0ms	256	sqlite_default	100	10	0.937531	0.818995	1.068668	higher		no prediction		
+package	A	Dump lead@126.393ms	256	harness	1	10	-0.986948	-0.991363	-0.979604	lower		no prediction		
+package	A	Dump lead@126.393ms	256	harness	10	10	-0.997794	-0.998124	-0.997454	lower		no prediction		
+package	A	Dump lead@126.393ms	256	harness	100	10	-0.996435	-0.997024	-0.995849	lower		no prediction		
+package	A	Dump lead@126.393ms	256	sqlite_default	1	10	-0.955972	-0.959970	-0.948966	lower		no prediction		
+package	A	Dump lead@126.393ms	256	sqlite_default	10	10	-0.995999	-0.996323	-0.995682	lower		no prediction		
+package	A	Dump lead@126.393ms	256	sqlite_default	100	10	-0.995102	-0.995629	-0.994558	lower		no prediction		
+package	A	Dump lead@1321.114ms	128	harness	1	10	-0.996778	-0.997269	-0.996165	lower		no prediction		
+package	A	Dump lead@1321.114ms	128	harness	10	10	-0.999015	-0.999149	-0.998871	lower		no prediction		
+package	A	Dump lead@1321.114ms	128	harness	100	10	-0.995827	-0.998026	-0.992729	lower		no prediction		
+package	A	Dump lead@1321.114ms	128	sqlite_default	1	10	-0.985779	-0.993909	-0.970824	lower		no prediction		
+package	A	Dump lead@1321.114ms	128	sqlite_default	10	10	-0.998297	-0.998420	-0.998176	lower		no prediction		
+package	A	Dump lead@1321.114ms	128	sqlite_default	100	10	-0.995933	-0.997785	-0.993398	lower		no prediction		
+package	A	Dump lead@1321.114ms	256	harness	1	10	-0.983869	-0.990984	-0.975444	lower		no prediction		
+package	A	Dump lead@1321.114ms	256	harness	10	10	-0.997791	-0.997978	-0.997577	lower		no prediction		
+package	A	Dump lead@1321.114ms	256	harness	100	10	-0.996579	-0.996806	-0.996345	lower		no prediction		
+package	A	Dump lead@1321.114ms	256	sqlite_default	1	10	-0.955036	-0.959396	-0.947930	lower		no prediction		
+package	A	Dump lead@1321.114ms	256	sqlite_default	10	10	-0.995206	-0.995828	-0.994366	lower		no prediction		
+package	A	Dump lead@1321.114ms	256	sqlite_default	100	10	-0.994747	-0.995414	-0.994097	lower		no prediction		
+package	A	Dump lead@252.786ms	256	harness	1	10	-0.984172	-0.992051	-0.974807	lower		no prediction		
+package	A	Dump lead@252.786ms	256	harness	10	10	-0.997738	-0.997935	-0.997548	lower		no prediction		
+package	A	Dump lead@252.786ms	256	harness	100	10	-0.996520	-0.996797	-0.996225	lower		no prediction		
+package	A	Dump lead@252.786ms	256	sqlite_default	1	10	-0.953356	-0.958432	-0.944464	lower		no prediction		
+package	A	Dump lead@252.786ms	256	sqlite_default	10	10	-0.995438	-0.996103	-0.994687	lower		no prediction		
+package	A	Dump lead@252.786ms	256	sqlite_default	100	10	-0.994581	-0.995224	-0.993855	lower		no prediction		
+package	A	Dump lead@2642.229ms	128	harness	1	10	-0.996355	-0.997078	-0.995387	lower		no prediction		
+package	A	Dump lead@2642.229ms	128	harness	10	10	-0.998958	-0.999037	-0.998879	lower		no prediction		
+package	A	Dump lead@2642.229ms	128	harness	100	10	-0.996203	-0.998380	-0.992650	lower		no prediction		
+package	A	Dump lead@2642.229ms	128	sqlite_default	1	10	-0.982419	-0.991493	-0.967232	lower		no prediction		
+package	A	Dump lead@2642.229ms	128	sqlite_default	10	10	-0.998242	-0.998427	-0.998023	lower		no prediction		
+package	A	Dump lead@2642.229ms	128	sqlite_default	100	10	-0.997731	-0.998014	-0.997409	lower		no prediction		
+package	A	Dump lead@2642.229ms	256	harness	1	10	-0.986143	-0.992914	-0.976901	lower		no prediction		
+package	A	Dump lead@2642.229ms	256	harness	10	10	-0.997913	-0.998140	-0.997664	lower		no prediction		
+package	A	Dump lead@2642.229ms	256	harness	100	10	-0.996632	-0.997007	-0.996244	lower		no prediction		
+package	A	Dump lead@2642.229ms	256	sqlite_default	1	10	-0.955691	-0.960181	-0.947972	lower		no prediction		
+package	A	Dump lead@2642.229ms	256	sqlite_default	10	10	-0.995449	-0.996018	-0.994816	lower		no prediction		
+package	A	Dump lead@2642.229ms	256	sqlite_default	100	10	-0.994917	-0.995380	-0.994459	lower		no prediction		
+package	A	Dump lead@5284.458ms	128	harness	1	10	-0.996260	-0.997178	-0.994737	lower		no prediction		
+package	A	Dump lead@5284.458ms	128	harness	10	10	-0.999003	-0.999112	-0.998895	lower		no prediction		
+package	A	Dump lead@5284.458ms	128	harness	100	10	-0.997062	-0.998153	-0.995786	lower		no prediction		
+package	A	Dump lead@5284.458ms	128	sqlite_default	1	10	-0.986604	-0.994162	-0.973051	lower		no prediction		
+package	A	Dump lead@5284.458ms	128	sqlite_default	10	10	-0.998117	-0.998280	-0.997957	lower		no prediction		
+package	A	Dump lead@5284.458ms	128	sqlite_default	100	10	-0.994380	-0.996779	-0.991310	lower		no prediction		
+package	A	Dump lead@5284.458ms	256	harness	1	10	-0.988655	-0.993433	-0.980188	lower		no prediction		
+package	A	Dump lead@5284.458ms	256	harness	10	10	-0.997823	-0.998072	-0.997577	lower		no prediction		
+package	A	Dump lead@5284.458ms	256	harness	100	10	-0.996565	-0.996916	-0.996206	lower		no prediction		
+package	A	Dump lead@5284.458ms	256	sqlite_default	1	10	-0.955209	-0.959094	-0.948624	lower		no prediction		
+package	A	Dump lead@5284.458ms	256	sqlite_default	10	10	-0.995452	-0.996296	-0.994252	lower		no prediction		
+package	A	Dump lead@5284.458ms	256	sqlite_default	100	10	-0.995301	-0.995981	-0.994552	lower		no prediction		
+package	A	Dump lead@63.196ms	256	harness	1	10	0.045130	-0.984548	1.537125	undetermined		no prediction		
+package	A	Dump lead@63.196ms	256	harness	10	10	-0.232275	-0.518823	0.013127	undetermined		no prediction		
+package	A	Dump lead@63.196ms	256	harness	100	10	-0.249696	-0.296437	-0.204146	lower		no prediction		
+package	A	Dump lead@63.196ms	256	sqlite_default	1	10	-0.219804	-0.958791	0.823836	undetermined		no prediction		
+package	A	Dump lead@63.196ms	256	sqlite_default	10	10	-0.325251	-0.637825	0.014366	undetermined		no prediction		
+package	A	Dump lead@63.196ms	256	sqlite_default	100	10	-0.196527	-0.251806	-0.137645	lower		no prediction		
+package	A	Dump serial-chunked	128	harness	1	10	126.783970	55.506256	224.283628	higher		no prediction		[-2606153.574, -2591715.632]
+package	A	Dump serial-chunked	128	harness	10	10	5.111243	4.542417	5.795231	higher		no prediction		[-2368816.137, -2354234.469]
+package	A	Dump serial-chunked	128	harness	100	10	0.532988	0.423811	0.654375	higher		no prediction		[-1385289.796, -1370112.532]
+package	A	Dump serial-chunked	128	sqlite_default	1	10	447.406285	194.563369	832.230582	higher		no prediction		[-2606139.725, -2591715.928]
+package	A	Dump serial-chunked	128	sqlite_default	10	10	10.659789	9.322316	12.312328	higher		no prediction		[-2368711.175, -2354236.715]
+package	A	Dump serial-chunked	128	sqlite_default	100	10	1.016527	0.827479	1.226026	higher		no prediction		[-1384807.264, -1370122.859]
+package	A	Dump serial-chunked	256	harness	1	10	179.344053	104.619093	267.003975	higher		no prediction		[-2606153.574, -124685.632]
+package	A	Dump serial-chunked	256	harness	10	10	5.305546	4.626302	6.110133	higher		no prediction		[-2368816.137, -113454.469]
+package	A	Dump serial-chunked	256	harness	100	10	0.536063	0.420757	0.661632	higher		no prediction		[-1385289.796, -66912.532]
+package	A	Dump serial-chunked	256	sqlite_default	1	10	538.858277	477.219659	632.939704	higher		no prediction		[-2606139.725, -124685.928]
+package	A	Dump serial-chunked	256	sqlite_default	10	10	12.604568	10.664315	14.826271	higher		no prediction		[-2368711.175, -113456.715]
+package	A	Dump serial-chunked	256	sqlite_default	100	10	1.128175	0.958217	1.291872	higher		no prediction		[-1384807.264, -66922.859]
+package	A	Dump serial-perpage	128	harness	1	10	69.961076	51.056458	103.786582	higher	higher	match		[-2696928.583, -2596625.472]
+package	A	Dump serial-perpage	128	harness	10	10	4.828370	4.262886	5.340339	higher		no prediction		[-2459591.145, -2359144.31]
+package	A	Dump serial-perpage	128	harness	100	10	0.436234	0.311078	0.561541	higher		no prediction		[-1476064.804, -1375022.372]
+package	A	Dump serial-perpage	128	sqlite_default	1	10	438.955054	220.338402	764.220726	higher	higher	match		[-2696914.734, -2596625.768]
+package	A	Dump serial-perpage	128	sqlite_default	10	10	9.839148	9.145588	10.473162	higher		no prediction		[-2459486.184, -2359146.556]
+package	A	Dump serial-perpage	128	sqlite_default	100	10	0.918935	0.800926	1.036310	higher		no prediction		[-1475582.272, -1375032.699]
+package	A	Dump serial-perpage	256	harness	1	10	119.969747	73.730671	193.118370	higher	higher	match		[-2696928.583, -129595.472]
+package	A	Dump serial-perpage	256	harness	10	10	4.921616	4.376022	5.454902	higher		no prediction		[-2459591.145, -118364.31]
+package	A	Dump serial-perpage	256	harness	100	10	0.391755	0.335948	0.456419	higher		no prediction		[-1476064.804, -71822.372]
+package	A	Dump serial-perpage	256	sqlite_default	1	10	524.431541	451.898991	643.395341	higher	higher	match		[-2696914.734, -129595.769]
+package	A	Dump serial-perpage	256	sqlite_default	10	10	10.682513	9.512783	11.855274	higher		no prediction		[-2459486.184, -118366.556]
+package	A	Dump serial-perpage	256	sqlite_default	100	10	0.913999	0.766513	1.083948	higher		no prediction		[-1475582.272, -71832.699]
+package	A	Dump-N serial-perpage	128	harness	1	10	11.761075	8.393369	17.157872	higher	higher	match		[-426348.149, -425663.766]
+package	A	Dump-N serial-perpage	128	harness	10	10	0.371786	0.309622	0.444395	higher		no prediction		[-291540.485, -290774.465]
+package	A	Dump-N serial-perpage	128	harness	100	10	-0.021748	-0.102737	0.055413	undetermined		no prediction		[-56101.746, -55193.152]
+package	A	Dump-N serial-perpage	128	sqlite_default	1	10	47.557322	21.771012	91.540046	higher	higher	match		[-426337.944, -425663.984]
+package	A	Dump-N serial-perpage	128	sqlite_default	10	10	1.132974	0.973198	1.317359	higher		no prediction		[-291478.528, -290775.791]
+package	A	Dump-N serial-perpage	128	sqlite_default	100	10	0.047237	0.003887	0.098497	equivalent		no prediction		[-55949.406, -55196.413]
+package	A	Dump-N serial-perpage	256	harness	1	10	23.627503	13.891025	36.037707	higher	higher	match		[-426348.149, -20223.766]
+package	A	Dump-N serial-perpage	256	harness	10	10	0.319161	0.166913	0.470299	higher		no prediction		[-291540.485, -13844.466]
+package	A	Dump-N serial-perpage	256	harness	100	10	-0.102048	-0.142767	-0.063160	undetermined		no prediction		[-56101.746, -2703.152]
+package	A	Dump-N serial-perpage	256	sqlite_default	1	10	72.618412	66.658943	80.120384	higher	higher	match		[-426337.944, -20223.984]
+package	A	Dump-N serial-perpage	256	sqlite_default	10	10	1.489432	1.220044	1.801290	higher		no prediction		[-291478.528, -13845.792]
+package	A	Dump-N serial-perpage	256	sqlite_default	100	10	0.025358	-0.032692	0.084658	equivalent		no prediction		[-55949.406, -2706.413]
+package	A	Skel lead@0.0ms	128	harness	1	10	2.076243	1.065305	3.063992	higher		no prediction		
+package	A	Skel lead@0.0ms	128	harness	10	10	0.303150	0.177426	0.446122	higher		no prediction		
+package	A	Skel lead@0.0ms	128	harness	100	10	0.027265	-0.028725	0.083218	equivalent		no prediction		
+package	A	Skel lead@0.0ms	128	sqlite_default	1	10	0.518054	-0.154152	1.494839	undetermined		no prediction		
+package	A	Skel lead@0.0ms	128	sqlite_default	10	10	0.566445	0.471474	0.694183	higher		no prediction		
+package	A	Skel lead@0.0ms	128	sqlite_default	100	10	0.022702	-0.010911	0.052149	equivalent		no prediction		
+package	A	Skel lead@0.0ms	256	harness	1	10	4.346746	2.267347	6.776382	higher		no prediction		
+package	A	Skel lead@0.0ms	256	harness	10	10	0.383047	0.257208	0.505887	higher		no prediction		
+package	A	Skel lead@0.0ms	256	harness	100	10	0.081126	0.023843	0.144937	undetermined		no prediction		
+package	A	Skel lead@0.0ms	256	sqlite_default	1	10	1.257930	0.292990	2.463953	higher		no prediction		
+package	A	Skel lead@0.0ms	256	sqlite_default	10	10	0.715085	0.576834	0.859604	higher		no prediction		
+package	A	Skel lead@0.0ms	256	sqlite_default	100	10	0.071575	0.006498	0.141244	undetermined		no prediction		
+package	A	Skel lead@10.841ms	256	harness	1	10	-0.816259	-0.869572	-0.755010	lower		no prediction		
+package	A	Skel lead@10.841ms	256	harness	10	10	-0.392636	-0.443382	-0.341167	lower		no prediction		
+package	A	Skel lead@10.841ms	256	harness	100	10	-0.144514	-0.187470	-0.106035	lower		no prediction		
+package	A	Skel lead@10.841ms	256	sqlite_default	1	10	-0.495752	-0.595614	-0.438278	lower		no prediction		
+package	A	Skel lead@10.841ms	256	sqlite_default	10	10	-0.392513	-0.497264	-0.296277	lower		no prediction		
+package	A	Skel lead@10.841ms	256	sqlite_default	100	10	-0.117792	-0.178918	-0.050791	undetermined		no prediction		
+package	A	Skel lead@114.195ms	128	harness	1	10	-0.651391	-0.773576	-0.543391	lower		no prediction		
+package	A	Skel lead@114.195ms	128	harness	10	10	-0.387796	-0.458566	-0.310698	lower		no prediction		
+package	A	Skel lead@114.195ms	128	harness	100	10	-0.175074	-0.242023	-0.106466	lower		no prediction		
+package	A	Skel lead@114.195ms	128	sqlite_default	1	10	-0.860478	-0.928168	-0.765635	lower		no prediction		
+package	A	Skel lead@114.195ms	128	sqlite_default	10	10	-0.322479	-0.417360	-0.239316	lower		no prediction		
+package	A	Skel lead@114.195ms	128	sqlite_default	100	10	-0.122904	-0.194628	-0.048681	undetermined		no prediction		
+package	A	Skel lead@114.195ms	256	harness	1	10	-0.810355	-0.874071	-0.741321	lower		no prediction		
+package	A	Skel lead@114.195ms	256	harness	10	10	-0.342660	-0.411130	-0.281509	lower		no prediction		
+package	A	Skel lead@114.195ms	256	harness	100	10	-0.100383	-0.166947	-0.033338	undetermined		no prediction		
+package	A	Skel lead@114.195ms	256	sqlite_default	1	10	-0.498554	-0.595633	-0.443228	lower		no prediction		
+package	A	Skel lead@114.195ms	256	sqlite_default	10	10	-0.444842	-0.524564	-0.361644	lower		no prediction		
+package	A	Skel lead@114.195ms	256	sqlite_default	100	10	-0.152674	-0.205162	-0.098591	undetermined		no prediction		
+package	A	Skel lead@21.681ms	256	harness	1	10	-0.759917	-0.844364	-0.668703	lower		no prediction		
+package	A	Skel lead@21.681ms	256	harness	10	10	-0.422621	-0.481747	-0.374147	lower		no prediction		
+package	A	Skel lead@21.681ms	256	harness	100	10	-0.149382	-0.173733	-0.116657	lower		no prediction		
+package	A	Skel lead@21.681ms	256	sqlite_default	1	10	-0.509939	-0.608784	-0.450711	lower		no prediction		
+package	A	Skel lead@21.681ms	256	sqlite_default	10	10	-0.513143	-0.602384	-0.413550	lower		no prediction		
+package	A	Skel lead@21.681ms	256	sqlite_default	100	10	-0.140819	-0.204206	-0.072235	undetermined		no prediction		
+package	A	Skel lead@228.389ms	128	harness	1	10	-0.746714	-0.847108	-0.643512	lower		no prediction		
+package	A	Skel lead@228.389ms	128	harness	10	10	-0.399472	-0.453741	-0.344785	lower		no prediction		
+package	A	Skel lead@228.389ms	128	harness	100	10	-0.158360	-0.186875	-0.135665	lower		no prediction		
+package	A	Skel lead@228.389ms	128	sqlite_default	1	10	-0.812385	-0.909611	-0.664737	lower		no prediction		
+package	A	Skel lead@228.389ms	128	sqlite_default	10	10	-0.366126	-0.420085	-0.314632	lower		no prediction		
+package	A	Skel lead@228.389ms	128	sqlite_default	100	10	-0.124847	-0.200909	-0.037722	undetermined		no prediction		
+package	A	Skel lead@228.389ms	256	harness	1	10	-0.827122	-0.871634	-0.776245	lower		no prediction		
+package	A	Skel lead@228.389ms	256	harness	10	10	-0.408005	-0.472204	-0.359494	lower		no prediction		
+package	A	Skel lead@228.389ms	256	harness	100	10	-0.133033	-0.169834	-0.092766	undetermined		no prediction		
+package	A	Skel lead@228.389ms	256	sqlite_default	1	10	-0.497217	-0.599140	-0.434498	lower		no prediction		
+package	A	Skel lead@228.389ms	256	sqlite_default	10	10	-0.451990	-0.522628	-0.372801	lower		no prediction		
+package	A	Skel lead@228.389ms	256	sqlite_default	100	10	-0.160185	-0.230091	-0.087200	undetermined		no prediction		
+package	A	Skel lead@456.778ms	128	harness	1	10	-0.633591	-0.764435	-0.512777	lower		no prediction		
+package	A	Skel lead@456.778ms	128	harness	10	10	-0.359531	-0.422539	-0.295584	lower		no prediction		
+package	A	Skel lead@456.778ms	128	harness	100	10	-0.134958	-0.191637	-0.078661	undetermined		no prediction		
+package	A	Skel lead@456.778ms	128	sqlite_default	1	10	-0.529396	-0.881443	0.096161	undetermined		no prediction		
+package	A	Skel lead@456.778ms	128	sqlite_default	10	10	-0.407433	-0.485332	-0.338241	lower		no prediction		
+package	A	Skel lead@456.778ms	128	sqlite_default	100	10	-0.153451	-0.208774	-0.091732	undetermined		no prediction		
+package	A	Skel lead@456.778ms	256	harness	1	10	-0.832650	-0.872081	-0.791328	lower		no prediction		
+package	A	Skel lead@456.778ms	256	harness	10	10	-0.385978	-0.467504	-0.322509	lower		no prediction		
+package	A	Skel lead@456.778ms	256	harness	100	10	-0.159231	-0.209624	-0.119607	lower		no prediction		
+package	A	Skel lead@456.778ms	256	sqlite_default	1	10	-0.491203	-0.594311	-0.427851	lower		no prediction		
+package	A	Skel lead@456.778ms	256	sqlite_default	10	10	-0.411243	-0.505541	-0.287373	lower		no prediction		
+package	A	Skel lead@456.778ms	256	sqlite_default	100	10	-0.144327	-0.201006	-0.082480	undetermined		no prediction		
+package	A	Skel lead@5.42ms	256	harness	1	10	-0.591630	-0.759791	-0.406513	lower		no prediction		
+package	A	Skel lead@5.42ms	256	harness	10	10	-0.409320	-0.477865	-0.343270	lower		no prediction		
+package	A	Skel lead@5.42ms	256	harness	100	10	-0.162124	-0.206330	-0.123204	lower		no prediction		
+package	A	Skel lead@5.42ms	256	sqlite_default	1	10	-0.427335	-0.591643	-0.235820	lower		no prediction		
+package	A	Skel lead@5.42ms	256	sqlite_default	10	10	-0.324372	-0.471343	-0.159429	lower		no prediction		
+package	A	Skel lead@5.42ms	256	sqlite_default	100	10	-0.137256	-0.200752	-0.073037	undetermined		no prediction		
+package	A	Skel serial-perpage	128	harness	1	10	5.420935	3.185815	9.231062	higher	higher	match		[-209499.767, -209047.493]
+package	A	Skel serial-perpage	128	harness	10	10	0.102538	-0.013574	0.255504	undetermined		no prediction		[-125956.989, -125454.124]
+package	A	Skel serial-perpage	128	harness	100	10	-0.024850	-0.081066	0.044790	equivalent		no prediction		[-38616.812, -38061.056]
+package	A	Skel serial-perpage	128	sqlite_default	1	10	31.031176	14.636777	55.512728	higher	higher	match		[-209492.478, -209047.649]
+package	A	Skel serial-perpage	128	sqlite_default	10	10	0.555878	0.428849	0.708085	higher		no prediction		[-125917.628, -125454.966]
+package	A	Skel serial-perpage	128	sqlite_default	100	10	0.030273	-0.029855	0.085090	equivalent		no prediction		[-38543.922, -38062.616]
+package	A	Skel serial-perpage	256	harness	1	10	8.603922	4.906497	13.981255	higher	higher	match		[-209499.767, -9947.493]
+package	A	Skel serial-perpage	256	harness	10	10	0.090288	-0.052250	0.215914	undetermined		no prediction		[-125956.989, -5994.124]
+package	A	Skel serial-perpage	256	harness	100	10	-0.058739	-0.121979	0.005078	undetermined		no prediction		[-38616.812, -1861.056]
+package	A	Skel serial-perpage	256	sqlite_default	1	10	35.660199	31.119031	42.571679	higher	higher	match		[-209492.478, -9947.649]
+package	A	Skel serial-perpage	256	sqlite_default	10	10	0.588725	0.468041	0.738677	higher		no prediction		[-125917.628, -5994.966]
+package	A	Skel serial-perpage	256	sqlite_default	100	10	0.054781	-0.006987	0.121212	undetermined		no prediction		[-38543.922, -1862.616]
+package	A	Skel+10 serial-perpage	128	harness	1	10	6.754246	5.528833	8.490915	higher	higher	match		[-363648.149, -362963.766]
+package	A	Skel+10 serial-perpage	128	harness	10	10	0.165466	0.069789	0.265493	undetermined		no prediction		[-240232.682, -239473.561]
+package	A	Skel+10 serial-perpage	128	harness	100	10	-0.090684	-0.143174	-0.046737	undetermined		no prediction		[-52261.431, -51388.481]
+package	A	Skel+10 serial-perpage	128	sqlite_default	1	10	45.791742	21.745240	87.197368	higher	higher	match		[-363637.944, -362963.984]
+package	A	Skel+10 serial-perpage	128	sqlite_default	10	10	1.004897	0.772301	1.256700	higher		no prediction		[-240175.098, -239474.794]
+package	A	Skel+10 serial-perpage	128	sqlite_default	100	10	0.047789	-0.046261	0.141860	undetermined		no prediction		[-52131.687, -51391.257]
+package	A	Skel+10 serial-perpage	256	harness	1	10	14.873136	7.530595	25.845678	higher	higher	match		[-363648.149, -17253.766]
+package	A	Skel+10 serial-perpage	256	harness	10	10	0.218536	0.118165	0.320306	higher		no prediction		[-240232.682, -11413.561]
+package	A	Skel+10 serial-perpage	256	harness	100	10	-0.048075	-0.119748	0.034676	undetermined		no prediction		[-52261.431, -2518.481]
+package	A	Skel+10 serial-perpage	256	sqlite_default	1	10	66.375157	55.466828	82.844277	higher	higher	match		[-363637.944, -17253.984]
+package	A	Skel+10 serial-perpage	256	sqlite_default	10	10	1.309566	0.997266	1.609338	higher		no prediction		[-240175.098, -11414.794]
+package	A	Skel+10 serial-perpage	256	sqlite_default	100	10	0.061910	0.004068	0.114860	undetermined		no prediction		[-52131.687, -2521.257]
+package	B	Dump hybrid	128	harness	1	10	22.242708	10.149473	38.962033	higher		no prediction		[-2610605.868, 17951.151]
+package	B	Dump hybrid	128	harness	10	10	0.900341	0.744537	1.074079	higher		no prediction		[-2365673.633, 263031.71]
+package	B	Dump hybrid	128	harness	100	10	0.362487	0.306789	0.427087	higher		no prediction		[-1222656.534, 1406740.989]
+package	B	Dump hybrid	128	sqlite_default	1	10	69.358264	34.346635	116.621442	higher		no prediction		[-2610592.019, 17950.854]
+package	B	Dump hybrid	128	sqlite_default	10	10	1.881611	1.642267	2.140951	higher		no prediction		[-2365565.755, 263029.402]
+package	B	Dump hybrid	128	sqlite_default	100	10	0.516553	0.424721	0.603037	higher		no prediction		[-1222109.859, 1406729.289]
+package	B	Dump hybrid	256	harness	1	10	20.881544	10.457218	32.966431	higher		no prediction		[-2610605.868, 17951.151]
+package	B	Dump hybrid	256	harness	10	10	0.904852	0.742593	1.059923	higher		no prediction		[-2365673.633, 263031.71]
+package	B	Dump hybrid	256	harness	100	10	0.499036	0.436403	0.555985	higher		no prediction		[-1222656.534, 1406740.989]
+package	B	Dump hybrid	256	sqlite_default	1	10	59.440684	51.775614	67.557243	higher		no prediction		[-2610592.019, 17950.854]
+package	B	Dump hybrid	256	sqlite_default	10	10	1.910729	1.688688	2.132209	higher		no prediction		[-2365565.755, 263029.402]
+package	B	Dump hybrid	256	sqlite_default	100	10	0.545400	0.448183	0.630773	higher		no prediction		[-1222109.859, 1406729.289]
+package	B	Dump lead@0.0ms	128	harness	1	10	2.551139	1.621393	3.910582	higher		no prediction		
+package	B	Dump lead@0.0ms	128	harness	10	10	1.287683	1.151403	1.416050	higher		no prediction		
+package	B	Dump lead@0.0ms	128	harness	100	10	0.564052	0.462112	0.667702	higher		no prediction		
+package	B	Dump lead@0.0ms	128	sqlite_default	1	10	0.345698	0.024543	0.715629	undetermined		no prediction		
+package	B	Dump lead@0.0ms	128	sqlite_default	10	10	1.274957	1.082533	1.442085	higher		no prediction		
+package	B	Dump lead@0.0ms	128	sqlite_default	100	10	0.746619	0.639123	0.864445	higher		no prediction		
+package	B	Dump lead@0.0ms	256	harness	1	10	5.225354	2.831880	8.469130	higher		no prediction		
+package	B	Dump lead@0.0ms	256	harness	10	10	1.543113	1.278258	1.787378	higher		no prediction		
+package	B	Dump lead@0.0ms	256	harness	100	10	0.729334	0.549366	0.905356	higher		no prediction		
+package	B	Dump lead@0.0ms	256	sqlite_default	1	10	1.137081	0.226860	2.341115	higher		no prediction		
+package	B	Dump lead@0.0ms	256	sqlite_default	10	10	1.643973	1.247826	2.055778	higher		no prediction		
+package	B	Dump lead@0.0ms	256	sqlite_default	100	10	0.866674	0.703643	1.069207	higher		no prediction		
+package	B	Dump lead@126.575ms	256	harness	1	10	-0.979688	-0.989158	-0.968300	lower		no prediction		
+package	B	Dump lead@126.575ms	256	harness	10	10	-0.998073	-0.998300	-0.997836	lower		no prediction		
+package	B	Dump lead@126.575ms	256	harness	100	10	-0.997045	-0.997400	-0.996659	lower		no prediction		
+package	B	Dump lead@126.575ms	256	sqlite_default	1	10	-0.954641	-0.958903	-0.948657	lower		no prediction		
+package	B	Dump lead@126.575ms	256	sqlite_default	10	10	-0.995978	-0.996367	-0.995588	lower		no prediction		
+package	B	Dump lead@126.575ms	256	sqlite_default	100	10	-0.995766	-0.996049	-0.995491	lower		no prediction		
+package	B	Dump lead@1323.024ms	128	harness	1	10	-0.995280	-0.996896	-0.993418	lower		no prediction		
+package	B	Dump lead@1323.024ms	128	harness	10	10	-0.999101	-0.999199	-0.998991	lower		no prediction		
+package	B	Dump lead@1323.024ms	128	harness	100	10	-0.995086	-0.998265	-0.989957	lower		no prediction		
+package	B	Dump lead@1323.024ms	128	sqlite_default	1	10	-0.976123	-0.987393	-0.962457	lower		no prediction		
+package	B	Dump lead@1323.024ms	128	sqlite_default	10	10	-0.998324	-0.998502	-0.998136	lower		no prediction		
+package	B	Dump lead@1323.024ms	128	sqlite_default	100	10	-0.994256	-0.997220	-0.990498	lower		no prediction		
+package	B	Dump lead@1323.024ms	256	harness	1	10	-0.978389	-0.989235	-0.966398	lower		no prediction		
+package	B	Dump lead@1323.024ms	256	harness	10	10	-0.997902	-0.998086	-0.997689	lower		no prediction		
+package	B	Dump lead@1323.024ms	256	harness	100	10	-0.996649	-0.996892	-0.996388	lower		no prediction		
+package	B	Dump lead@1323.024ms	256	sqlite_default	1	10	-0.954425	-0.958959	-0.947041	lower		no prediction		
+package	B	Dump lead@1323.024ms	256	sqlite_default	10	10	-0.995513	-0.996230	-0.994655	lower		no prediction		
+package	B	Dump lead@1323.024ms	256	sqlite_default	100	10	-0.995176	-0.995704	-0.994685	lower		no prediction		
+package	B	Dump lead@253.149ms	256	harness	1	10	-0.976585	-0.986400	-0.966041	lower		no prediction		
+package	B	Dump lead@253.149ms	256	harness	10	10	-0.997804	-0.998048	-0.997487	lower		no prediction		
+package	B	Dump lead@253.149ms	256	harness	100	10	-0.996405	-0.996818	-0.996014	lower		no prediction		
+package	B	Dump lead@253.149ms	256	sqlite_default	1	10	-0.954444	-0.959068	-0.946879	lower		no prediction		
+package	B	Dump lead@253.149ms	256	sqlite_default	10	10	-0.995976	-0.996511	-0.995405	lower		no prediction		
+package	B	Dump lead@253.149ms	256	sqlite_default	100	10	-0.994749	-0.995758	-0.993276	lower		no prediction		
+package	B	Dump lead@2646.048ms	128	harness	1	10	-0.994284	-0.996578	-0.991512	lower		no prediction		
+package	B	Dump lead@2646.048ms	128	harness	10	10	-0.999046	-0.999128	-0.998951	lower		no prediction		
+package	B	Dump lead@2646.048ms	128	harness	100	10	-0.996950	-0.998375	-0.994767	lower		no prediction		
+package	B	Dump lead@2646.048ms	128	sqlite_default	1	10	-0.981182	-0.991482	-0.965847	lower		no prediction		
+package	B	Dump lead@2646.048ms	128	sqlite_default	10	10	-0.998280	-0.998404	-0.998136	lower		no prediction		
+package	B	Dump lead@2646.048ms	128	sqlite_default	100	10	-0.997920	-0.998126	-0.997662	lower		no prediction		
+package	B	Dump lead@2646.048ms	256	harness	1	10	-0.979702	-0.990900	-0.967120	lower		no prediction		
+package	B	Dump lead@2646.048ms	256	harness	10	10	-0.998011	-0.998161	-0.997839	lower		no prediction		
+package	B	Dump lead@2646.048ms	256	harness	100	10	-0.996835	-0.997144	-0.996490	lower		no prediction		
+package	B	Dump lead@2646.048ms	256	sqlite_default	1	10	-0.955735	-0.959475	-0.949585	lower		no prediction		
+package	B	Dump lead@2646.048ms	256	sqlite_default	10	10	-0.995760	-0.996293	-0.995187	lower		no prediction		
+package	B	Dump lead@2646.048ms	256	sqlite_default	100	10	-0.995575	-0.996228	-0.994869	lower		no prediction		
+package	B	Dump lead@5292.097ms	128	harness	1	10	-0.996078	-0.996983	-0.995041	lower		no prediction		
+package	B	Dump lead@5292.097ms	128	harness	10	10	-0.999121	-0.999160	-0.999082	lower		no prediction		
+package	B	Dump lead@5292.097ms	128	harness	100	10	-0.996859	-0.998562	-0.994153	lower		no prediction		
+package	B	Dump lead@5292.097ms	128	sqlite_default	1	10	-0.981237	-0.991682	-0.966431	lower		no prediction		
+package	B	Dump lead@5292.097ms	128	sqlite_default	10	10	-0.998216	-0.998400	-0.997944	lower		no prediction		
+package	B	Dump lead@5292.097ms	128	sqlite_default	100	10	-0.994895	-0.997404	-0.991721	lower		no prediction		
+package	B	Dump lead@5292.097ms	256	harness	1	10	-0.980012	-0.988937	-0.969620	lower		no prediction		
+package	B	Dump lead@5292.097ms	256	harness	10	10	-0.998031	-0.998159	-0.997902	lower		no prediction		
+package	B	Dump lead@5292.097ms	256	harness	100	10	-0.996822	-0.997078	-0.996514	lower		no prediction		
+package	B	Dump lead@5292.097ms	256	sqlite_default	1	10	-0.955157	-0.959620	-0.947732	lower		no prediction		
+package	B	Dump lead@5292.097ms	256	sqlite_default	10	10	-0.995631	-0.996185	-0.995059	lower		no prediction		
+package	B	Dump lead@5292.097ms	256	sqlite_default	100	10	-0.994563	-0.995985	-0.992355	lower		no prediction		
+package	B	Dump lead@63.287ms	256	harness	1	10	0.979596	-0.706795	3.060026	undetermined		no prediction		
+package	B	Dump lead@63.287ms	256	harness	10	10	-0.073742	-0.289709	0.177615	undetermined		no prediction		
+package	B	Dump lead@63.287ms	256	harness	100	10	-0.313030	-0.358705	-0.264291	lower		no prediction		
+package	B	Dump lead@63.287ms	256	sqlite_default	1	10	0.969700	-0.781612	3.025932	undetermined		no prediction		
+package	B	Dump lead@63.287ms	256	sqlite_default	10	10	-0.269558	-0.555640	0.037607	undetermined		no prediction		
+package	B	Dump lead@63.287ms	256	sqlite_default	100	10	-0.259104	-0.358510	-0.158846	lower		no prediction		
+package	B	Dump serial-chunked	128	harness	1	10	146.978031	74.044215	246.160576	higher		no prediction		[-2609972.961, -2595517.576]
+package	B	Dump serial-chunked	128	harness	10	10	4.560086	3.993577	5.328096	higher		no prediction		[-2365040.725, -2350437.016]
+package	B	Dump serial-chunked	128	harness	100	10	0.332449	0.261898	0.405460	higher		no prediction		[-1222023.626, -1206727.738]
+package	B	Dump serial-chunked	128	sqlite_default	1	10	491.269381	190.054787	932.767045	higher		no prediction		[-2609959.112, -2595517.872]
+package	B	Dump serial-chunked	128	sqlite_default	10	10	10.492640	8.954439	12.366044	higher		no prediction		[-2364932.848, -2350439.325]
+package	B	Dump serial-chunked	128	sqlite_default	100	10	0.792506	0.668504	0.922994	higher		no prediction		[-1221476.951, -1206739.438]
+package	B	Dump serial-chunked	256	harness	1	10	217.935577	116.535950	333.034024	higher		no prediction		[-2609972.961, -124867.576]
+package	B	Dump serial-chunked	256	harness	10	10	4.573122	4.010273	5.312762	higher		no prediction		[-2365040.725, -113277.016]
+package	B	Dump serial-chunked	256	harness	100	10	0.306053	0.251861	0.356155	higher		no prediction		[-1222023.626, -59187.738]
+package	B	Dump serial-chunked	256	sqlite_default	1	10	538.289272	483.238363	620.521249	higher		no prediction		[-2609959.112, -124867.872]
+package	B	Dump serial-chunked	256	sqlite_default	10	10	11.461964	10.402030	12.642258	higher		no prediction		[-2364932.848, -113279.325]
+package	B	Dump serial-chunked	256	sqlite_default	100	10	0.878660	0.756956	0.989622	higher		no prediction		[-1221476.951, -59199.438]
+package	B	Dump serial-perpage	128	harness	1	10	101.014829	56.823992	160.869777	higher	higher	match		[-2700823.423, -2600431.583]
+package	B	Dump serial-perpage	128	harness	10	10	4.062380	3.533266	4.656635	higher		no prediction		[-2455891.187, -2355351.024]
+package	B	Dump serial-perpage	128	harness	100	10	0.236610	0.137942	0.343150	higher		no prediction		[-1312874.088, -1211641.745]
+package	B	Dump serial-perpage	128	sqlite_default	1	10	353.470563	152.426507	713.326512	higher	higher	match		[-2700809.574, -2600431.88]
+package	B	Dump serial-perpage	128	sqlite_default	10	10	9.430236	8.403855	10.862853	higher		no prediction		[-2455783.31, -2355353.333]
+package	B	Dump serial-perpage	128	sqlite_default	100	10	0.681320	0.572702	0.797856	higher		no prediction		[-1312327.413, -1211653.445]
+package	B	Dump serial-perpage	256	harness	1	10	202.396601	99.775107	316.405815	higher	higher	match		[-2700823.423, -129781.583]
+package	B	Dump serial-perpage	256	harness	10	10	4.687582	4.184288	5.214374	higher		no prediction		[-2455891.187, -118191.024]
+package	B	Dump serial-perpage	256	harness	100	10	0.343672	0.230261	0.465713	higher		no prediction		[-1312874.088, -64101.745]
+package	B	Dump serial-perpage	256	sqlite_default	1	10	557.621561	495.352133	652.495113	higher	higher	match		[-2700809.574, -129781.88]
+package	B	Dump serial-perpage	256	sqlite_default	10	10	13.381426	10.480381	17.105802	higher		no prediction		[-2455783.31, -118193.332]
+package	B	Dump serial-perpage	256	sqlite_default	100	10	0.912732	0.718710	1.100970	higher		no prediction		[-1312327.413, -64113.445]
+package	B	Dump-N serial-perpage	128	harness	1	10	14.214777	9.455265	20.414422	higher	higher	match		[-432044.247, -431363.314]
+package	B	Dump-N serial-perpage	128	harness	10	10	0.286969	0.186589	0.385978	higher		no prediction		[-323818.376, -323071.904]
+package	B	Dump-N serial-perpage	128	harness	100	10	-0.058380	-0.097418	-0.021552	equivalent		no prediction		[-152935.421, -152085.467]
+package	B	Dump-N serial-perpage	128	sqlite_default	1	10	57.372506	22.846955	112.545787	higher	higher	match		[-432036.23, -431363.485]
+package	B	Dump-N serial-perpage	128	sqlite_default	10	10	1.334050	1.108819	1.567629	higher		no prediction		[-323768.811, -323072.964]
+package	B	Dump-N serial-perpage	128	sqlite_default	100	10	0.106922	0.038956	0.167478	undetermined		no prediction		[-152820.255, -152087.931]
+package	B	Dump-N serial-perpage	256	harness	1	10	26.121392	10.895573	43.823159	higher	higher	match		[-432044.247, -20493.314]
+package	B	Dump-N serial-perpage	256	harness	10	10	0.312530	0.188309	0.439960	higher		no prediction		[-323818.376, -15371.904]
+package	B	Dump-N serial-perpage	256	harness	100	10	-0.039004	-0.095122	0.024999	equivalent		no prediction		[-152935.421, -7285.467]
+package	B	Dump-N serial-perpage	256	sqlite_default	1	10	80.766953	68.879851	96.980878	higher	higher	match		[-432036.23, -20493.485]
+package	B	Dump-N serial-perpage	256	sqlite_default	10	10	1.753619	1.419308	2.193572	higher		no prediction		[-323768.811, -15372.964]
+package	B	Dump-N serial-perpage	256	sqlite_default	100	10	0.135859	0.046494	0.224012	undetermined		no prediction		[-152820.255, -7287.931]
+package	B	Skel lead@0.0ms	128	harness	1	10	2.114908	1.242114	2.990683	higher		no prediction		
+package	B	Skel lead@0.0ms	128	harness	10	10	0.176144	0.096020	0.253820	undetermined		no prediction		
+package	B	Skel lead@0.0ms	128	harness	100	10	-0.002342	-0.048589	0.034644	equivalent		no prediction		
+package	B	Skel lead@0.0ms	128	sqlite_default	1	10	0.502480	0.050907	0.995578	undetermined		no prediction		
+package	B	Skel lead@0.0ms	128	sqlite_default	10	10	0.530001	0.438451	0.622246	higher		no prediction		
+package	B	Skel lead@0.0ms	128	sqlite_default	100	10	0.041578	-0.003156	0.098647	equivalent		no prediction		
+package	B	Skel lead@0.0ms	256	harness	1	10	8.147376	4.038370	12.734529	higher		no prediction		
+package	B	Skel lead@0.0ms	256	harness	10	10	0.291695	0.151467	0.455692	higher		no prediction		
+package	B	Skel lead@0.0ms	256	harness	100	10	0.058939	-0.020376	0.137498	undetermined		no prediction		
+package	B	Skel lead@0.0ms	256	sqlite_default	1	10	1.412017	0.354079	2.636511	higher		no prediction		
+package	B	Skel lead@0.0ms	256	sqlite_default	10	10	0.841216	0.641185	1.060895	higher		no prediction		
+package	B	Skel lead@0.0ms	256	sqlite_default	100	10	0.130243	0.063222	0.204003	undetermined		no prediction		
+package	B	Skel lead@10.841ms	256	harness	1	10	-0.685700	-0.838025	-0.490187	lower		no prediction		
+package	B	Skel lead@10.841ms	256	harness	10	10	-0.411021	-0.462118	-0.358069	lower		no prediction		
+package	B	Skel lead@10.841ms	256	harness	100	10	-0.137298	-0.178700	-0.096804	undetermined		no prediction		
+package	B	Skel lead@10.841ms	256	sqlite_default	1	10	-0.504834	-0.605432	-0.444815	lower		no prediction		
+package	B	Skel lead@10.841ms	256	sqlite_default	10	10	-0.424034	-0.479546	-0.358757	lower		no prediction		
+package	B	Skel lead@10.841ms	256	sqlite_default	100	10	-0.101090	-0.149476	-0.041436	undetermined		no prediction		
+package	B	Skel lead@114.195ms	128	harness	1	10	-0.620962	-0.787941	-0.420364	lower		no prediction		
+package	B	Skel lead@114.195ms	128	harness	10	10	-0.370380	-0.411662	-0.323889	lower		no prediction		
+package	B	Skel lead@114.195ms	128	harness	100	10	-0.090819	-0.143023	-0.027779	undetermined		no prediction		
+package	B	Skel lead@114.195ms	128	sqlite_default	1	10	-0.812894	-0.917089	-0.676274	lower		no prediction		
+package	B	Skel lead@114.195ms	128	sqlite_default	10	10	-0.390790	-0.453881	-0.317969	lower		no prediction		
+package	B	Skel lead@114.195ms	128	sqlite_default	100	10	-0.129587	-0.207816	-0.045246	undetermined		no prediction		
+package	B	Skel lead@114.195ms	256	harness	1	10	-0.712525	-0.856637	-0.520871	lower		no prediction		
+package	B	Skel lead@114.195ms	256	harness	10	10	-0.407912	-0.466903	-0.354750	lower		no prediction		
+package	B	Skel lead@114.195ms	256	harness	100	10	-0.136582	-0.189985	-0.083756	undetermined		no prediction		
+package	B	Skel lead@114.195ms	256	sqlite_default	1	10	-0.506665	-0.600818	-0.454616	lower		no prediction		
+package	B	Skel lead@114.195ms	256	sqlite_default	10	10	-0.474497	-0.502809	-0.444572	lower		no prediction		
+package	B	Skel lead@114.195ms	256	sqlite_default	100	10	-0.129682	-0.164473	-0.087624	undetermined		no prediction		
+package	B	Skel lead@21.681ms	256	harness	1	10	-0.707429	-0.867091	-0.508512	lower		no prediction		
+package	B	Skel lead@21.681ms	256	harness	10	10	-0.388615	-0.452588	-0.325916	lower		no prediction		
+package	B	Skel lead@21.681ms	256	harness	100	10	-0.078486	-0.147899	-0.000611	undetermined		no prediction		
+package	B	Skel lead@21.681ms	256	sqlite_default	1	10	-0.495310	-0.595245	-0.436021	lower		no prediction		
+package	B	Skel lead@21.681ms	256	sqlite_default	10	10	-0.380907	-0.466620	-0.298827	lower		no prediction		
+package	B	Skel lead@21.681ms	256	sqlite_default	100	10	-0.100792	-0.153079	-0.039833	undetermined		no prediction		
+package	B	Skel lead@228.389ms	128	harness	1	10	-0.477644	-0.773438	-0.109413	lower		no prediction		
+package	B	Skel lead@228.389ms	128	harness	10	10	-0.400734	-0.434287	-0.367268	lower		no prediction		
+package	B	Skel lead@228.389ms	128	harness	100	10	-0.131791	-0.169050	-0.085732	undetermined		no prediction		
+package	B	Skel lead@228.389ms	128	sqlite_default	1	10	-0.830309	-0.894515	-0.753924	lower		no prediction		
+package	B	Skel lead@228.389ms	128	sqlite_default	10	10	-0.351210	-0.410516	-0.287919	lower		no prediction		
+package	B	Skel lead@228.389ms	128	sqlite_default	100	10	-0.064113	-0.119710	-0.006976	undetermined		no prediction		
+package	B	Skel lead@228.389ms	256	harness	1	10	-0.659887	-0.817182	-0.468808	lower		no prediction		
+package	B	Skel lead@228.389ms	256	harness	10	10	-0.437862	-0.481519	-0.391126	lower		no prediction		
+package	B	Skel lead@228.389ms	256	harness	100	10	-0.131643	-0.182862	-0.069906	undetermined		no prediction		
+package	B	Skel lead@228.389ms	256	sqlite_default	1	10	-0.480246	-0.580397	-0.421365	lower		no prediction		
+package	B	Skel lead@228.389ms	256	sqlite_default	10	10	-0.466818	-0.520969	-0.405810	lower		no prediction		
+package	B	Skel lead@228.389ms	256	sqlite_default	100	10	-0.122010	-0.185763	-0.055365	undetermined		no prediction		
+package	B	Skel lead@456.778ms	128	harness	1	10	-0.519050	-0.806322	-0.058851	undetermined		no prediction		
+package	B	Skel lead@456.778ms	128	harness	10	10	-0.391819	-0.452424	-0.324112	lower		no prediction		
+package	B	Skel lead@456.778ms	128	harness	100	10	-0.115426	-0.185680	-0.040415	undetermined		no prediction		
+package	B	Skel lead@456.778ms	128	sqlite_default	1	10	-0.845731	-0.931505	-0.719070	lower		no prediction		
+package	B	Skel lead@456.778ms	128	sqlite_default	10	10	-0.396468	-0.448768	-0.343226	lower		no prediction		
+package	B	Skel lead@456.778ms	128	sqlite_default	100	10	-0.128242	-0.173314	-0.096777	undetermined		no prediction		
+package	B	Skel lead@456.778ms	256	harness	1	10	-0.673464	-0.822131	-0.471196	lower		no prediction		
+package	B	Skel lead@456.778ms	256	harness	10	10	-0.445049	-0.492833	-0.393491	lower		no prediction		
+package	B	Skel lead@456.778ms	256	harness	100	10	-0.178713	-0.228284	-0.130833	lower		no prediction		
+package	B	Skel lead@456.778ms	256	sqlite_default	1	10	-0.498629	-0.596727	-0.441948	lower		no prediction		
+package	B	Skel lead@456.778ms	256	sqlite_default	10	10	-0.415838	-0.483397	-0.344612	lower		no prediction		
+package	B	Skel lead@456.778ms	256	sqlite_default	100	10	-0.129193	-0.153474	-0.099394	undetermined		no prediction		
+package	B	Skel lead@5.42ms	256	harness	1	10	0.187037	-0.759143	1.956473	undetermined		no prediction		
+package	B	Skel lead@5.42ms	256	harness	10	10	-0.404284	-0.460369	-0.338645	lower		no prediction		
+package	B	Skel lead@5.42ms	256	harness	100	10	-0.140755	-0.191600	-0.088592	undetermined		no prediction		
+package	B	Skel lead@5.42ms	256	sqlite_default	1	10	-0.346293	-0.547406	-0.138049	lower		no prediction		
+package	B	Skel lead@5.42ms	256	sqlite_default	10	10	-0.401494	-0.453246	-0.340018	lower		no prediction		
+package	B	Skel lead@5.42ms	256	sqlite_default	100	10	-0.061371	-0.118183	-0.001049	undetermined		no prediction		
+package	B	Skel serial-perpage	128	harness	1	10	5.443448	3.822707	7.216521	higher	higher	match		[-209499.767, -209047.493]
+package	B	Skel serial-perpage	128	harness	10	10	0.034699	-0.069487	0.150647	undetermined		no prediction		[-120260.891, -119754.576]
+package	B	Skel serial-perpage	128	harness	100	10	-0.010650	-0.074580	0.058576	equivalent		no prediction		[-36718.113, -36161.207]
+package	B	Skel serial-perpage	128	sqlite_default	1	10	22.648954	8.849897	42.873486	higher	higher	match		[-209492.478, -209047.649]
+package	B	Skel serial-perpage	128	sqlite_default	10	10	0.540689	0.376304	0.711635	higher		no prediction		[-120219.343, -119755.465]
+package	B	Skel serial-perpage	128	sqlite_default	100	10	0.072342	-0.019714	0.161017	undetermined		no prediction		[-36644.494, -36162.782]
+package	B	Skel serial-perpage	256	harness	1	10	12.427236	5.810973	20.026148	higher	higher	match		[-209499.767, -9947.493]
+package	B	Skel serial-perpage	256	harness	10	10	0.018963	-0.087688	0.156990	undetermined		no prediction		[-120260.891, -5724.576]
+package	B	Skel serial-perpage	256	harness	100	10	-0.035094	-0.087802	0.021005	equivalent		no prediction		[-36718.113, -1771.207]
+package	B	Skel serial-perpage	256	sqlite_default	1	10	34.235387	30.277957	39.428447	higher	higher	match		[-209492.478, -9947.649]
+package	B	Skel serial-perpage	256	sqlite_default	10	10	0.800778	0.508719	1.150122	higher		no prediction		[-120219.343, -5725.465]
+package	B	Skel serial-perpage	256	sqlite_default	100	10	0.114960	0.028374	0.196740	undetermined		no prediction		[-36644.494, -1772.782]
+package	B	Skel+10 serial-perpage	128	harness	1	10	18.017067	6.783593	37.607646	higher	higher	match		[-375042.947, -374363.163]
+package	B	Skel+10 serial-perpage	128	harness	10	10	0.326192	0.222712	0.460430	higher		no prediction		[-276310.573, -275570.999]
+package	B	Skel+10 serial-perpage	128	harness	100	10	0.000338	-0.060716	0.059254	equivalent		no prediction		[-118718.515, -117883.507]
+package	B	Skel+10 serial-perpage	128	sqlite_default	1	10	49.762049	21.420762	101.045887	higher	higher	match		[-375035.658, -374363.319]
+package	B	Skel+10 serial-perpage	128	sqlite_default	10	10	1.085088	0.876186	1.300908	higher		no prediction		[-276265.381, -275571.967]
+package	B	Skel+10 serial-perpage	128	sqlite_default	100	10	0.078924	0.014613	0.148325	undetermined		no prediction		[-118612.824, -117885.769]
+package	B	Skel+10 serial-perpage	256	harness	1	10	30.705200	17.834432	44.103803	higher	higher	match		[-375042.947, -17793.163]
+package	B	Skel+10 serial-perpage	256	harness	10	10	0.401392	0.287303	0.527354	higher		no prediction		[-276310.573, -13120.999]
+package	B	Skel+10 serial-perpage	256	harness	100	10	0.029692	-0.020835	0.078005	equivalent		no prediction		[-118718.515, -5663.507]
+package	B	Skel+10 serial-perpage	256	sqlite_default	1	10	65.580386	55.749367	79.992171	higher	higher	match		[-375035.658, -17793.319]
+package	B	Skel+10 serial-perpage	256	sqlite_default	10	10	1.138563	0.862906	1.450417	higher		no prediction		[-276265.381, -13121.967]
+package	B	Skel+10 serial-perpage	256	sqlite_default	100	10	0.030975	-0.029148	0.080451	equivalent		no prediction		[-118612.824, -5665.77]
+package	C	Dump hybrid	128	harness	1	10	0.088936	-0.282443	0.491973	undetermined		no prediction		[-237630.238, 19872.938]
+package	C	Dump hybrid	128	harness	10	10	0.858785	0.434620	1.306962	higher		no prediction		[-176871.854, 80668.116]
+package	C	Dump hybrid	128	harness	100	10	0.374052	0.237350	0.528210	higher		no prediction		[-15482.397, 242155.306]
+package	C	Dump hybrid	128	sqlite_default	1	10	0.555306	-0.008631	1.235369	undetermined		no prediction		[-237615.66, 19872.626]
+package	C	Dump hybrid	128	sqlite_default	10	10	0.839249	0.468735	1.162676	higher		no prediction		[-176833.952, 80667.304]
+package	C	Dump hybrid	128	sqlite_default	100	10	0.301877	0.226409	0.369660	higher		no prediction		[-15382.538, 242153.169]
+package	C	Dump hybrid	256	harness	1	10	0.862376	0.106895	1.849473	higher		no prediction		[-237630.238, 19872.938]
+package	C	Dump hybrid	256	harness	10	10	3.197351	1.838692	4.991589	higher		no prediction		[-176871.854, 80668.116]
+package	C	Dump hybrid	256	harness	100	10	0.855797	0.564053	1.112975	higher		no prediction		[-15482.397, 242155.306]
+package	C	Dump hybrid	256	sqlite_default	1	10	1.590826	0.723412	2.917455	higher		no prediction		[-237615.66, 19872.626]
+package	C	Dump hybrid	256	sqlite_default	10	10	1.961694	1.123020	3.007896	higher		no prediction		[-176833.952, 80667.304]
+package	C	Dump hybrid	256	sqlite_default	100	10	0.445107	0.298373	0.594889	higher		no prediction		[-15382.538, 242153.169]
+package	C	Dump lead@0.0ms	128	harness	1	10	3.117802	1.705179	4.838812	higher		no prediction		
+package	C	Dump lead@0.0ms	128	harness	10	10	1.745017	1.048818	2.704538	higher		no prediction		
+package	C	Dump lead@0.0ms	128	harness	100	10	0.495336	0.286120	0.749399	higher		no prediction		
+package	C	Dump lead@0.0ms	128	sqlite_default	1	10	0.358620	0.041690	0.672437	undetermined		no prediction		
+package	C	Dump lead@0.0ms	128	sqlite_default	10	10	0.971497	0.737179	1.192437	higher		no prediction		
+package	C	Dump lead@0.0ms	128	sqlite_default	100	10	0.216240	0.094874	0.323454	undetermined		no prediction		
+package	C	Dump lead@0.0ms	256	harness	1	10	8.016895	5.306822	11.016787	higher		no prediction		
+package	C	Dump lead@0.0ms	256	harness	10	10	4.450624	2.378578	7.464691	higher		no prediction		
+package	C	Dump lead@0.0ms	256	harness	100	10	0.761716	0.563567	0.979861	higher		no prediction		
+package	C	Dump lead@0.0ms	256	sqlite_default	1	10	2.247462	0.759883	3.985900	higher		no prediction		
+package	C	Dump lead@0.0ms	256	sqlite_default	10	10	2.199162	1.412392	3.005585	higher		no prediction		
+package	C	Dump lead@0.0ms	256	sqlite_default	100	10	0.338367	0.209530	0.492889	higher		no prediction		
+package	C	Dump lead@13.193ms	256	harness	1	10	-0.981516	-0.989328	-0.972664	lower		no prediction		
+package	C	Dump lead@13.193ms	256	harness	10	10	-0.988968	-0.991660	-0.986093	lower		no prediction		
+package	C	Dump lead@13.193ms	256	harness	100	10	-0.977567	-0.979835	-0.975209	lower		no prediction		
+package	C	Dump lead@13.193ms	256	sqlite_default	1	10	-0.959850	-0.962011	-0.957761	lower		no prediction		
+package	C	Dump lead@13.193ms	256	sqlite_default	10	10	-0.965268	-0.983156	-0.938190	lower		no prediction		
+package	C	Dump lead@13.193ms	256	sqlite_default	100	10	-0.972669	-0.976123	-0.968828	lower		no prediction		
+package	C	Dump lead@137.713ms	128	harness	1	10	-0.990939	-0.996865	-0.979969	lower		no prediction		
+package	C	Dump lead@137.713ms	128	harness	10	10	-0.994697	-0.996675	-0.991400	lower		no prediction		
+package	C	Dump lead@137.713ms	128	harness	100	10	-0.980126	-0.989486	-0.967009	lower		no prediction		
+package	C	Dump lead@137.713ms	128	sqlite_default	1	10	-0.989473	-0.992656	-0.985047	lower		no prediction		
+package	C	Dump lead@137.713ms	128	sqlite_default	10	10	-0.992661	-0.995071	-0.989013	lower		no prediction		
+package	C	Dump lead@137.713ms	128	sqlite_default	100	10	-0.972466	-0.988167	-0.947012	lower		no prediction		
+package	C	Dump lead@137.713ms	256	harness	1	10	-0.979436	-0.987570	-0.970872	lower		no prediction		
+package	C	Dump lead@137.713ms	256	harness	10	10	-0.982902	-0.990085	-0.973548	lower		no prediction		
+package	C	Dump lead@137.713ms	256	harness	100	10	-0.977935	-0.980404	-0.975283	lower		no prediction		
+package	C	Dump lead@137.713ms	256	sqlite_default	1	10	-0.958953	-0.960283	-0.957260	lower		no prediction		
+package	C	Dump lead@137.713ms	256	sqlite_default	10	10	-0.972801	-0.985297	-0.952357	lower		no prediction		
+package	C	Dump lead@137.713ms	256	sqlite_default	100	10	-0.973292	-0.976905	-0.969303	lower		no prediction		
+package	C	Dump lead@26.387ms	256	harness	1	10	-0.976227	-0.983425	-0.968426	lower		no prediction		
+package	C	Dump lead@26.387ms	256	harness	10	10	-0.979341	-0.990983	-0.958936	lower		no prediction		
+package	C	Dump lead@26.387ms	256	harness	100	10	-0.966084	-0.974743	-0.951671	lower		no prediction		
+package	C	Dump lead@26.387ms	256	sqlite_default	1	10	-0.958744	-0.960639	-0.956781	lower		no prediction		
+package	C	Dump lead@26.387ms	256	sqlite_default	10	10	-0.962360	-0.981146	-0.932657	lower		no prediction		
+package	C	Dump lead@26.387ms	256	sqlite_default	100	10	-0.971644	-0.974073	-0.969911	lower		no prediction		
+package	C	Dump lead@275.426ms	128	harness	1	10	-0.994721	-0.996797	-0.992104	lower		no prediction		
+package	C	Dump lead@275.426ms	128	harness	10	10	-0.996326	-0.997003	-0.995549	lower		no prediction		
+package	C	Dump lead@275.426ms	128	harness	100	10	-0.979925	-0.989345	-0.962133	lower		no prediction		
+package	C	Dump lead@275.426ms	128	sqlite_default	1	10	-0.988898	-0.993978	-0.982077	lower		no prediction		
+package	C	Dump lead@275.426ms	128	sqlite_default	10	10	-0.993923	-0.995098	-0.992448	lower		no prediction		
+package	C	Dump lead@275.426ms	128	sqlite_default	100	10	-0.971440	-0.987411	-0.954554	lower		no prediction		
+package	C	Dump lead@275.426ms	256	harness	1	10	-0.980505	-0.988023	-0.972118	lower		no prediction		
+package	C	Dump lead@275.426ms	256	harness	10	10	-0.983043	-0.991549	-0.971515	lower		no prediction		
+package	C	Dump lead@275.426ms	256	harness	100	10	-0.978923	-0.980704	-0.977132	lower		no prediction		
+package	C	Dump lead@275.426ms	256	sqlite_default	1	10	-0.958952	-0.960084	-0.957719	lower		no prediction		
+package	C	Dump lead@275.426ms	256	sqlite_default	10	10	-0.967206	-0.983937	-0.939813	lower		no prediction		
+package	C	Dump lead@275.426ms	256	sqlite_default	100	10	-0.972948	-0.976502	-0.969119	lower		no prediction		
+package	C	Dump lead@550.852ms	128	harness	1	10	-0.996203	-0.997160	-0.995013	lower		no prediction		
+package	C	Dump lead@550.852ms	128	harness	10	10	-0.995581	-0.996912	-0.993607	lower		no prediction		
+package	C	Dump lead@550.852ms	128	harness	100	10	-0.984677	-0.991006	-0.973068	lower		no prediction		
+package	C	Dump lead@550.852ms	128	sqlite_default	1	10	-0.988963	-0.994076	-0.982845	lower		no prediction		
+package	C	Dump lead@550.852ms	128	sqlite_default	10	10	-0.993964	-0.995351	-0.992267	lower		no prediction		
+package	C	Dump lead@550.852ms	128	sqlite_default	100	10	-0.987758	-0.989146	-0.986312	lower		no prediction		
+package	C	Dump lead@550.852ms	256	harness	1	10	-0.977050	-0.985318	-0.968657	lower		no prediction		
+package	C	Dump lead@550.852ms	256	harness	10	10	-0.987541	-0.991392	-0.983226	lower		no prediction		
+package	C	Dump lead@550.852ms	256	harness	100	10	-0.976464	-0.978522	-0.974425	lower		no prediction		
+package	C	Dump lead@550.852ms	256	sqlite_default	1	10	-0.959868	-0.960514	-0.959185	lower		no prediction		
+package	C	Dump lead@550.852ms	256	sqlite_default	10	10	-0.968974	-0.985431	-0.941213	lower		no prediction		
+package	C	Dump lead@550.852ms	256	sqlite_default	100	10	-0.976149	-0.978820	-0.972961	lower		no prediction		
+package	C	Dump lead@6.597ms	256	harness	1	10	-0.371189	-0.974315	0.761269	undetermined		no prediction		
+package	C	Dump lead@6.597ms	256	harness	10	10	-0.546255	-0.951307	0.000915	undetermined		no prediction		
+package	C	Dump lead@6.597ms	256	harness	100	10	-0.884248	-0.962955	-0.780547	lower		no prediction		
+package	C	Dump lead@6.597ms	256	sqlite_default	1	10	-0.749960	-0.946578	-0.548620	lower		no prediction		
+package	C	Dump lead@6.597ms	256	sqlite_default	10	10	-0.551923	-0.934055	0.045490	undetermined		no prediction		
+package	C	Dump lead@6.597ms	256	sqlite_default	100	10	-0.846789	-0.960941	-0.709628	lower		no prediction		
+package	C	Dump serial-chunked	128	harness	1	10	5.738151	3.901514	7.993603	higher		no prediction		[-237451.909, -235836.401]
+package	C	Dump serial-chunked	128	harness	10	10	1.331623	0.610094	2.477096	higher		no prediction		[-176693.525, -175041.223]
+package	C	Dump serial-chunked	128	harness	100	10	-0.188056	-0.251932	-0.113718	lower		no prediction		[-15304.067, -13554.033]
+package	C	Dump serial-chunked	128	sqlite_default	1	10	22.912036	10.367510	40.390253	higher		no prediction		[-237437.331, -235836.713]
+package	C	Dump serial-chunked	128	sqlite_default	10	10	9.656531	1.415937	25.299760	higher		no prediction		[-176655.622, -175042.034]
+package	C	Dump serial-chunked	128	sqlite_default	100	10	-0.162556	-0.241740	-0.080379	undetermined		no prediction		[-15204.208, -13556.17]
+package	C	Dump serial-chunked	256	harness	1	10	13.122782	6.941242	19.447801	higher		no prediction		[-237451.909, -11396.401]
+package	C	Dump serial-chunked	256	harness	10	10	2.680589	1.376787	4.091818	higher		no prediction		[-176693.525, -8521.223]
+package	C	Dump serial-chunked	256	harness	100	10	-0.115576	-0.187959	-0.047589	undetermined		no prediction		[-15304.067, -884.033]
+package	C	Dump serial-chunked	256	sqlite_default	1	10	37.177204	33.632811	40.621169	higher		no prediction		[-237437.331, -11396.713]
+package	C	Dump serial-chunked	256	sqlite_default	10	10	6.119829	2.474528	12.936108	higher		no prediction		[-176655.622, -8522.034]
+package	C	Dump serial-chunked	256	sqlite_default	100	10	0.033589	-0.090216	0.184802	undetermined		no prediction		[-15204.208, -886.17]
+package	C	Dump serial-perpage	128	harness	1	10	6.815845	4.568907	9.179074	higher	higher	match		[-247218.803, -236364.649]
+package	C	Dump serial-perpage	128	harness	10	10	2.047321	0.693879	4.375009	higher		no prediction		[-186460.419, -175569.471]
+package	C	Dump serial-perpage	128	harness	100	10	-0.138621	-0.218084	-0.056610	undetermined		no prediction		[-25070.961, -14082.281]
+package	C	Dump serial-perpage	128	sqlite_default	1	10	35.454672	20.885134	51.582514	higher	higher	match		[-247204.225, -236364.961]
+package	C	Dump serial-perpage	128	sqlite_default	10	10	4.482583	1.656654	9.508985	higher		no prediction		[-186422.516, -175570.283]
+package	C	Dump serial-perpage	128	sqlite_default	100	10	-0.130692	-0.185791	-0.078879	undetermined		no prediction		[-24971.102, -14084.418]
+package	C	Dump serial-perpage	256	harness	1	10	12.125438	6.838625	17.922698	higher	higher	match		[-247218.803, -11924.649]
+package	C	Dump serial-perpage	256	harness	10	10	2.507454	1.180509	4.319401	higher		no prediction		[-186460.419, -9049.471]
+package	C	Dump serial-perpage	256	harness	100	10	-0.053027	-0.123711	0.026363	undetermined		no prediction		[-25070.961, -1412.281]
+package	C	Dump serial-perpage	256	sqlite_default	1	10	34.314671	31.052075	37.765955	higher	higher	match		[-247204.225, -11924.961]
+package	C	Dump serial-perpage	256	sqlite_default	10	10	6.384504	2.887764	11.407099	higher		no prediction		[-186422.516, -9050.282]
+package	C	Dump serial-perpage	256	sqlite_default	100	10	-0.023537	-0.117126	0.072626	undetermined		no prediction		[-24971.102, -1414.418]
+package	C	Dump-N serial-perpage	128	harness	1	10	0.252721	-0.225450	0.909667	undetermined	higher	undetermined		[-27010.298, -26642.129]
+package	C	Dump-N serial-perpage	128	harness	10	10	0.057549	-0.171534	0.318027	undetermined		no prediction		[-15618.101, -15243.033]
+package	C	Dump-N serial-perpage	128	harness	100	10	0.040817	-0.059203	0.141051	undetermined		no prediction		[-6124.604, -5743.787]
+package	C	Dump-N serial-perpage	128	sqlite_default	1	10	1.611518	0.794240	2.546208	higher	higher	match		[-26998.636, -26642.379]
+package	C	Dump-N serial-perpage	128	sqlite_default	10	10	0.193882	0.077408	0.308768	undetermined		no prediction		[-15602.065, -15243.377]
+package	C	Dump-N serial-perpage	128	sqlite_default	100	10	0.030171	-0.015071	0.073876	equivalent		no prediction		[-6104.923, -5744.208]
+package	C	Dump-N serial-perpage	256	harness	1	10	0.739162	-0.347654	2.260537	undetermined	higher	undetermined		[-27010.298, -1302.129]
+package	C	Dump-N serial-perpage	256	harness	10	10	0.205433	-0.227127	0.680347	undetermined		no prediction		[-15618.101, -763.033]
+package	C	Dump-N serial-perpage	256	harness	100	10	0.035860	-0.016494	0.089303	equivalent		no prediction		[-6124.604, -313.787]
+package	C	Dump-N serial-perpage	256	sqlite_default	1	10	2.030012	0.544609	3.639109	higher	higher	match		[-26998.636, -1302.379]
+package	C	Dump-N serial-perpage	256	sqlite_default	10	10	0.829150	0.230212	1.529925	higher		no prediction		[-15602.065, -763.377]
+package	C	Dump-N serial-perpage	256	sqlite_default	100	10	0.093895	0.050066	0.141797	undetermined		no prediction		[-6104.923, -314.208]
+package	C	Skel lead@0.0ms	128	harness	1	10	-0.437447	-0.710423	-0.128422	lower		no prediction		
+package	C	Skel lead@0.0ms	128	harness	10	10	-0.084046	-0.282523	0.081204	undetermined		no prediction		
+package	C	Skel lead@0.0ms	128	harness	100	10	0.025613	-0.081761	0.126966	undetermined		no prediction		
+package	C	Skel lead@0.0ms	128	sqlite_default	1	10	-0.389401	-0.637244	-0.102840	lower		no prediction		
+package	C	Skel lead@0.0ms	128	sqlite_default	10	10	-0.005529	-0.187376	0.157265	undetermined		no prediction		
+package	C	Skel lead@0.0ms	128	sqlite_default	100	10	0.044890	-0.017853	0.104578	undetermined		no prediction		
+package	C	Skel lead@0.0ms	256	harness	1	10	-0.009782	-0.467451	0.614661	undetermined		no prediction		
+package	C	Skel lead@0.0ms	256	harness	10	10	0.445674	0.018485	0.911003	undetermined		no prediction		
+package	C	Skel lead@0.0ms	256	harness	100	10	0.113618	0.039796	0.193390	undetermined		no prediction		
+package	C	Skel lead@0.0ms	256	sqlite_default	1	10	0.049962	0.034331	0.063501	equivalent		no prediction		
+package	C	Skel lead@0.0ms	256	sqlite_default	10	10	0.261225	-0.114367	0.702104	undetermined		no prediction		
+package	C	Skel lead@0.0ms	256	sqlite_default	100	10	0.065238	-0.027639	0.162720	undetermined		no prediction		
+package	C	Skel lead@0.461ms	128	harness	1	10	-0.885448	-0.943872	-0.811289	lower		no prediction		
+package	C	Skel lead@0.461ms	128	harness	10	10	-0.229305	-0.425606	-0.076970	undetermined		no prediction		
+package	C	Skel lead@0.461ms	128	harness	100	10	-0.071973	-0.116601	-0.029346	undetermined		no prediction		
+package	C	Skel lead@0.461ms	128	sqlite_default	1	10	-0.912784	-0.937900	-0.878767	lower		no prediction		
+package	C	Skel lead@0.461ms	128	sqlite_default	10	10	-0.316961	-0.517490	-0.136534	lower		no prediction		
+package	C	Skel lead@0.461ms	128	sqlite_default	100	10	-0.048432	-0.106606	0.013402	undetermined		no prediction		
+package	C	Skel lead@0.461ms	256	harness	1	10	-0.774164	-0.872623	-0.661643	lower		no prediction		
+package	C	Skel lead@0.461ms	256	harness	10	10	-0.330530	-0.458423	-0.191145	lower		no prediction		
+package	C	Skel lead@0.461ms	256	harness	100	10	-0.097004	-0.171770	-0.008242	undetermined		no prediction		
+package	C	Skel lead@0.461ms	256	sqlite_default	1	10	-0.485961	-0.495848	-0.474488	lower		no prediction		
+package	C	Skel lead@0.461ms	256	sqlite_default	10	10	-0.454926	-0.629584	-0.273761	lower		no prediction		
+package	C	Skel lead@0.461ms	256	sqlite_default	100	10	-0.113495	-0.196062	-0.017162	undetermined		no prediction		
+package	C	Skel lead@0.922ms	128	harness	1	10	-0.840753	-0.919922	-0.722778	lower		no prediction		
+package	C	Skel lead@0.922ms	128	harness	10	10	-0.243826	-0.439030	-0.090967	undetermined		no prediction		
+package	C	Skel lead@0.922ms	128	harness	100	10	-0.043888	-0.099311	0.014528	equivalent		no prediction		
+package	C	Skel lead@0.922ms	128	sqlite_default	1	10	-0.877388	-0.915023	-0.831444	lower		no prediction		
+package	C	Skel lead@0.922ms	128	sqlite_default	10	10	-0.217921	-0.424806	-0.031880	undetermined		no prediction		
+package	C	Skel lead@0.922ms	128	sqlite_default	100	10	-0.038661	-0.086697	0.015229	equivalent		no prediction		
+package	C	Skel lead@0.922ms	256	harness	1	10	-0.736470	-0.829500	-0.640540	lower		no prediction		
+package	C	Skel lead@0.922ms	256	harness	10	10	-0.300451	-0.475820	-0.124155	lower		no prediction		
+package	C	Skel lead@0.922ms	256	harness	100	10	-0.129899	-0.196573	-0.054214	undetermined		no prediction		
+package	C	Skel lead@0.922ms	256	sqlite_default	1	10	-0.492936	-0.506565	-0.479200	lower		no prediction		
+package	C	Skel lead@0.922ms	256	sqlite_default	10	10	-0.347908	-0.552815	-0.146061	lower		no prediction		
+package	C	Skel lead@0.922ms	256	sqlite_default	100	10	-0.071337	-0.102395	-0.038235	undetermined		no prediction		
+package	C	Skel lead@1.844ms	128	harness	1	10	-0.828289	-0.922059	-0.719153	lower		no prediction		
+package	C	Skel lead@1.844ms	128	harness	10	10	-0.243655	-0.431548	-0.091679	undetermined		no prediction		
+package	C	Skel lead@1.844ms	128	harness	100	10	-0.029445	-0.122799	0.058619	undetermined		no prediction		
+package	C	Skel lead@1.844ms	128	sqlite_default	1	10	-0.888461	-0.921332	-0.851609	lower		no prediction		
+package	C	Skel lead@1.844ms	128	sqlite_default	10	10	-0.375359	-0.551831	-0.201418	lower		no prediction		
+package	C	Skel lead@1.844ms	128	sqlite_default	100	10	-0.074443	-0.129399	-0.017340	undetermined		no prediction		
+package	C	Skel lead@1.844ms	256	harness	1	10	-0.782177	-0.867454	-0.683421	lower		no prediction		
+package	C	Skel lead@1.844ms	256	harness	10	10	-0.385974	-0.547911	-0.244643	lower		no prediction		
+package	C	Skel lead@1.844ms	256	harness	100	10	-0.111319	-0.184932	-0.026671	undetermined		no prediction		
+package	C	Skel lead@1.844ms	256	sqlite_default	1	10	-0.495636	-0.507543	-0.483449	lower		no prediction		
+package	C	Skel lead@1.844ms	256	sqlite_default	10	10	-0.262704	-0.477341	-0.029219	undetermined		no prediction		
+package	C	Skel lead@1.844ms	256	sqlite_default	100	10	-0.117029	-0.188916	-0.035447	undetermined		no prediction		
+package	C	Skel lead@19.108ms	128	harness	1	10	-0.833559	-0.907300	-0.750535	lower		no prediction		
+package	C	Skel lead@19.108ms	128	harness	10	10	-0.211127	-0.396522	0.014222	undetermined		no prediction		
+package	C	Skel lead@19.108ms	128	harness	100	10	-0.006674	-0.079265	0.064546	equivalent		no prediction		
+package	C	Skel lead@19.108ms	128	sqlite_default	1	10	-0.869936	-0.921602	-0.811950	lower		no prediction		
+package	C	Skel lead@19.108ms	128	sqlite_default	10	10	-0.362692	-0.561090	-0.162389	lower		no prediction		
+package	C	Skel lead@19.108ms	128	sqlite_default	100	10	-0.055111	-0.146792	0.028282	undetermined		no prediction		
+package	C	Skel lead@19.108ms	256	harness	1	10	-0.693988	-0.782584	-0.602965	lower		no prediction		
+package	C	Skel lead@19.108ms	256	harness	10	10	-0.336267	-0.456256	-0.224155	lower		no prediction		
+package	C	Skel lead@19.108ms	256	harness	100	10	-0.057078	-0.123850	0.021242	undetermined		no prediction		
+package	C	Skel lead@19.108ms	256	sqlite_default	1	10	-0.490067	-0.512019	-0.467766	lower		no prediction		
+package	C	Skel lead@19.108ms	256	sqlite_default	10	10	-0.507573	-0.634318	-0.376503	lower		no prediction		
+package	C	Skel lead@19.108ms	256	sqlite_default	100	10	-0.120533	-0.192417	-0.052038	undetermined		no prediction		
+package	C	Skel lead@38.216ms	128	harness	1	10	-0.806169	-0.901115	-0.695033	lower		no prediction		
+package	C	Skel lead@38.216ms	128	harness	10	10	-0.246327	-0.424155	-0.084852	undetermined		no prediction		
+package	C	Skel lead@38.216ms	128	harness	100	10	-0.030184	-0.090693	0.032339	equivalent		no prediction		
+package	C	Skel lead@38.216ms	128	sqlite_default	1	10	-0.867029	-0.927442	-0.776530	lower		no prediction		
+package	C	Skel lead@38.216ms	128	sqlite_default	10	10	-0.287714	-0.475981	-0.120620	lower		no prediction		
+package	C	Skel lead@38.216ms	128	sqlite_default	100	10	-0.082426	-0.134403	-0.032215	undetermined		no prediction		
+package	C	Skel lead@38.216ms	256	harness	1	10	-0.801380	-0.867974	-0.712198	lower		no prediction		
+package	C	Skel lead@38.216ms	256	harness	10	10	-0.246301	-0.452622	-0.024220	undetermined		no prediction		
+package	C	Skel lead@38.216ms	256	harness	100	10	-0.076126	-0.148960	0.003446	undetermined		no prediction		
+package	C	Skel lead@38.216ms	256	sqlite_default	1	10	-0.490754	-0.503412	-0.479338	lower		no prediction		
+package	C	Skel lead@38.216ms	256	sqlite_default	10	10	-0.254872	-0.474641	0.037856	undetermined		no prediction		
+package	C	Skel lead@38.216ms	256	sqlite_default	100	10	-0.052958	-0.134496	0.040393	undetermined		no prediction		
+package	C	Skel lead@9.554ms	128	harness	1	10	-0.808161	-0.900569	-0.704737	lower		no prediction		
+package	C	Skel lead@9.554ms	128	harness	10	10	-0.235357	-0.394831	-0.092762	undetermined		no prediction		
+package	C	Skel lead@9.554ms	128	harness	100	10	-0.061446	-0.106950	-0.015147	undetermined		no prediction		
+package	C	Skel lead@9.554ms	128	sqlite_default	1	10	-0.804452	-0.929165	-0.591150	lower		no prediction		
+package	C	Skel lead@9.554ms	128	sqlite_default	10	10	-0.339585	-0.501575	-0.223237	lower		no prediction		
+package	C	Skel lead@9.554ms	128	sqlite_default	100	10	-0.040358	-0.111647	0.023392	undetermined		no prediction		
+package	C	Skel lead@9.554ms	256	harness	1	10	-0.665140	-0.750888	-0.576442	lower		no prediction		
+package	C	Skel lead@9.554ms	256	harness	10	10	-0.406031	-0.502346	-0.321805	lower		no prediction		
+package	C	Skel lead@9.554ms	256	harness	100	10	-0.116468	-0.204306	-0.028789	undetermined		no prediction		
+package	C	Skel lead@9.554ms	256	sqlite_default	1	10	-0.486859	-0.503895	-0.470267	lower		no prediction		
+package	C	Skel lead@9.554ms	256	sqlite_default	10	10	-0.438730	-0.557922	-0.299772	lower		no prediction		
+package	C	Skel lead@9.554ms	256	sqlite_default	100	10	-0.044797	-0.133242	0.035072	undetermined		no prediction		
+package	C	Skel serial-perpage	128	harness	1	10	-0.242492	-0.486057	0.054231	undetermined	equivalent	undetermined		[-159.315, -25.555]
+package	C	Skel serial-perpage	128	harness	10	10	-0.133804	-0.287160	0.003475	undetermined		no prediction		[-159.315, -25.555]
+package	C	Skel serial-perpage	128	harness	100	10	-0.038339	-0.105676	0.030400	undetermined		no prediction		[-159.315, -25.555]
+package	C	Skel serial-perpage	128	sqlite_default	1	10	0.347947	-0.158137	0.989698	undetermined	equivalent	undetermined		[-152.026, -25.711]
+package	C	Skel serial-perpage	128	sqlite_default	10	10	0.067327	-0.076723	0.228040	undetermined		no prediction		[-152.026, -25.711]
+package	C	Skel serial-perpage	128	sqlite_default	100	10	0.046133	-0.037934	0.138239	undetermined		no prediction		[-152.026, -25.711]
+package	C	Skel serial-perpage	256	harness	1	10	-0.321711	-0.552969	-0.084000	undetermined	equivalent	undetermined		[-159.315, -25.555]
+package	C	Skel serial-perpage	256	harness	10	10	-0.117541	-0.307805	0.071237	undetermined		no prediction		[-159.315, -25.555]
+package	C	Skel serial-perpage	256	harness	100	10	0.057346	-0.041065	0.190512	undetermined		no prediction		[-159.315, -25.555]
+package	C	Skel serial-perpage	256	sqlite_default	1	10	-0.017484	-0.042612	0.006989	equivalent	equivalent	match		[-152.026, -25.711]
+package	C	Skel serial-perpage	256	sqlite_default	10	10	-0.229360	-0.406315	-0.053266	undetermined		no prediction		[-152.026, -25.711]
+package	C	Skel serial-perpage	256	sqlite_default	100	10	-0.045648	-0.129279	0.027382	undetermined		no prediction		[-152.026, -25.711]
+package	C	Skel+10 serial-perpage	128	harness	1	10	0.299689	-0.351950	1.348607	undetermined	higher	undetermined		[-27010.298, -26642.129]
+package	C	Skel+10 serial-perpage	128	harness	10	10	0.065097	-0.095864	0.225294	undetermined		no prediction		[-15618.101, -15243.033]
+package	C	Skel+10 serial-perpage	128	harness	100	10	0.019642	-0.057377	0.093096	equivalent		no prediction		[-6124.604, -5743.787]
+package	C	Skel+10 serial-perpage	128	sqlite_default	1	10	1.019541	0.312973	1.880883	higher	higher	match		[-26998.636, -26642.379]
+package	C	Skel+10 serial-perpage	128	sqlite_default	10	10	0.331747	0.152309	0.515948	higher		no prediction		[-15602.065, -15243.377]
+package	C	Skel+10 serial-perpage	128	sqlite_default	100	10	0.061160	-0.004601	0.141014	undetermined		no prediction		[-6104.923, -5744.208]
+package	C	Skel+10 serial-perpage	256	harness	1	10	0.110895	-0.421617	0.912756	undetermined	higher	undetermined		[-27010.298, -1302.129]
+package	C	Skel+10 serial-perpage	256	harness	10	10	0.480857	-0.016819	1.271604	undetermined		no prediction		[-15618.101, -763.033]
+package	C	Skel+10 serial-perpage	256	harness	100	10	0.064671	0.007235	0.132691	undetermined		no prediction		[-6124.604, -313.787]
+package	C	Skel+10 serial-perpage	256	sqlite_default	1	10	1.028349	0.523122	1.822502	higher	higher	match		[-26998.636, -1302.379]
+package	C	Skel+10 serial-perpage	256	sqlite_default	10	10	0.103170	-0.088334	0.325723	undetermined		no prediction		[-15602.065, -763.377]
+package	C	Skel+10 serial-perpage	256	sqlite_default	100	10	-0.048137	-0.120107	0.019760	undetermined		no prediction		[-6104.923, -314.208]
+tmp	A	Dump hybrid	128	harness	1	10	1.802963	-0.120712	4.973495	undetermined		no prediction		[-16891.849, 55049.518]
+tmp	A	Dump hybrid	128	harness	10	10	2.370655	1.574763	3.413662	higher		no prediction		[-16182.28, 294430.529]
+tmp	A	Dump hybrid	128	harness	100	10	0.012853	-0.077843	0.096137	equivalent		no prediction		[-13208.848, 1297550.96]
+tmp	A	Dump hybrid	128	sqlite_default	1	10	12.078548	1.743214	27.536368	higher		no prediction		[-16878.006, 55049.311]
+tmp	A	Dump hybrid	128	sqlite_default	10	10	4.664223	2.399083	7.792314	higher		no prediction		[-16012.991, 313426.694]
+tmp	A	Dump hybrid	128	sqlite_default	100	10	0.518192	0.330503	0.701181	higher		no prediction		[-11344.458, 1707904.63]
+tmp	A	Dump hybrid	256	harness	1	10	0.874648	0.543924	1.185559	higher		no prediction		[-16891.849, 55049.518]
+tmp	A	Dump hybrid	256	harness	10	10	12.873660	9.365796	15.824307	higher		no prediction		[-16182.28, 294430.529]
+tmp	A	Dump hybrid	256	harness	100	10	0.292549	0.115748	0.454559	higher		no prediction		[-13208.848, 1297550.96]
+tmp	A	Dump hybrid	256	sqlite_default	1	10	1.717028	1.455404	2.010573	higher		no prediction		[-16878.006, 55049.311]
+tmp	A	Dump hybrid	256	sqlite_default	10	10	17.319944	9.929374	25.902648	higher		no prediction		[-16012.991, 313426.694]
+tmp	A	Dump hybrid	256	sqlite_default	100	10	1.623638	1.155987	2.139824	higher		no prediction		[-11344.458, 1707904.63]
+tmp	A	Dump lead@0.0ms	128	harness	1	10	9.473439	1.240233	19.577525	higher		no prediction		
+tmp	A	Dump lead@0.0ms	128	harness	10	10	3.751760	2.722477	4.890915	higher		no prediction		
+tmp	A	Dump lead@0.0ms	128	harness	100	10	-0.038062	-0.115270	0.037599	undetermined		no prediction		
+tmp	A	Dump lead@0.0ms	128	sqlite_default	1	10	12.224594	2.293066	28.691959	higher		no prediction		
+tmp	A	Dump lead@0.0ms	128	sqlite_default	10	10	3.635304	1.838898	6.211221	higher		no prediction		
+tmp	A	Dump lead@0.0ms	128	sqlite_default	100	10	0.605683	0.428624	0.779006	higher		no prediction		
+tmp	A	Dump lead@0.0ms	256	harness	1	10	4.429307	1.592692	8.664755	higher		no prediction		
+tmp	A	Dump lead@0.0ms	256	harness	10	10	11.773074	9.809155	13.564594	higher		no prediction		
+tmp	A	Dump lead@0.0ms	256	harness	100	10	0.093793	0.009775	0.176579	undetermined		no prediction		
+tmp	A	Dump lead@0.0ms	256	sqlite_default	1	10	3.098926	2.446438	3.825579	higher		no prediction		
+tmp	A	Dump lead@0.0ms	256	sqlite_default	10	10	27.067911	20.835339	33.340174	higher		no prediction		
+tmp	A	Dump lead@0.0ms	256	sqlite_default	100	10	1.978597	1.428610	2.639615	higher		no prediction		
+tmp	A	Dump lead@1.006ms	128	harness	1	10	-0.859194	-0.923191	-0.797477	lower		no prediction		
+tmp	A	Dump lead@1.006ms	128	harness	10	10	-0.959525	-0.978404	-0.929918	lower		no prediction		
+tmp	A	Dump lead@1.006ms	128	harness	100	10	-0.952160	-0.975021	-0.921055	lower		no prediction		
+tmp	A	Dump lead@1.006ms	128	sqlite_default	1	10	-0.582314	-0.682258	-0.521185	lower		no prediction		
+tmp	A	Dump lead@1.006ms	128	sqlite_default	10	10	-0.968401	-0.978743	-0.955758	lower		no prediction		
+tmp	A	Dump lead@1.006ms	128	sqlite_default	100	10	-0.833898	-0.899520	-0.761634	lower		no prediction		
+tmp	A	Dump lead@1.006ms	256	harness	1	10	-0.442206	-0.749980	0.122792	undetermined		no prediction		
+tmp	A	Dump lead@1.006ms	256	harness	10	10	-0.721257	-0.843479	-0.514168	lower		no prediction		
+tmp	A	Dump lead@1.006ms	256	harness	100	10	-0.891846	-0.930779	-0.839948	lower		no prediction		
+tmp	A	Dump lead@1.006ms	256	sqlite_default	1	10	-0.127760	-0.573891	0.717874	undetermined		no prediction		
+tmp	A	Dump lead@1.006ms	256	sqlite_default	10	10	-0.517762	-0.616960	-0.348866	lower		no prediction		
+tmp	A	Dump lead@1.006ms	256	sqlite_default	100	10	-0.719010	-0.785940	-0.642673	lower		no prediction		
+tmp	A	Dump lead@16.429ms	128	harness	1	10	-0.806621	-0.870628	-0.750190	lower		no prediction		
+tmp	A	Dump lead@16.429ms	128	harness	10	10	-0.958187	-0.973653	-0.935717	lower		no prediction		
+tmp	A	Dump lead@16.429ms	128	harness	100	10	-0.912282	-0.953569	-0.865321	lower		no prediction		
+tmp	A	Dump lead@16.429ms	128	sqlite_default	1	10	-0.579368	-0.629749	-0.540766	lower		no prediction		
+tmp	A	Dump lead@16.429ms	128	sqlite_default	10	10	-0.941081	-0.973339	-0.888440	lower		no prediction		
+tmp	A	Dump lead@16.429ms	128	sqlite_default	100	10	-0.796175	-0.884417	-0.701198	lower		no prediction		
+tmp	A	Dump lead@16.429ms	256	harness	1	10	-0.694287	-0.739695	-0.632955	lower		no prediction		
+tmp	A	Dump lead@16.429ms	256	harness	10	10	-0.837702	-0.853271	-0.823354	lower		no prediction		
+tmp	A	Dump lead@16.429ms	256	harness	100	10	-0.907037	-0.931799	-0.875292	lower		no prediction		
+tmp	A	Dump lead@16.429ms	256	sqlite_default	1	10	-0.537732	-0.564377	-0.510159	lower		no prediction		
+tmp	A	Dump lead@16.429ms	256	sqlite_default	10	10	-0.577956	-0.615621	-0.542850	lower		no prediction		
+tmp	A	Dump lead@16.429ms	256	sqlite_default	100	10	-0.800825	-0.842077	-0.754523	lower		no prediction		
+tmp	A	Dump lead@2.013ms	128	harness	1	10	-0.835567	-0.896595	-0.776386	lower		no prediction		
+tmp	A	Dump lead@2.013ms	128	harness	10	10	-0.965175	-0.976666	-0.951358	lower		no prediction		
+tmp	A	Dump lead@2.013ms	128	harness	100	10	-0.918547	-0.963167	-0.866991	lower		no prediction		
+tmp	A	Dump lead@2.013ms	128	sqlite_default	1	10	-0.606874	-0.698005	-0.542107	lower		no prediction		
+tmp	A	Dump lead@2.013ms	128	sqlite_default	10	10	-0.924714	-0.967871	-0.858772	lower		no prediction		
+tmp	A	Dump lead@2.013ms	128	sqlite_default	100	10	-0.871597	-0.966048	-0.712778	lower		no prediction		
+tmp	A	Dump lead@2.013ms	256	harness	1	10	-0.728632	-0.745678	-0.712451	lower		no prediction		
+tmp	A	Dump lead@2.013ms	256	harness	10	10	-0.847640	-0.860069	-0.835682	lower		no prediction		
+tmp	A	Dump lead@2.013ms	256	harness	100	10	-0.919535	-0.940378	-0.882812	lower		no prediction		
+tmp	A	Dump lead@2.013ms	256	sqlite_default	1	10	-0.561796	-0.596155	-0.525620	lower		no prediction		
+tmp	A	Dump lead@2.013ms	256	sqlite_default	10	10	-0.603432	-0.630559	-0.578490	lower		no prediction		
+tmp	A	Dump lead@2.013ms	256	sqlite_default	100	10	-0.751789	-0.839348	-0.651454	lower		no prediction		
+tmp	A	Dump lead@32.858ms	128	harness	1	10	-0.807319	-0.867791	-0.752041	lower		no prediction		
+tmp	A	Dump lead@32.858ms	128	harness	10	10	-0.962033	-0.975091	-0.946263	lower		no prediction		
+tmp	A	Dump lead@32.858ms	128	harness	100	10	-0.922639	-0.963934	-0.861024	lower		no prediction		
+tmp	A	Dump lead@32.858ms	128	sqlite_default	1	10	-0.555503	-0.578714	-0.533022	lower		no prediction		
+tmp	A	Dump lead@32.858ms	128	sqlite_default	10	10	-0.928257	-0.964940	-0.868028	lower		no prediction		
+tmp	A	Dump lead@32.858ms	128	sqlite_default	100	10	-0.902014	-0.949005	-0.833192	lower		no prediction		
+tmp	A	Dump lead@32.858ms	256	harness	1	10	-0.719541	-0.752773	-0.677999	lower		no prediction		
+tmp	A	Dump lead@32.858ms	256	harness	10	10	-0.842016	-0.853841	-0.829484	lower		no prediction		
+tmp	A	Dump lead@32.858ms	256	harness	100	10	-0.924866	-0.935801	-0.909944	lower		no prediction		
+tmp	A	Dump lead@32.858ms	256	sqlite_default	1	10	-0.553488	-0.585149	-0.520469	lower		no prediction		
+tmp	A	Dump lead@32.858ms	256	sqlite_default	10	10	-0.582380	-0.617432	-0.553801	lower		no prediction		
+tmp	A	Dump lead@32.858ms	256	sqlite_default	100	10	-0.809636	-0.867431	-0.718816	lower		no prediction		
+tmp	A	Dump lead@4.026ms	128	harness	1	10	-0.814352	-0.872606	-0.765544	lower		no prediction		
+tmp	A	Dump lead@4.026ms	128	harness	10	10	-0.960509	-0.976048	-0.936895	lower		no prediction		
+tmp	A	Dump lead@4.026ms	128	harness	100	10	-0.884675	-0.947004	-0.798831	lower		no prediction		
+tmp	A	Dump lead@4.026ms	128	sqlite_default	1	10	-0.584758	-0.624599	-0.550496	lower		no prediction		
+tmp	A	Dump lead@4.026ms	128	sqlite_default	10	10	-0.922194	-0.966187	-0.853295	lower		no prediction		
+tmp	A	Dump lead@4.026ms	128	sqlite_default	100	10	-0.838966	-0.939342	-0.725168	lower		no prediction		
+tmp	A	Dump lead@4.026ms	256	harness	1	10	-0.735022	-0.765994	-0.705284	lower		no prediction		
+tmp	A	Dump lead@4.026ms	256	harness	10	10	-0.853998	-0.869930	-0.836739	lower		no prediction		
+tmp	A	Dump lead@4.026ms	256	harness	100	10	-0.934502	-0.943671	-0.924538	lower		no prediction		
+tmp	A	Dump lead@4.026ms	256	sqlite_default	1	10	-0.532142	-0.571066	-0.492120	lower		no prediction		
+tmp	A	Dump lead@4.026ms	256	sqlite_default	10	10	-0.608948	-0.640337	-0.576746	lower		no prediction		
+tmp	A	Dump lead@4.026ms	256	sqlite_default	100	10	-0.676599	-0.811591	-0.450429	lower		no prediction		
+tmp	A	Dump lead@8.214ms	128	harness	1	10	-0.855067	-0.925464	-0.787967	lower		no prediction		
+tmp	A	Dump lead@8.214ms	128	harness	10	10	-0.960634	-0.979316	-0.931989	lower		no prediction		
+tmp	A	Dump lead@8.214ms	128	harness	100	10	-0.931383	-0.961259	-0.894618	lower		no prediction		
+tmp	A	Dump lead@8.214ms	128	sqlite_default	1	10	-0.563373	-0.592971	-0.535766	lower		no prediction		
+tmp	A	Dump lead@8.214ms	128	sqlite_default	10	10	-0.965767	-0.973108	-0.956904	lower		no prediction		
+tmp	A	Dump lead@8.214ms	128	sqlite_default	100	10	-0.859309	-0.936182	-0.762533	lower		no prediction		
+tmp	A	Dump lead@8.214ms	256	harness	1	10	-0.759349	-0.774831	-0.737575	lower		no prediction		
+tmp	A	Dump lead@8.214ms	256	harness	10	10	-0.866935	-0.878648	-0.852750	lower		no prediction		
+tmp	A	Dump lead@8.214ms	256	harness	100	10	-0.930084	-0.938434	-0.920721	lower		no prediction		
+tmp	A	Dump lead@8.214ms	256	sqlite_default	1	10	-0.526351	-0.574700	-0.471668	lower		no prediction		
+tmp	A	Dump lead@8.214ms	256	sqlite_default	10	10	-0.585981	-0.634233	-0.531323	lower		no prediction		
+tmp	A	Dump lead@8.214ms	256	sqlite_default	100	10	-0.791972	-0.848718	-0.724612	lower		no prediction		
+tmp	A	Dump serial-chunked	128	harness	1	10	75.435688	37.922643	112.371091	higher		no prediction		[-16257.49, 53082.735]
+tmp	A	Dump serial-chunked	128	harness	10	10	3.362560	2.739623	4.046401	higher		no prediction		[-15547.921, 292463.747]
+tmp	A	Dump serial-chunked	128	harness	100	10	-0.270787	-0.335302	-0.201308	lower		no prediction		[-12574.489, 1295584.178]
+tmp	A	Dump serial-chunked	128	sqlite_default	1	10	289.837705	249.322433	328.958355	higher		no prediction		[-16243.647, 53082.529]
+tmp	A	Dump serial-chunked	128	sqlite_default	10	10	8.332847	4.191833	13.509068	higher		no prediction		[-15378.633, 311459.912]
+tmp	A	Dump serial-chunked	128	sqlite_default	100	10	0.031273	-0.057384	0.119906	undetermined		no prediction		[-10710.099, 1705937.848]
+tmp	A	Dump serial-chunked	256	harness	1	10	66.248726	53.003574	79.195954	higher		no prediction		[-16257.49, 53082.735]
+tmp	A	Dump serial-chunked	256	harness	10	10	10.114341	7.690009	12.640329	higher		no prediction		[-15547.921, 292463.747]
+tmp	A	Dump serial-chunked	256	harness	100	10	0.041712	-0.118447	0.256459	undetermined		no prediction		[-12574.489, 1295584.178]
+tmp	A	Dump serial-chunked	256	sqlite_default	1	10	162.808785	141.343615	186.178419	higher		no prediction		[-16243.647, 53082.529]
+tmp	A	Dump serial-chunked	256	sqlite_default	10	10	40.531657	36.357201	45.251143	higher		no prediction		[-15378.633, 311459.912]
+tmp	A	Dump serial-chunked	256	sqlite_default	100	10	1.476826	0.975675	2.075687	higher		no prediction		[-10710.099, 1705937.848]
+tmp	A	Dump serial-perpage	128	harness	1	10	414.339246	240.838493	598.397894	higher	higher	match		[-107032.499, 48172.895]
+tmp	A	Dump serial-perpage	128	harness	10	10	34.077679	19.279220	51.354007	higher		no prediction		[-106322.93, 287553.907]
+tmp	A	Dump serial-perpage	128	harness	100	10	2.260572	1.948438	2.611134	higher		no prediction		[-103349.498, 1290674.337]
+tmp	A	Dump serial-perpage	128	sqlite_default	1	10	1441.181261	1273.217733	1642.043339	higher	higher	match		[-107018.656, 48172.688]
+tmp	A	Dump serial-perpage	128	sqlite_default	10	10	43.147406	24.183794	67.608034	higher		no prediction		[-106153.641, 306550.072]
+tmp	A	Dump serial-perpage	128	sqlite_default	100	10	4.341485	3.563210	5.190750	higher		no prediction		[-101485.108, 1701028.007]
+tmp	A	Dump serial-perpage	256	harness	1	10	348.863997	308.907874	396.917100	higher	higher	match		[-107032.499, 48172.895]
+tmp	A	Dump serial-perpage	256	harness	10	10	54.642536	48.484179	62.678475	higher		no prediction		[-106322.93, 287553.907]
+tmp	A	Dump serial-perpage	256	harness	100	10	3.486072	2.988926	4.022347	higher		no prediction		[-103349.498, 1290674.337]
+tmp	A	Dump serial-perpage	256	sqlite_default	1	10	751.632359	663.256956	842.240161	higher	higher	match		[-107018.656, 48172.688]
+tmp	A	Dump serial-perpage	256	sqlite_default	10	10	176.841383	158.727684	195.799207	higher		no prediction		[-106153.641, 306550.072]
+tmp	A	Dump serial-perpage	256	sqlite_default	100	10	11.117550	9.687393	13.013812	higher		no prediction		[-101485.108, 1701028.007]
+tmp	A	Dump-N serial-perpage	128	harness	1	10	0.890783	-0.138569	2.488623	undetermined		no prediction		[-19593.044, 41667.216]
+tmp	A	Dump-N serial-perpage	128	harness	10	10	-0.218085	-0.420974	0.004375	undetermined		no prediction		[-19260.785, 153758.324]
+tmp	A	Dump-N serial-perpage	128	harness	100	10	-0.072314	-0.119975	-0.026049	undetermined		no prediction		[-19001.736, 241151.392]
+tmp	A	Dump-N serial-perpage	128	sqlite_default	1	10	12.591841	0.822712	29.489701	higher		no prediction		[-19584.297, 41667.028]
+tmp	A	Dump-N serial-perpage	128	sqlite_default	10	10	1.863383	0.111292	4.583617	higher		no prediction		[-19151.79, 170855.72]
+tmp	A	Dump-N serial-perpage	128	sqlite_default	100	10	-0.077579	-0.136256	-0.018098	undetermined		no prediction		[-18356.74, 408334.932]
+tmp	A	Dump-N serial-perpage	256	harness	1	10	0.075956	-0.123313	0.285794	undetermined		no prediction		[-19593.044, 41667.216]
+tmp	A	Dump-N serial-perpage	256	harness	10	10	-0.319199	-0.384728	-0.235561	lower		no prediction		[-19260.785, 153758.324]
+tmp	A	Dump-N serial-perpage	256	harness	100	10	-0.124974	-0.296169	0.050228	undetermined		no prediction		[-19001.736, 241151.392]
+tmp	A	Dump-N serial-perpage	256	sqlite_default	1	10	0.822209	0.648468	0.996571	higher		no prediction		[-19584.297, 41667.028]
+tmp	A	Dump-N serial-perpage	256	sqlite_default	10	10	-0.036653	-0.105166	0.058100	undetermined		no prediction		[-19151.79, 170855.72]
+tmp	A	Dump-N serial-perpage	256	sqlite_default	100	10	-0.028615	-0.348252	0.434343	undetermined		no prediction		[-18356.74, 408334.932]
+tmp	A	Skel lead@0.02ms	128	harness	1	10	-0.619170	-0.798515	-0.444113	lower		no prediction		
+tmp	A	Skel lead@0.02ms	128	harness	10	10	0.123751	-0.290842	0.664935	undetermined		no prediction		
+tmp	A	Skel lead@0.02ms	128	harness	100	10	-0.027500	-0.150199	0.099368	undetermined		no prediction		
+tmp	A	Skel lead@0.02ms	128	sqlite_default	1	10	-0.173464	-0.255796	-0.103133	lower		no prediction		
+tmp	A	Skel lead@0.02ms	128	sqlite_default	10	10	0.129508	-0.193446	0.456439	undetermined		no prediction		
+tmp	A	Skel lead@0.02ms	128	sqlite_default	100	10	-0.000152	-0.072870	0.069164	equivalent		no prediction		
+tmp	A	Skel lead@0.02ms	256	harness	1	10	-0.410561	-0.480994	-0.337574	lower		no prediction		
+tmp	A	Skel lead@0.02ms	256	harness	10	10	-0.283888	-0.337254	-0.234118	lower		no prediction		
+tmp	A	Skel lead@0.02ms	256	harness	100	10	0.058113	-0.090176	0.211534	undetermined		no prediction		
+tmp	A	Skel lead@0.02ms	256	sqlite_default	1	10	-0.237154	-0.301239	-0.169220	lower		no prediction		
+tmp	A	Skel lead@0.02ms	256	sqlite_default	10	10	-0.171720	-0.216847	-0.128593	lower		no prediction		
+tmp	A	Skel lead@0.02ms	256	sqlite_default	100	10	0.169456	-0.255883	0.590126	undetermined		no prediction		
+tmp	A	Skel lead@0.041ms	128	harness	1	10	-0.587032	-0.760113	-0.424349	lower		no prediction		
+tmp	A	Skel lead@0.041ms	128	harness	10	10	-0.061694	-0.347536	0.283574	undetermined		no prediction		
+tmp	A	Skel lead@0.041ms	128	harness	100	10	-0.022094	-0.099497	0.057746	equivalent		no prediction		
+tmp	A	Skel lead@0.041ms	128	sqlite_default	1	10	-0.177206	-0.223499	-0.124863	lower		no prediction		
+tmp	A	Skel lead@0.041ms	128	sqlite_default	10	10	0.287251	-0.366595	1.266239	undetermined		no prediction		
+tmp	A	Skel lead@0.041ms	128	sqlite_default	100	10	0.020198	-0.056703	0.101337	undetermined		no prediction		
+tmp	A	Skel lead@0.041ms	256	harness	1	10	-0.254791	-0.342451	-0.157997	lower		no prediction		
+tmp	A	Skel lead@0.041ms	256	harness	10	10	-0.232898	-0.284270	-0.174741	lower		no prediction		
+tmp	A	Skel lead@0.041ms	256	harness	100	10	-0.048940	-0.136745	0.035484	undetermined		no prediction		
+tmp	A	Skel lead@0.041ms	256	sqlite_default	1	10	-0.126428	-0.196376	-0.049211	undetermined		no prediction		
+tmp	A	Skel lead@0.041ms	256	sqlite_default	10	10	-0.136510	-0.184426	-0.092603	undetermined		no prediction		
+tmp	A	Skel lead@0.041ms	256	sqlite_default	100	10	0.339319	-0.159829	0.880838	undetermined		no prediction		
+tmp	A	Skel lead@0.081ms	128	harness	1	10	-0.516767	-0.667150	-0.397165	lower		no prediction		
+tmp	A	Skel lead@0.081ms	128	harness	10	10	0.076747	-0.274735	0.443802	undetermined		no prediction		
+tmp	A	Skel lead@0.081ms	128	harness	100	10	-0.049126	-0.100892	0.007720	undetermined		no prediction		
+tmp	A	Skel lead@0.081ms	128	sqlite_default	1	10	-0.174261	-0.214213	-0.133272	lower		no prediction		
+tmp	A	Skel lead@0.081ms	128	sqlite_default	10	10	0.668923	-0.404405	1.992305	undetermined		no prediction		
+tmp	A	Skel lead@0.081ms	128	sqlite_default	100	10	0.004073	-0.077820	0.093202	equivalent		no prediction		
+tmp	A	Skel lead@0.081ms	256	harness	1	10	-0.371350	-0.422985	-0.321232	lower		no prediction		
+tmp	A	Skel lead@0.081ms	256	harness	10	10	-0.277041	-0.351297	-0.203225	lower		no prediction		
+tmp	A	Skel lead@0.081ms	256	harness	100	10	-0.081114	-0.227694	0.052476	undetermined		no prediction		
+tmp	A	Skel lead@0.081ms	256	sqlite_default	1	10	-0.156751	-0.198749	-0.113855	lower		no prediction		
+tmp	A	Skel lead@0.081ms	256	sqlite_default	10	10	-0.165689	-0.192431	-0.139957	lower		no prediction		
+tmp	A	Skel lead@0.081ms	256	sqlite_default	100	10	0.216036	-0.130087	0.603572	undetermined		no prediction		
+tmp	A	Skel lead@0.0ms	128	harness	1	10	0.135057	-0.461708	0.986527	undetermined		no prediction		
+tmp	A	Skel lead@0.0ms	128	harness	10	10	0.265617	-0.035121	0.579586	undetermined		no prediction		
+tmp	A	Skel lead@0.0ms	128	harness	100	10	-0.012958	-0.081608	0.055221	equivalent		no prediction		
+tmp	A	Skel lead@0.0ms	128	sqlite_default	1	10	0.536198	0.328385	0.819304	higher		no prediction		
+tmp	A	Skel lead@0.0ms	128	sqlite_default	10	10	-0.007694	-0.419132	0.603672	undetermined		no prediction		
+tmp	A	Skel lead@0.0ms	128	sqlite_default	100	10	0.032526	-0.059464	0.135093	undetermined		no prediction		
+tmp	A	Skel lead@0.0ms	256	harness	1	10	-0.082501	-0.151082	-0.017202	undetermined		no prediction		
+tmp	A	Skel lead@0.0ms	256	harness	10	10	-0.199475	-0.253585	-0.143789	lower		no prediction		
+tmp	A	Skel lead@0.0ms	256	harness	100	10	0.042751	-0.072767	0.174464	undetermined		no prediction		
+tmp	A	Skel lead@0.0ms	256	sqlite_default	1	10	0.385272	0.298682	0.462482	higher		no prediction		
+tmp	A	Skel lead@0.0ms	256	sqlite_default	10	10	-0.039411	-0.107813	0.024198	undetermined		no prediction		
+tmp	A	Skel lead@0.0ms	256	sqlite_default	100	10	0.064904	-0.128090	0.276557	undetermined		no prediction		
+tmp	A	Skel lead@0.195ms	128	harness	1	10	-0.504818	-0.654182	-0.376396	lower		no prediction		
+tmp	A	Skel lead@0.195ms	128	harness	10	10	0.258230	-0.431715	1.336548	undetermined		no prediction		
+tmp	A	Skel lead@0.195ms	128	harness	100	10	0.003371	-0.084816	0.096377	equivalent		no prediction		
+tmp	A	Skel lead@0.195ms	128	sqlite_default	1	10	-0.079591	-0.215121	0.145121	undetermined		no prediction		
+tmp	A	Skel lead@0.195ms	128	sqlite_default	10	10	0.416964	-0.259975	1.385681	undetermined		no prediction		
+tmp	A	Skel lead@0.195ms	128	sqlite_default	100	10	-0.015600	-0.063061	0.028203	equivalent		no prediction		
+tmp	A	Skel lead@0.195ms	256	harness	1	10	-0.320919	-0.408437	-0.228671	lower		no prediction		
+tmp	A	Skel lead@0.195ms	256	harness	10	10	-0.242163	-0.288981	-0.202703	lower		no prediction		
+tmp	A	Skel lead@0.195ms	256	harness	100	10	-0.048813	-0.162833	0.055181	undetermined		no prediction		
+tmp	A	Skel lead@0.195ms	256	sqlite_default	1	10	0.033464	-0.221824	0.434534	undetermined		no prediction		
+tmp	A	Skel lead@0.195ms	256	sqlite_default	10	10	-0.099360	-0.185258	-0.005970	undetermined		no prediction		
+tmp	A	Skel lead@0.195ms	256	sqlite_default	100	10	-0.038123	-0.302829	0.240893	undetermined		no prediction		
+tmp	A	Skel lead@0.389ms	128	harness	1	10	0.247633	-0.818281	2.160728	undetermined		no prediction		
+tmp	A	Skel lead@0.389ms	128	harness	10	10	-0.465411	-0.672376	-0.225346	lower		no prediction		
+tmp	A	Skel lead@0.389ms	128	harness	100	10	-0.026584	-0.129841	0.086046	undetermined		no prediction		
+tmp	A	Skel lead@0.389ms	128	sqlite_default	1	10	-0.191847	-0.271475	-0.104769	lower		no prediction		
+tmp	A	Skel lead@0.389ms	128	sqlite_default	10	10	-0.139169	-0.407554	0.174243	undetermined		no prediction		
+tmp	A	Skel lead@0.389ms	128	sqlite_default	100	10	-0.028692	-0.087476	0.032370	equivalent		no prediction		
+tmp	A	Skel lead@0.389ms	256	harness	1	10	-0.322742	-0.417220	-0.237612	lower		no prediction		
+tmp	A	Skel lead@0.389ms	256	harness	10	10	-0.193240	-0.286045	-0.097061	undetermined		no prediction		
+tmp	A	Skel lead@0.389ms	256	harness	100	10	0.198751	0.073498	0.330015	undetermined		no prediction		
+tmp	A	Skel lead@0.389ms	256	sqlite_default	1	10	-0.152328	-0.236430	-0.069165	undetermined		no prediction		
+tmp	A	Skel lead@0.389ms	256	sqlite_default	10	10	-0.185513	-0.247128	-0.120564	lower		no prediction		
+tmp	A	Skel lead@0.389ms	256	sqlite_default	100	10	-0.013370	-0.313753	0.307799	undetermined		no prediction		
+tmp	A	Skel lead@0.778ms	128	harness	1	10	-0.692317	-0.856671	-0.527138	lower		no prediction		
+tmp	A	Skel lead@0.778ms	128	harness	10	10	-0.110517	-0.403159	0.202299	undetermined		no prediction		
+tmp	A	Skel lead@0.778ms	128	harness	100	10	-0.059732	-0.105256	-0.012754	undetermined		no prediction		
+tmp	A	Skel lead@0.778ms	128	sqlite_default	1	10	-0.056314	-0.195171	0.184741	undetermined		no prediction		
+tmp	A	Skel lead@0.778ms	128	sqlite_default	10	10	0.253778	-0.021907	0.521667	undetermined		no prediction		
+tmp	A	Skel lead@0.778ms	128	sqlite_default	100	10	0.005091	-0.046492	0.052537	equivalent		no prediction		
+tmp	A	Skel lead@0.778ms	256	harness	1	10	-0.424547	-0.493574	-0.354058	lower		no prediction		
+tmp	A	Skel lead@0.778ms	256	harness	10	10	-0.289535	-0.358019	-0.231392	lower		no prediction		
+tmp	A	Skel lead@0.778ms	256	harness	100	10	0.031849	-0.139651	0.208995	undetermined		no prediction		
+tmp	A	Skel lead@0.778ms	256	sqlite_default	1	10	-0.088219	-0.187890	0.008368	undetermined		no prediction		
+tmp	A	Skel lead@0.778ms	256	sqlite_default	10	10	-0.137782	-0.219330	-0.043381	undetermined		no prediction		
+tmp	A	Skel lead@0.778ms	256	sqlite_default	100	10	-0.079701	-0.323762	0.192600	undetermined		no prediction		
+tmp	A	Skel serial-perpage	128	harness	1	10	6.642978	0.830355	14.073280	higher	lower	mismatch		[-19366.758, 35983.338]
+tmp	A	Skel serial-perpage	128	harness	10	10	0.049581	-0.231263	0.357289	undetermined		no prediction		[-19141.498, 111977.31]
+tmp	A	Skel serial-perpage	128	harness	100	10	0.020068	-0.040099	0.079362	equivalent		no prediction		[-19135.867, 113877.159]
+tmp	A	Skel serial-perpage	128	sqlite_default	1	10	4.430663	0.423080	12.337160	higher	lower	mismatch		[-19360.198, 35983.197]
+tmp	A	Skel serial-perpage	128	sqlite_default	10	10	-0.105991	-0.267178	0.048433	undetermined		no prediction		[-19054.899, 127175.215]
+tmp	A	Skel serial-perpage	128	sqlite_default	100	10	0.019416	-0.020692	0.064535	equivalent		no prediction		[-18857.727, 186070.06]
+tmp	A	Skel serial-perpage	256	harness	1	10	-0.122846	-0.199498	-0.046993	undetermined	lower	undetermined		[-19366.758, 35983.338]
+tmp	A	Skel serial-perpage	256	harness	10	10	-0.275508	-0.321954	-0.226589	lower		no prediction		[-19141.498, 111977.31]
+tmp	A	Skel serial-perpage	256	harness	100	10	-0.035800	-0.105190	0.029478	undetermined		no prediction		[-19135.867, 113877.159]
+tmp	A	Skel serial-perpage	256	sqlite_default	1	10	0.379580	0.291185	0.479245	higher	lower	mismatch		[-19360.198, 35983.197]
+tmp	A	Skel serial-perpage	256	sqlite_default	10	10	-0.059431	-0.133183	0.012390	undetermined		no prediction		[-19054.899, 127175.215]
+tmp	A	Skel serial-perpage	256	sqlite_default	100	10	-0.224287	-0.401268	-0.028813	undetermined		no prediction		[-18857.727, 186070.06]
+tmp	A	Skel+10 serial-perpage	128	harness	1	10	4.941564	-0.444560	12.748002	undetermined	lower	undetermined		[-19593.044, 41667.216]
+tmp	A	Skel+10 serial-perpage	128	harness	10	10	0.234582	-0.172333	0.665982	undetermined		no prediction		[-19272.048, 149958.626]
+tmp	A	Skel+10 serial-perpage	128	harness	100	10	-0.010603	-0.075316	0.057330	equivalent		no prediction		[-19119.998, 201254.557]
+tmp	A	Skel+10 serial-perpage	128	sqlite_default	1	10	9.195841	1.692537	21.185741	higher	lower	mismatch		[-19584.297, 41667.028]
+tmp	A	Skel+10 serial-perpage	128	sqlite_default	10	10	0.392209	-0.275327	1.303852	undetermined		no prediction		[-19170.871, 165156.219]
+tmp	A	Skel+10 serial-perpage	128	sqlite_default	100	10	-0.018150	-0.104535	0.062378	undetermined		no prediction		[-18592.075, 338041.086]
+tmp	A	Skel+10 serial-perpage	256	harness	1	10	-0.126439	-0.268978	0.024312	undetermined	lower	undetermined		[-19593.044, 41667.216]
+tmp	A	Skel+10 serial-perpage	256	harness	10	10	-0.387055	-0.438459	-0.328016	lower		no prediction		[-19272.048, 149958.626]
+tmp	A	Skel+10 serial-perpage	256	harness	100	10	-0.050008	-0.189408	0.112765	undetermined		no prediction		[-19119.998, 201254.557]
+tmp	A	Skel+10 serial-perpage	256	sqlite_default	1	10	0.619368	0.479856	0.754462	higher	lower	mismatch		[-19584.297, 41667.028]
+tmp	A	Skel+10 serial-perpage	256	sqlite_default	10	10	-0.034098	-0.121374	0.044648	undetermined		no prediction		[-19170.871, 165156.219]
+tmp	A	Skel+10 serial-perpage	256	sqlite_default	100	10	-0.146925	-0.325487	0.039883	undetermined		no prediction		[-18592.075, 338041.086]
+tmp	B	Dump hybrid	128	harness	1	10	11.050059	2.240432	20.825343	higher		no prediction		[-16909.784, 55049.518]
+tmp	B	Dump hybrid	128	harness	10	10	3.823085	1.734054	6.175280	higher		no prediction		[-16172.058, 303929.776]
+tmp	B	Dump hybrid	128	harness	100	10	-0.002472	-0.089279	0.119135	undetermined		no prediction		[-12691.791, 1478036.643]
+tmp	B	Dump hybrid	128	sqlite_default	1	10	5.528307	2.190224	10.460184	higher		no prediction		[-16889.581, 56949.145]
+tmp	B	Dump hybrid	128	sqlite_default	10	10	3.161753	1.373643	5.116744	higher		no prediction		[-15986.404, 326725.53]
+tmp	B	Dump hybrid	128	sqlite_default	100	10	0.294101	0.179249	0.408483	higher		no prediction		[-10185.719, 2059373.865]
+tmp	B	Dump hybrid	256	harness	1	10	0.921946	0.499368	1.491369	higher		no prediction		[-16909.784, 55049.518]
+tmp	B	Dump hybrid	256	harness	10	10	10.737361	8.509861	12.931247	higher		no prediction		[-16172.058, 303929.776]
+tmp	B	Dump hybrid	256	harness	100	10	0.146284	0.012372	0.269933	undetermined		no prediction		[-12691.791, 1478036.643]
+tmp	B	Dump hybrid	256	sqlite_default	1	10	1.752029	1.550156	1.921923	higher		no prediction		[-16889.581, 56949.145]
+tmp	B	Dump hybrid	256	sqlite_default	10	10	25.977292	17.853346	34.185256	higher		no prediction		[-15986.404, 326725.53]
+tmp	B	Dump hybrid	256	sqlite_default	100	10	2.033954	1.244820	3.228381	higher		no prediction		[-10185.719, 2059373.865]
+tmp	B	Dump lead@0.0ms	128	harness	1	10	7.013109	2.421588	12.759844	higher		no prediction		
+tmp	B	Dump lead@0.0ms	128	harness	10	10	5.921810	3.428575	8.996195	higher		no prediction		
+tmp	B	Dump lead@0.0ms	128	harness	100	10	-0.119096	-0.236820	-0.004922	undetermined		no prediction		
+tmp	B	Dump lead@0.0ms	128	sqlite_default	1	10	3.000812	2.040206	4.032822	higher		no prediction		
+tmp	B	Dump lead@0.0ms	128	sqlite_default	10	10	3.610314	2.253557	5.099240	higher		no prediction		
+tmp	B	Dump lead@0.0ms	128	sqlite_default	100	10	0.373264	0.243674	0.504670	higher		no prediction		
+tmp	B	Dump lead@0.0ms	256	harness	1	10	5.720595	1.676129	13.333871	higher		no prediction		
+tmp	B	Dump lead@0.0ms	256	harness	10	10	10.568601	9.201674	12.280549	higher		no prediction		
+tmp	B	Dump lead@0.0ms	256	harness	100	10	0.140783	-0.052661	0.323568	undetermined		no prediction		
+tmp	B	Dump lead@0.0ms	256	sqlite_default	1	10	3.247241	2.821686	3.721264	higher		no prediction		
+tmp	B	Dump lead@0.0ms	256	sqlite_default	10	10	31.109135	21.533437	40.230833	higher		no prediction		
+tmp	B	Dump lead@0.0ms	256	sqlite_default	100	10	1.970284	1.388429	2.582186	higher		no prediction		
+tmp	B	Dump lead@1.007ms	128	harness	1	10	-0.808789	-0.866236	-0.756909	lower		no prediction		
+tmp	B	Dump lead@1.007ms	128	harness	10	10	-0.965321	-0.977682	-0.949788	lower		no prediction		
+tmp	B	Dump lead@1.007ms	128	harness	100	10	-0.953101	-0.974473	-0.925760	lower		no prediction		
+tmp	B	Dump lead@1.007ms	128	sqlite_default	1	10	-0.637821	-0.727500	-0.577258	lower		no prediction		
+tmp	B	Dump lead@1.007ms	128	sqlite_default	10	10	-0.902843	-0.956374	-0.835386	lower		no prediction		
+tmp	B	Dump lead@1.007ms	128	sqlite_default	100	10	-0.912403	-0.957764	-0.850824	lower		no prediction		
+tmp	B	Dump lead@1.007ms	256	harness	1	10	-0.724863	-0.756229	-0.691124	lower		no prediction		
+tmp	B	Dump lead@1.007ms	256	harness	10	10	-0.791930	-0.847494	-0.696257	lower		no prediction		
+tmp	B	Dump lead@1.007ms	256	harness	100	10	-0.852742	-0.914173	-0.767436	lower		no prediction		
+tmp	B	Dump lead@1.007ms	256	sqlite_default	1	10	-0.521470	-0.552939	-0.490136	lower		no prediction		
+tmp	B	Dump lead@1.007ms	256	sqlite_default	10	10	-0.461859	-0.567978	-0.293082	lower		no prediction		
+tmp	B	Dump lead@1.007ms	256	sqlite_default	100	10	-0.771801	-0.842356	-0.696478	lower		no prediction		
+tmp	B	Dump lead@16.448ms	128	harness	1	10	-0.802601	-0.870101	-0.737921	lower		no prediction		
+tmp	B	Dump lead@16.448ms	128	harness	10	10	-0.965794	-0.976664	-0.954113	lower		no prediction		
+tmp	B	Dump lead@16.448ms	128	harness	100	10	-0.918028	-0.972723	-0.860606	lower		no prediction		
+tmp	B	Dump lead@16.448ms	128	sqlite_default	1	10	-0.542568	-0.564577	-0.517781	lower		no prediction		
+tmp	B	Dump lead@16.448ms	128	sqlite_default	10	10	-0.951958	-0.968097	-0.934113	lower		no prediction		
+tmp	B	Dump lead@16.448ms	128	sqlite_default	100	10	-0.940602	-0.958001	-0.916893	lower		no prediction		
+tmp	B	Dump lead@16.448ms	256	harness	1	10	-0.743590	-0.772920	-0.710301	lower		no prediction		
+tmp	B	Dump lead@16.448ms	256	harness	10	10	-0.860435	-0.871053	-0.849529	lower		no prediction		
+tmp	B	Dump lead@16.448ms	256	harness	100	10	-0.938443	-0.945902	-0.931329	lower		no prediction		
+tmp	B	Dump lead@16.448ms	256	sqlite_default	1	10	-0.545304	-0.576896	-0.514266	lower		no prediction		
+tmp	B	Dump lead@16.448ms	256	sqlite_default	10	10	-0.597552	-0.630618	-0.559762	lower		no prediction		
+tmp	B	Dump lead@16.448ms	256	sqlite_default	100	10	-0.815587	-0.847228	-0.779093	lower		no prediction		
+tmp	B	Dump lead@2.015ms	128	harness	1	10	-0.839953	-0.893729	-0.791787	lower		no prediction		
+tmp	B	Dump lead@2.015ms	128	harness	10	10	-0.972292	-0.978700	-0.965227	lower		no prediction		
+tmp	B	Dump lead@2.015ms	128	harness	100	10	-0.946923	-0.973999	-0.913631	lower		no prediction		
+tmp	B	Dump lead@2.015ms	128	sqlite_default	1	10	-0.601789	-0.641577	-0.565046	lower		no prediction		
+tmp	B	Dump lead@2.015ms	128	sqlite_default	10	10	-0.950086	-0.973398	-0.920237	lower		no prediction		
+tmp	B	Dump lead@2.015ms	128	sqlite_default	100	10	-0.918109	-0.956491	-0.872643	lower		no prediction		
+tmp	B	Dump lead@2.015ms	256	harness	1	10	-0.746668	-0.762937	-0.726795	lower		no prediction		
+tmp	B	Dump lead@2.015ms	256	harness	10	10	-0.848665	-0.861382	-0.835051	lower		no prediction		
+tmp	B	Dump lead@2.015ms	256	harness	100	10	-0.913019	-0.936074	-0.875665	lower		no prediction		
+tmp	B	Dump lead@2.015ms	256	sqlite_default	1	10	-0.555914	-0.585739	-0.523804	lower		no prediction		
+tmp	B	Dump lead@2.015ms	256	sqlite_default	10	10	-0.563771	-0.631984	-0.458548	lower		no prediction		
+tmp	B	Dump lead@2.015ms	256	sqlite_default	100	10	-0.749932	-0.815809	-0.675516	lower		no prediction		
+tmp	B	Dump lead@32.897ms	128	harness	1	10	-0.829520	-0.889338	-0.771371	lower		no prediction		
+tmp	B	Dump lead@32.897ms	128	harness	10	10	-0.971708	-0.977889	-0.963828	lower		no prediction		
+tmp	B	Dump lead@32.897ms	128	harness	100	10	-0.912840	-0.970117	-0.850939	lower		no prediction		
+tmp	B	Dump lead@32.897ms	128	sqlite_default	1	10	-0.566128	-0.596544	-0.538437	lower		no prediction		
+tmp	B	Dump lead@32.897ms	128	sqlite_default	10	10	-0.932542	-0.974019	-0.860136	lower		no prediction		
+tmp	B	Dump lead@32.897ms	128	sqlite_default	100	10	-0.935707	-0.964688	-0.888454	lower		no prediction		
+tmp	B	Dump lead@32.897ms	256	harness	1	10	-0.717410	-0.754207	-0.674714	lower		no prediction		
+tmp	B	Dump lead@32.897ms	256	harness	10	10	-0.850961	-0.868013	-0.829718	lower		no prediction		
+tmp	B	Dump lead@32.897ms	256	harness	100	10	-0.922838	-0.929678	-0.914759	lower		no prediction		
+tmp	B	Dump lead@32.897ms	256	sqlite_default	1	10	-0.558751	-0.589675	-0.527232	lower		no prediction		
+tmp	B	Dump lead@32.897ms	256	sqlite_default	10	10	-0.633576	-0.669377	-0.594327	lower		no prediction		
+tmp	B	Dump lead@32.897ms	256	sqlite_default	100	10	-0.862300	-0.896642	-0.825272	lower		no prediction		
+tmp	B	Dump lead@4.029ms	128	harness	1	10	-0.877816	-0.942901	-0.812720	lower		no prediction		
+tmp	B	Dump lead@4.029ms	128	harness	10	10	-0.966142	-0.979198	-0.948947	lower		no prediction		
+tmp	B	Dump lead@4.029ms	128	harness	100	10	-0.954736	-0.972315	-0.932754	lower		no prediction		
+tmp	B	Dump lead@4.029ms	128	sqlite_default	1	10	-0.573787	-0.609474	-0.543481	lower		no prediction		
+tmp	B	Dump lead@4.029ms	128	sqlite_default	10	10	-0.968838	-0.978994	-0.951978	lower		no prediction		
+tmp	B	Dump lead@4.029ms	128	sqlite_default	100	10	-0.907186	-0.964414	-0.798758	lower		no prediction		
+tmp	B	Dump lead@4.029ms	256	harness	1	10	-0.715783	-0.759508	-0.659999	lower		no prediction		
+tmp	B	Dump lead@4.029ms	256	harness	10	10	-0.848695	-0.868600	-0.825905	lower		no prediction		
+tmp	B	Dump lead@4.029ms	256	harness	100	10	-0.932557	-0.939238	-0.925611	lower		no prediction		
+tmp	B	Dump lead@4.029ms	256	sqlite_default	1	10	-0.537486	-0.573421	-0.506561	lower		no prediction		
+tmp	B	Dump lead@4.029ms	256	sqlite_default	10	10	-0.591032	-0.616186	-0.564223	lower		no prediction		
+tmp	B	Dump lead@4.029ms	256	sqlite_default	100	10	-0.802850	-0.856690	-0.739940	lower		no prediction		
+tmp	B	Dump lead@8.224ms	128	harness	1	10	-0.851206	-0.911887	-0.795928	lower		no prediction		
+tmp	B	Dump lead@8.224ms	128	harness	10	10	-0.973114	-0.976426	-0.969384	lower		no prediction		
+tmp	B	Dump lead@8.224ms	128	harness	100	10	-0.925454	-0.972941	-0.869135	lower		no prediction		
+tmp	B	Dump lead@8.224ms	128	sqlite_default	1	10	-0.631274	-0.729229	-0.552974	lower		no prediction		
+tmp	B	Dump lead@8.224ms	128	sqlite_default	10	10	-0.941599	-0.967238	-0.904597	lower		no prediction		
+tmp	B	Dump lead@8.224ms	128	sqlite_default	100	10	-0.933751	-0.957732	-0.902051	lower		no prediction		
+tmp	B	Dump lead@8.224ms	256	harness	1	10	-0.740539	-0.782626	-0.687818	lower		no prediction		
+tmp	B	Dump lead@8.224ms	256	harness	10	10	-0.853563	-0.868575	-0.836591	lower		no prediction		
+tmp	B	Dump lead@8.224ms	256	harness	100	10	-0.936113	-0.943830	-0.926727	lower		no prediction		
+tmp	B	Dump lead@8.224ms	256	sqlite_default	1	10	-0.554056	-0.584069	-0.521763	lower		no prediction		
+tmp	B	Dump lead@8.224ms	256	sqlite_default	10	10	-0.598479	-0.630571	-0.562783	lower		no prediction		
+tmp	B	Dump lead@8.224ms	256	sqlite_default	100	10	-0.833763	-0.859209	-0.810315	lower		no prediction		
+tmp	B	Dump serial-chunked	128	harness	1	10	91.717859	56.592225	125.920696	higher		no prediction		[-16276.877, 53080.791]
+tmp	B	Dump serial-chunked	128	harness	10	10	3.490768	2.313458	4.929358	higher		no prediction		[-15539.15, 301961.049]
+tmp	B	Dump serial-chunked	128	harness	100	10	-0.341372	-0.403629	-0.256882	lower		no prediction		[-12058.883, 1476067.917]
+tmp	B	Dump serial-chunked	128	sqlite_default	1	10	283.579757	257.916149	311.141148	higher		no prediction		[-16256.673, 54980.418]
+tmp	B	Dump serial-chunked	128	sqlite_default	10	10	10.887787	5.235045	18.858116	higher		no prediction		[-15353.496, 324756.804]
+tmp	B	Dump serial-chunked	128	sqlite_default	100	10	-0.038596	-0.074260	-0.005337	equivalent		no prediction		[-9552.812, 2057405.138]
+tmp	B	Dump serial-chunked	256	harness	1	10	77.584764	62.142969	95.537125	higher		no prediction		[-16276.877, 53080.791]
+tmp	B	Dump serial-chunked	256	harness	10	10	11.959696	10.078446	14.100702	higher		no prediction		[-15539.15, 301961.049]
+tmp	B	Dump serial-chunked	256	harness	100	10	-0.039687	-0.109527	0.034513	undetermined		no prediction		[-12058.883, 1476067.917]
+tmp	B	Dump serial-chunked	256	sqlite_default	1	10	165.341444	137.264768	198.553301	higher		no prediction		[-16256.673, 54980.418]
+tmp	B	Dump serial-chunked	256	sqlite_default	10	10	39.730066	34.802863	45.526726	higher		no prediction		[-15353.496, 324756.804]
+tmp	B	Dump serial-chunked	256	sqlite_default	100	10	1.821328	1.053630	2.575458	higher		no prediction		[-9552.812, 2057405.138]
+tmp	B	Dump serial-perpage	128	harness	1	10	330.370332	151.222907	516.858502	higher	higher	match		[-107127.339, 48166.784]
+tmp	B	Dump serial-perpage	128	harness	10	10	32.670990	18.769633	49.723119	higher		no prediction		[-106389.612, 297047.042]
+tmp	B	Dump serial-perpage	128	harness	100	10	2.466422	2.010446	2.928009	higher		no prediction		[-102909.345, 1471153.909]
+tmp	B	Dump serial-perpage	128	sqlite_default	1	10	1540.868603	1352.438368	1716.262115	higher	higher	match		[-107107.135, 50066.411]
+tmp	B	Dump serial-perpage	128	sqlite_default	10	10	25.770964	17.743124	36.193391	higher		no prediction		[-106203.959, 319842.796]
+tmp	B	Dump serial-perpage	128	sqlite_default	100	10	3.894830	3.197952	4.577757	higher		no prediction		[-100403.274, 2052491.131]
+tmp	B	Dump serial-perpage	256	harness	1	10	370.416644	320.085127	421.311168	higher	higher	match		[-107127.339, 48166.784]
+tmp	B	Dump serial-perpage	256	harness	10	10	60.923813	50.992667	70.212237	higher		no prediction		[-106389.612, 297047.042]
+tmp	B	Dump serial-perpage	256	harness	100	10	3.256114	2.509042	3.999865	higher		no prediction		[-102909.345, 1471153.909]
+tmp	B	Dump serial-perpage	256	sqlite_default	1	10	664.589119	581.307740	762.671999	higher	higher	match		[-107107.135, 50066.411]
+tmp	B	Dump serial-perpage	256	sqlite_default	10	10	157.400580	138.850400	180.010727	higher		no prediction		[-106203.959, 319842.796]
+tmp	B	Dump serial-perpage	256	sqlite_default	100	10	6.553886	5.160565	8.156850	higher		no prediction		[-100403.274, 2052491.131]
+tmp	B	Dump-N serial-perpage	128	harness	1	10	3.981458	0.083773	9.556683	undetermined		no prediction		[-19609.939, 35967.668]
+tmp	B	Dump-N serial-perpage	128	harness	10	10	0.502257	-0.303271	1.739681	undetermined		no prediction		[-19362.153, 119561.037]
+tmp	B	Dump-N serial-perpage	128	harness	100	10	0.047782	-0.026782	0.126847	undetermined		no prediction		[-19390.31, 110061.79]
+tmp	B	Dump-N serial-perpage	128	sqlite_default	1	10	23.346446	1.979625	45.438114	higher		no prediction		[-19597.018, 37867.361]
+tmp	B	Dump-N serial-perpage	128	sqlite_default	10	10	1.023263	0.175593	2.433897	higher		no prediction		[-19259.917, 138558.547]
+tmp	B	Dump-N serial-perpage	128	sqlite_default	100	10	0.071939	0.003372	0.150009	undetermined		no prediction		[-19069.105, 195553.558]
+tmp	B	Dump-N serial-perpage	256	harness	1	10	0.040431	-0.088082	0.201624	undetermined		no prediction		[-19609.939, 35967.668]
+tmp	B	Dump-N serial-perpage	256	harness	10	10	-0.267586	-0.332679	-0.195011	lower		no prediction		[-19362.153, 119561.037]
+tmp	B	Dump-N serial-perpage	256	harness	100	10	-0.055191	-0.156103	0.058217	undetermined		no prediction		[-19390.31, 110061.79]
+tmp	B	Dump-N serial-perpage	256	sqlite_default	1	10	0.743690	0.551741	0.960762	higher		no prediction		[-19597.018, 37867.361]
+tmp	B	Dump-N serial-perpage	256	sqlite_default	10	10	0.022021	-0.060828	0.113105	undetermined		no prediction		[-19259.917, 138558.547]
+tmp	B	Dump-N serial-perpage	256	sqlite_default	100	10	0.091625	-0.045842	0.216131	undetermined		no prediction		[-19069.105, 195553.558]
+tmp	B	Skel lead@0.02ms	128	harness	1	10	-0.410590	-0.564058	-0.278613	lower		no prediction		
+tmp	B	Skel lead@0.02ms	128	harness	10	10	0.002641	-0.218158	0.252143	undetermined		no prediction		
+tmp	B	Skel lead@0.02ms	128	harness	100	10	-0.033394	-0.128086	0.067337	undetermined		no prediction		
+tmp	B	Skel lead@0.02ms	128	sqlite_default	1	10	-0.217590	-0.294527	-0.151870	lower		no prediction		
+tmp	B	Skel lead@0.02ms	128	sqlite_default	10	10	2.656314	-0.354473	7.070729	undetermined		no prediction		
+tmp	B	Skel lead@0.02ms	128	sqlite_default	100	10	0.018196	-0.089104	0.142409	undetermined		no prediction		
+tmp	B	Skel lead@0.02ms	256	harness	1	10	-0.271278	-0.354477	-0.172669	lower		no prediction		
+tmp	B	Skel lead@0.02ms	256	harness	10	10	-0.261889	-0.314229	-0.196438	lower		no prediction		
+tmp	B	Skel lead@0.02ms	256	harness	100	10	-0.039977	-0.128283	0.064202	undetermined		no prediction		
+tmp	B	Skel lead@0.02ms	256	sqlite_default	1	10	-0.192592	-0.271622	-0.107179	lower		no prediction		
+tmp	B	Skel lead@0.02ms	256	sqlite_default	10	10	-0.200193	-0.265535	-0.130445	lower		no prediction		
+tmp	B	Skel lead@0.02ms	256	sqlite_default	100	10	0.262056	-0.289225	1.054960	undetermined		no prediction		
+tmp	B	Skel lead@0.041ms	128	harness	1	10	-0.405351	-0.536304	-0.297122	lower		no prediction		
+tmp	B	Skel lead@0.041ms	128	harness	10	10	-0.128028	-0.465279	0.278297	undetermined		no prediction		
+tmp	B	Skel lead@0.041ms	128	harness	100	10	-0.065468	-0.154725	0.029569	undetermined		no prediction		
+tmp	B	Skel lead@0.041ms	128	sqlite_default	1	10	-0.170826	-0.226627	-0.123588	lower		no prediction		
+tmp	B	Skel lead@0.041ms	128	sqlite_default	10	10	-0.222109	-0.627431	0.301934	undetermined		no prediction		
+tmp	B	Skel lead@0.041ms	128	sqlite_default	100	10	-0.082655	-0.182860	0.028009	undetermined		no prediction		
+tmp	B	Skel lead@0.041ms	256	harness	1	10	-0.367253	-0.447589	-0.287065	lower		no prediction		
+tmp	B	Skel lead@0.041ms	256	harness	10	10	-0.296452	-0.352941	-0.235869	lower		no prediction		
+tmp	B	Skel lead@0.041ms	256	harness	100	10	-0.002787	-0.138698	0.154771	undetermined		no prediction		
+tmp	B	Skel lead@0.041ms	256	sqlite_default	1	10	-0.182711	-0.252049	-0.101740	lower		no prediction		
+tmp	B	Skel lead@0.041ms	256	sqlite_default	10	10	-0.204315	-0.251346	-0.156081	lower		no prediction		
+tmp	B	Skel lead@0.041ms	256	sqlite_default	100	10	0.076441	-0.193170	0.396395	undetermined		no prediction		
+tmp	B	Skel lead@0.081ms	128	harness	1	10	-0.612260	-0.797549	-0.428338	lower		no prediction		
+tmp	B	Skel lead@0.081ms	128	harness	10	10	0.077078	-0.369902	0.587132	undetermined		no prediction		
+tmp	B	Skel lead@0.081ms	128	harness	100	10	0.003640	-0.095337	0.111067	undetermined		no prediction		
+tmp	B	Skel lead@0.081ms	128	sqlite_default	1	10	-0.115794	-0.192985	-0.032037	undetermined		no prediction		
+tmp	B	Skel lead@0.081ms	128	sqlite_default	10	10	0.137806	-0.478060	0.934459	undetermined		no prediction		
+tmp	B	Skel lead@0.081ms	128	sqlite_default	100	10	-0.050815	-0.138628	0.044806	undetermined		no prediction		
+tmp	B	Skel lead@0.081ms	256	harness	1	10	-0.288868	-0.396656	-0.183022	lower		no prediction		
+tmp	B	Skel lead@0.081ms	256	harness	10	10	-0.251820	-0.340343	-0.148078	lower		no prediction		
+tmp	B	Skel lead@0.081ms	256	harness	100	10	-0.073217	-0.167215	0.016024	undetermined		no prediction		
+tmp	B	Skel lead@0.081ms	256	sqlite_default	1	10	-0.204586	-0.303553	-0.108307	lower		no prediction		
+tmp	B	Skel lead@0.081ms	256	sqlite_default	10	10	-0.256204	-0.325242	-0.191293	lower		no prediction		
+tmp	B	Skel lead@0.081ms	256	sqlite_default	100	10	0.235919	-0.173384	0.824707	undetermined		no prediction		
+tmp	B	Skel lead@0.0ms	128	harness	1	10	-0.252813	-0.537012	0.040669	undetermined		no prediction		
+tmp	B	Skel lead@0.0ms	128	harness	10	10	-0.265556	-0.432593	-0.062716	undetermined		no prediction		
+tmp	B	Skel lead@0.0ms	128	harness	100	10	-0.016241	-0.119623	0.078474	undetermined		no prediction		
+tmp	B	Skel lead@0.0ms	128	sqlite_default	1	10	0.328485	0.152669	0.473602	higher		no prediction		
+tmp	B	Skel lead@0.0ms	128	sqlite_default	10	10	0.383453	-0.445943	1.619743	undetermined		no prediction		
+tmp	B	Skel lead@0.0ms	128	sqlite_default	100	10	0.075761	-0.012809	0.175000	undetermined		no prediction		
+tmp	B	Skel lead@0.0ms	256	harness	1	10	-0.026268	-0.125616	0.061162	undetermined		no prediction		
+tmp	B	Skel lead@0.0ms	256	harness	10	10	-0.182992	-0.292067	-0.056088	undetermined		no prediction		
+tmp	B	Skel lead@0.0ms	256	harness	100	10	0.011243	-0.185689	0.205975	undetermined		no prediction		
+tmp	B	Skel lead@0.0ms	256	sqlite_default	1	10	0.367314	0.189960	0.495351	higher		no prediction		
+tmp	B	Skel lead@0.0ms	256	sqlite_default	10	10	-0.063605	-0.119713	-0.007132	undetermined		no prediction		
+tmp	B	Skel lead@0.0ms	256	sqlite_default	100	10	-0.067899	-0.343443	0.194099	undetermined		no prediction		
+tmp	B	Skel lead@0.195ms	128	harness	1	10	-0.576521	-0.786527	-0.374044	lower		no prediction		
+tmp	B	Skel lead@0.195ms	128	harness	10	10	-0.208774	-0.573426	0.370722	undetermined		no prediction		
+tmp	B	Skel lead@0.195ms	128	harness	100	10	0.011163	-0.076411	0.099044	equivalent		no prediction		
+tmp	B	Skel lead@0.195ms	128	sqlite_default	1	10	-0.118356	-0.166995	-0.055515	undetermined		no prediction		
+tmp	B	Skel lead@0.195ms	128	sqlite_default	10	10	1.120542	0.009704	2.968980	undetermined		no prediction		
+tmp	B	Skel lead@0.195ms	128	sqlite_default	100	10	-0.010841	-0.103894	0.085966	undetermined		no prediction		
+tmp	B	Skel lead@0.195ms	256	harness	1	10	-0.375063	-0.458373	-0.276033	lower		no prediction		
+tmp	B	Skel lead@0.195ms	256	harness	10	10	-0.310353	-0.377443	-0.242293	lower		no prediction		
+tmp	B	Skel lead@0.195ms	256	harness	100	10	0.050028	-0.074655	0.191363	undetermined		no prediction		
+tmp	B	Skel lead@0.195ms	256	sqlite_default	1	10	-0.198705	-0.264039	-0.136489	lower		no prediction		
+tmp	B	Skel lead@0.195ms	256	sqlite_default	10	10	-0.177223	-0.234508	-0.117135	lower		no prediction		
+tmp	B	Skel lead@0.195ms	256	sqlite_default	100	10	0.278755	0.015742	0.598073	undetermined		no prediction		
+tmp	B	Skel lead@0.389ms	128	harness	1	10	-0.498849	-0.669679	-0.354250	lower		no prediction		
+tmp	B	Skel lead@0.389ms	128	harness	10	10	-0.209592	-0.461537	0.115100	undetermined		no prediction		
+tmp	B	Skel lead@0.389ms	128	harness	100	10	-0.050593	-0.162006	0.078873	undetermined		no prediction		
+tmp	B	Skel lead@0.389ms	128	sqlite_default	1	10	-0.166830	-0.235908	-0.085115	undetermined		no prediction		
+tmp	B	Skel lead@0.389ms	128	sqlite_default	10	10	-0.128054	-0.471353	0.263198	undetermined		no prediction		
+tmp	B	Skel lead@0.389ms	128	sqlite_default	100	10	-0.033652	-0.139192	0.080765	undetermined		no prediction		
+tmp	B	Skel lead@0.389ms	256	harness	1	10	-0.324470	-0.421176	-0.219469	lower		no prediction		
+tmp	B	Skel lead@0.389ms	256	harness	10	10	-0.252718	-0.335462	-0.169002	lower		no prediction		
+tmp	B	Skel lead@0.389ms	256	harness	100	10	-0.033309	-0.116885	0.062421	undetermined		no prediction		
+tmp	B	Skel lead@0.389ms	256	sqlite_default	1	10	-0.135366	-0.182354	-0.089785	undetermined		no prediction		
+tmp	B	Skel lead@0.389ms	256	sqlite_default	10	10	-0.127844	-0.180353	-0.079812	undetermined		no prediction		
+tmp	B	Skel lead@0.389ms	256	sqlite_default	100	10	0.181976	-0.151119	0.540399	undetermined		no prediction		
+tmp	B	Skel lead@0.778ms	128	harness	1	10	-0.519529	-0.694648	-0.357232	lower		no prediction		
+tmp	B	Skel lead@0.778ms	128	harness	10	10	0.014673	-0.219750	0.326903	undetermined		no prediction		
+tmp	B	Skel lead@0.778ms	128	harness	100	10	-0.098813	-0.159309	-0.035009	undetermined		no prediction		
+tmp	B	Skel lead@0.778ms	128	sqlite_default	1	10	-0.172878	-0.243406	-0.105621	lower		no prediction		
+tmp	B	Skel lead@0.778ms	128	sqlite_default	10	10	1.767052	-0.002728	4.628892	undetermined		no prediction		
+tmp	B	Skel lead@0.778ms	128	sqlite_default	100	10	0.036613	-0.079634	0.175750	undetermined		no prediction		
+tmp	B	Skel lead@0.778ms	256	harness	1	10	-0.338065	-0.427633	-0.217397	lower		no prediction		
+tmp	B	Skel lead@0.778ms	256	harness	10	10	-0.293997	-0.348439	-0.235919	lower		no prediction		
+tmp	B	Skel lead@0.778ms	256	harness	100	10	0.104944	-0.020248	0.251178	undetermined		no prediction		
+tmp	B	Skel lead@0.778ms	256	sqlite_default	1	10	-0.199011	-0.285107	-0.121195	lower		no prediction		
+tmp	B	Skel lead@0.778ms	256	sqlite_default	10	10	-0.211029	-0.284612	-0.145193	lower		no prediction		
+tmp	B	Skel lead@0.778ms	256	sqlite_default	100	10	0.057081	-0.181079	0.313593	undetermined		no prediction		
+tmp	B	Skel serial-perpage	128	harness	1	10	1.852987	0.389178	4.083031	higher	lower	mismatch		[-19366.758, 35983.338]
+tmp	B	Skel serial-perpage	128	harness	10	10	0.186510	-0.324157	0.753701	undetermined		no prediction		[-19124.604, 117676.858]
+tmp	B	Skel serial-perpage	128	harness	100	10	-0.105087	-0.189919	-0.018145	undetermined		no prediction		[-19158.393, 106277.762]
+tmp	B	Skel serial-perpage	128	sqlite_default	1	10	1.012904	0.044705	2.578184	undetermined	lower	undetermined		[-19353.838, 37883.031]
+tmp	B	Skel serial-perpage	128	sqlite_default	10	10	-0.172326	-0.397759	0.052997	undetermined		no prediction		[-19023.097, 136674.383]
+tmp	B	Skel serial-perpage	128	sqlite_default	100	10	-0.058353	-0.115977	-0.002953	undetermined		no prediction		[-18876.808, 180370.558]
+tmp	B	Skel serial-perpage	256	harness	1	10	-0.027501	-0.097541	0.047415	equivalent	lower	mismatch		[-19366.758, 35983.338]
+tmp	B	Skel serial-perpage	256	harness	10	10	-0.254380	-0.341743	-0.162548	lower		no prediction		[-19124.604, 117676.858]
+tmp	B	Skel serial-perpage	256	harness	100	10	0.052312	0.006382	0.101405	undetermined		no prediction		[-19158.393, 106277.762]
+tmp	B	Skel serial-perpage	256	sqlite_default	1	10	0.253681	0.140016	0.356901	higher	lower	mismatch		[-19353.838, 37883.031]
+tmp	B	Skel serial-perpage	256	sqlite_default	10	10	-0.108332	-0.187703	-0.024522	undetermined		no prediction		[-19023.097, 136674.383]
+tmp	B	Skel serial-perpage	256	sqlite_default	100	10	-0.275336	-0.435946	-0.034586	undetermined		no prediction		[-18876.808, 180370.558]
+tmp	B	Skel+10 serial-perpage	128	harness	1	10	6.487542	0.006486	15.222392	undetermined	lower	undetermined		[-19609.939, 35967.668]
+tmp	B	Skel+10 serial-perpage	128	harness	10	10	0.065056	-0.151156	0.282191	undetermined		no prediction		[-19367.784, 117661.188]
+tmp	B	Skel+10 serial-perpage	128	harness	100	10	0.039687	-0.004514	0.085988	equivalent		no prediction		[-19390.31, 110061.79]
+tmp	B	Skel+10 serial-perpage	128	sqlite_default	1	10	24.245971	0.777838	56.301143	higher	lower	mismatch		[-19597.018, 37867.361]
+tmp	B	Skel+10 serial-perpage	128	sqlite_default	10	10	1.010301	-0.017705	2.287959	undetermined		no prediction		[-19266.277, 136658.713]
+tmp	B	Skel+10 serial-perpage	128	sqlite_default	100	10	0.170711	0.011101	0.343177	undetermined		no prediction		[-19081.826, 191753.891]
+tmp	B	Skel+10 serial-perpage	256	harness	1	10	0.050085	-0.074683	0.201964	undetermined	lower	undetermined		[-19609.939, 35967.668]
+tmp	B	Skel+10 serial-perpage	256	harness	10	10	-0.208934	-0.316676	-0.070048	undetermined		no prediction		[-19367.784, 117661.188]
+tmp	B	Skel+10 serial-perpage	256	harness	100	10	-0.077615	-0.172741	0.010915	undetermined		no prediction		[-19390.31, 110061.79]
+tmp	B	Skel+10 serial-perpage	256	sqlite_default	1	10	0.517768	0.348570	0.681422	higher	lower	mismatch		[-19597.018, 37867.361]
+tmp	B	Skel+10 serial-perpage	256	sqlite_default	10	10	-0.021224	-0.076971	0.036256	equivalent		no prediction		[-19266.277, 136658.713]
+tmp	B	Skel+10 serial-perpage	256	sqlite_default	100	10	-0.150743	-0.335614	0.066269	undetermined		no prediction		[-19081.826, 191753.891]
+tmp	C	Dump hybrid	128	harness	1	10	1.319363	-0.080611	3.807581	undetermined		no prediction		[-1827.222, 56971.305]
+tmp	C	Dump hybrid	128	harness	10	10	1.048378	-0.150610	2.721256	undetermined		no prediction		[-1641.383, 119666.332]
+tmp	C	Dump hybrid	128	harness	100	10	-0.554647	-0.674657	-0.442951	lower		no prediction		[-988.129, 340048.851]
+tmp	C	Dump hybrid	128	sqlite_default	1	10	5.465310	0.995080	13.930620	higher		no prediction		[-1812.65, 56971.083]
+tmp	C	Dump hybrid	128	sqlite_default	10	10	2.238814	-0.269035	6.200830	undetermined		no prediction		[-1564.595, 131064.597]
+tmp	C	Dump hybrid	128	sqlite_default	100	10	-0.679819	-0.772794	-0.569222	lower		no prediction		[1119.494, 932794.419]
+tmp	C	Dump hybrid	256	harness	1	10	0.208706	0.104412	0.312241	higher		no prediction		[-1827.222, 56971.305]
+tmp	C	Dump hybrid	256	harness	10	10	0.468544	0.276406	0.679754	higher		no prediction		[-1641.383, 119666.332]
+tmp	C	Dump hybrid	256	harness	100	10	-0.562819	-0.721201	-0.370806	lower		no prediction		[-988.129, 340048.851]
+tmp	C	Dump hybrid	256	sqlite_default	1	10	1.797288	1.525795	2.072100	higher		no prediction		[-1812.65, 56971.083]
+tmp	C	Dump hybrid	256	sqlite_default	10	10	2.112848	1.753272	2.532570	higher		no prediction		[-1564.595, 131064.597]
+tmp	C	Dump hybrid	256	sqlite_default	100	10	-0.582517	-0.700588	-0.449603	lower		no prediction		[1119.494, 932794.419]
+tmp	C	Dump lead@0.0ms	128	harness	1	10	1.954241	-0.166980	5.675571	undetermined		no prediction		
+tmp	C	Dump lead@0.0ms	128	harness	10	10	0.077926	-0.280176	0.476583	undetermined		no prediction		
+tmp	C	Dump lead@0.0ms	128	harness	100	10	-0.515466	-0.682984	-0.305495	lower		no prediction		
+tmp	C	Dump lead@0.0ms	128	sqlite_default	1	10	14.872424	2.666374	27.812345	higher		no prediction		
+tmp	C	Dump lead@0.0ms	128	sqlite_default	10	10	5.107839	1.437817	9.850605	higher		no prediction		
+tmp	C	Dump lead@0.0ms	128	sqlite_default	100	10	-0.643879	-0.744489	-0.527190	lower		no prediction		
+tmp	C	Dump lead@0.0ms	256	harness	1	10	1.668237	1.223206	2.056590	higher		no prediction		
+tmp	C	Dump lead@0.0ms	256	harness	10	10	0.666223	0.463534	0.868426	higher		no prediction		
+tmp	C	Dump lead@0.0ms	256	harness	100	10	-0.326617	-0.571006	-0.064866	undetermined		no prediction		
+tmp	C	Dump lead@0.0ms	256	sqlite_default	1	10	2.959466	2.229190	3.667534	higher		no prediction		
+tmp	C	Dump lead@0.0ms	256	sqlite_default	10	10	1.975428	1.794401	2.153546	higher		no prediction		
+tmp	C	Dump lead@0.0ms	256	sqlite_default	100	10	-0.316138	-0.716994	0.296903	undetermined		no prediction		
+tmp	C	Dump lead@0.117ms	128	harness	1	10	-0.810690	-0.854282	-0.778663	lower		no prediction		
+tmp	C	Dump lead@0.117ms	128	harness	10	10	-0.937800	-0.976855	-0.885848	lower		no prediction		
+tmp	C	Dump lead@0.117ms	128	harness	100	10	-0.888150	-0.950791	-0.775692	lower		no prediction		
+tmp	C	Dump lead@0.117ms	128	sqlite_default	1	10	-0.620003	-0.708465	-0.566237	lower		no prediction		
+tmp	C	Dump lead@0.117ms	128	sqlite_default	10	10	-0.830173	-0.939703	-0.693138	lower		no prediction		
+tmp	C	Dump lead@0.117ms	128	sqlite_default	100	10	-0.907904	-0.954983	-0.823548	lower		no prediction		
+tmp	C	Dump lead@0.117ms	256	harness	1	10	-0.729427	-0.754890	-0.697504	lower		no prediction		
+tmp	C	Dump lead@0.117ms	256	harness	10	10	-0.690572	-0.724248	-0.660750	lower		no prediction		
+tmp	C	Dump lead@0.117ms	256	harness	100	10	-0.780223	-0.827916	-0.726425	lower		no prediction		
+tmp	C	Dump lead@0.117ms	256	sqlite_default	1	10	-0.579213	-0.622127	-0.536329	lower		no prediction		
+tmp	C	Dump lead@0.117ms	256	sqlite_default	10	10	-0.490323	-0.527249	-0.450314	lower		no prediction		
+tmp	C	Dump lead@0.117ms	256	sqlite_default	100	10	-0.766118	-0.827987	-0.694197	lower		no prediction		
+tmp	C	Dump lead@0.233ms	128	harness	1	10	-0.826861	-0.879741	-0.783437	lower		no prediction		
+tmp	C	Dump lead@0.233ms	128	harness	10	10	-0.956511	-0.979071	-0.919616	lower		no prediction		
+tmp	C	Dump lead@0.233ms	128	harness	100	10	-0.819195	-0.908604	-0.713847	lower		no prediction		
+tmp	C	Dump lead@0.233ms	128	sqlite_default	1	10	-0.599140	-0.625325	-0.573528	lower		no prediction		
+tmp	C	Dump lead@0.233ms	128	sqlite_default	10	10	-0.794935	-0.915325	-0.652088	lower		no prediction		
+tmp	C	Dump lead@0.233ms	128	sqlite_default	100	10	-0.912577	-0.942547	-0.871136	lower		no prediction		
+tmp	C	Dump lead@0.233ms	256	harness	1	10	-0.747460	-0.768114	-0.727570	lower		no prediction		
+tmp	C	Dump lead@0.233ms	256	harness	10	10	-0.730970	-0.762753	-0.702791	lower		no prediction		
+tmp	C	Dump lead@0.233ms	256	harness	100	10	-0.777741	-0.845628	-0.698847	lower		no prediction		
+tmp	C	Dump lead@0.233ms	256	sqlite_default	1	10	-0.574346	-0.617226	-0.521286	lower		no prediction		
+tmp	C	Dump lead@0.233ms	256	sqlite_default	10	10	-0.468561	-0.525939	-0.402859	lower		no prediction		
+tmp	C	Dump lead@0.233ms	256	sqlite_default	100	10	-0.775691	-0.847200	-0.686798	lower		no prediction		
+tmp	C	Dump lead@0.467ms	128	harness	1	10	-0.804610	-0.848550	-0.773829	lower		no prediction		
+tmp	C	Dump lead@0.467ms	128	harness	10	10	-0.973646	-0.980337	-0.963993	lower		no prediction		
+tmp	C	Dump lead@0.467ms	128	harness	100	10	-0.912743	-0.953741	-0.835754	lower		no prediction		
+tmp	C	Dump lead@0.467ms	128	sqlite_default	1	10	-0.670107	-0.771978	-0.589863	lower		no prediction		
+tmp	C	Dump lead@0.467ms	128	sqlite_default	10	10	-0.919066	-0.972740	-0.828679	lower		no prediction		
+tmp	C	Dump lead@0.467ms	128	sqlite_default	100	10	-0.882770	-0.954826	-0.759227	lower		no prediction		
+tmp	C	Dump lead@0.467ms	256	harness	1	10	-0.732137	-0.759885	-0.699899	lower		no prediction		
+tmp	C	Dump lead@0.467ms	256	harness	10	10	-0.684680	-0.728497	-0.624561	lower		no prediction		
+tmp	C	Dump lead@0.467ms	256	harness	100	10	-0.771108	-0.827026	-0.708953	lower		no prediction		
+tmp	C	Dump lead@0.467ms	256	sqlite_default	1	10	-0.572400	-0.605876	-0.532512	lower		no prediction		
+tmp	C	Dump lead@0.467ms	256	sqlite_default	10	10	-0.447520	-0.490982	-0.407712	lower		no prediction		
+tmp	C	Dump lead@0.467ms	256	sqlite_default	100	10	-0.769351	-0.842659	-0.687093	lower		no prediction		
+tmp	C	Dump lead@0.913ms	128	harness	1	10	-0.822914	-0.866516	-0.790524	lower		no prediction		
+tmp	C	Dump lead@0.913ms	128	harness	10	10	-0.949719	-0.973907	-0.915036	lower		no prediction		
+tmp	C	Dump lead@0.913ms	128	harness	100	10	-0.894784	-0.942832	-0.833733	lower		no prediction		
+tmp	C	Dump lead@0.913ms	128	sqlite_default	1	10	-0.574853	-0.602450	-0.540180	lower		no prediction		
+tmp	C	Dump lead@0.913ms	128	sqlite_default	10	10	-0.861448	-0.982938	-0.687214	lower		no prediction		
+tmp	C	Dump lead@0.913ms	128	sqlite_default	100	10	-0.905216	-0.944401	-0.845358	lower		no prediction		
+tmp	C	Dump lead@0.913ms	256	harness	1	10	-0.765523	-0.781795	-0.745175	lower		no prediction		
+tmp	C	Dump lead@0.913ms	256	harness	10	10	-0.735823	-0.755551	-0.712840	lower		no prediction		
+tmp	C	Dump lead@0.913ms	256	harness	100	10	-0.698767	-0.800793	-0.594656	lower		no prediction		
+tmp	C	Dump lead@0.913ms	256	sqlite_default	1	10	-0.567951	-0.606308	-0.527100	lower		no prediction		
+tmp	C	Dump lead@0.913ms	256	sqlite_default	10	10	-0.396378	-0.452826	-0.336954	lower		no prediction		
+tmp	C	Dump lead@0.913ms	256	sqlite_default	100	10	-0.790016	-0.854528	-0.702234	lower		no prediction		
+tmp	C	Dump lead@1.826ms	128	harness	1	10	-0.858294	-0.914152	-0.810089	lower		no prediction		
+tmp	C	Dump lead@1.826ms	128	harness	10	10	-0.963061	-0.977242	-0.947527	lower		no prediction		
+tmp	C	Dump lead@1.826ms	128	harness	100	10	-0.841339	-0.936399	-0.730127	lower		no prediction		
+tmp	C	Dump lead@1.826ms	128	sqlite_default	1	10	-0.631328	-0.666865	-0.598860	lower		no prediction		
+tmp	C	Dump lead@1.826ms	128	sqlite_default	10	10	-0.821934	-0.925846	-0.703604	lower		no prediction		
+tmp	C	Dump lead@1.826ms	128	sqlite_default	100	10	-0.898384	-0.951072	-0.829383	lower		no prediction		
+tmp	C	Dump lead@1.826ms	256	harness	1	10	-0.737411	-0.759974	-0.714889	lower		no prediction		
+tmp	C	Dump lead@1.826ms	256	harness	10	10	-0.707128	-0.753614	-0.661532	lower		no prediction		
+tmp	C	Dump lead@1.826ms	256	harness	100	10	-0.782683	-0.862699	-0.688380	lower		no prediction		
+tmp	C	Dump lead@1.826ms	256	sqlite_default	1	10	-0.575803	-0.600842	-0.549406	lower		no prediction		
+tmp	C	Dump lead@1.826ms	256	sqlite_default	10	10	-0.446605	-0.489948	-0.400170	lower		no prediction		
+tmp	C	Dump lead@1.826ms	256	sqlite_default	100	10	-0.727835	-0.806841	-0.630088	lower		no prediction		
+tmp	C	Dump lead@3.652ms	128	harness	1	10	-0.850107	-0.910293	-0.795122	lower		no prediction		
+tmp	C	Dump lead@3.652ms	128	harness	10	10	-0.960627	-0.981717	-0.922632	lower		no prediction		
+tmp	C	Dump lead@3.652ms	128	harness	100	10	-0.888892	-0.943233	-0.818533	lower		no prediction		
+tmp	C	Dump lead@3.652ms	128	sqlite_default	1	10	-0.605422	-0.635762	-0.572171	lower		no prediction		
+tmp	C	Dump lead@3.652ms	128	sqlite_default	10	10	-0.897256	-0.969957	-0.776238	lower		no prediction		
+tmp	C	Dump lead@3.652ms	128	sqlite_default	100	10	-0.905783	-0.940973	-0.850631	lower		no prediction		
+tmp	C	Dump lead@3.652ms	256	harness	1	10	-0.728090	-0.754131	-0.698049	lower		no prediction		
+tmp	C	Dump lead@3.652ms	256	harness	10	10	-0.703112	-0.728639	-0.681591	lower		no prediction		
+tmp	C	Dump lead@3.652ms	256	harness	100	10	-0.750265	-0.843888	-0.646420	lower		no prediction		
+tmp	C	Dump lead@3.652ms	256	sqlite_default	1	10	-0.552922	-0.578363	-0.525930	lower		no prediction		
+tmp	C	Dump lead@3.652ms	256	sqlite_default	10	10	-0.444495	-0.506769	-0.385222	lower		no prediction		
+tmp	C	Dump lead@3.652ms	256	sqlite_default	100	10	-0.792471	-0.865084	-0.689864	lower		no prediction		
+tmp	C	Dump serial-chunked	128	harness	1	10	8.307798	2.440471	15.928591	higher		no prediction		[-1648.893, 56761.966]
+tmp	C	Dump serial-chunked	128	harness	10	10	0.570096	-0.273541	2.017753	undetermined		no prediction		[-1463.053, 119456.993]
+tmp	C	Dump serial-chunked	128	harness	100	10	-0.656150	-0.740189	-0.563900	lower		no prediction		[-809.799, 339839.512]
+tmp	C	Dump serial-chunked	128	sqlite_default	1	10	58.778138	34.181779	83.143100	higher		no prediction		[-1634.321, 56761.744]
+tmp	C	Dump serial-chunked	128	sqlite_default	10	10	2.614499	-0.027960	7.289204	undetermined		no prediction		[-1386.265, 130855.259]
+tmp	C	Dump serial-chunked	128	sqlite_default	100	10	-0.644684	-0.750339	-0.544912	lower		no prediction		[1297.824, 932585.08]
+tmp	C	Dump serial-chunked	256	harness	1	10	2.617312	2.018894	3.245363	higher		no prediction		[-1648.893, 56761.966]
+tmp	C	Dump serial-chunked	256	harness	10	10	0.632019	0.407039	0.858887	higher		no prediction		[-1463.053, 119456.993]
+tmp	C	Dump serial-chunked	256	harness	100	10	-0.488951	-0.635957	-0.328702	lower		no prediction		[-809.799, 339839.512]
+tmp	C	Dump serial-chunked	256	sqlite_default	1	10	6.276305	5.612143	6.942828	higher		no prediction		[-1634.321, 56761.744]
+tmp	C	Dump serial-chunked	256	sqlite_default	10	10	2.311792	2.047711	2.566753	higher		no prediction		[-1386.265, 130855.259]
+tmp	C	Dump serial-chunked	256	sqlite_default	100	10	-0.487349	-0.647883	-0.309292	lower		no prediction		[1297.824, 932585.08]
+tmp	C	Dump serial-perpage	128	harness	1	10	12.319553	4.290078	21.390322	higher		no prediction		[-11415.787, 56233.718]
+tmp	C	Dump serial-perpage	128	harness	10	10	0.444929	-0.455474	1.643633	undetermined		no prediction		[-11229.947, 118928.745]
+tmp	C	Dump serial-perpage	128	harness	100	10	-0.584915	-0.750999	-0.389387	lower		no prediction		[-10576.693, 339311.264]
+tmp	C	Dump serial-perpage	128	sqlite_default	1	10	54.262649	29.506336	81.689424	higher		no prediction		[-11401.215, 56233.496]
+tmp	C	Dump serial-perpage	128	sqlite_default	10	10	2.496699	1.074821	4.039205	higher		no prediction		[-11153.159, 130327.01]
+tmp	C	Dump serial-perpage	128	sqlite_default	100	10	-0.153102	-0.413994	0.101717	undetermined		no prediction		[-8469.07, 932056.832]
+tmp	C	Dump serial-perpage	256	harness	1	10	5.694526	5.051103	6.387649	higher		no prediction		[-11415.787, 56233.718]
+tmp	C	Dump serial-perpage	256	harness	10	10	1.772519	1.492753	2.090691	higher		no prediction		[-11229.947, 118928.745]
+tmp	C	Dump serial-perpage	256	harness	100	10	0.392854	-0.111651	0.956314	undetermined		no prediction		[-10576.693, 339311.264]
+tmp	C	Dump serial-perpage	256	sqlite_default	1	10	19.935644	11.005373	35.108096	higher		no prediction		[-11401.215, 56233.496]
+tmp	C	Dump serial-perpage	256	sqlite_default	10	10	8.891148	4.236318	16.043311	higher		no prediction		[-11153.159, 130327.01]
+tmp	C	Dump serial-perpage	256	sqlite_default	100	10	-0.028576	-0.297758	0.241003	undetermined		no prediction		[-8469.07, 932056.832]
+tmp	C	Dump-N serial-perpage	128	harness	1	10	1.032515	-0.695775	4.132897	undetermined		no prediction		[-19230.066, 49288.551]
+tmp	C	Dump-N serial-perpage	128	harness	10	10	-0.005721	-0.322951	0.330737	undetermined		no prediction		[-19213.172, 54988.099]
+tmp	C	Dump-N serial-perpage	128	harness	100	10	0.173945	-0.006706	0.455061	undetermined		no prediction		[-19275.118, 34089.756]
+tmp	C	Dump-N serial-perpage	128	sqlite_default	1	10	0.214941	0.079233	0.352429	undetermined		no prediction		[-19218.404, 49288.301]
+tmp	C	Dump-N serial-perpage	128	sqlite_default	10	10	5.806115	0.779573	13.466135	higher		no prediction		[-19180.241, 60687.303]
+tmp	C	Dump-N serial-perpage	128	sqlite_default	100	10	0.257840	0.158027	0.356618	higher		no prediction		[-19103.916, 83485.308]
+tmp	C	Dump-N serial-perpage	256	harness	1	10	-0.374460	-0.463381	-0.279966	lower		no prediction		[-19230.066, 49288.551]
+tmp	C	Dump-N serial-perpage	256	harness	10	10	-0.166293	-0.246332	-0.082446	undetermined		no prediction		[-19213.172, 54988.099]
+tmp	C	Dump-N serial-perpage	256	harness	100	10	0.354483	-0.277334	1.162721	undetermined		no prediction		[-19275.118, 34089.756]
+tmp	C	Dump-N serial-perpage	256	sqlite_default	1	10	0.091734	0.007806	0.186840	undetermined		no prediction		[-19218.404, 49288.301]
+tmp	C	Dump-N serial-perpage	256	sqlite_default	10	10	-0.037242	-0.114602	0.057016	undetermined		no prediction		[-19180.241, 60687.303]
+tmp	C	Dump-N serial-perpage	256	sqlite_default	100	10	0.266886	-0.097262	0.650988	undetermined		no prediction		[-19103.916, 83485.308]
+tmp	C	Skel lead@0.011ms	128	harness	1	10	-0.676876	-0.843132	-0.516303	lower		no prediction		
+tmp	C	Skel lead@0.011ms	128	harness	10	10	-0.283250	-0.520501	-0.024584	undetermined		no prediction		
+tmp	C	Skel lead@0.011ms	128	harness	100	10	-0.045856	-0.140751	0.045004	undetermined		no prediction		
+tmp	C	Skel lead@0.011ms	128	sqlite_default	1	10	-0.209432	-0.268493	-0.148078	lower		no prediction		
+tmp	C	Skel lead@0.011ms	128	sqlite_default	10	10	0.942367	-0.254787	3.012604	undetermined		no prediction		
+tmp	C	Skel lead@0.011ms	128	sqlite_default	100	10	-0.077816	-0.212304	0.058201	undetermined		no prediction		
+tmp	C	Skel lead@0.011ms	256	harness	1	10	-0.321411	-0.358808	-0.280582	lower		no prediction		
+tmp	C	Skel lead@0.011ms	256	harness	10	10	-0.022669	-0.074502	0.029517	equivalent		no prediction		
+tmp	C	Skel lead@0.011ms	256	harness	100	10	0.233021	-0.193733	0.828423	undetermined		no prediction		
+tmp	C	Skel lead@0.011ms	256	sqlite_default	1	10	-0.244365	-0.311246	-0.175165	lower		no prediction		
+tmp	C	Skel lead@0.011ms	256	sqlite_default	10	10	-0.108093	-0.171194	-0.043526	undetermined		no prediction		
+tmp	C	Skel lead@0.011ms	256	sqlite_default	100	10	0.353725	-0.119651	0.913008	undetermined		no prediction		
+tmp	C	Skel lead@0.022ms	128	harness	1	10	-0.634839	-0.794980	-0.474794	lower		no prediction		
+tmp	C	Skel lead@0.022ms	128	harness	10	10	1.141257	-0.133543	3.010431	undetermined		no prediction		
+tmp	C	Skel lead@0.022ms	128	harness	100	10	0.074411	-0.058915	0.200265	undetermined		no prediction		
+tmp	C	Skel lead@0.022ms	128	sqlite_default	1	10	-0.214031	-0.294113	-0.127111	lower		no prediction		
+tmp	C	Skel lead@0.022ms	128	sqlite_default	10	10	5.376032	0.357011	13.072773	higher		no prediction		
+tmp	C	Skel lead@0.022ms	128	sqlite_default	100	10	0.043795	-0.101653	0.188392	undetermined		no prediction		
+tmp	C	Skel lead@0.022ms	256	harness	1	10	-0.355288	-0.417063	-0.290364	lower		no prediction		
+tmp	C	Skel lead@0.022ms	256	harness	10	10	-0.049749	-0.149555	0.067608	undetermined		no prediction		
+tmp	C	Skel lead@0.022ms	256	harness	100	10	0.553100	0.185655	0.986691	higher		no prediction		
+tmp	C	Skel lead@0.022ms	256	sqlite_default	1	10	-0.165798	-0.238217	-0.099763	undetermined		no prediction		
+tmp	C	Skel lead@0.022ms	256	sqlite_default	10	10	0.047567	-0.016521	0.110710	undetermined		no prediction		
+tmp	C	Skel lead@0.022ms	256	sqlite_default	100	10	0.129922	-0.261734	0.650244	undetermined		no prediction		
+tmp	C	Skel lead@0.044ms	128	harness	1	10	-0.516908	-0.654820	-0.402827	lower		no prediction		
+tmp	C	Skel lead@0.044ms	128	harness	10	10	0.456580	0.000372	0.973059	undetermined		no prediction		
+tmp	C	Skel lead@0.044ms	128	harness	100	10	0.014155	-0.070010	0.100119	undetermined		no prediction		
+tmp	C	Skel lead@0.044ms	128	sqlite_default	1	10	-0.233016	-0.373086	-0.124544	lower		no prediction		
+tmp	C	Skel lead@0.044ms	128	sqlite_default	10	10	0.022739	-0.396290	0.502909	undetermined		no prediction		
+tmp	C	Skel lead@0.044ms	128	sqlite_default	100	10	-0.017127	-0.171287	0.143639	undetermined		no prediction		
+tmp	C	Skel lead@0.044ms	256	harness	1	10	-0.380419	-0.455847	-0.307111	lower		no prediction		
+tmp	C	Skel lead@0.044ms	256	harness	10	10	-0.172880	-0.252771	-0.086480	undetermined		no prediction		
+tmp	C	Skel lead@0.044ms	256	harness	100	10	0.350216	-0.151664	1.132950	undetermined		no prediction		
+tmp	C	Skel lead@0.044ms	256	sqlite_default	1	10	-0.169386	-0.240376	-0.074121	undetermined		no prediction		
+tmp	C	Skel lead@0.044ms	256	sqlite_default	10	10	-0.033898	-0.123038	0.069414	undetermined		no prediction		
+tmp	C	Skel lead@0.044ms	256	sqlite_default	100	10	0.419704	-0.100746	1.032775	undetermined		no prediction		
+tmp	C	Skel lead@0.054ms	128	harness	1	10	-0.548951	-0.734435	-0.388431	lower		no prediction		
+tmp	C	Skel lead@0.054ms	128	harness	10	10	0.906421	-0.212653	2.702615	undetermined		no prediction		
+tmp	C	Skel lead@0.054ms	128	harness	100	10	0.002540	-0.177640	0.207304	undetermined		no prediction		
+tmp	C	Skel lead@0.054ms	128	sqlite_default	1	10	-0.142454	-0.222417	-0.068707	undetermined		no prediction		
+tmp	C	Skel lead@0.054ms	128	sqlite_default	10	10	1.705312	-0.049286	4.509310	undetermined		no prediction		
+tmp	C	Skel lead@0.054ms	128	sqlite_default	100	10	0.049960	-0.101955	0.231486	undetermined		no prediction		
+tmp	C	Skel lead@0.054ms	256	harness	1	10	-0.353616	-0.442131	-0.247383	lower		no prediction		
+tmp	C	Skel lead@0.054ms	256	harness	10	10	-0.071699	-0.155708	0.031338	undetermined		no prediction		
+tmp	C	Skel lead@0.054ms	256	harness	100	10	0.014831	-0.225313	0.348543	undetermined		no prediction		
+tmp	C	Skel lead@0.054ms	256	sqlite_default	1	10	-0.149800	-0.285184	0.009387	undetermined		no prediction		
+tmp	C	Skel lead@0.054ms	256	sqlite_default	10	10	-0.054085	-0.169489	0.071152	undetermined		no prediction		
+tmp	C	Skel lead@0.054ms	256	sqlite_default	100	10	0.379143	0.034313	0.726787	undetermined		no prediction		
+tmp	C	Skel lead@0.0ms	128	harness	1	10	-0.399870	-0.577386	-0.252006	lower		no prediction		
+tmp	C	Skel lead@0.0ms	128	harness	10	10	0.076109	-0.251651	0.434599	undetermined		no prediction		
+tmp	C	Skel lead@0.0ms	128	harness	100	10	-0.099956	-0.223339	0.024462	undetermined		no prediction		
+tmp	C	Skel lead@0.0ms	128	sqlite_default	1	10	0.206915	0.138679	0.276667	higher		no prediction		
+tmp	C	Skel lead@0.0ms	128	sqlite_default	10	10	0.687810	-0.279293	2.371020	undetermined		no prediction		
+tmp	C	Skel lead@0.0ms	128	sqlite_default	100	10	0.060968	-0.118353	0.306096	undetermined		no prediction		
+tmp	C	Skel lead@0.0ms	256	harness	1	10	-0.137265	-0.211268	-0.064782	undetermined		no prediction		
+tmp	C	Skel lead@0.0ms	256	harness	10	10	0.036132	-0.041511	0.141808	undetermined		no prediction		
+tmp	C	Skel lead@0.0ms	256	harness	100	10	0.130347	-0.166115	0.501043	undetermined		no prediction		
+tmp	C	Skel lead@0.0ms	256	sqlite_default	1	10	0.299138	0.212405	0.382974	higher		no prediction		
+tmp	C	Skel lead@0.0ms	256	sqlite_default	10	10	0.104226	0.018763	0.195137	undetermined		no prediction		
+tmp	C	Skel lead@0.0ms	256	sqlite_default	100	10	0.004428	-0.369437	0.419099	undetermined		no prediction		
+tmp	C	Skel lead@0.108ms	128	harness	1	10	-0.463943	-0.601680	-0.347653	lower		no prediction		
+tmp	C	Skel lead@0.108ms	128	harness	10	10	0.322036	-0.310975	0.978235	undetermined		no prediction		
+tmp	C	Skel lead@0.108ms	128	harness	100	10	0.023917	-0.145150	0.188457	undetermined		no prediction		
+tmp	C	Skel lead@0.108ms	128	sqlite_default	1	10	-0.087320	-0.189667	0.018873	undetermined		no prediction		
+tmp	C	Skel lead@0.108ms	128	sqlite_default	10	10	0.949948	-0.128078	2.593349	undetermined		no prediction		
+tmp	C	Skel lead@0.108ms	128	sqlite_default	100	10	0.236826	-0.017174	0.538550	undetermined		no prediction		
+tmp	C	Skel lead@0.108ms	256	harness	1	10	-0.364698	-0.446538	-0.282505	lower		no prediction		
+tmp	C	Skel lead@0.108ms	256	harness	10	10	-0.099564	-0.177574	-0.021421	undetermined		no prediction		
+tmp	C	Skel lead@0.108ms	256	harness	100	10	0.610968	0.040608	1.276892	undetermined		no prediction		
+tmp	C	Skel lead@0.108ms	256	sqlite_default	1	10	-0.139096	-0.223285	-0.049150	undetermined		no prediction		
+tmp	C	Skel lead@0.108ms	256	sqlite_default	10	10	-0.024485	-0.088368	0.043844	equivalent		no prediction		
+tmp	C	Skel lead@0.108ms	256	sqlite_default	100	10	-0.194239	-0.342384	-0.066780	undetermined		no prediction		
+tmp	C	Skel lead@0.216ms	128	harness	1	10	-0.515502	-0.651673	-0.402927	lower		no prediction		
+tmp	C	Skel lead@0.216ms	128	harness	10	10	0.491992	-0.157632	1.310149	undetermined		no prediction		
+tmp	C	Skel lead@0.216ms	128	harness	100	10	0.097359	-0.027811	0.238893	undetermined		no prediction		
+tmp	C	Skel lead@0.216ms	128	sqlite_default	1	10	-0.172599	-0.220919	-0.119392	lower		no prediction		
+tmp	C	Skel lead@0.216ms	128	sqlite_default	10	10	4.848090	-0.387620	12.180724	undetermined		no prediction		
+tmp	C	Skel lead@0.216ms	128	sqlite_default	100	10	0.232430	0.068572	0.381094	undetermined		no prediction		
+tmp	C	Skel lead@0.216ms	256	harness	1	10	-0.344512	-0.408620	-0.282422	lower		no prediction		
+tmp	C	Skel lead@0.216ms	256	harness	10	10	-0.108711	-0.140887	-0.078768	undetermined		no prediction		
+tmp	C	Skel lead@0.216ms	256	harness	100	10	0.234155	-0.131734	0.722425	undetermined		no prediction		
+tmp	C	Skel lead@0.216ms	256	sqlite_default	1	10	-0.201129	-0.246194	-0.155222	lower		no prediction		
+tmp	C	Skel lead@0.216ms	256	sqlite_default	10	10	-0.106957	-0.150967	-0.060491	undetermined		no prediction		
+tmp	C	Skel lead@0.216ms	256	sqlite_default	100	10	0.111630	-0.263080	0.588650	undetermined		no prediction		
+tmp	C	Skel serial-perpage	128	harness	1	10	1.298588	-0.698590	5.039587	undetermined		no prediction		[-19020.675, 37905.125]
+tmp	C	Skel serial-perpage	128	harness	10	10	-0.208972	-0.425341	0.042329	undetermined		no prediction		[-19026.307, 36005.276]
+tmp	C	Skel serial-perpage	128	harness	100	10	-0.034125	-0.170605	0.097572	undetermined		no prediction		[-22871.057, 20795.218]
+tmp	C	Skel serial-perpage	128	sqlite_default	1	10	-0.003206	-0.062718	0.051212	equivalent		no prediction		[-19013.386, 37904.969]
+tmp	C	Skel serial-perpage	128	sqlite_default	10	10	4.772612	0.714587	10.033309	higher		no prediction		[-19013.386, 37904.969]
+tmp	C	Skel serial-perpage	128	sqlite_default	100	10	-0.062893	-0.210489	0.080923	undetermined		no prediction		[-19013.386, 37904.969]
+tmp	C	Skel serial-perpage	256	harness	1	10	-0.299969	-0.367231	-0.232915	lower		no prediction		[-19020.675, 37905.125]
+tmp	C	Skel serial-perpage	256	harness	10	10	-0.099299	-0.168604	-0.025505	undetermined		no prediction		[-19026.307, 36005.276]
+tmp	C	Skel serial-perpage	256	harness	100	10	0.058187	-0.350735	0.574565	undetermined		no prediction		[-22871.057, 20795.218]
+tmp	C	Skel serial-perpage	256	sqlite_default	1	10	-0.001535	-0.079840	0.081806	equivalent		no prediction		[-19013.386, 37904.969]
+tmp	C	Skel serial-perpage	256	sqlite_default	10	10	0.020638	-0.054179	0.101738	undetermined		no prediction		[-19013.386, 37904.969]
+tmp	C	Skel serial-perpage	256	sqlite_default	100	10	0.472386	0.187190	0.762899	higher		no prediction		[-19013.386, 37904.969]
+tmp	C	Skel+10 serial-perpage	128	harness	1	10	-0.417797	-0.583304	-0.253508	lower		no prediction		[-19230.066, 49288.551]
+tmp	C	Skel+10 serial-perpage	128	harness	10	10	1.028472	-0.037901	2.268045	undetermined		no prediction		[-19218.803, 53088.249]
+tmp	C	Skel+10 serial-perpage	128	harness	100	10	0.085767	-0.093685	0.266451	undetermined		no prediction		[-19280.75, 32189.907]
+tmp	C	Skel+10 serial-perpage	128	sqlite_default	1	10	0.105223	-0.067160	0.261349	undetermined		no prediction		[-19218.404, 49288.301]
+tmp	C	Skel+10 serial-perpage	128	sqlite_default	10	10	10.316852	3.143324	18.424511	higher		no prediction		[-19186.602, 58787.47]
+tmp	C	Skel+10 serial-perpage	128	sqlite_default	100	10	0.066969	-0.082614	0.227872	undetermined		no prediction		[-19116.637, 79685.64]
+tmp	C	Skel+10 serial-perpage	256	harness	1	10	-0.352059	-0.422599	-0.262590	lower		no prediction		[-19230.066, 49288.551]
+tmp	C	Skel+10 serial-perpage	256	harness	10	10	-0.158192	-0.224168	-0.094712	undetermined		no prediction		[-19218.803, 53088.249]
+tmp	C	Skel+10 serial-perpage	256	harness	100	10	-0.149662	-0.506487	0.293968	undetermined		no prediction		[-19280.75, 32189.907]
+tmp	C	Skel+10 serial-perpage	256	sqlite_default	1	10	0.133705	-0.006557	0.294642	undetermined		no prediction		[-19218.404, 49288.301]
+tmp	C	Skel+10 serial-perpage	256	sqlite_default	10	10	0.036911	-0.046849	0.122016	undetermined		no prediction		[-19186.602, 58787.47]
+tmp	C	Skel+10 serial-perpage	256	sqlite_default	100	10	0.009933	-0.318603	0.379510	undetermined		no prediction		[-19116.637, 79685.64]
