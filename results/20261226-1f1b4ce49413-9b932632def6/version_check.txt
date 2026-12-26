@@ -1,0 +1,17 @@
+utc 2026-12-26T08:48:40Z
+== /sys/fs/cgroup/user.slice/cgroup.subtree_control
+cpu memory pids
+== Cpus_allowed_list of every process with uid >= 1000 and != 2003 (count per value)
+     63 0-31
+== systemctl show user-*.slice AllowedCPUs / EffectiveCPUs
+user-1000.slice EffectiveCPUs= AllowedCPUs= 
+user-1001.slice EffectiveCPUs= AllowedCPUs= 
+user-1010.slice EffectiveCPUs= AllowedCPUs= 
+user-1012.slice EffectiveCPUs= AllowedCPUs= 
+user-1013.slice EffectiveCPUs= AllowedCPUs= 
+user-1016.slice EffectiveCPUs= AllowedCPUs= 
+user-1017.slice EffectiveCPUs= AllowedCPUs= 
+user-1018.slice EffectiveCPUs= AllowedCPUs= 
+user-1020.slice EffectiveCPUs= AllowedCPUs= 
+user-2003.slice EffectiveCPUs= AllowedCPUs= 
+== administrator: as relayed by SJ, agreed to run directly on the workstation; the other users' CPUs are not restricted

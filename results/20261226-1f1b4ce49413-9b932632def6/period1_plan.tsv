@@ -1,0 +1,49 @@
+C4	seed01	s01/ram_12M	92	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db orig --workload A,B --strategy layers_5,2d,2e_K10,layers_92,2e_K500,2f_slru --pread-reps 0 --async-reps 5 --baseline-reps 3 --mem-limit 12M
+C4	seed01	s01/C	2082	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db ta,1gb --workload A,B,C --strategy layers_5,layers_92,2d,2e_K10,2e_K500,2f_top14,2f_top28,2f_top100,2f_top500,2f_slru,leaf_freq_K10,leaf_rand_K10 --pread-reps 5 --async-reps 10 --async-win-reps 10 --baseline-reps 10 --discard-records
+C6	seed01	s01/ycsb_YC	255	tools/native_headtohead.sh
+C4	seed01	s01/E	96	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db orig --workload A,B,C,C_hit --strategy whole_file --pread-reps 0 --async-reps 0 --async-win-reps 10 --populate-reps 10 --no-baseline --discard-records
+C4	seed01	s01/ram_6M	92	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db orig --workload A,B --strategy layers_5,2d,2e_K10,layers_92,2e_K500,2f_slru --pread-reps 0 --async-reps 5 --baseline-reps 3 --mem-limit 6M
+C4	seed01	s01/D	23	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db orig --workload C_hit --strategy 2f_top15 --pread-reps 0 --async-reps 10 --async-win-reps 10 --no-baseline --discard-records
+C4	seed01	s01/ram_16M	92	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db orig --workload A,B --strategy layers_5,2d,2e_K10,layers_92,2e_K500,2f_slru --pread-reps 0 --async-reps 5 --baseline-reps 3 --mem-limit 16M
+C4	seed01	s01/ram_unlimited	92	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db orig --workload A,B --strategy layers_5,2d,2e_K10,layers_92,2e_K500,2f_slru --pread-reps 0 --async-reps 5 --baseline-reps 3 --mem-limit none
+C1	seed01	s01/r3	4224	python3 scripts/run_r3.py run --seeds 1 --outdir {out} --reps 2
+C4	seed01	s01/grace5	46	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db orig --workload A,B --strategy 2f_slru --pread-reps 0 --async-reps 10 --async-win-reps 10 --no-baseline --deliver-sleep-ms 5 --discard-records
+C4	seed01	s01/A	1612	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db orig --workload A,B,C,C_hit --strategy layers_5,layers_92,2d,2e_K10,2e_K500,2f_top14,2f_top28,2f_top100,2f_top500,2f_slru,leaf_freq_K10,leaf_rand_K10,learned_markov_14,learned_markov_28 --pread-reps 5 --async-reps 10 --async-win-reps 10 --baseline-reps 10 --discard-records
+C4	seed01	s01/grace0	46	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db orig --workload A,B --strategy 2f_slru --pread-reps 0 --async-reps 10 --async-win-reps 10 --no-baseline --deliver-sleep-ms 0 --discard-records
+C4	seed01	s01/K	92	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db orig --workload C,C_hit --strategy 2e_K40,2e_K92 --pread-reps 0 --async-reps 10 --async-win-reps 10 --no-baseline --discard-records
+C4	seed01	s01/grace20	46	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db orig --workload A,B --strategy 2f_slru --pread-reps 0 --async-reps 10 --async-win-reps 10 --no-baseline --deliver-sleep-ms 20 --discard-records
+C4	seed01	s01/ram_8M	92	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db orig --workload A,B --strategy layers_5,2d,2e_K10,layers_92,2e_K500,2f_slru --pread-reps 0 --async-reps 5 --baseline-reps 3 --mem-limit 8M
+C4	seed01	s01/B	42	python3 run_experiment.py run --seed 1 --outdir {out} --cpu 10 --db orig --workload A,B,C --strategy lp_sorted,lp_shuf --pread-reps 5 --async-reps 0 --no-baseline --discard-records
+C5	seed01	s01/aging	660	python3 run_experiment.py aging --workload YD,YE --db orig --checkpoints 10 --reps 10 --seed 1 --outdir {out}
+C4	seed02	s02/D	23	python3 run_experiment.py run --seed 2 --outdir {out} --cpu 10 --db orig --workload C_hit --strategy 2f_top15 --pread-reps 0 --async-reps 10 --async-win-reps 10 --no-baseline --discard-records
+C1	seed02	s02/r3	4224	python3 scripts/run_r3.py run --seeds 2 --outdir {out} --reps 2
+C4	seed02	s02/E	96	python3 run_experiment.py run --seed 2 --outdir {out} --cpu 10 --db orig --workload A,B,C,C_hit --strategy whole_file --pread-reps 0 --async-reps 0 --async-win-reps 10 --populate-reps 10 --no-baseline --discard-records
+C6	seed02	s02/ycsb_YC	255	tools/native_headtohead.sh
+C4	seed02	s02/K	92	python3 run_experiment.py run --seed 2 --outdir {out} --cpu 10 --db orig --workload C,C_hit --strategy 2e_K40,2e_K92 --pread-reps 0 --async-reps 10 --async-win-reps 10 --no-baseline --discard-records
+C4	seed02	s02/B	42	python3 run_experiment.py run --seed 2 --outdir {out} --cpu 10 --db orig --workload A,B,C --strategy lp_sorted,lp_shuf --pread-reps 5 --async-reps 0 --no-baseline --discard-records
+C5	seed02	s02/aging	660	python3 run_experiment.py aging --workload YD,YE --db orig --checkpoints 10 --reps 10 --seed 2 --outdir {out}
+C4	seed02	s02/A	1612	python3 run_experiment.py run --seed 2 --outdir {out} --cpu 10 --db orig --workload A,B,C,C_hit --strategy layers_5,layers_92,2d,2e_K10,2e_K500,2f_top14,2f_top28,2f_top100,2f_top500,2f_slru,leaf_freq_K10,leaf_rand_K10,learned_markov_14,learned_markov_28 --pread-reps 5 --async-reps 10 --async-win-reps 10 --baseline-reps 10 --discard-records
+C6	seed03	s03/ycsb_YC	255	tools/native_headtohead.sh
+C1	seed03	s03/r3	4224	python3 scripts/run_r3.py run --seeds 3 --outdir {out} --reps 2
+C4	seed03	s03/E	96	python3 run_experiment.py run --seed 3 --outdir {out} --cpu 10 --db orig --workload A,B,C,C_hit --strategy whole_file --pread-reps 0 --async-reps 0 --async-win-reps 10 --populate-reps 10 --no-baseline --discard-records
+C1	seed04	s04/r3	4224	python3 scripts/run_r3.py run --seeds 4 --outdir {out} --reps 2
+C6	seed04	s04/ycsb_YC	255	tools/native_headtohead.sh
+C4	seed04	s04/E	96	python3 run_experiment.py run --seed 4 --outdir {out} --cpu 10 --db orig --workload A,B,C,C_hit --strategy whole_file --pread-reps 0 --async-reps 0 --async-win-reps 10 --populate-reps 10 --no-baseline --discard-records
+C4	seed05	s05/E	96	python3 run_experiment.py run --seed 5 --outdir {out} --cpu 10 --db orig --workload A,B,C,C_hit --strategy whole_file --pread-reps 0 --async-reps 0 --async-win-reps 10 --populate-reps 10 --no-baseline --discard-records
+C6	seed05	s05/ycsb_YC	255	tools/native_headtohead.sh
+C1	seed05	s05/r3	4224	python3 scripts/run_r3.py run --seeds 5 --outdir {out} --reps 2
+C6	seed06	s06/ycsb_YC	255	tools/native_headtohead.sh
+C1	seed06	s06/r3	4224	python3 scripts/run_r3.py run --seeds 6 --outdir {out} --reps 2
+C4	seed06	s06/E	96	python3 run_experiment.py run --seed 6 --outdir {out} --cpu 10 --db orig --workload A,B,C,C_hit --strategy whole_file --pread-reps 0 --async-reps 0 --async-win-reps 10 --populate-reps 10 --no-baseline --discard-records
+C1	seed07	s07/r3	4224	python3 scripts/run_r3.py run --seeds 7 --outdir {out} --reps 2
+C4	seed07	s07/E	96	python3 run_experiment.py run --seed 7 --outdir {out} --cpu 10 --db orig --workload A,B,C,C_hit --strategy whole_file --pread-reps 0 --async-reps 0 --async-win-reps 10 --populate-reps 10 --no-baseline --discard-records
+C6	seed07	s07/ycsb_YC	255	tools/native_headtohead.sh
+C4	seed08	s08/E	96	python3 run_experiment.py run --seed 8 --outdir {out} --cpu 10 --db orig --workload A,B,C,C_hit --strategy whole_file --pread-reps 0 --async-reps 0 --async-win-reps 10 --populate-reps 10 --no-baseline --discard-records
+C1	seed08	s08/r3	4224	python3 scripts/run_r3.py run --seeds 8 --outdir {out} --reps 2
+C6	seed08	s08/ycsb_YC	255	tools/native_headtohead.sh
+C4	seed09	s09/E	96	python3 run_experiment.py run --seed 9 --outdir {out} --cpu 10 --db orig --workload A,B,C,C_hit --strategy whole_file --pread-reps 0 --async-reps 0 --async-win-reps 10 --populate-reps 10 --no-baseline --discard-records
+C6	seed09	s09/ycsb_YC	255	tools/native_headtohead.sh
+C1	seed09	s09/r3	4224	python3 scripts/run_r3.py run --seeds 9 --outdir {out} --reps 2
+C6	seed10	s10/ycsb_YC	255	tools/native_headtohead.sh
+C4	seed10	s10/E	96	python3 run_experiment.py run --seed 10 --outdir {out} --cpu 10 --db orig --workload A,B,C,C_hit --strategy whole_file --pread-reps 0 --async-reps 0 --async-win-reps 10 --populate-reps 10 --no-baseline --discard-records
+C1	seed10	s10/r3	4224	python3 scripts/run_r3.py run --seeds 10 --outdir {out} --reps 2
