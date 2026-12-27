@@ -15,13 +15,16 @@
 **The amended procedure.**
 1. The conditions at the start of a period do not change. If one fails, nothing runs.
 2. During a period, a failed check (b below) no longer voids the period. The launcher finishes the invocation that is running, stops at the next invocation boundary, and voids every invocation that overlaps the interval from the last passing check to the failing one.
+   - In practice the launcher judges each invocation when it ends. It waits until a check has started after the invocation's end, so every check that overlaps the invocation has been written. The invocation is valid only when passing checks cover it from its start to its end without a gap.
 3. The launcher then pauses until the checks have passed for 10 minutes in a row. It then runs the voided invocation again, with the same arguments, and goes on in the registered order.
-4. A gap in the checks counts as a failed check. A gap is a time that no check covers, for example because the check process stopped.
+   - The 10 minutes are the latest checks before the rerun. They may lie partly inside the voided invocation, after the failing check. If the failing check was early in a long invocation, the rerun can therefore start without a further wait.
+4. A gap in the checks counts as a failed check. A gap is a time that no check covers, for example because the check process stopped, even for less than a second.
 5. What a void invocation wrote is kept. It moves to `OUT/void/<k>/` at the same relative path (`OUT/voids.tsv` lists each move: time, k, invocation, reason, its start and end, what moved). The rerun writes to the original path.
 6. The thresholds and the validation use only invocations that were not voided. `tools/lg1_thresholds.py` leaves out everything under `OUT/void/`.
 7. The limit of two periods is removed. A period may pause any number of times.
 8. Every pause and every rerun is recorded in `OUT/progress.tsv`: `invocation void` with the reason, `paused`, `resumed` with the length of the pause, and `invocation ok` for each invocation that counts.
 9. A file `OUT/STOP` still stops the period, at the next invocation boundary or during a pause. A runner that exits non-zero still stops the period.
+10. A period that stopped is not used. This covers STOP, a runner that exited non-zero, and a launcher that died. `tools/lg1_thresholds.py` reads a period only when its `progress.tsv` says `period done`, because a stopped period may hold an invocation that was never judged. The directory is kept, and the period runs again in a new directory.
 
 **What follows from it.**
 - Guardrail 4 (C3) keeps its alternating order of old and new runner. A pause can separate the two runs of a pair in time, but they stay in the same period.
@@ -41,15 +44,22 @@ Neither snapshot saw it, because both fell outside those 68 s (14:46:40Z and 14:
 - **Who counts.** Every thread that is not sjie's, root included and any uid. A thread is sjie's when its process, or one of the process's ancestors, belongs to uid 2003. So `sudo drop-caches`, which the harness starts, is sjie's.
 - **Kernel threads do not count; they are recorded apart.** These are kthreadd (pid 2) and its children. The reason is that the work our runs make the kernel do lands there, and LG1 already counts that work in the residuals.
 - **The condition.** Those threads, on the 16 measurement CPUs, use less than 5% of one CPU in total over each window.
-- **How it is measured.** The guard's per-thread scan (`scripts/cpu_guard.py` `_scan`), taken every 5 s back to back. Each window runs from one scan to the next, so the windows leave no gap. A thread counts when its last CPU at either scan is a measurement CPU. A thread that started inside the window counts with all its CPU time.
-- **Where it runs.** `tools/lg1_monitor.py`, pinned to CPUs 0–7, writes one row per window to `OUT/monitor.tsv`. The launcher judges each invocation from these rows. The rows name no user: each thread is written only as its category (root, system, other user), its command name and its share.
+- **How it is measured.** A sample is taken every 5 s, back to back. Each window runs from one sample to the next, so the windows leave no gap. A window passes only when both of these measures are below 5% of one CPU:
+  - **The per-thread share.** The guard's per-thread scan (`scripts/cpu_guard.py` `_scan`) is part of each sample. A foreign thread counts when its last CPU at either scan is a measurement CPU. A thread that started inside the window counts with all its CPU time.
+  - **A lower bound.** It covers what the scan cannot see: a process that exits before the next scan, and a thread that runs on the 16 CPUs between scans but sits elsewhere at both. The bound is the busy time of the 16 CPUs in `/proc/stat` (user, nice, system and steal; not idle, iowait, irq or softirq), minus the kernel threads' time there, minus all of sjie's CPU time. sjie's CPU time comes from `/sys/fs/cgroup/user.slice/user-2003.slice/cpu.stat`, which includes processes that have exited. The time the scan saw sjie's threads use off the 16 CPUs is added back.
+  - The adversarial review found the reason for the bound: 14 short processes used 86% of one CPU while the per-thread share read 0.4%.
+  - Checked on this host on 2026-12-27:
+    - idle, the bound read −0.016 to +0.003;
+    - under a bursty load of sjie's own on CPUs 10, 12 and 13 (1.35 CPUs, short processes included), it read −0.011 to +0.011;
+    - a burst of short processes that used 0.92 of one CPU on CPU 8 gave a bound of 0.92 when its time was left out of sjie's, and 0.003 when it was counted as sjie's.
+- **Where it runs.** `tools/lg1_monitor.py`, pinned to CPUs 0–7, writes one row per window to `OUT/monitor.tsv`. The launcher judges each invocation from these rows. Each row has the window, the per-thread share, the bound, the kernel threads' share, and the heaviest foreign threads. The rows name no user: each thread is written only as its category (root, system, other user), its command name and its share. Control characters in a command name are replaced, so that a row stays one line.
 - **The 10-minute snapshots are still taken and recorded** (`tools/lg1_snapshots.py`), but they no longer stop anything.
 - **Scope.** This check applies to the calibration. The final batch's quiet check at the start of each block (`scripts/final_batch.py` `wait_quiet`, version b) does not change. During the final batch, load is caught run by run by the guard, which is then in enforce mode.
 
 **Limits of the check.**
-- A thread that starts and ends inside one 5 s window is not seen.
-- A thread that ran on a measurement CPU between the scans, but sat elsewhere at both of them, is not seen.
-- A root process that a process of sjie's started counts when that parent has exited and the process was re-parented to a process that is not sjie's.
+- The bound is too lenient by the CPU time sjie's processes use off the 16 CPUs that the scan does not see, such as short commands of sjie's on CPUs 0–7. Idle, that came to at most 1.6% of one CPU.
+- `/proc/stat` counts in 10 ms ticks.
+- A root process that a process of sjie's started counts as foreign when that parent has exited and the process was re-parented to a process that is not sjie's.
 
 ## c. The final batch: load_before waits without a limit
 
@@ -109,7 +119,8 @@ The cause is the harness time of configurations b100 and b14:
   - `tools/lg1_monitor.py` (new);
   - `tools/lg1_period1.py` and `tools/lg1_period2.py`: the judging of each invocation, the void move, the pause and the rerun;
   - `tools/lg1_snapshots.py`: record only;
-  - `tools/lg1_thresholds.py` and `tools/lg1_guard_summary.py`: they leave out `void/`;
+  - `tools/lg1_thresholds.py`: it leaves out `void/` and refuses a period without `period done`;
+  - `tools/lg1_guard_summary.py`: it leaves out `void/`;
   - `tools/lg1_c1_wall.py` and `tools/lg1_reestimate.py` (new);
   - tests in `tests/test_lg1_periods.py`, `tests/test_lg1_monitor.py` and `tests/test_lg1_thresholds.py`.
 - **main (the build that the calibration and the final batch run):** `scripts/cpu_guard.py` reads `max_wait_s: null` as no limit, and `config/load_guard.json` sets it; tests and mutations in `tests/test_cpu_guard.py` and `tests/mutate_cpu_guard.py`.
