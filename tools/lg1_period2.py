@@ -21,8 +21,9 @@ unified_v7 sets of its own checkout, as it always did.
 
 Before the first run: OLD is at e564b5d with no tracked change, its harness binary and test.db
 have FB's sha256; the caller's environment passes tools/final_batch_env.py; every new-runner dry
-run passes; LG1's quiet-machine conditions of version b hold. STOP in OUT stops the period at the
-next invocation boundary; DONE is written at the end.
+run passes; LG1's quiet-machine conditions of version b hold; tools/lg1_monitor.py is writing its
+windows. Each invocation is judged, voided and run again as in tools/lg1_period1.py (LG1-amend2 a).
+STOP in OUT stops the period at the next invocation boundary; DONE is written at the end.
 
 C3_REPS is 5, LG1's "5 reps each" (run_r3 adds 1 warmup, so 6 runs per cell and runner). LG1's
 count of 9,600 runs for C3 does not include the warmups.
@@ -109,9 +110,11 @@ def steps_of(F, fb, old, out, steps):
         d = outdir(out, part, s, runner)
         label = f"{part} seed{s:02d} {runner}"
         if runner == "old":
-            run.append((label, lambda x=x, d=d: launch_old(old, x, d, out / "logs")))
+            stem = out / "logs" / f"old_{d.name}"
+            run.append((label, lambda x=x, d=d: launch_old(old, x, d, out / "logs"), [d, Path(f"{stem}.out"), Path(f"{stem}.err")]))
         else:
-            run.append((label, P1.new_runner(F, x, d, out / "logs" / f"{part.lower()}_{runner}_seed{s:02d}")))
+            logs = out / "logs" / f"{part.lower()}_{runner}_seed{s:02d}"
+            run.append((label, P1.new_runner(F, x, d, logs), [d, logs]))
     return run
 
 

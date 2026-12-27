@@ -8,9 +8,9 @@ OUT/snapshots/<n>-<utc>.txt with `ps -eo user,pid,psr,pcpu,etime,comm --sort=-pc
 /proc/loadavg and `who` (recorded only), and appends one line to OUT/snapshots.jsonl with
 final_batch.quiet_conditions("b"): MemAvailable, PSI and the other users' share of one CPU on the
 16 measurement CPUs over 10 s. LG1 makes MemAvailable and PSI conditions at the start only (the
-runner checks them then); at every snapshot the condition of version b is the share < 0.05. When it
-fails, this writes OUT/STOP with the reason, and the runner stops the period at the next invocation
-boundary. It runs off the measurement CPUs (taskset above), so its own scans are not load there.
+runner checks them then). Since LG1-amend2 b the snapshots are a record only: the condition is
+tools/lg1_monitor.py's check every 5 s, and condition_failed here never stops the period. It runs
+off the measurement CPUs (taskset above), so its own scans are not load there.
 """
 import json
 import subprocess
@@ -34,8 +34,6 @@ def snapshot(F, out, n, tag):
     share_failed = [f for f in failed if f.startswith("other users")]
     with open(out / "snapshots.jsonl", "a") as f:
         f.write(json.dumps(dict(rec, n=n, tag=tag, failed_all=failed, condition_failed=share_failed)) + "\n")
-    if share_failed and tag != "after":
-        (out / "STOP").write_text(f"snapshot {n} ({rec['utc']}): {'; '.join(share_failed)}\n")
     return rec
 
 

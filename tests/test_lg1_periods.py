@@ -88,65 +88,239 @@ class FakeF:
         return 0
 
 
+class Clock:
+    """A fake clock with a fake tools/lg1_monitor.py: time moves only when the launcher sleeps or a
+    step runs, and the monitor then appends its back-to-back 5 s windows up to now. A window that
+    overlaps a bad interval fails; none is written for a window that overlaps a down interval."""
+    def __init__(self, out, start=1000.0, running=True):
+        self.out, self.t, self.next, self.running = out, start, start, running
+        self.bad, self.down = [], []
+
+    def __call__(self):
+        return self.t
+
+    def sleep(self, s):
+        self.t += s
+        self.tick()
+
+    def tick(self):
+        if not self.running or not self.out.is_dir():
+            self.next = self.t
+            return
+        log = self.out / "monitor.tsv"
+        if not log.exists():
+            log.write_text("t0\tt1\tshare\tok\tkernel\ttop\n")
+        while self.next + 5 <= self.t:
+            t0, t1 = self.next, self.next + 5
+            self.next = t1
+            if any(a < t1 and b > t0 for a, b in self.down):
+                continue
+            ok = not any(a < t1 and b > t0 for a, b in self.bad)
+            with open(log, "a") as f:
+                f.write(f"{t0:.3f}\t{t1:.3f}\t{0.0 if ok else 0.5}\t{int(ok)}\t0\t\n")
+
+
 class Execute(unittest.TestCase):
     def setUp(self):
         t = tempfile.TemporaryDirectory()
         self.addCleanup(t.cleanup)
         self.out = Path(t.name) / "p"
+        self.clock = Clock(self.out)
         self.ran = []
 
-    def step(self, name, rc=0, then=None):
+    def execute(self, f, steps, gate=(), problems=()):
+        return P1.execute(f, self.out, steps, list(gate), problems, clock=self.clock, sleep=self.clock.sleep)
+
+    def step(self, name, rc=0, then=None, seconds=60):
+        d = self.out / "seed01" / name
+
         def run():
             self.ran.append(name)
+            d.mkdir(parents=True, exist_ok=False)
+            (d / "rows.tsv").write_text(f"run {self.ran.count(name)}\n")
             if then:
                 then()
+            self.clock.sleep(seconds)
             return rc
-        return (name, run)
+        return (name, run, [d, self.out / "seed01/logs" / f"{name}.out"])
 
     def progress(self):
         return (self.out / "progress.tsv").read_text()
 
-    def test_a_good_period_runs_every_step_and_says_so(self):
+    def test_a_good_period_runs_every_step_once_and_says_so(self):
         f = FakeF()
-        self.assertEqual(P1.execute(f, self.out, [self.step("a"), self.step("b")], ["g"]), 0)
+        self.assertEqual(self.execute(f, [self.step("a"), self.step("b")], ["g"]), 0)
         self.assertEqual((self.ran, f.gated), (["a", "b"], [["g"]]))
-        self.assertIn("period done", self.progress())
+        self.assertIn("invocation ok\t1\ta", self.progress())
+        self.assertIn("period done\t0 void invocations rerun", self.progress())
         self.assertTrue((self.out / "DONE").exists())
+        self.assertFalse((self.out / "void").exists())
         self.assertIn("lg1_period1.py", (self.out / "launcher.txt").read_text())
+        self.assertIn("lg1_monitor.py", (self.out / "launcher.txt").read_text())
+
+    def test_a_failed_check_during_a_step_voids_it_and_it_runs_again_after_ten_quiet_minutes(self):
+        def load():
+            if self.ran.count("b") == 1:
+                self.clock.bad.append((self.clock.t + 10, self.clock.t + 11))
+        self.assertEqual(self.execute(FakeF(), [self.step("a"), self.step("b", then=load), self.step("c")]), 0)
+        self.assertEqual(self.ran, ["a", "b", "b", "c"])
+        voids = (self.out / "voids.tsv").read_text().splitlines()
+        self.assertEqual(len(voids), 1)
+        utc, k, n, label, why, *_rest, moved = voids[0].split("\t")
+        self.assertEqual((k, n, label, moved), ("1", "2", "b", "seed01/b"))
+        self.assertTrue(why.startswith("a check failed"))
+        self.assertEqual((self.out / "void/1/seed01/b/rows.tsv").read_text(), "run 1\n", "the void run is kept, moved")
+        self.assertEqual((self.out / "seed01/b/rows.tsv").read_text(), "run 2\n", "the rerun writes afresh")
+        lines = self.progress().splitlines()
+        void_at = next(i for i, l in enumerate(lines) if "invocation void\t2\tb" in l)
+        self.assertIn("paused", lines[void_at + 1])
+        self.assertIn("resumed", lines[void_at + 2])
+        self.assertGreaterEqual(float(lines[void_at + 2].split("paused ")[1].split(" s")[0]), 600 - 60)
+        self.assertIn("period done\t1 void invocations rerun", self.progress())
+
+    def test_the_pause_lasts_until_ten_minutes_pass_back_to_back(self):
+        state = {"n": 0}
+
+        def load():
+            state["n"] += 1
+            if state["n"] == 1:
+                t = self.clock.t
+                self.clock.bad += [(t + 10, t + 11), (t + 300, t + 301)]   # a second failure 4 min into the pause
+        self.execute(FakeF(), [self.step("a", then=load)])
+        lines = self.progress().splitlines()
+        resumed = next(l for l in lines if l.split("\t")[1] == "resumed")
+        self.assertGreaterEqual(float(resumed.split("paused ")[1].split(" s")[0]), 300 + 600 - 60)
+        self.assertEqual(self.ran, ["a", "a"])
+
+    def test_a_gap_in_the_checks_voids_the_step_it_covers(self):
+        def down():
+            if self.ran.count("a") == 1:
+                self.clock.down.append((self.clock.t + 20, self.clock.t + 40))
+        self.assertEqual(self.execute(FakeF(), [self.step("a", then=down)]), 0)
+        self.assertEqual(self.ran, ["a", "a"])
+        self.assertIn("no check from", (self.out / "voids.tsv").read_text())
+
+    def test_a_monitor_that_stops_voids_the_step_and_the_pause_waits_for_it(self):
+        def stop_monitor():
+            if self.ran.count("a") == 1:
+                self.clock.running = False
+                self.clock.sleep(100)
+                self.clock.running = True
+        self.assertEqual(self.execute(FakeF(), [self.step("a", then=stop_monitor)]), 0)
+        self.assertEqual(self.ran, ["a", "a"])
+
+    def test_without_the_monitor_nothing_starts(self):
+        self.clock.running = False
+        self.assertEqual(self.execute(FakeF(), [self.step("a")]), 1)
+        self.assertEqual(self.ran, [])
+        self.assertIn("not started\tno window from tools/lg1_monitor.py", self.progress())
+
+    def test_stop_during_a_pause_ends_the_period(self):
+        def load_and_stop():
+            if self.ran.count("a") == 1:
+                self.clock.bad.append((self.clock.t + 10, self.clock.t + 11))
+                (self.out / "STOP").write_text("operator\n")
+        self.assertEqual(self.execute(FakeF(), [self.step("a", then=load_and_stop), self.step("b")]), 1)
+        self.assertEqual(self.ran, ["a"])
+        self.assertIn("stopped\toperator", self.progress())
 
     def test_quiet_conditions_that_fail_start_nothing(self):
-        self.assertEqual(P1.execute(FakeF(["other users use 0.08"]), self.out, [self.step("a")], []), 1)
+        self.assertEqual(self.execute(FakeF(["other users use 0.08"]), [self.step("a")]), 1)
         self.assertEqual(self.ran, [])
         self.assertIn("not started\tquiet conditions: other users use 0.08", self.progress())
         self.assertTrue((self.out / "DONE").exists())
 
     def test_a_refused_environment_or_a_problem_starts_nothing_and_skips_the_dry_runs(self):
         f = FakeF(refused=["PYTHONPATH"])
-        self.assertEqual(P1.execute(f, self.out, [self.step("a")], ["g"], ["old worktree"]), 1)
+        self.assertEqual(self.execute(f, [self.step("a")], ["g"], ["old worktree"]), 1)
         self.assertEqual((self.ran, f.gated), ([], []))
         self.assertIn("old worktree; caller environment: PYTHONPATH", self.progress())
 
     def test_stop_ends_the_period_before_the_next_step(self):
-        P1.execute(FakeF(), self.out, [self.step("a", then=lambda: (self.out / "STOP").write_text("snapshot 3\n")),
-                                       self.step("b")], [])
+        self.execute(FakeF(), [self.step("a", then=lambda: (self.out / "STOP").write_text("snapshot 3\n")), self.step("b")])
         self.assertEqual(self.ran, ["a"])
         self.assertIn("stopped\tsnapshot 3", self.progress())
 
     def test_a_runner_that_fails_ends_the_period(self):
-        self.assertEqual(P1.execute(FakeF(), self.out, [self.step("a", rc=2), self.step("b")], []), 1)
+        self.assertEqual(self.execute(FakeF(), [self.step("a", rc=2), self.step("b")]), 1)
         self.assertEqual(self.ran, ["a"])
         self.assertIn("stopped\ta exited 2", self.progress())
 
     def test_an_existing_directory_is_never_reused(self):
         self.out.mkdir()
         with self.assertRaises(FileExistsError):
-            P1.execute(FakeF(), self.out, [self.step("a")], [])
+            self.execute(FakeF(), [self.step("a")])
         self.assertEqual(self.ran, [])
 
     def test_the_log_directory_exists_before_a_runner_is_launched(self):
         f = FakeF()
-        P1.execute(f, self.out, [("x", P1.new_runner(f, "inv", self.out / "seed01/r3", self.out / "seed01/logs"))], [])
+        self.execute(f, [("x", P1.new_runner(f, "inv", self.out / "seed01/r3", self.out / "seed01/logs"), [])])
         self.assertEqual(f.launched, [("inv", self.out / "seed01/r3", True)])
+
+
+class Judging(unittest.TestCase):
+    W = [(0.0, 5.0, True), (5.0, 10.0, True), (10.0, 15.0, False), (15.0, 20.0, True)]
+
+    def test_no_verdict_until_a_window_ends_after_the_step(self):
+        self.assertIsNone(P1.verdict(self.W, 1, 21))
+        self.assertIsNone(P1.verdict([], 1, 2))
+
+    def test_passing_windows_from_start_to_end(self):
+        self.assertEqual(P1.verdict(self.W, 1, 9), "")
+        self.assertEqual(P1.verdict(self.W, 15.5, 19), "")
+
+    def test_a_failed_window_that_overlaps_the_step(self):
+        self.assertTrue(P1.verdict(self.W, 1, 11).startswith("a check failed"))
+        self.assertTrue(P1.verdict(self.W, 14, 16).startswith("a check failed"))
+
+    def test_a_step_that_started_before_the_first_window(self):
+        self.assertTrue(P1.verdict(self.W[1:], 1, 9).startswith("no check covers its start"))
+
+    def test_a_gap(self):
+        self.assertTrue(P1.verdict([(0.0, 5.0, True), (7.0, 12.0, True)], 1, 11).startswith("no check from"))
+
+    def test_clear_for_counts_back_to_back_passing_windows_up_to_now(self):
+        self.assertEqual(P1.clear_for(self.W, 20.0), 5.0)
+        self.assertEqual(P1.clear_for(self.W[:2], 10.0), 10.0)
+        self.assertEqual(P1.clear_for(self.W[:2], 10.0 + P1.STALE_S + 1), 0.0, "a stale monitor clears nothing")
+        self.assertEqual(P1.clear_for(self.W[:3], 15.0), 0.0)
+        self.assertEqual(P1.clear_for([(0.0, 5.0, True), (6.0, 11.0, True)], 11.0), 5.0, "a gap restarts the count")
+
+    def test_a_line_still_being_written_is_not_read(self):
+        with tempfile.TemporaryDirectory() as t:
+            (Path(t) / "monitor.tsv").write_text("t0\tt1\tshare\tok\tkernel\ttop\n0\t5\t0\t1\t0\t\n5\t10\t0.9")
+            self.assertEqual(P1.windows(Path(t)), [(0.0, 5.0, True)])
+
+
+class StepPaths(unittest.TestCase):
+    def test_a_void_step_moves_what_final_batch_launch_wrote(self):
+        """The paths of steps_of are where the real final_batch.launch writes: its log files and
+        the output directory; void() moves all of them."""
+        with tempfile.TemporaryDirectory() as t:
+            out = Path(t) / "p"
+            order = P1.period(P, PLAN)[:1]
+            seed, inv, _part = order[0]
+            (label, run, paths), = P1.steps_of(F, order, out)
+
+            class Done:
+                def __init__(self, argv, **kw):
+                    Path(argv[argv.index("--outdir") + 1] if "--outdir" in argv else kw["cwd"]).mkdir(parents=True, exist_ok=True)
+
+                def wait(self):
+                    return 0
+            real = F.subprocess.Popen
+            F.subprocess.Popen = Done
+            try:
+                self.assertEqual(run(), 0)
+            finally:
+                F.subprocess.Popen = real
+            written = sorted(str(q.relative_to(out)) for q in out.rglob("*") if q.is_file())
+            self.assertTrue(written, "launch wrote its log files")
+            moved = P1.void(out, 1, paths)
+            self.assertEqual(sorted(str(q.relative_to(out)) for q in out.rglob("*") if q.is_file()),
+                             sorted(f"void/1/{w}" for w in written))
+            stem = f"seed{seed:02d}/logs/{inv.id.replace('/', '_')}"
+            self.assertEqual(moved, [f"seed{seed:02d}/{inv.outdir}", f"{stem}.out", f"{stem}.err"])
 
 
 if __name__ == "__main__":

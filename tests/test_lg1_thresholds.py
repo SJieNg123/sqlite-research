@@ -188,6 +188,10 @@ class Reading(unittest.TestCase):
                        [["YC/orig/baseline/baseline/rep0", "valid", "100.0", "1.5", "2.5", "", "", ""]])
             self.write(Path(t) / "period2/c3/old/seed01/index.tsv", ["run", "setting", "config", "arm", "rep", "warmup", *GUARD_HEAD],
                        [["x", "harness", "a", "baseline", "1", "0", *g]])       # guardrail 4's old runner: never a sample
+            self.write(p / "void/1/seed01/r3/index.tsv", ["run", "setting", "config", "arm", "rep", "warmup", *GUARD_HEAD],
+                       [["x", "harness", "a", "baseline", "1", "0", *g]])       # a void invocation (LG1-amend2 a)
+            self.write(p / "void/2/seed01/unified/main/work/rec/guard_records.tsv", ["tag", "outcome", *GUARD_HEAD],
+                       [["A/orig/2d/async/rep5", "valid", *g]])
             got = sorted((r.runner, r.config, r.setting, r.arm, r.rep, r.span is None) for r in T.read([p, Path(t) / "period2"]))
             self.assertEqual(got, [("aging", "-", "-", "layers_92_static", 4, False),
                                    ("run_experiment", "-", "-", "async_win", 3, False),

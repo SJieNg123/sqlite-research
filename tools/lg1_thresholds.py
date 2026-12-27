@@ -4,7 +4,8 @@ and the sample counts and halves of "Calibration runs").
 
   python3 tools/lg1_thresholds.py PERIOD_DIR [PERIOD_DIR ...] --out thresholds.json
 
-Reads every guard record under the period directories (both periods, merged), splits them into
+Reads every guard record under the period directories (every period, merged; what a void
+invocation wrote, under PERIOD_DIR/void/, is left out: LG1-amend2 a), splits them into
 the calibration and validation halves, checks the minimum sample counts, computes the thresholds
 from the calibration half, applies them to the validation half and writes the result. It reads
 only the guard fields: the residuals, their window lengths, and the labels of each run.
@@ -97,10 +98,15 @@ def _record(runner, config, setting, arm, rep, row):
 TAG = re.compile(r"^(?:aging/[^/]+/[^/]+/ck\d+/(?P<strategy>[^/]+)|[^/]+/[^/]+/[^/]+/(?P<arm>[^/]+))/rep(?P<rep>\d+)$")
 
 
+def kept(top, pattern):
+    """The files under top matching pattern, except those of void invocations (top/void/)."""
+    return [f for f in sorted(top.rglob(pattern)) if f.relative_to(top).parts[0] != "void"]
+
+
 def read(period_dirs):
     out = []
     for top in map(Path, period_dirs):
-        for idx in sorted(top.rglob("index.tsv")):
+        for idx in kept(top, "index.tsv"):
             if "old" in idx.relative_to(top).parts:
                 continue
             with open(idx, newline="") as f:
@@ -108,7 +114,7 @@ def read(period_dirs):
                     r = _record("run_r3", row["config"], row["setting"], row["arm"], int(row["rep"]), row)
                     if r:
                         out.append(r)
-        for gr in sorted(top.rglob("guard_records.tsv")):
+        for gr in kept(top, "guard_records.tsv"):
             parts = gr.relative_to(top).parts
             runner = "aging" if "aging" in parts else "ycsb" if "ycsb" in parts else "run_experiment"
             with open(gr, newline="") as f:

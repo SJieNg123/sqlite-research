@@ -4,7 +4,8 @@
 usage: lg1_guard_summary.py <period dir>  (writes TSV to stdout)
 
 Groups: run_r3 rows (seedNN/r3/index.tsv) by seed and CPU configuration; run_experiment rows
-(guard_records.tsv) by seed and the directory under the seed. Rows: group, field, stat, value.
+(guard_records.tsv) by seed and the directory under the seed. What a void invocation wrote
+(<period dir>/void/, LG1-amend2 a) is left out. Rows: group, field, stat, value.
 """
 import csv
 import glob
@@ -30,6 +31,8 @@ def groups(period):
             out[f"C1 {seed} config={row['config']}"].append(row)
     for path in sorted(glob.glob(os.path.join(period, "**", "guard_records.tsv"), recursive=True)):
         rel = os.path.relpath(path, period).split(os.sep)
+        if rel[0] == "void":
+            continue
         out[f"run_experiment {rel[0]}/{rel[1]}"].extend(csv.DictReader(open(path), delimiter="\t"))
     return out
 
