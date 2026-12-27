@@ -17,6 +17,7 @@ import io
 import json
 import math
 import os
+import pwd
 import re
 import resource
 import signal
@@ -391,28 +392,104 @@ class ShippedConfig(unittest.TestCase):
         self.assertEqual(g.waited_s, 5100.0)
         self.assertEqual(h.guard().record(g)["void_reason"], "")
 
-    def test_a_long_wait_says_so_at_its_start_every_five_minutes_and_at_its_end(self):
+    def waiting(self, polls_until_clear=None, max_wait=None, comm="busy", interrupt_at=None):
+        """A gate in enforce mode over a load on CPU 9 (rq 100 ms, stat 30 ms per window, and one
+        thread named comm); it clears after polls_until_clear polls. -> (gate or None, lines, stderr)."""
         h = FakeHost(self)
-        h.rq = {9: 1.0}
+        h.rq, h.stat = {9: 1.0}, {9: 0.3}
+        h.threads[(4242, 4242)] = [1, comm, 9, 0]
+        h.thread_rate[(4242, 4242)] = 10
+        h.write()
 
         def on_sleep(host, s):
-            if host.sleeps.count(5) == 150:      # 150 polls of 5.1 s: 765 s
-                host.rq = {}
+            n = host.sleeps.count(5)
+            if n == interrupt_at:
+                raise KeyboardInterrupt
+            if n == polls_until_clear:
+                host.rq, host.stat = {}, {}
         h.on_sleep = on_sleep
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)
         path = Path(d.name) / "log.tsv"
-        guard = h.guard(dataclasses.replace(G.load_config(), thresholds=ENFORCE.thresholds))
+        cfg = dataclasses.replace(G.load_config(), thresholds=ENFORCE.thresholds,
+                                  **({"max_wait_s": max_wait} if max_wait else {}))
+        guard = h.guard(cfg)
         guard.status_path = str(path)
-        self.assertTrue(guard.gate().clear)
-        lines = [l.split("\t") for l in path.read_text().splitlines()]
+        err, g = io.StringIO(), None
+        with contextlib.redirect_stderr(err):
+            try:
+                g = guard.gate()
+            except KeyboardInterrupt:
+                pass
+        lines = [l.split("\t") for l in path.read_text().splitlines()] if path.exists() else []
+        return g, lines, err.getvalue()
+
+    def test_a_long_wait_says_so_at_its_start_every_five_minutes_and_at_its_end(self):
+        g, lines, err = self.waiting(polls_until_clear=150)      # 150 polls of 5.1 s: 765 s
+        self.assertTrue(g.clear)
         self.assertEqual([l[1] for l in lines], ["gate waiting"] * 3 + ["gate clear"])
         waited = [int(l[3].split("=")[1]) for l in lines]
         self.assertEqual(waited[0], 0)
         self.assertTrue(300 <= waited[1] < 306 and 600 <= waited[2] < 606 and waited[3] == 765, waited)
         self.assertEqual(len({l[2] for l in lines}), 1, "every line names the same start")
-        self.assertTrue(lines[0][2].startswith("since=20") and lines[0][4] == "rq_ms=100.0", lines[0])
-        self.assertTrue(lines[0][8].startswith("threads="))
+        first = lines[0]
+        self.assertTrue(first[2].startswith("since=20"), first)
+        self.assertEqual(first[4:6], ["rq_ms=100.0", "stat_ms=30.0"])
+        self.assertEqual(first[7], f"pid={os.getpid()}")
+        self.assertRegex(first[8], r"^threads=4242/4242:other user:busy:[0-9.]+:9$")
+        self.assertEqual(err.count("gate waiting"), 3, "the same lines go to stderr")
+
+    def test_a_status_line_names_no_user_and_stays_one_line(self):
+        _g, lines, _err = self.waiting(polls_until_clear=2, comm="x\n2026\tdone;a:b")
+        self.assertEqual([l[1] for l in lines], ["gate waiting", "gate clear"])
+        self.assertTrue(all(len(l) == 9 for l in lines), lines)
+        self.assertRegex(lines[0][8], r"^threads=4242/4242:other user:x 2026 done a b:")
+        self.assertNotIn(pwd.getpwuid(os.getuid()).pw_name, "".join(map("".join, lines)))
+
+    def test_a_status_line_lists_the_five_busiest_threads_first(self):
+        h = FakeHost(self)
+        h.rq = {9: 1.0}
+        for k, rate in enumerate((3, 7, 1, 6, 2, 5, 4)):
+            h.threads[(5000 + k, 5000 + k)] = [1, f"r{rate}", 9, 0]
+            h.thread_rate[(5000 + k, 5000 + k)] = rate
+        h.write()
+
+        def on_sleep(host, s):
+            if host.sleeps.count(5) == 1:
+                host.rq = {}
+        h.on_sleep = on_sleep
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        guard = h.guard(dataclasses.replace(G.load_config(), thresholds=ENFORCE.thresholds))
+        guard.status_path = str(Path(d.name) / "log.tsv")
+        with contextlib.redirect_stderr(io.StringIO()):
+            guard.gate()
+        last = (Path(d.name) / "log.tsv").read_text().splitlines()[-1].split("\t")[8]
+        self.assertEqual([t.split(":")[2] for t in last[len("threads="):].split(";")], ["r7", "r6", "r5", "r4", "r3"])
+
+    def test_a_gate_that_gives_up_says_so(self):
+        g, lines, _err = self.waiting(max_wait=700)
+        self.assertFalse(g.clear)
+        self.assertEqual([l[1] for l in lines], ["gate waiting"] * 3 + ["gate gave up"])
+
+    def test_an_interrupted_wait_says_so(self):
+        _g, lines, _err = self.waiting(interrupt_at=3)
+        self.assertEqual([l[1] for l in lines], ["gate waiting", "gate interrupted"])
+
+    def test_a_status_file_that_cannot_be_written_only_warns(self):
+        h = FakeHost(self)
+        h.rq = {9: 1.0}
+
+        def on_sleep(host, s):
+            if host.sleeps.count(5) == 3:
+                host.rq = {}
+        h.on_sleep = on_sleep
+        guard = h.guard(dataclasses.replace(G.load_config(), thresholds=ENFORCE.thresholds))
+        guard.status_path = "/nonexistent-dir-lg1/log.tsv"
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            self.assertTrue(guard.gate().clear)
+        self.assertIn("could not be written", err.getvalue())
 
     def test_record_mode_and_a_clear_gate_write_no_status(self):
         for thresholds, rq in ((None, {9: 1.0}), (ENFORCE.thresholds, {})):

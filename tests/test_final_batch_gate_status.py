@@ -1,5 +1,6 @@
 """LG1-amend2 c: the batch hands each runner's guard the file to write to while its gate waits (the
 batch's log.tsv), and a caller's value never reaches a runner."""
+import ast
 import os
 import sys
 import tempfile
@@ -33,6 +34,16 @@ class GateStatus(unittest.TestCase):
         finally:
             F.subprocess.Popen = real
         return Captured.env
+
+    def test_every_launch_of_the_batch_hands_over_its_log(self):
+        tree = ast.parse((ROOT / "scripts/final_batch.py").read_text())
+        calls = {f.name: [c for c in ast.walk(f) if isinstance(c, ast.Call) and getattr(c.func, "id", None) == "launch"]
+                 for f in ast.walk(tree) if isinstance(f, ast.FunctionDef)}
+        launching = {name: cs for name, cs in calls.items() if cs and name != "launch"}
+        self.assertEqual(sorted(launching), ["run_block", "run_readahead"])
+        for name, cs in launching.items():
+            for c in cs:
+                self.assertEqual(ast.unparse(c.args[3]) if len(c.args) == 4 else None, "batch.dir / 'log.tsv'", name)
 
     def test_the_name_is_the_guards(self):
         self.assertEqual(F.GATE_STATUS_ENV, cpu_guard.STATUS_ENV)

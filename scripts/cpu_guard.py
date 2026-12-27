@@ -408,6 +408,19 @@ def busy_threads(a, b, cpus, T_s, root_pid):
     return out
 
 
+def _category(t, scan):
+    """own (our run's tree), root, system (uid < 1000) or other user: a status line names no user."""
+    if t["user"] == "own":
+        return "own"
+    uid = scan.get((t["pid"], t["tid"]), {}).get("uid", -1)
+    return "root" if uid == 0 else "system" if 0 < uid < 1000 else "other user"
+
+
+def _clean(comm):
+    """A comm with no control character, tab, ";" or ":", so a status line stays one line of fields."""
+    return "".join(" " if ord(ch) < 32 or ch in ";:\x7f" else ch for ch in comm)
+
+
 def fmt_threads(threads):
     return ";".join(f"{o['pid']}/{o['tid']}:{o['user']}:{o['comm']}:{o['share']}:{o['cpu']}" for o in threads)
 
@@ -497,31 +510,44 @@ class Guard:
         def waited():
             return (self.clock_ns() - t0) / 1e9
         since, next_at = None, 0.0
-        while cfg.gate_over(w[2]) and waited() + cfg.poll_s <= cfg.max_wait_s:
-            if waited() >= next_at:
-                since = since or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-                self.status("gate waiting", since, waited(), w)
-                next_at = (waited() // STATUS_EVERY_S + 1) * STATUS_EVERY_S
-            self.sleep(cfg.poll_s)
-            w = self._window()
+        try:
+            while cfg.gate_over(w[2]) and waited() + cfg.poll_s <= cfg.max_wait_s:
+                if waited() >= next_at:
+                    since = since or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                    self.status("gate waiting", since, waited(), w)
+                    next_at = (waited() // STATUS_EVERY_S + 1) * STATUS_EVERY_S
+                self.sleep(cfg.poll_s)
+                w = self._window()
+        except BaseException:
+            if since is not None:
+                self.status("gate interrupted", since, waited(), w)
+            raise
         if since is not None:
             self.status("gate clear" if not cfg.gate_over(w[2]) else "gate gave up", since, waited(), w)
         s0, s1, res, threads, scan = w
         return Gate(not cfg.gate_over(res), round(waited(), 1), s0, s1, res, threads, scan)
 
     def status(self, what, since, waited_s, w):
-        """While the gate waits: a line when it starts, every STATUS_EVERY_S, and when it ends, to
-        stderr and to status_path, so that an operator sees a batch that waits and not one that hangs.
-        The load is the last window's residuals and its busy threads."""
-        res, threads = w[2], sorted(w[3], key=lambda t: -t["share"])[:5]
+        """While the gate waits: a line when it starts, every STATUS_EVERY_S, and when it ends (or
+        is interrupted by an exception), to stderr and to status_path, so that an operator sees a
+        batch that waits and not one that hangs. The load is the last window's residuals and its
+        busy threads, each as pid/tid:category:comm:share:cpu with no user name (the file is the
+        batch's log.tsv). A status file that cannot be written only warns: the line is for the
+        operator and must not change the run."""
+        res, scan = w[2], w[4]
+        threads = ";".join(f"{t['pid']}/{t['tid']}:{_category(t, scan)}:{_clean(t['comm'])}:{t['share']}:{t['cpu']}"
+                           for t in sorted(w[3], key=lambda t: -t["share"])[:5])
         fields = [time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), what, f"since={since}", f"waited_s={waited_s:.0f}",
                   f"rq_ms={res.rq_ms:.1f}", f"stat_ms={res.stat_ms:.1f}", f"window_s={res.T_s:.2f}", f"pid={os.getpid()}",
-                  f"threads={fmt_threads(threads)}"]
+                  f"threads={threads}"]
         line = "\t".join(fields) + "\n"
         sys.stderr.write("  " + line)
         if self.status_path:
-            with open(self.status_path, "a") as f:
-                f.write(line)
+            try:
+                with open(self.status_path, "a") as f:
+                    f.write(line)
+            except OSError as e:
+                sys.stderr.write(f"  cpu_guard: the status file {self.status_path} could not be written: {e}\n")
 
     def span(self, g):
         """Call when the harness and everything the run launched have exited. The residuals run

@@ -112,6 +112,28 @@ MUT = {
         (GUARD, '        if self.status_path:\n', '        if False:\n'),
     "the status file is not read from the environment":
         (GUARD, 'os.environ.get("LOAD_GUARD_STATUS")', 'None'),
+    "a gate that gives up says clear":
+        (GUARD, '"gate clear" if not cfg.gate_over(w[2]) else "gate gave up"', '"gate clear"'),
+    "no line when a gate gives up":
+        (GUARD, '            self.status("gate clear" if', '            cfg.gate_over(w[2]) or self.status("gate clear" if'),
+    "status names pid 0":
+        (GUARD, 'f"pid={os.getpid()}"', 'f"pid=0"'),
+    "status prints rq as stat":
+        (GUARD, 'f"stat_ms={res.stat_ms:.1f}"', 'f"stat_ms={res.rq_ms:.1f}"'),
+    "status not on stderr":
+        (GUARD, '        sys.stderr.write("  " + line)\n', ''),
+    "status names the user":
+        (GUARD, '{_category(t, scan)}', '{t[\'user\']}'),
+    "status keeps control characters":
+        (GUARD, ':{_clean(t[\'comm\'])}:', ':{t[\'comm\']}:'),
+    "a status file that cannot be written fails the run":
+        (GUARD, '            except OSError as e:\n', '            except ZeroDivisionError as e:\n'),
+    "no line when a wait is interrupted":
+        (GUARD, '                self.status("gate interrupted", since, waited(), w)\n', '                pass\n'),
+    "status threads unsorted":
+        (GUARD, 'for t in sorted(w[3], key=lambda t: -t["share"])[:5])', 'for t in w[3][:5])'),
+    "status lists every thread":
+        (GUARD, 'for t in sorted(w[3], key=lambda t: -t["share"])[:5])', 'for t in sorted(w[3], key=lambda t: -t["share"]))'),
     "a null max_wait is refused":
         (GUARD, '    if d.get("max_wait_s", 0) is None:\n        d["max_wait_s"] = math.inf\n', ''),
     "a null max_wait means no wait":
