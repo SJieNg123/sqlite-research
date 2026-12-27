@@ -21,7 +21,9 @@ config/load_guard.json has "thresholds": null, so every runner's guard records a
 
 Before the first run: every selected runner's dry run (final_batch.gate), then LG1's quiet-machine
 conditions of version b (final_batch.quiet_conditions): if any fails, nothing runs. Then it waits for
-tools/lg1_monitor.py's windows (OUT/monitor.tsv, one every 5 s); without them nothing runs.
+tools/lg1_monitor.py's windows (OUT/monitor.tsv, one every 5 s); without them nothing runs. It
+must itself run in a scope under user@2003.service/app.slice (systemd-run --user --scope), whose
+CPU time the monitor takes as the period's own; otherwise nothing runs.
 
 LG1-amend2 a. After each invocation the launcher waits for the window that covers its end and
 judges it: it is valid when passing windows cover it from start to end without a gap. Otherwise it
@@ -39,6 +41,8 @@ import time
 from pathlib import Path
 
 GAP_S = 0.0        # the monitor's windows overlap by a scan; a start later than the last end is a gap
+MAX_WINDOW_S = 10  # a window longer than this (the monitor stalled) spreads its load thin: a failed check
+SLICE = "/user.slice/user-2003.slice/user@2003.service/app.slice/"   # tools/lg1_monitor.py LAUNCHER_SLICE
 STALE_S = 30       # no window ending in the last STALE_S: the monitor is not running
 CLEAR_S = 600      # LG1-amend2 a: 10 minutes of passing windows before an invocation runs again
 POLL_S = 5
@@ -118,6 +122,8 @@ def verdict(ws, s, e):
             return f"no check from {utc(end)} to {utc(t0)}"
         if not ok:
             return f"a check failed, {utc(t0)} to {utc(t1)}"
+        if t1 - t0 > MAX_WINDOW_S:
+            return f"a check took {t1 - t0:.0f} s, {utc(t0)} to {utc(t1)}"
         end = t1 if end is None else max(end, t1)
     if end < e:
         return f"no check from {utc(end)} to {utc(e)}"
@@ -129,8 +135,10 @@ def clear_for(ws, now):
     if not ws or ws[-1][1] < now - STALE_S or not ws[-1][2]:
         return 0.0
     start = ws[-1][0]
+    if ws[-1][1] - ws[-1][0] > MAX_WINDOW_S:
+        return 0.0
     for t0, t1, ok in reversed(ws[:-1]):
-        if not ok or t1 < start - GAP_S:
+        if not ok or t1 < start - GAP_S or t1 - t0 > MAX_WINDOW_S:
             break
         start = t0
     return ws[-1][1] - start
@@ -172,7 +180,11 @@ def pause(out, clock, sleep):
     return True
 
 
-def execute(F, out, steps, gate_invs, problems=(), clock=time.time, sleep=time.sleep):
+def own_cgroup():
+    return Path("/proc/self/cgroup").read_text().strip().split("::", 1)[-1]
+
+
+def execute(F, out, steps, gate_invs, problems=(), clock=time.time, sleep=time.sleep, cgroup=own_cgroup):
     """The run of a period, under the lock: checks, then each step in order, each judged by the
     monitor's windows and run again after a pause when void. steps are (label, run, paths) with
     run() -> rc and paths what it writes, inside out. problems are reasons found before (each
@@ -184,6 +196,8 @@ def execute(F, out, steps, gate_invs, problems=(), clock=time.time, sleep=time.s
     try:
         log(out, "start", f"{len(steps)} invocations")
         bad = list(problems) + [f"caller environment: {', '.join(c)}" for c in [F.E.refused(os.environ)] if c]
+        if not (cgroup() + "/").startswith(SLICE):
+            bad.append(f"the launcher runs in {cgroup()}, not in a scope under {SLICE} (systemd-run --user --scope)")
         if bad:
             log(out, "not started", "; ".join(bad))
             return 1

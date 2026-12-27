@@ -126,10 +126,12 @@ class Execute(unittest.TestCase):
         self.addCleanup(t.cleanup)
         self.out = Path(t.name) / "p"
         self.clock = Clock(self.out)
+        self.cgroup = P1.SLICE + "run-p1.scope"
         self.ran = []
 
     def execute(self, f, steps, gate=(), problems=()):
-        return P1.execute(f, self.out, steps, list(gate), problems, clock=self.clock, sleep=self.clock.sleep)
+        return P1.execute(f, self.out, steps, list(gate), problems, clock=self.clock, sleep=self.clock.sleep,
+                          cgroup=lambda: self.cgroup)
 
     def step(self, name, rc=0, then=None, seconds=60):
         d = self.out / "seed01" / name
@@ -208,6 +210,12 @@ class Execute(unittest.TestCase):
                 self.clock.running = True
         self.assertEqual(self.execute(FakeF(), [self.step("a", then=stop_monitor)]), 0)
         self.assertEqual(self.ran, ["a", "a"])
+
+    def test_a_launcher_outside_the_slice_starts_nothing(self):
+        self.cgroup = "/user.slice/user-2003.slice/session-1.scope"
+        self.assertEqual(self.execute(FakeF(), [self.step("a")]), 1)
+        self.assertEqual(self.ran, [])
+        self.assertIn("not in a scope under " + P1.SLICE, self.progress())
 
     def test_without_the_monitor_nothing_starts(self):
         self.clock.running = False
@@ -304,6 +312,11 @@ class Judging(unittest.TestCase):
         self.assertTrue(P1.verdict([(0.0, 5.0, True), (7.0, 12.0, True), (12.0, 17.0, True)], 1, 11).startswith("no check from"))
         self.assertTrue(P1.verdict([(0.0, 5.0, True), (5.0, 5.4, True), (5.5, 10.0, True), (10.0, 15.0, True)], 1, 9)
                         .startswith("no check from"), "a 0.1 s gap is a gap")
+
+    def test_a_window_longer_than_ten_seconds_is_a_failed_check(self):
+        ws = [(0.0, 5.0, True), (5.0, 32.0, True), (32.0, 37.0, True), (37.0, 42.0, True)]
+        self.assertTrue(P1.verdict(ws, 1, 36).startswith("a check took 27 s"))
+        self.assertEqual(P1.clear_for(ws, 42.0), 10.0, "the long window ends the run of passing checks")
 
     def test_a_gap_at_the_end_with_the_next_window_after_it(self):
         ws = [(0.0, 5.0, True), (5.0, 10.0, True), (20.0, 25.0, True)]
