@@ -1,0 +1,30 @@
+utc 2026-12-27T17:53:22Z
+1639789 sh pinned 0-7
+1639793 MainThread pinned 0-7
+1639845 sh pinned 0-7
+1639849 MainThread pinned 0-7
+1639889 MainThread pinned 0-7
+1639901 copilot-runtime pinned 0-7
+1639975 MainThread pinned 0-7
+1642215 bash pinned 0-7
+1659297 MainThread pinned 0-7
+1659332 MainThread pinned 0-7
+1660797 sshd-session pinned 0-7
+1660798 sh pinned 0-7
+1660870 code-5333c1dd67 pinned 0-7
+1660923 sh pinned 0-7
+1660927 MainThread pinned 0-7
+1660968 MainThread pinned 0-7
+1661003 MainThread pinned 0-7
+1661016 MainThread pinned 0-7
+1661137 sh pinned 0-7
+1661165 bash pinned 0-7
+1663150 claude pinned 0-7
+1664829 sleep pinned 0-7
+1664903 bash gone
+1664905 python3 gone
+2243827 code-261c84cb1e pinned 0-7
+== launcher tree after (pid comm Cpus_allowed_list)
+1644736 lg1_period1.py 8-15
+1656413 run_r3.py 8-9,12-15
+harness 10
