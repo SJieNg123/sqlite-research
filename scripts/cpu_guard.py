@@ -44,7 +44,9 @@ guard_mode=record. With numbers it says guard_mode=enforce.
 
 Before the run, gate() takes one window of window_s. It is clear when both residuals are within
 their gate limits for that window. Otherwise it polls every poll_s until waiting longer would pass
-max_wait_s, and then the run is void with reason load_before and the harness is not run.
+max_wait_s, and then the run is void with reason load_before and the harness is not run. max_wait_s
+null means no limit (LG1-amend2 c): the gate polls until it clears, so the runner, and the batch
+with it, waits there, nothing is voided load_before, and waited_s records how long it waited.
 
 During the run, span() takes a sample when the harness and everything the run launched have
 exited, and computes both residuals from the gate's last sample to that one. If either is over
@@ -252,6 +254,8 @@ def load_config(path=CONFIG):
             raise SystemExit(f"cpu_guard: {path}: thresholds must be null or, for each of {list(MEASURES)}, exactly "
                              f"{list(LIMIT_KEYS)}, each a finite number >= 0 (LG1 shape (i)); got {json.dumps(th)}")
         th = {m: Limits(**{k: float(th[m][k]) for k in LIMIT_KEYS}) for m in MEASURES}
+    if d.get("max_wait_s", 0) is None:
+        d["max_wait_s"] = math.inf
     return Config(thresholds=th, **{k: float(v) for k, v in d.items()})
 
 

@@ -100,10 +100,12 @@ MUT = {
         (GUARD, 'return "record" if self.thresholds is None else "enforce"', 'return "enforce"'),
     "record mode voids like enforce with zero limits":
         (GUARD, [('if self.thresholds is None:\n            return False\n        return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_gate_ms', 'if self.thresholds is None:\n            return res.rq_ms > 0 or res.stat_ms > 0\n        return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_gate_ms')], None),
-    "config: default wait 60 s":
-        (CONFIG, '"max_wait_s": 600,', '"max_wait_s": 60,'),
-    "config: default wait 6000 s":
-        (CONFIG, '"max_wait_s": 600,', '"max_wait_s": 6000,'),
+    "config: shipped with a wait limit again":
+        (CONFIG, '"max_wait_s": null,', '"max_wait_s": 600,'),
+    "a null max_wait is refused":
+        (GUARD, '    if d.get("max_wait_s", 0) is None:\n        d["max_wait_s"] = math.inf\n', ''),
+    "a null max_wait means no wait":
+        (GUARD, 'd["max_wait_s"] = math.inf', 'd["max_wait_s"] = 0'),
     "config: default poll 50 s":
         (CONFIG, '"poll_s": 5,', '"poll_s": 50,'),
     "config: default window 1 s":

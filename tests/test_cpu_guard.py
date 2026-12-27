@@ -15,6 +15,7 @@ import dataclasses
 import fcntl
 import io
 import json
+import math
 import os
 import re
 import resource
@@ -303,7 +304,7 @@ class Limits(unittest.TestCase):
 class ShippedConfig(unittest.TestCase):
     def test_the_registered_file_parses_and_null_thresholds_mean_record(self):
         cfg = G.load_config()
-        self.assertEqual((cfg.window_s, cfg.poll_s, cfg.max_wait_s, cfg.thresholds), (0.1, 5, 600, None))
+        self.assertEqual((cfg.window_s, cfg.poll_s, cfg.max_wait_s, cfg.thresholds), (0.1, 5, math.inf, None))
         self.assertEqual(cfg.mode, "record")
 
     def test_thresholds_parse_per_measure(self):
@@ -375,14 +376,29 @@ class ShippedConfig(unittest.TestCase):
     def test_the_default_guard_uses_the_registered_file(self):
         self.assertEqual(G.Guard(sleep=None).cfg, G.load_config())
 
-    def test_the_gate_waits_as_the_registered_file_says(self):
+    def test_the_registered_file_waits_until_the_gate_clears_however_long(self):
         h = FakeHost(self)
         h.rq = {9: 1.0}
+
+        def on_sleep(host, s):
+            if host.sleeps.count(5) == 1000:   # 5,100 s, far past the 600 s the file said before LG1-amend2
+                host.rq = {}
+        h.on_sleep = on_sleep
         g = h.guard(dataclasses.replace(G.load_config(), thresholds=ENFORCE.thresholds)).gate()
-        self.assertFalse(g.clear)
+        self.assertTrue(g.clear)
         self.assertEqual(set(h.sleeps), {0.1, 5})
-        self.assertEqual(h.sleeps.count(5), 117)   # 117 polls of 5 s + their windows = 596.7 s; one more would pass 600
-        self.assertEqual(g.waited_s, 596.7)
+        self.assertEqual(h.sleeps.count(5), 1000)
+        self.assertEqual(g.waited_s, 5100.0)
+        self.assertEqual(h.guard().record(g)["void_reason"], "")
+
+    def test_a_null_max_wait_is_no_limit_and_a_number_still_is_one(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        p = Path(d.name) / "c.json"
+        p.write_text('{"window_s": 0.1, "poll_s": 5, "max_wait_s": null, "thresholds": null}')
+        self.assertEqual(G.load_config(p).max_wait_s, math.inf)
+        p.write_text('{"window_s": 0.1, "poll_s": 5, "max_wait_s": 30, "thresholds": null}')
+        self.assertEqual(G.load_config(p).max_wait_s, 30.0)
 
 
 class Gating(unittest.TestCase):
