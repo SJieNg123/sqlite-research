@@ -46,7 +46,10 @@ Before the run, gate() takes one window of window_s. It is clear when both resid
 their gate limits for that window. Otherwise it polls every poll_s until waiting longer would pass
 max_wait_s, and then the run is void with reason load_before and the harness is not run. max_wait_s
 null means no limit (LG1-amend2 c): the gate polls until it clears, so the runner, and the batch
-with it, waits there, nothing is voided load_before, and waited_s records how long it waited.
+with it, waits there, nothing is voided load_before, and waited_s records how long it waited. While
+it waits it writes a line ("gate waiting": since when, how long, the last window's residuals and
+busy threads) when the wait starts and every STATUS_EVERY_S (300 s), and one when it ends, to stderr
+and to the file $LOAD_GUARD_STATUS names (scripts/final_batch.py: the batch's log.tsv).
 
 During the run, span() takes a sample when the harness and everything the run launched have
 exited, and computes both residuals from the gate's last sample to that one. If either is over
@@ -149,6 +152,8 @@ GUARD_FIELDS = ("guard_mode", "affinity_ok", "runner_cpus", "load_before", "load
                 "window_ms", "res_before_rq_ms", "res_before_stat_ms",
                 "span_ms", "res_during_rq_ms", "res_during_stat_ms", "waited_s", "void_reason", *PSI_FIELDS, "memavail_kb_before", "memavail_kb_after")
 MAX_LOAD_RETRIES = 3
+STATUS_ENV = "LOAD_GUARD_STATUS"   # a file the gate appends to while it waits (final_batch.launch: the batch's log.tsv)
+STATUS_EVERY_S = 300
 VOID_FILE = "load_void.tsv"
 RECORDS_FILE = "guard_records.tsv"
 LOAD_REASONS = ("load_before", "load_during")
@@ -439,8 +444,9 @@ def _pressure_fields(s, when):
 class Guard:
     def __init__(self, cfg=None, proc=PROC, sysfs=SYSFS, lock_sh=BENCH_LOCK, sleep=time.sleep,
                  clock_ns=time.monotonic_ns, getrusage=resource.getrusage, root_pid=None,
-                 affinity=os.sched_getaffinity):
+                 affinity=os.sched_getaffinity, status_path=None):
         self.cfg = cfg or load_config()
+        self.status_path = status_path if status_path is not None else os.environ.get("LOAD_GUARD_STATUS")
         self.proc = Path(proc)
         self.cpus = measurement_cpus(lock_sh, sysfs)
         self.sleep, self.clock_ns, self.getrusage = sleep, clock_ns, getrusage
@@ -490,11 +496,32 @@ class Guard:
 
         def waited():
             return (self.clock_ns() - t0) / 1e9
+        since, next_at = None, 0.0
         while cfg.gate_over(w[2]) and waited() + cfg.poll_s <= cfg.max_wait_s:
+            if waited() >= next_at:
+                since = since or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+                self.status("gate waiting", since, waited(), w)
+                next_at = (waited() // STATUS_EVERY_S + 1) * STATUS_EVERY_S
             self.sleep(cfg.poll_s)
             w = self._window()
+        if since is not None:
+            self.status("gate clear" if not cfg.gate_over(w[2]) else "gate gave up", since, waited(), w)
         s0, s1, res, threads, scan = w
         return Gate(not cfg.gate_over(res), round(waited(), 1), s0, s1, res, threads, scan)
+
+    def status(self, what, since, waited_s, w):
+        """While the gate waits: a line when it starts, every STATUS_EVERY_S, and when it ends, to
+        stderr and to status_path, so that an operator sees a batch that waits and not one that hangs.
+        The load is the last window's residuals and its busy threads."""
+        res, threads = w[2], sorted(w[3], key=lambda t: -t["share"])[:5]
+        fields = [time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), what, f"since={since}", f"waited_s={waited_s:.0f}",
+                  f"rq_ms={res.rq_ms:.1f}", f"stat_ms={res.stat_ms:.1f}", f"window_s={res.T_s:.2f}", f"pid={os.getpid()}",
+                  f"threads={fmt_threads(threads)}"]
+        line = "\t".join(fields) + "\n"
+        sys.stderr.write("  " + line)
+        if self.status_path:
+            with open(self.status_path, "a") as f:
+                f.write(line)
 
     def span(self, g):
         """Call when the harness and everything the run launched have exited. The residuals run

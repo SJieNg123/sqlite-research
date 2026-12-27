@@ -102,6 +102,16 @@ MUT = {
         (GUARD, [('if self.thresholds is None:\n            return False\n        return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_gate_ms', 'if self.thresholds is None:\n            return res.rq_ms > 0 or res.stat_ms > 0\n        return any(getattr(res, f"{m}_ms") > self.thresholds[m].a_gate_ms')], None),
     "config: shipped with a wait limit again":
         (CONFIG, '"max_wait_s": null,', '"max_wait_s": 600,'),
+    "a waiting gate writes no status":
+        (GUARD, '                self.status("gate waiting", since, waited(), w)\n', ''),
+    "status every 50 minutes":
+        (GUARD, 'STATUS_EVERY_S = 300', 'STATUS_EVERY_S = 3000'),
+    "no line when the wait ends":
+        (GUARD, '            self.status("gate clear" if', '            None and self.status("gate clear" if'),
+    "status goes only to stderr":
+        (GUARD, '        if self.status_path:\n', '        if False:\n'),
+    "the status file is not read from the environment":
+        (GUARD, 'os.environ.get("LOAD_GUARD_STATUS")', 'None'),
     "a null max_wait is refused":
         (GUARD, '    if d.get("max_wait_s", 0) is None:\n        d["max_wait_s"] = math.inf\n', ''),
     "a null max_wait means no wait":

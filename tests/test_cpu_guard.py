@@ -391,6 +391,45 @@ class ShippedConfig(unittest.TestCase):
         self.assertEqual(g.waited_s, 5100.0)
         self.assertEqual(h.guard().record(g)["void_reason"], "")
 
+    def test_a_long_wait_says_so_at_its_start_every_five_minutes_and_at_its_end(self):
+        h = FakeHost(self)
+        h.rq = {9: 1.0}
+
+        def on_sleep(host, s):
+            if host.sleeps.count(5) == 150:      # 150 polls of 5.1 s: 765 s
+                host.rq = {}
+        h.on_sleep = on_sleep
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        path = Path(d.name) / "log.tsv"
+        guard = h.guard(dataclasses.replace(G.load_config(), thresholds=ENFORCE.thresholds))
+        guard.status_path = str(path)
+        self.assertTrue(guard.gate().clear)
+        lines = [l.split("\t") for l in path.read_text().splitlines()]
+        self.assertEqual([l[1] for l in lines], ["gate waiting"] * 3 + ["gate clear"])
+        waited = [int(l[3].split("=")[1]) for l in lines]
+        self.assertEqual(waited[0], 0)
+        self.assertTrue(300 <= waited[1] < 306 and 600 <= waited[2] < 606 and waited[3] == 765, waited)
+        self.assertEqual(len({l[2] for l in lines}), 1, "every line names the same start")
+        self.assertTrue(lines[0][2].startswith("since=20") and lines[0][4] == "rq_ms=100.0", lines[0])
+        self.assertTrue(lines[0][8].startswith("threads="))
+
+    def test_record_mode_and_a_clear_gate_write_no_status(self):
+        for thresholds, rq in ((None, {9: 1.0}), (ENFORCE.thresholds, {})):
+            h = FakeHost(self)
+            h.rq = rq
+            d = tempfile.TemporaryDirectory()
+            self.addCleanup(d.cleanup)
+            guard = h.guard(dataclasses.replace(G.load_config(), thresholds=thresholds))
+            guard.status_path = str(Path(d.name) / "log.tsv")
+            guard.gate()
+            self.assertFalse((Path(d.name) / "log.tsv").exists())
+
+    def test_the_status_file_comes_from_the_environment(self):
+        os.environ[G.STATUS_ENV] = "/b/log.tsv"
+        self.addCleanup(os.environ.pop, G.STATUS_ENV, None)
+        self.assertEqual(FakeHost(self).guard().status_path, "/b/log.tsv")
+
     def test_a_null_max_wait_is_no_limit_and_a_number_still_is_one(self):
         d = tempfile.TemporaryDirectory()
         self.addCleanup(d.cleanup)

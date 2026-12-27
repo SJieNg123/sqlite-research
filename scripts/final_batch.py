@@ -131,6 +131,7 @@ import final_batch_plan as P  # noqa: E402
 from bench_lock_held import LOCK_FD, holds_bench_lock  # noqa: E402
 
 MIN_MEMAVAIL_KB = 16 * 1024 * 1024          # LG1, quiet-machine conditions
+GATE_STATUS_ENV = "LOAD_GUARD_STATUS"          # scripts/cpu_guard.py STATUS_ENV
 OTHER_USERS_MAX_SHARE = 0.05                # LG1 version b: of one CPU, over 10 s
 QUIET_RETRY_S = 60
 VOID_EXIT = 3
@@ -739,20 +740,22 @@ def runner_env(inv, out, *extra):
     (scripts/frozen_hotsets.py); loading that module took the caller's FROZEN_HOTSETS out of this
     process's environment. cmd_run refused every other variable of the caller that changes what
     a runner runs (tools/final_batch_env.py)."""
-    env = dict(os.environ, **{k: v.replace("{out}", str(out)) for pairs in extra for k, v in pairs})
+    env = {k: v for k, v in os.environ.items() if k != GATE_STATUS_ENV}
+    env.update({k: v.replace("{out}", str(out)) for pairs in extra for k, v in pairs})
     env.pop("EXPERIMENT_ROOT", None)
     if H.frozen(inv):
         env.update({H.F.ENV_ID: inv.id, H.F.ENV_OUT: str(out)})
     return env
 
 
-def launch(inv, out, logdir):
+def launch(inv, out, logdir, status=None):
     """Run one invocation; rc, or raises on a signal after stopping it. pass_fds keeps fd 9, the
     lock scripts/bench_lock.sh took: subprocess closes every other descriptor by default, and a
     runner without it fails require_bench_lock. The output's parent is made here: the head-to-head
-    scripts create their own directory and refuse one whose parent is missing."""
+    scripts create their own directory and refuse one whose parent is missing. status is the file
+    the guard's gate writes to while it waits (GATE_STATUS_ENV; the batch's log.tsv)."""
     argv = [a.replace("{out}", str(out)) for a in inv.argv]
-    env = runner_env(inv, out, inv.env)
+    env = runner_env(inv, out, inv.env, ((GATE_STATUS_ENV, str(status)),) if status else ())
     out.parent.mkdir(parents=True, exist_ok=True)
     stem = logdir / inv.id.replace("/", "_")
     with open(f"{stem}.out", "w") as o, open(f"{stem}.err", "w") as e:
@@ -811,7 +814,7 @@ def run_block(batch, meta, plan, seed, quiet):
     state = "done"
     for inv in order:
         t0 = now()
-        rc = launch(inv, a / inv.outdir, a / "logs")
+        rc = launch(inv, a / inv.outdir, a / "logs", batch.dir / "log.tsv")
         delivered, wrong = H.check_delivered(inv, a / inv.outdir, hotsets) if rc == 0 else ({}, [])
         rec["invocations"][inv.id] = {"rc": rc, "start_utc": t0, "end_utc": now(), "outdir": inv.outdir, "hotsets": delivered,
                                       **({"hotsets_not_frozen": wrong} if wrong else {})}
@@ -867,7 +870,7 @@ def run_readahead(batch, meta, plan, when):
     (final.parent / "attempts").mkdir(parents=True, exist_ok=True)
     a = final.parent / "attempts" / f"{when}-{next_number(final.parent / 'attempts', f'{when}-')}"
     a.mkdir()
-    rc = launch(inv, a / final.name, a)
+    rc = launch(inv, a / final.name, a, batch.dir / "log.tsv")
     moved = moved_files(stats, code_stat())
     refused = f"files were written or replaced while it ran: {some(moved)}" if moved else f"it failed (rc={rc})" if rc != 0 else \
         "it left no record" if not ((a / final.name).is_file() and (a / final.name).read_text().strip()) else None
