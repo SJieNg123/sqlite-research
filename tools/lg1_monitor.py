@@ -3,24 +3,30 @@
 
   python3 tools/lg1_monitor.py FB OUT
 
-It pins itself to CPUs 0-7 and takes the guard's per-thread scan (FB/scripts/cpu_guard.py _scan)
-back to back, one every WINDOW_S. Each pair of scans is one window; the next window starts at the
-scan the last one ended with, so the windows cover the period without a gap. For each window it
-appends a row to OUT/monitor.tsv:
+It pins itself to CPUs 0-7 and samples every WINDOW_S, back to back: each window runs from one
+sample to the next, and the next window starts at the sample the last one ended with, so the
+windows cover the period without a gap. A sample is /proc/stat, the CPU time of sjie's cgroup
+(user-2003.slice cpu.stat) and the guard's per-thread scan (FB/scripts/cpu_guard.py _scan). For each
+window it appends a row to OUT/monitor.tsv:
 
-  t0, t1     the start of the first scan and the end of the second (epoch s): the window covers both
-  share      CPU time, as a fraction of one CPU over the window, of the "foreign" threads whose
-             last CPU at either scan is one of the 16 measurement CPUs
-  ok         1 when share < MAX_SHARE (5% of one CPU), else 0
+  t0, t1     the start of the first sample and the end of the second (epoch s)
+  share      CPU time, as a fraction of one CPU over the window, of the "foreign" threads the scan
+             saw whose last CPU at either scan is one of the 16 measurement CPUs
+  ok         1 when share < MAX_SHARE (5% of one CPU) and bound < MAX_SHARE, else 0
   kernel     the same share for kernel threads, recorded only
+  bound      a lower bound on the foreign share that also sees what the scan cannot (a process
+             that exits before the next scan, or that runs on the 16 CPUs between scans and sits
+             elsewhere at both): the busy time of the 16 CPUs in /proc/stat (user, nice, system,
+             steal; not idle, iowait, irq, softirq), minus the kernel threads' time there, minus all
+             of sjie's CPU time except what the scan saw sjie's threads use off the 16 CPUs
   top        the foreign threads, heaviest first: "<category>:<comm>:<share>", at most 5
 
 Who is foreign. Every thread that is not sjie's: any uid, root included. A thread is sjie's when its
 process or one of its ancestors belongs to uid 2003 (so `sudo drop-caches`, which the harness starts,
 is sjie's). Kernel threads (kthreadd, pid 2, and its children) are not foreign: the work our runs
 make the kernel do lands there, and LG1 counts it in the residuals. A thread that started after the
-first scan counts with all its CPU time. A thread that started and ended inside one window is not
-seen. category is "root", "system" (uid < 1000) or "other user": no user name is written.
+first scan counts with all its CPU time. category is "root", "system" (uid < 1000) or "other user":
+no user name is written, and a comm's control characters, tabs and ";" become spaces.
 
 It stops after the first window that ends once OUT/DONE exists. OUT/monitor.tsv is what
 tools/lg1_period1.py judges each invocation by (prereg/LG1-amend2.md).
@@ -34,7 +40,8 @@ WINDOW_S = 5.0
 MAX_SHARE = 0.05
 OWN_UID = 2003
 MONITOR_CPUS = set(range(8))
-HEAD = ("t0", "t1", "share", "ok", "kernel", "top")
+HEAD = ("t0", "t1", "share", "ok", "kernel", "bound", "top")
+BUSY_FIELDS = (0, 1, 2, 7)   # /proc/stat user, nice, system, steal
 
 
 def category(uid):
@@ -85,9 +92,53 @@ def window(a, b, cpus, T_s, clk_tck, own_uid=OWN_UID):
     return sum(s for *_x, s in foreign), sum(s for *_x, s in shares["kernel"]), foreign
 
 
-def row(t0, t1, share, kernel, foreign):
-    top = ";".join(f"{c}:{comm.replace(chr(9), ' ').replace(';', ',')}:{s:.3f}" for c, comm, s in foreign[:5])
-    return f"{t0:.3f}\t{t1:.3f}\t{share:.4f}\t{int(share < MAX_SHARE)}\t{kernel:.4f}\t{top}\n"
+def busy_s(stat_text, cpus, clk_tck):
+    """Busy seconds of the cpus in a /proc/stat text: user, nice, system and steal."""
+    total = 0
+    for line in stat_text.splitlines():
+        f = line.split()
+        if f and f[0].startswith("cpu") and f[0] != "cpu" and int(f[0][3:]) in cpus:
+            total += sum(int(f[1 + k]) for k in BUSY_FIELDS)
+    return total / clk_tck
+
+
+def own_off_s(a, b, cpus, clk_tck, own_uid=OWN_UID):
+    """CPU seconds of sjie's threads that the scans saw off the cpus at both scans."""
+    kinds = classify({**a, **b}, own_uid)
+    used = 0
+    for key, t in b.items():
+        q = a.get(key)
+        if kinds.get(key[0]) == "own" and t["cpu"] not in cpus and (q is None or q["cpu"] not in cpus):
+            used += t["ticks"] - (q["ticks"] if q else 0)
+    return used / clk_tck
+
+
+def bound(busy, own_cgroup, own_off, kernel_share, T_s):
+    """The lower bound on the foreign share: busy seconds of the 16 CPUs minus the kernel threads'
+    and minus sjie's CPU seconds that may have been on them."""
+    return (busy - kernel_share * T_s - (own_cgroup - own_off)) / T_s
+
+
+def clean(comm):
+    return "".join(" " if ord(ch) < 32 or ch in ";\x7f" else ch for ch in comm)
+
+
+def row(t0, t1, share, kernel, low, foreign):
+    top = ";".join(f"{c}:{clean(comm)}:{s:.3f}" for c, comm, s in foreign[:5])
+    ok = share < MAX_SHARE and low < MAX_SHARE
+    return f"{t0:.3f}\t{t1:.3f}\t{share:.4f}\t{int(ok)}\t{kernel:.4f}\t{low:.4f}\t{top}\n"
+
+
+def cgroup_usage_s(uid):
+    with open(f"/sys/fs/cgroup/user.slice/user-{uid}.slice/cpu.stat") as f:
+        return int(f.readline().split()[1]) / 1e6
+
+
+def sample(G):
+    t = time.time()
+    stat = Path("/proc/stat").read_text()
+    used = cgroup_usage_s(OWN_UID)
+    return t, stat, used, G._scan(G.PROC), time.time()
 
 
 def main():
@@ -101,19 +152,19 @@ def main():
     log = out / "monitor.tsv"
     if not log.exists():
         log.write_text("\t".join(HEAD) + "\n")
-    t0 = time.time()
-    a = G._scan(G.PROC)
+    a = sample(G)
     while True:
-        time.sleep(max(0.0, t0 + WINDOW_S - time.time()))
-        t_mid = time.time()
-        b = G._scan(G.PROC)
-        t1 = time.time()
-        share, kernel, foreign = window(a, b, cpus, t1 - t0, G.CLK_TCK)
+        time.sleep(max(0.0, a[0] + WINDOW_S - time.time()))
+        b = sample(G)
+        T = b[4] - a[0]
+        share, kernel, foreign = window(a[3], b[3], cpus, T, G.CLK_TCK)
+        low = bound(busy_s(b[1], cpus, G.CLK_TCK) - busy_s(a[1], cpus, G.CLK_TCK), b[2] - a[2],
+                    own_off_s(a[3], b[3], cpus, G.CLK_TCK), kernel, T)
         with open(log, "a") as f:
-            f.write(row(t0, t1, share, kernel, foreign))
+            f.write(row(a[0], b[4], share, kernel, low, foreign))
         if (out / "DONE").exists():
             return 0
-        a, t0 = b, t_mid
+        a = b
 
 
 if __name__ == "__main__":

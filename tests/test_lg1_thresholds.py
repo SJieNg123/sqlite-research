@@ -172,9 +172,27 @@ class Reading(unittest.TestCase):
             w.writerow(header)
             w.writerows(rows)
 
+    def done(self, *dirs):
+        for d in dirs:
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "progress.tsv").write_text("2026-12-28T00:00:00Z\tstart\t1 invocations\n2026-12-28T09:00:00Z\tperiod done\t0 void invocations rerun\n")
+
+    def test_a_period_that_did_not_finish_is_refused(self):
+        with tempfile.TemporaryDirectory() as t:
+            p = Path(t) / "period1"
+            p.mkdir()
+            with self.assertRaises(SystemExit):
+                T.read([p])
+            (p / "progress.tsv").write_text("x\tstart\t2 invocations\nx\tinvocation end\t1\tC1 s01/r3\trc=2\nx\tstopped\tC1 s01/r3 exited 2\n")
+            with self.assertRaises(SystemExit):
+                T.read([p])
+            self.done(p)
+            self.assertEqual(T.read([p]), [])
+
     def test_records_of_every_runner_are_read_with_arm_and_rep(self):
         with tempfile.TemporaryDirectory() as t:
             p = Path(t) / "period1"
+            self.done(p, Path(t) / "period2")
             g = ["100.0", "1.5", "2.5", "1200.0", "3.0", "4.0"]
             self.write(p / "seed01/r3/index.tsv", ["run", "setting", "config", "arm", "rep", "warmup", *GUARD_HEAD],
                        [["x", "sqlite_default", "b14", "Dump hybrid", "0", "1", *g]])
@@ -203,12 +221,14 @@ class Reading(unittest.TestCase):
 
     def test_a_tag_without_arm_and_rep_stops(self):
         with tempfile.TemporaryDirectory() as t:
+            self.done(Path(t))
             self.write(Path(t) / "x/guard_records.tsv", ["tag", *GUARD_HEAD], [["nonsense", "1", "1", "1", "1", "1", "1"]])
             with self.assertRaises(SystemExit):
                 T.read([t])
 
     def test_main_writes_the_result_and_exits_1_when_the_rule_fails(self):
         with tempfile.TemporaryDirectory() as t:
+            self.done(Path(t) / "p")
             self.write(Path(t) / "p/r3/index.tsv", ["run", "setting", "config", "arm", "rep", "warmup", *GUARD_HEAD],
                        [["x", "harness", "a", "baseline", str(k % 2), "0", "100", "1", "1", "1000", "1", "1"] for k in range(20)])
             self.assertEqual(T.main([str(Path(t) / "p"), "--out", str(Path(t) / "th.json")]), 1)

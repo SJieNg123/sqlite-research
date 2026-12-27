@@ -38,7 +38,7 @@ import sys
 import time
 from pathlib import Path
 
-GAP_S = 0.5        # the monitor's windows are back to back; a later start than the last end by more is a gap
+GAP_S = 0.0        # the monitor's windows overlap by a scan; a start later than the last end is a gap
 STALE_S = 30       # no window ending in the last STALE_S: the monitor is not running
 CLEAR_S = 600      # LG1-amend2 a: 10 minutes of passing windows before an invocation runs again
 POLL_S = 5
@@ -104,9 +104,10 @@ def utc(t):
 
 
 def verdict(ws, s, e):
-    """None until a window ends at or after e; "" when passing windows cover [s, e] without a gap;
-    otherwise why the invocation that ran from s to e is void."""
-    if not ws or ws[-1][1] < e:
+    """None until a window starts at or after e (every window that overlaps [s, e] is then
+    written); "" when passing windows cover [s, e] without a gap; otherwise why the invocation that
+    ran from s to e is void."""
+    if not ws or ws[-1][0] < e:
         return None
     cover = [w for w in ws if w[1] >= s and w[0] <= e]
     if not cover or cover[0][0] > s:
@@ -118,6 +119,8 @@ def verdict(ws, s, e):
         if not ok:
             return f"a check failed, {utc(t0)} to {utc(t1)}"
         end = t1 if end is None else max(end, t1)
+    if end < e:
+        return f"no check from {utc(end)} to {utc(e)}"
     return ""
 
 

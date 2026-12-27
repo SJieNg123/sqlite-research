@@ -241,10 +241,27 @@ class Execute(unittest.TestCase):
         self.assertEqual(self.ran, ["a"])
         self.assertIn("stopped\tsnapshot 3", self.progress())
 
-    def test_a_runner_that_fails_ends_the_period(self):
+    def test_a_runner_that_fails_ends_the_period_unfinished(self):
         self.assertEqual(self.execute(FakeF(), [self.step("a", rc=2), self.step("b")]), 1)
         self.assertEqual(self.ran, ["a"])
         self.assertIn("stopped\ta exited 2", self.progress())
+        self.assertNotIn("period done", self.progress(), "tools/lg1_thresholds.py refuses such a period")
+
+    def test_a_launcher_that_dies_leaves_the_period_unfinished(self):
+        def die():
+            raise KeyboardInterrupt
+        with self.assertRaises(KeyboardInterrupt):
+            self.execute(FakeF(), [self.step("a", then=die)])
+        self.assertTrue((self.out / "DONE").exists())
+        self.assertNotIn("period done", self.progress())
+
+    def test_a_gap_over_the_end_of_a_step_voids_it(self):
+        def down():
+            if self.ran.count("a") == 1:
+                self.clock.down.append((self.clock.t + 50, self.clock.t + 70))   # the step runs 60 s
+        self.assertEqual(self.execute(FakeF(), [self.step("a", then=down)]), 0)
+        self.assertEqual(self.ran, ["a", "a"])
+        self.assertIn("no check from", (self.out / "voids.tsv").read_text())
 
     def test_an_existing_directory_is_never_reused(self):
         self.out.mkdir()
@@ -259,11 +276,12 @@ class Execute(unittest.TestCase):
 
 
 class Judging(unittest.TestCase):
-    W = [(0.0, 5.0, True), (5.0, 10.0, True), (10.0, 15.0, False), (15.0, 20.0, True)]
+    W = [(0.0, 5.0, True), (5.0, 10.0, True), (10.0, 15.0, False), (15.0, 20.0, True), (20.0, 25.0, True)]
 
-    def test_no_verdict_until_a_window_ends_after_the_step(self):
+    def test_no_verdict_until_a_window_starts_after_the_step(self):
         self.assertIsNone(P1.verdict(self.W, 1, 21))
         self.assertIsNone(P1.verdict([], 1, 2))
+        self.assertIsNone(P1.verdict(self.W[:2], 1, 9), "the window after the end may still fail")
 
     def test_passing_windows_from_start_to_end(self):
         self.assertEqual(P1.verdict(self.W, 1, 9), "")
@@ -273,14 +291,26 @@ class Judging(unittest.TestCase):
         self.assertTrue(P1.verdict(self.W, 1, 11).startswith("a check failed"))
         self.assertTrue(P1.verdict(self.W, 14, 16).startswith("a check failed"))
 
+    def test_a_failed_window_that_overlaps_the_end_by_a_scan_is_seen_whenever_judged(self):
+        k, k1, k2 = (1000.0, 1005.021, True), (1005.0, 1010.021, False), (1010.0, 1015.021, True)
+        self.assertIsNone(P1.verdict([k], 1001, 1005.01))
+        self.assertIsNone(P1.verdict([k, k1], 1001, 1005.01))
+        self.assertTrue(P1.verdict([k, k1, k2], 1001, 1005.01).startswith("a check failed"))
+
     def test_a_step_that_started_before_the_first_window(self):
         self.assertTrue(P1.verdict(self.W[1:], 1, 9).startswith("no check covers its start"))
 
     def test_a_gap(self):
-        self.assertTrue(P1.verdict([(0.0, 5.0, True), (7.0, 12.0, True)], 1, 11).startswith("no check from"))
+        self.assertTrue(P1.verdict([(0.0, 5.0, True), (7.0, 12.0, True), (12.0, 17.0, True)], 1, 11).startswith("no check from"))
+        self.assertTrue(P1.verdict([(0.0, 5.0, True), (5.0, 5.4, True), (5.5, 10.0, True), (10.0, 15.0, True)], 1, 9)
+                        .startswith("no check from"), "a 0.1 s gap is a gap")
+
+    def test_a_gap_at_the_end_with_the_next_window_after_it(self):
+        ws = [(0.0, 5.0, True), (5.0, 10.0, True), (20.0, 25.0, True)]
+        self.assertTrue(P1.verdict(ws, 1, 15).startswith("no check from 1970-01-01T00:00:10Z to 1970-01-01T00:00:15Z"))
 
     def test_clear_for_counts_back_to_back_passing_windows_up_to_now(self):
-        self.assertEqual(P1.clear_for(self.W, 20.0), 5.0)
+        self.assertEqual(P1.clear_for(self.W, 25.0), 10.0)
         self.assertEqual(P1.clear_for(self.W[:2], 10.0), 10.0)
         self.assertEqual(P1.clear_for(self.W[:2], 10.0 + P1.STALE_S + 1), 0.0, "a stale monitor clears nothing")
         self.assertEqual(P1.clear_for(self.W[:3], 15.0), 0.0)

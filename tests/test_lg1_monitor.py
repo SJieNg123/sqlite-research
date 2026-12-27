@@ -48,12 +48,12 @@ class Window(unittest.TestCase):
         share, kernel, top = self.share(a, b)
         self.assertAlmostEqual(share, 0.06)
         self.assertEqual(top, [("root", "x", 0.06)])
-        self.assertEqual(M.row(0, 5, share, kernel, top).split("\t")[3], "0")
+        self.assertEqual(M.row(0, 5, share, kernel, 0.0, top).split("\t")[3], "0")
 
     def test_under_five_percent_passes_and_five_fails(self):
         for ticks, ok in ((24, "1"), (25, "0")):
             share, kernel, top = self.share({(300, 300): t(1500, 1, 0)}, {(300, 300): t(1500, 1, ticks)})
-            self.assertEqual(M.row(0, 5, share, kernel, top).split("\t")[3], ok, ticks)
+            self.assertEqual(M.row(0, 5, share, kernel, 0.0, top).split("\t")[3], ok, ticks)
 
     def test_off_the_measurement_cpus_is_not_counted(self):
         self.assertEqual(self.share({(300, 300): t(1500, 1, 0, cpu=3)}, {(300, 300): t(1500, 1, 100, cpu=3)})[0], 0)
@@ -71,11 +71,38 @@ class Window(unittest.TestCase):
         self.assertEqual((share, top), (0, []))
         self.assertAlmostEqual(kernel, 0.04)
 
-    def test_the_row_names_no_user(self):
-        share, kernel, top = self.share({(300, 300): t(1500, 1, 0, comm="make\tx;y")}, {(300, 300): t(1500, 1, 60, comm="make\tx;y")})
-        line = M.row(1.0, 6.0, share, kernel, top)
-        self.assertEqual(line.count("\t"), 5)
-        self.assertEqual(line.rstrip("\n").split("\t")[5], "other user:make x,y:0.120")
+    def test_the_row_names_no_user_and_is_one_line_whatever_the_comm(self):
+        comm = "make\tx;y\nz\r"
+        share, kernel, top = self.share({(300, 300): t(1500, 1, 0, comm=comm)}, {(300, 300): t(1500, 1, 60, comm=comm)})
+        line = M.row(1.0, 6.0, share, kernel, 0.0, top)
+        self.assertEqual((line.count("\t"), line.count("\n"), line.count("\r")), (6, 1, 0))
+        self.assertEqual(line.rstrip("\n").split("\t")[6], "other user:make x y z :0.120")
+
+
+class Bound(unittest.TestCase):
+    STAT = "cpu  1 2 3 4\ncpu3 100 0 0 900 0 0 0 0 0 0\ncpu8 {u} {n} {s} 9000 {io} {irq} {sirq} {st} 0 0\ncpu24 10 0 5 9000 0 0 0 0 0 0\n"
+
+    def stat(self, u=0, n=0, s=0, io=0, irq=0, sirq=0, st=0):
+        return self.STAT.format(u=u, n=n, s=s, io=io, irq=irq, sirq=sirq, st=st)
+
+    def test_busy_is_user_nice_system_steal_of_the_cpus_only(self):
+        self.assertEqual(M.busy_s(self.stat(u=100, n=10, s=20, io=500, irq=7, sirq=9, st=3), CPUS, 100), (133 + 15) / 100)
+
+    def test_short_foreign_processes_the_scan_missed_fail_the_window(self):
+        a, b = self.stat(), self.stat(u=430)            # 4.3 s busy on CPU 8; the scan saw none of it
+        low = M.bound(M.busy_s(b, CPUS, 100) - M.busy_s(a, CPUS, 100), 0.0, 0.0, 0.0, 5.0)
+        self.assertAlmostEqual(low, 0.86)
+        self.assertEqual(M.row(0, 5, 0.0, 0.0, low, []).split("\t")[3], "0")
+
+    def test_sjie_time_and_kernel_threads_are_taken_off(self):
+        self.assertAlmostEqual(M.bound(4.3, 4.6, 0.5, 0.04, 5.0), (4.3 - 0.2 - 4.1) / 5.0)
+        self.assertEqual(M.row(0, 5, 0.0, 0.0, 0.049, []).split("\t")[3], "1")
+        self.assertEqual(M.row(0, 5, 0.0, 0.0, 0.05, []).split("\t")[3], "0")
+
+    def test_own_time_off_the_cpus_counts_only_threads_off_them_at_both_scans(self):
+        a = {(100, 100): t(2003, 1, 0, cpu=3), (100, 101): t(2003, 1, 0, cpu=3), (300, 300): t(1500, 1, 0, cpu=3)}
+        b = {(100, 100): t(2003, 1, 50, cpu=3), (100, 101): t(2003, 1, 30, cpu=9), (300, 300): t(1500, 1, 70, cpu=3)}
+        self.assertAlmostEqual(M.own_off_s(a, b, CPUS, 100), 0.5)
 
 
 class InvocationWalls(unittest.TestCase):
