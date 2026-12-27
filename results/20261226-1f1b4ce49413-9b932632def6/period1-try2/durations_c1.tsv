@@ -1,0 +1,11 @@
+config	runs	harness_mean_s	harness_p50_s	guard_windows_s	runner_and_scans_s	step_mean_s	lg1_harness_s	lg1_run_s
+a	1152	0.43	0.43	0.20	0.03	0.66	0.17	1.0
+b100	1152	6.04	6.02	0.20	0.03	6.27	1.6	2.4
+b14	1152	6.56	6.62	0.20	0.02	6.78	1.4	2.2
+u_w200	1152	0.64	0.63	0.20	0.03	0.87	0.4	1.2
+
+invocation	runs	wall_min	per_run_s
+C1 s01/r3	1152	67.4	3.51
+C1 s02/r3	1152	70.3	3.66
+C1 s03/r3	1152	70.4	3.67
+C1 s04/r3	1152	71.8	3.74

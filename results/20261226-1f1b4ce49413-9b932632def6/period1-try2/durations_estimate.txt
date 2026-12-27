@@ -1,0 +1,45 @@
+measured seconds per run
+  A          3224 runs    45.4 min  0.84 s/run
+  B            84 runs     1.2 min  0.87 s/run
+  C          2082 runs    32.1 min  0.93 s/run
+  D            46 runs     0.7 min  0.85 s/run
+  E           480 runs     6.8 min  0.85 s/run
+  K           184 runs     2.6 min  0.84 s/run
+  aging      1320 runs    17.6 min  0.80 s/run
+  grace       138 runs     1.9 min  0.85 s/run
+  ram         460 runs    59.8 min  7.80 s/run
+  ycsb       1275 runs    21.2 min  1.00 s/run
+  run_r3 a       0.66 s/run
+  run_r3 b100    6.27 s/run
+  run_r3 b14     6.78 s/run
+  run_r3 u_w200  0.87 s/run
+
+period 1 (no pause)
+  C1  11.67 h
+  C4  2.62 h
+  C6  0.71 h
+  C5  0.29 h
+  total 15.3 h
+period 2 (no pause)
+  C2  1.53 h
+  C3  11.35 h
+  C7  0.30 h (not measured, LG1's estimate)
+  total 13.2 h
+  fallback (ii) if needed: 6.2 h more, plus C7 again
+
+final batch (no pause): label, runs, final_batch_plan's estimate, measured
+  check_readahead       2 runs    0.0 h    0.0 h
+  family A          16120 runs    3.2 h    3.8 h
+  family B            420 runs    0.1 h    0.1 h
+  family C          20820 runs    4.2 h    5.4 h
+  family D            230 runs    0.0 h    0.1 h
+  family E            960 runs    0.2 h    0.2 h
+  family K            920 runs    0.2 h    0.2 h
+  grace               138 runs    0.0 h    0.0 h
+  ram                 460 runs    0.1 h    1.0 h
+  aging              6600 runs    1.0 h    1.5 h
+  run_r3            42240 runs   19.9 h   42.8 h
+  ycsb               7650 runs    2.2 h    2.1 h
+  run_r1              150 runs    0.1 h    0.1 h
+  total             96710 runs   31.3 h   57.2 h
+  not measured, estimate kept: check_readahead, run_r1
