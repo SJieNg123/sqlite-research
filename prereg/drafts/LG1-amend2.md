@@ -83,7 +83,24 @@ Neither snapshot saw it, because both fell outside those 68 s (14:46:40Z and 14:
 - `load_during` is unchanged: the run is void and retried, as in LG1.
 - The report of the final batch lists the total time spent waiting in the gate and the number of waits, per runner. These come from `waited_s` in every record; a wait is a record with `waited_s` > 0.
 
-**A limit of this rule.** While the gate waits, the runner writes nothing. A load that never ends therefore holds the batch with no message, and the operator sees it only as progress that has stopped.
+**The batch says that it is waiting.**
+- While the gate waits, it writes one line to the batch's status file, `log.tsv` in the batch directory. It writes one when the wait starts and one every 5 minutes. It writes a last one when the wait ends (`gate clear`), when a finite `max_wait_s` gives up (`gate gave up`), or when an exception interrupts the wait (`gate interrupted`).
+- Each line has:
+  - the time;
+  - `since`, the time the wait started;
+  - `waited_s`, how long it has waited;
+  - the load: the last gate window's two residuals (`rq_ms`, `stat_ms`) and the five busiest threads on the 16 CPUs (pid, category, command, share, CPU);
+  - the runner's pid.
+- The line names no user. Each thread is written as its category: own, root, system or other user. A command name's control characters, tabs, `;` and `:` become spaces, so that each event stays one line.
+- The same line also goes to the runner's stderr log. An operator can therefore tell a batch that waits from one that hangs.
+- If the status file cannot be written, the gate only warns on stderr and goes on. The line is for the operator and does not change the run.
+- A runner killed by a signal (SIGTERM, SIGKILL) writes no last line.
+- `scripts/final_batch.py` passes the file to each runner in `LOAD_GUARD_STATUS`. A caller's own value of that variable never reaches a runner.
+- The calibration's runners get no such file and never wait (record mode).
+
+## c2. The final batch starts the way the calibration does
+
+The final batch is started inside a scope under `user@2003.service/app.slice` (`systemd-run --user --scope`), as the calibration's launcher is (b above). The runs therefore have the same execution environment in both: the same cgroup position, with no CPU, memory or pids limit, and weight 100. The start command in `notes/window-plan.md` says so.
 
 In record mode, during the calibration, the gate never waits, so this change has no effect on the calibration's runs.
 
@@ -134,5 +151,8 @@ The cause is the harness time of configurations b100 and b14:
   - `tools/lg1_guard_summary.py`: it leaves out `void/`;
   - `tools/lg1_c1_wall.py` and `tools/lg1_reestimate.py` (new);
   - tests in `tests/test_lg1_periods.py`, `tests/test_lg1_monitor.py` and `tests/test_lg1_thresholds.py`.
-- **main (the build that the calibration and the final batch run):** `scripts/cpu_guard.py` reads `max_wait_s: null` as no limit, and `config/load_guard.json` sets it; tests and mutations in `tests/test_cpu_guard.py` and `tests/mutate_cpu_guard.py`.
+- **main (the build that the calibration and the final batch run):**
+  - `scripts/cpu_guard.py` reads `max_wait_s: null` as no limit, and `config/load_guard.json` sets it;
+  - the gate's status lines (`scripts/cpu_guard.py`), and `scripts/final_batch.py` passing `LOAD_GUARD_STATUS`, which is classed in `tools/final_batch_env.py`;
+  - tests and mutations in `tests/test_cpu_guard.py`, `tests/mutate_cpu_guard.py` and `tests/test_final_batch_gate_status.py`.
 - The commits are listed when this amendment is registered.

@@ -126,12 +126,15 @@ cd $FB && BENCH_LOCK_WAIT=600 setsid nohup scripts/bench_lock.sh python3 $L/tool
 
 ```bash
 cd /home/sjie/restored-u03/sqlite-final-batch
-setsid nohup python3 scripts/final_batch.py run --commit <COMMIT> --quiet-check b --max-blocks <N> \
+setsid nohup taskset -c 0-7 systemd-run --user --scope --quiet --unit=final-batch-$(date +%s) -- \
+  python3 scripts/final_batch.py run --commit <COMMIT> --quiet-check b --max-blocks <N> \
   > <log> 2>&1 < /dev/null &
 python3 scripts/final_batch.py status        # 看進度
 ```
 
-- **配合時段長度。** `--max-blocks <N>` 讓 batch 跑完 N 個 block 就在 block 之間停下來。每個 block 大約 3.1 h，所以 `<N>` 取「時段長度 ÷ 3.1 h」再無條件捨去，並且依上面的建議多留餘裕。
+- **和校準一樣在 scope 裡跑（LG1-amend2 c2）。** `systemd-run --user --scope` 讓 batch 在 `user@2003.service/app.slice` 底下的 scope 裡跑，和校準的 launcher 一樣。`taskset -c 0-7` 只是讓 systemd-run 本身落在 0–7；入口腳本經過 bench_lock.sh 重新執行時，會換到量測用的 CPU。
+- **等待時的狀態（LG1-amend2 c）。** gate 等待時，會在 batch 目錄的 `log.tsv` 寫 `gate waiting`：開始時一行，之後每 5 分鐘一行，結束時寫 `gate clear`。`tail -f <batch 目錄>/log.tsv` 就看得到。
+- **配合時段長度。** `--max-blocks <N>` 讓 batch 跑完 N 個 block 就在 block 之間停下來。依 LG1-amend2 d 的實測，每個 block 大約 5.7 h（原估計 3.1 h），所以 `<N>` 取「時段長度 ÷ 3.1 h」再無條件捨去，並且依上面的建議多留餘裕。
 - **block 開始時的等待。** 每個 block 開始前，入口腳本都會查安靜條件；不符時，它每 60 s 再查一次，直到符合為止。這是入口腳本原本的設計，只發生在時段之內。如果時段快結束了，它還在等待，就停止它。下一個時段用同一個指令續跑。
 
 **續跑和作廢。**
