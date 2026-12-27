@@ -46,19 +46,30 @@ Neither snapshot saw it, because both fell outside those 68 s (14:46:40Z and 14:
 - **The condition.** Those threads, on the 16 measurement CPUs, use less than 5% of one CPU in total over each window.
 - **How it is measured.** A sample is taken every 5 s, back to back. Each window runs from one sample to the next, so the windows leave no gap. A window passes only when both of these measures are below 5% of one CPU:
   - **The per-thread share.** The guard's per-thread scan (`scripts/cpu_guard.py` `_scan`) is part of each sample. A foreign thread counts when its last CPU at either scan is a measurement CPU. A thread that started inside the window counts with all its CPU time.
-  - **A lower bound.** It covers what the scan cannot see: a process that exits before the next scan, and a thread that runs on the 16 CPUs between scans but sits elsewhere at both. The bound is the busy time of the 16 CPUs in `/proc/stat` (user, nice, system and steal; not idle, iowait, irq or softirq), minus the kernel threads' time there, minus all of sjie's CPU time. sjie's CPU time comes from `/sys/fs/cgroup/user.slice/user-2003.slice/cpu.stat`, which includes processes that have exited. The time the scan saw sjie's threads use off the 16 CPUs is added back.
-  - The adversarial review found the reason for the bound: 14 short processes used 86% of one CPU while the per-thread share read 0.4%.
-  - Checked on this host on 2026-12-27:
-    - idle, the bound read −0.016 to +0.003;
-    - under a bursty load of sjie's own on CPUs 10, 12 and 13 (1.35 CPUs, short processes included), it read −0.011 to +0.011;
-    - a burst of short processes that used 0.92 of one CPU on CPU 8 gave a bound of 0.92 when its time was left out of sjie's, and 0.003 when it was counted as sjie's.
-- **Where it runs.** `tools/lg1_monitor.py`, pinned to CPUs 0–7, writes one row per window to `OUT/monitor.tsv`. The launcher judges each invocation from these rows. Each row has the window, the per-thread share, the bound, the kernel threads' share, and the heaviest foreign threads. The rows name no user: each thread is written only as its category (root, system, other user), its command name and its share. Control characters in a command name are replaced, so that a row stays one line.
+  - **A lower bound.** It covers what the scan cannot see: a process that exits before the next scan, and a thread that runs on the 16 CPUs between scans but sits elsewhere at both. The bound is the busy time of the 16 CPUs, minus:
+    - the kernel threads' time there;
+    - the CPU time of the launcher's slice (`user@2003.service/app.slice`, from its `cpu.stat`, which includes processes that have exited). The launcher runs in a scope there (`systemd-run --user --scope`), and so do the scopes that configurations b100 and b14 and the RAM pressure runs start;
+    - the time of sjie's other threads that the scan saw on the 16 CPUs.
+  - The busy time is measured twice, and the bound is the smaller of the two:
+    - from `/proc/stat` (user, nice, system and steal; not idle, iowait, irq or softirq). Its 10 ms ticks count a task under a CPU quota high: under b14's quota, 1,250–1,280 ms against 709–726 ms of real CPU time;
+    - from `/proc/schedstat` (field 7, in ns). It counts a task that keeps its CPU late.
+  - Why the bound exists. The adversarial review found that 14 short processes used 86% of one CPU while the per-thread share read 0.4%. A second round found two problems with a first version of the bound, and both are fixed:
+    - the `/proc/stat` overcount under b14's quota pushed our own runs over 5%;
+    - subtracting all of sjie's CPU time let sjie's short commands on CPUs 0–7 hide foreign load.
+  - Checked on this host on 2026-12-27 with the real monitor:
+    - idle: −0.003 to +0.003;
+    - a b14 quota load of two busy threads in the slice: +0.0001 to +0.0023, while `/proc/stat` alone read 0.048 to 0.054;
+    - a load that keeps its CPU for 0.4 s in every 0.66 s, in the slice: −0.023 to −0.003;
+    - short processes on CPU 8 outside the slice, standing in for foreign ones: 0.91 to 0.96, and the windows failed.
+- **Where it runs.** `tools/lg1_monitor.py`, pinned to CPUs 0–7, writes one row per window to `OUT/monitor.tsv`. The launcher judges each invocation from these rows. Each row has the window, the per-thread share, the bound (and its two versions), the kernel threads' share, and the heaviest foreign threads.
+- **The launcher's scope.** The launcher must run in a scope under `user@2003.service/app.slice`; otherwise it starts nothing. That slice has the same CPU, memory and pids settings as the session scope it ran in before (no limit, weight 100), so the runs see the same environment.
+- **A window longer than 10 s counts as a failed check.** This catches a monitor that stalled, for example under memory pressure, because the 5% would otherwise be averaged over a longer time. The rows name no user: each thread is written only as its category (root, system, other user), its command name and its share. Control characters in a command name are replaced, so that a row stays one line.
 - **The 10-minute snapshots are still taken and recorded** (`tools/lg1_snapshots.py`), but they no longer stop anything.
 - **Scope.** This check applies to the calibration. The final batch's quiet check at the start of each block (`scripts/final_batch.py` `wait_quiet`, version b) does not change. During the final batch, load is caught run by run by the guard, which is then in enforce mode.
 
 **Limits of the check.**
-- The bound is too lenient by the CPU time sjie's processes use off the 16 CPUs that the scan does not see, such as short commands of sjie's on CPUs 0–7. Idle, that came to at most 1.6% of one CPU.
-- `/proc/stat` counts in 10 ms ticks.
+- A short process of sjie's outside the launcher's slice that runs on the 16 CPUs counts as foreign in the bound, which can void an invocation. This errs toward voiding, not toward accepting load. sjie's own commands during a period therefore run on CPUs 0–7 (`taskset -c 0-7`).
+- The bound counts a foreign task that keeps a CPU late in schedstat, and the smaller of the two measures may then lag by up to about 190 ms (`scripts/probe_schedstat.out`), or 4% of one CPU in one window. Such a task is long-lived, so the per-thread share sees it.
 - A root process that a process of sjie's started counts as foreign when that parent has exited and the process was re-parented to a process that is not sjie's.
 
 ## c. The final batch: load_before waits without a limit
