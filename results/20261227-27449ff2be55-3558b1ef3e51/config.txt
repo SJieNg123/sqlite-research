@@ -1,0 +1,10 @@
+git 27449ff2be55dc92228856984f81429922c543c7
+build 27449ff2be55dc92228856984f81429922c543c7
+harness_sha256 77e4e937af8f5ecbb1a8d1a3eec8daf42e79ea630de050556cce2ed3f3d0b159
+warmer_sha256 616018ab8038d6520108b68cefba4e1e991e61ed457d524474716df69b7b612c
+period1_plan_sha256 79e776d9c76f95927d9e607ae163e487c2b4e71da99773cdb0d1e2cd3235efc6
+launcher_sha256 2a42f9cb39f7757fe934e995f9d63083b9367537713870be7f89ea013b6e6a03
+quiet_version b
+procedure LG1-amend2 (monitor every 5 s; void, pause and rerun)
+guard config/load_guard.json thresholds null (record), max_wait_s null
+config_hash 3558b1ef3e51
