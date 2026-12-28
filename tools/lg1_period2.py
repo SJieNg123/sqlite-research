@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""LG1 calibration, period 2 (prereg/LG1.md): C2 (the smoke run) and C3 (guardrail 4), record mode.
+"""LG1 guardrail 4, C3 (prereg/LG1.md; LG1-amend3 drops C2 and the judging of invocations), record mode.
 
   python3 tools/lg1_period2.py plan FB OLD
       print the invocations in order; takes no lock
@@ -10,8 +10,6 @@ FB is the batch worktree at the build. OLD is a worktree of commit e564b5d (run_
 guard and the runner pinning), with FB's harness binary copied in (cp) and test.db checked out. OUT
 is a new directory outside FB.
 
-  C2  s01/r3 and s02/r3 with --configs b100,b14,u_w200 --arms "Dump lead L=0us,Skel lead L=0us,Dump hybrid"
-      (config/r3_dispatch.json's reps: 10 and 1 warmup) -> OUT/c2/seedNN
   C3  for each seed 1-10, the old and the new run_r3.py with the four arms of LG1's guardrail 4 over
       every configuration and setting, --reps C3_REPS; odd seeds run old then new, even seeds new
       then old -> OUT/c3/old/seedNN, OUT/c3/new/seedNN
@@ -21,9 +19,11 @@ unified_v7 sets of its own checkout, as it always did.
 
 Before the first run: OLD is at e564b5d with no tracked change, its harness binary and test.db
 have FB's sha256; the caller's environment passes tools/final_batch_env.py; every new-runner dry
-run passes; LG1's quiet-machine conditions of version b hold; tools/lg1_monitor.py is writing its
-windows. Each invocation is judged, voided and run again as in tools/lg1_period1.py (LG1-amend2 a).
-STOP in OUT stops the period at the next invocation boundary; DONE is written at the end.
+run passes; tools/lg1_monitor.py is writing its windows (OUT/monitor.tsv). LG1-amend3 b: the
+quiet-machine conditions of version b are recorded (OUT/quiet_start.json) and stop nothing, and no
+invocation is judged, voided or run again; the monitor's windows serve only the sensitivity version
+of tools/lg1_reports.py guardrail4 (LG1-amend3 d). STOP in OUT stops the period at the next
+invocation boundary, and so does a runner that exits non-zero; DONE is written at the end.
 
 C3_REPS is 5, LG1's "5 reps each" (run_r3 adds 1 warmup, so 6 runs per cell and runner). LG1's
 count of 9,600 runs for C3 does not include the warmups.
@@ -39,7 +39,6 @@ sys.path.insert(0, str(HERE))
 import lg1_period1 as P1  # noqa: E402
 
 OLD_COMMIT = "e564b5d"
-C2_ARGS = ["--configs", "b100,b14,u_w200", "--arms", "Dump lead L=0us,Skel lead L=0us,Dump hybrid"]
 C3_ARMS = "baseline,Skel serial-perpage,Dump serial-chunked,Dump lead L=2000us"
 C3_REPS = 5
 SEEDS = range(1, 11)
@@ -54,7 +53,7 @@ def r3_argv(seed, extra):
 def period(P, plan):
     """[(part, seed, runner, argv)]: runner is "new" (an invocation of FB's plan) or "old"."""
     r3 = {i.block: i for i in plan if i.runner == "run_r3"}
-    steps = [("C2", s, "new", r3[s]._replace(argv=r3_argv(s, C2_ARGS))) for s in (1, 2)]
+    steps = []
     c3 = ["--arms", C3_ARMS, "--reps", str(C3_REPS)]
     for s in SEEDS:
         pair = [("C3", s, "old", r3_argv(s, c3)), ("C3", s, "new", r3[s]._replace(argv=r3_argv(s, c3)))]
@@ -63,7 +62,7 @@ def period(P, plan):
 
 
 def outdir(out, part, seed, runner):
-    return out / ("c2" if part == "C2" else f"c3/{runner}") / f"seed{seed:02d}"
+    return out / f"c3/{runner}" / f"seed{seed:02d}"
 
 
 def sha256(p):
@@ -132,7 +131,7 @@ def main():
         sys.exit(f"{out} is inside a worktree")
     P1.require_lock(fb, "lg1_period2.py")
     gate_invs = sorted({x.id: x for _p, _s, r, x in steps if r == "new"}.values(), key=lambda i: i.id)
-    return P1.execute(F, out, steps_of(F, fb, old, out, steps), gate_invs, old_problems(fb, old))
+    return P1.execute(F, out, steps_of(F, fb, old, out, steps), gate_invs, old_problems(fb, old), judged=False)
 
 
 if __name__ == "__main__":

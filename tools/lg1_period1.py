@@ -184,11 +184,13 @@ def own_cgroup():
     return Path("/proc/self/cgroup").read_text().strip().split("::", 1)[-1]
 
 
-def execute(F, out, steps, gate_invs, problems=(), clock=time.time, sleep=time.sleep, cgroup=own_cgroup):
+def execute(F, out, steps, gate_invs, problems=(), clock=time.time, sleep=time.sleep, cgroup=own_cgroup,
+            judged=True):
     """The run of a period, under the lock: checks, then each step in order, each judged by the
     monitor's windows and run again after a pause when void. steps are (label, run, paths) with
     run() -> rc and paths what it writes, inside out. problems are reasons found before (each
-    stops the start)."""
+    stops the start). judged=False is LG1-amend3 b: the quiet conditions are recorded and do not
+    stop the start, and no step is judged, voided or run again; the monitor must still be writing."""
     out.mkdir(parents=True, exist_ok=False)
     here = Path(__file__).resolve().parent
     (out / "launcher.txt").write_text("".join(f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.name}\n"
@@ -204,10 +206,10 @@ def execute(F, out, steps, gate_invs, problems=(), clock=time.time, sleep=time.s
         F.gate(gate_invs, Batch(out))
         failed, rec = F.quiet_conditions("b")
         (out / "quiet_start.json").write_text(json.dumps(dict(rec, failed=failed), indent=1) + "\n")
-        if failed:
+        if failed and judged:
             log(out, "not started", "quiet conditions: " + "; ".join(failed))
             return 1
-        log(out, "quiet ok", f"memavail_kb={rec['memavail_kb']}", f"other_users_share={rec['other_users_share']}")
+        log(out, "quiet ok" if not failed else "quiet recorded", *failed, f"memavail_kb={rec['memavail_kb']}", f"other_users_share={rec['other_users_share']}")
         t = clock()
         while not (windows(out) and windows(out)[-1][1] >= t):
             if clock() - t > STALE_S:
@@ -228,7 +230,7 @@ def execute(F, out, steps, gate_invs, problems=(), clock=time.time, sleep=time.s
             if rc != 0:
                 log(out, "stopped", f"{label} exited {rc}")
                 return 1
-            why = judge(out, s, e, clock, sleep)
+            why = judge(out, s, e, clock, sleep) if judged else ""
             if not why:
                 log(out, "invocation ok", n + 1, label)
                 n += 1

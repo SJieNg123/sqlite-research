@@ -46,17 +46,15 @@ class PeriodOne(unittest.TestCase):
 class PeriodTwo(unittest.TestCase):
     steps = P2.period(P, PLAN)
 
-    def test_c2_first_then_c3_alternating(self):
-        self.assertEqual([(p, s, r) for p, s, r, _x in self.steps[:2]], [("C2", 1, "new"), ("C2", 2, "new")])
-        c3 = [(s, r) for p, s, r, _x in self.steps if p == "C3"]
+    def test_only_c3_alternating(self):
+        self.assertEqual({p for p, _s, _r, _x in self.steps}, {"C3"}, "LG1-amend3 a: no C2")
+        c3 = [(s, r) for p, s, r, _x in self.steps]
         self.assertEqual(c3[:4], [(1, "old"), (1, "new"), (2, "new"), (2, "old")])
         self.assertEqual(len(c3), 20)
         self.assertEqual({s for s, _r in c3}, set(range(1, 11)))
 
     def test_arguments(self):
-        c2 = self.steps[0][3].argv
-        self.assertEqual(c2[-4:], ["--configs", "b100,b14,u_w200", "--arms", "Dump lead L=0us,Skel lead L=0us,Dump hybrid"])
-        for p, s, r, x in self.steps[2:]:
+        for p, s, r, x in self.steps:
             argv = x if r == "old" else x.argv
             self.assertEqual(argv[:6], ["python3", "scripts/run_r3.py", "run", "--seeds", str(s), "--outdir"])
             self.assertEqual(argv[-4:], ["--arms", P2.C3_ARMS, "--reps", "5"])
@@ -65,8 +63,21 @@ class PeriodTwo(unittest.TestCase):
 
     def test_outdirs(self):
         o = Path("/o")
-        self.assertEqual(P2.outdir(o, "C2", 1, "new"), Path("/o/c2/seed01"))
+        self.assertEqual(P2.outdir(o, "C3", 1, "new"), Path("/o/c3/new/seed01"))
         self.assertEqual(P2.outdir(o, "C3", 10, "old"), Path("/o/c3/old/seed10"))
+
+    def test_run_executes_in_record_mode(self):
+        seen = {}
+        saved = P1.execute, P1.require_lock, sys.argv
+        P1.execute = lambda *a, **k: seen.update(k) or 0
+        P1.require_lock = lambda fb, prog: None
+        try:
+            with tempfile.TemporaryDirectory() as t:
+                sys.argv = ["lg1_period2.py", "run", str(ROOT), str(ROOT), str(Path(t) / "p2")]
+                self.assertEqual(P2.main(), 0)
+        finally:
+            P1.execute, P1.require_lock, sys.argv = saved
+        self.assertIs(seen.get("judged"), False, "LG1-amend3 b: C3 is not judged by the monitor")
 
     def test_a_worktree_not_at_e564b5d_is_refused(self):
         self.assertTrue(any("is not at e564b5d" in p for p in P2.old_problems(ROOT, ROOT)))
@@ -129,9 +140,9 @@ class Execute(unittest.TestCase):
         self.cgroup = P1.SLICE + "run-p1.scope"
         self.ran = []
 
-    def execute(self, f, steps, gate=(), problems=()):
+    def execute(self, f, steps, gate=(), problems=(), judged=True):
         return P1.execute(f, self.out, steps, list(gate), problems, clock=self.clock, sleep=self.clock.sleep,
-                          cgroup=lambda: self.cgroup)
+                          cgroup=lambda: self.cgroup, judged=judged)
 
     def step(self, name, rc=0, then=None, seconds=60):
         d = self.out / "seed01" / name
@@ -261,6 +272,37 @@ class Execute(unittest.TestCase):
         with self.assertRaises(KeyboardInterrupt):
             self.execute(FakeF(), [self.step("a", then=die)])
         self.assertTrue((self.out / "DONE").exists())
+        self.assertNotIn("period done", self.progress())
+
+    def test_record_mode_runs_each_step_once_whatever_the_checks_say(self):
+        load = lambda: self.clock.bad.append((self.clock.t, self.clock.t + 30))  # noqa: E731
+        f = FakeF(["other users use 0.08"])
+        self.assertEqual(self.execute(f, [self.step("a"), self.step("b", then=load), self.step("c")], ["g"], judged=False), 0)
+        self.assertEqual((self.ran, f.gated), (["a", "b", "c"], [["g"]]))
+        self.assertFalse((self.out / "void").exists())
+        self.assertFalse((self.out / "voids.tsv").exists())
+        self.assertIn("quiet recorded\tother users use 0.08", self.progress())
+        self.assertIn("invocation ok\t2\tb", self.progress())
+        self.assertNotIn("paused", self.progress())
+        self.assertEqual(len((self.out / "seed01/b/rows.tsv").read_text().splitlines()), 1)
+        self.assertIn('"failed": [\n  "other users use 0.08"', (self.out / "quiet_start.json").read_text())
+
+    def test_record_mode_still_needs_the_monitor_the_slice_and_a_clean_start(self):
+        self.clock.running = False
+        self.assertEqual(self.execute(FakeF(), [self.step("a")], judged=False), 1)
+        self.assertIn("no window from tools/lg1_monitor.py", self.progress())
+        self.assertEqual(self.ran, [])
+
+    def test_record_mode_outside_the_slice_or_with_a_problem_starts_nothing(self):
+        self.cgroup = "/user.slice/user-2003.slice/session-1.scope"
+        self.assertEqual(self.execute(FakeF(), [self.step("a")], problems=["old worktree"], judged=False), 1)
+        self.assertIn("old worktree", self.progress())
+        self.assertIn("not in a scope under", self.progress())
+        self.assertEqual(self.ran, [])
+
+    def test_record_mode_stops_on_a_failed_runner(self):
+        self.assertEqual(self.execute(FakeF(), [self.step("a", rc=2), self.step("b")], judged=False), 1)
+        self.assertEqual(self.ran, ["a"])
         self.assertNotIn("period done", self.progress())
 
     def test_a_gap_over_the_end_of_a_step_voids_it(self):

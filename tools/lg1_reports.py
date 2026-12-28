@@ -22,19 +22,37 @@ their index.tsv), as LG1 requires, or nothing is written. guardrail4_report.tsv 
 the mean d and of the CI ends, and whether every cell passes (LG1: no arm-to-arm comparison);
 guardrail4_cells.tsv holds each cell's mean d and CI. cum(M) is t_end_ns of the M-th row of the
 run's timeline.csv; the ratio is all that is written.
+
+LG1-amend3 d, the sensitivity version, side by side: the same computation with a fresh
+random.Random(20261211), keeping only the runs that passing windows of PERIOD2_DIR/monitor.tsv cover
+from start_utc to end_utc + 1 s without a gap (tools/lg1_period1.py verdict; index.tsv's times are
+whole seconds). -> guardrail4_cells_sensitivity.tsv, guardrail4_report_sensitivity.tsv, and
+guardrail4_excluded.tsv (per runner, setting, configuration and arm: the valid measured runs, how
+many the version leaves out, and their share). A run in the monitor's last window counts as covered
+when that window passes. In the sensitivity version a cell left with fewer than SENS_MIN_SEEDS (5) seeds
+of both runners gets no CI and "n/a"; the main version stops on a cell with none, writing nothing, as it always did. The judgement is
+the main version's: the exit code and the printed rows are its. guardrail4_versions.tsv gives both
+versions' verdicts and whether they differ.
 """
+import calendar
 import csv
+import math
 import random
 import re
 import statistics
 import sys
+import time
 from collections import defaultdict
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import lg1_period1 as P1  # noqa: E402
 
 MARGIN = 0.05
 BOOT = 10000
 BOOT_SEED = 20261211
 GUARD_M = (1, 100)
+SENS_MIN_SEEDS = 5   # LG1-amend3 d: fewer seeds of both runners than half of the 10 gives no value
 
 
 def runs(d):
@@ -90,12 +108,13 @@ def cum(attempt, m):
     return int(rows[m - 1]["t_end_ns"])
 
 
-def medians(p2, runner):
-    """{(config, setting, workload, arm, M): {seed: median cum(M)}} of one runner's valid measured reps."""
+def medians(p2, runner, keep=lambda row: True):
+    """{(config, setting, workload, arm, M): {seed: median cum(M)}} of one runner's valid measured reps
+    that keep(row) accepts."""
     reps = defaultdict(lambda: defaultdict(list))
     for d in sorted((p2 / "c3" / runner).glob("seed[0-9][0-9]")):
         for row, a in runs(d):
-            if row["warmup"] != "0" or row["rc"] != "0" or row["valid"] != "1":
+            if row["warmup"] != "0" or row["rc"] != "0" or row["valid"] != "1" or not keep(row):
                 continue
             for m in GUARD_M:
                 reps[(row["config"], row["setting"], row["w"], row["arm"], m)][int(row["seed"])].append(cum(a, m))
@@ -119,11 +138,59 @@ def guardrail4(p2):
     new, old = medians(p2, "new"), medians(p2, "old")
     if set(new) != set(old):
         raise SystemExit(f"the two runners' cells differ: {sorted(set(new) ^ set(old))[:3]}")
+    report = judge(p2, new, old, sorted(new), "")
+    ws = windows(p2) + [(math.inf, math.inf, True)]   # verdict waits for a window after the run; the monitor has ended
+    keep = lambda row: P1.verdict(ws, utc_s(row["start_utc"]), utc_s(row["end_utc"]) + 1) == ""  # noqa: E731
+    sens = judge(p2, medians(p2, "new", keep), medians(p2, "old", keep), sorted(new), "_sensitivity")
+    write(p2 / "guardrail4_versions.tsv", [("version", "passes"), ("main", report[-1][-1]), ("sensitivity", sens[-1][-1]),
+                                           ("judgements_differ", "yes" if report[-1][-1] != sens[-1][-1] else "no")])
+    excluded = [("runner", "setting", "config", "arm", "valid_measured_runs", "left_out", "share_left_out")]
+    for runner in ("new", "old"):
+        n = defaultdict(lambda: [0, 0])
+        for d in sorted((p2 / "c3" / runner).glob("seed[0-9][0-9]")):
+            for row, _a in runs(d):
+                if row["warmup"] == "0" and row["rc"] == "0" and row["valid"] == "1":
+                    k = (row["setting"], row["config"], row["arm"])
+                    n[k][0] += 1
+                    n[k][1] += not keep(row)
+        excluded += [(runner, *k, v, x, f"{x / v:.4f}") for k, (v, x) in sorted(n.items())]
+    write(p2 / "guardrail4_excluded.tsv", excluded)
+    return report
+
+
+def windows(p2):
+    """lg1_period1.windows, skipping a row that is not a whole window (a monitor killed mid-write and
+    started again): the skipped row leaves a gap, so the runs under it are left out."""
+    try:
+        text = (p2 / "monitor.tsv").read_text()
+    except FileNotFoundError:
+        return []
+    out = []
+    for line in text.split("\n")[1:-1]:
+        r = line.split("\t")
+        try:
+            out.append((float(r[0]), float(r[1]), r[3] == "1"))
+        except (IndexError, ValueError):
+            continue
+    return out
+
+
+def utc_s(text):
+    return calendar.timegm(time.strptime(text, "%Y-%m-%dT%H:%M:%SZ"))
+
+
+def judge(p2, new, old, keys, suffix):
     rng = random.Random(BOOT_SEED)
     cells = [("config", "setting", "workload", "arm", "M", "seeds", "mean_d", "ci_lo", "ci_hi", "inside")]
     per_config = defaultdict(list)
-    for key in sorted(new):
-        seeds = sorted(set(new[key]) & set(old[key]))
+    for key in keys:
+        seeds = sorted(set(new.get(key, {})) & set(old.get(key, {})))
+        if not seeds and not suffix:
+            raise SystemExit(f"{key}: no seed has valid runs of both runners")
+        if suffix and len(seeds) < SENS_MIN_SEEDS:
+            cells.append((*key, len(seeds), "", "", "", "n/a"))
+            per_config[key[0]].append(None)
+            continue
         ds = [new[key][s] / old[key][s] - 1 for s in seeds]
         boots = sorted(statistics.fmean(rng.choices(ds, k=len(ds))) for _ in range(BOOT))
         lo, hi = boots[int(0.025 * BOOT)], boots[int(0.975 * BOOT) - 1]
@@ -131,14 +198,24 @@ def guardrail4(p2):
         cells.append((*key, len(seeds), f"{statistics.fmean(ds):.6f}", f"{lo:.6f}", f"{hi:.6f}", "yes" if ok else "no"))
         per_config[key[0]].append((statistics.fmean(ds), lo, hi, ok))
     report = [("config", "cells", "mean_d_min", "mean_d_max", "ci_lo_min", "ci_hi_max", "passes")]
-    for config, xs in sorted(per_config.items()):
-        report.append((config, len(xs), f"{min(x[0] for x in xs):.6f}", f"{max(x[0] for x in xs):.6f}",
-                       f"{min(x[1] for x in xs):.6f}", f"{max(x[2] for x in xs):.6f}", "yes" if all(x[3] for x in xs) else "no"))
-    report.append(("all", sum(len(xs) for xs in per_config.values()), "", "", "", "",
-                   "yes" if all(x[3] for xs in per_config.values() for x in xs) else "no"))
-    write(p2 / "guardrail4_cells.tsv", cells)
-    write(p2 / "guardrail4_report.tsv", report)
+    for config, all_xs in sorted(per_config.items()):
+        xs = [x for x in all_xs if x]
+        rng_cols = (f"{min(x[0] for x in xs):.6f}", f"{max(x[0] for x in xs):.6f}",
+                    f"{min(x[1] for x in xs):.6f}", f"{max(x[2] for x in xs):.6f}") if xs else ("", "", "", "")
+        report.append((config, len(xs), *rng_cols, passes(all_xs)))
+    report.append(("all", sum(len([x for x in xs if x]) for xs in per_config.values()), "", "", "", "",
+                   passes([x for xs in per_config.values() for x in xs])))
+    write(p2 / f"guardrail4_cells{suffix}.tsv", cells)
+    write(p2 / f"guardrail4_report{suffix}.tsv", report)
     return report
+
+
+def passes(xs):
+    """"yes" when every cell's CI is inside, "no" when one is outside, "n/a" when none is outside
+    but a cell has no CI (only in the sensitivity version: the main version stops on such a cell)."""
+    if any(x and not x[3] for x in xs):
+        return "no"
+    return "n/a" if any(x is None for x in xs) else "yes"
 
 
 def write(path, rows):

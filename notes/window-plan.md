@@ -9,6 +9,14 @@
 
 前一段沒有完成並通過它的檢查，後一段就不開始。
 
+**LG1-amend3（2026-12-29）之後的順序。** 校準第一段、C2、C7 不跑，也不算門檻，下面第 1、2 節只留作紀錄。現在的順序是：
+
+1. C3（護欄第 4 條），見〈2b. C3〉。
+2. C3 通過就接著開始 final batch，不用再等 PI。沒通過，或 C3 沒跑完，就停下來，結果交給 PI。
+3. R5。
+
+guard 維持 record 模式，`config/load_guard.json` 不改。下面〈每一段開始前都要檢查〉的第 5 項（安靜條件）不再是開始的條件。monitor 在背景以 record 模式執行，它的檢查窗只用於 LG1-amend3 d 的敏感度版本。
+
 ## 每一段的內容與預估時間
 
 這些時間是估計，不是量測，算法和 LG1〈Calibration runs〉相同：每個 runner 的執行次數，乘以過去每次的時間再加上 guard 的 0.3 s。
@@ -70,7 +78,7 @@
 
 6. **用脫離 session 的方式跑（`setsid nohup`）。** SSH 斷線不會影響正在跑的程序。
 
-## 1. 校準第一段
+## 1. 校準第一段（LG1-amend3 之後不跑）
 
 **指令。** `<RES>` 是 build 1f1b4ce 的結果目錄，在 sqlite-lg1 worktree 裡，第一次開跑前建立。格式是 `results/<UTC 日期>-1f1b4ce49413-<config hash>/`，`config.txt` 照 2026-12-22 那次的格式寫：build、harness 和 warmer 的 sha256、`tools/lg1_period1.py plan` 輸出的 sha256，以及版本 b。`results/20261222-d915a7f64553-5808f8f3b4c3/` 只保留 d915a7f 上那次沒開始的嘗試。`<OUT>` 每次嘗試都用一個新目錄：第一次用 `<RES>/period1`，之後依序用 `period1-try2`、`period1-try3`。
 
@@ -89,7 +97,27 @@ cd $FB && BENCH_LOCK_WAIT=600 setsid nohup scripts/bench_lock.sh python3 $L/tool
 
 **作廢時怎麼接。** 有 `STOP`，或是有 runner 失敗（`stopped … exited N`），這一段就作廢（LG1：「the calibration of that period is void」）。目錄保留，不刪除。下一個時段從頭再跑一次第一段，用新的 `<OUT>`。作廢那一段的資料不用於計算門檻。
 
-## 2. 校準第二段（含 C7）
+## 2b. C3（LG1-amend3 c）
+
+**開始前。**
+- 舊 runner 的 worktree `/home/sjie/restored-u03/sqlite-c3-old` 停在 e564b5d，沒有 tracked 的修改。它的 harness binary 是從 FB 複製過去的，資料庫和 FB 的 sha256 相同。啟動腳本會自己檢查（`tools/lg1_period2.py` `old_problems`）。
+- `<RES>` 是 build 27449ff 的結果目錄，在 sqlite-lg1 裡。`<OUT>` 是 `<RES>/c3`，必須是一個新目錄。
+
+**指令。**
+
+```bash
+FB=/home/sjie/restored-u03/sqlite-final-batch; L=/home/sjie/restored-u03/sqlite-lg1; OLD=/home/sjie/restored-u03/sqlite-c3-old
+OUT=$L/<RES>/c3
+cd $L && setsid nohup taskset -c 0-7 python3 tools/lg1_monitor.py $FB $OUT > $OUT.monitor.log 2>&1 < /dev/null & disown
+cd $FB && BENCH_LOCK_WAIT=600 setsid nohup taskset -c 0-7 systemd-run --user --scope --quiet --unit=lg1-c3-$(date +%s) -- \
+  scripts/bench_lock.sh python3 $L/tools/lg1_period2.py run $FB $OLD $OUT > $OUT.launcher.log 2>&1 < /dev/null & disown
+```
+
+- **啟動腳本會做的事。** 先確認自己拿到 lock、在 app.slice 底下的 scope 裡、環境變數乾淨、舊 worktree 沒問題，再做新 runner 的 dry run。接著記錄安靜條件（`quiet_start.json`），不符也不停。最後等 monitor 開始寫檢查窗，然後依序跑 20 個 invocation。不判斷、不作廢、不重跑。runner 失敗或有 `STOP` 就停下來。結束時不論結果都寫 `DONE`，monitor 看到 `DONE` 也會停。
+- **這一段算完成的條件。** `progress.tsv` 的最後一行是 `period done`。
+- **報告。** `python3 tools/lg1_reports.py guardrail4 $OUT`。只回報每個 CPU 配置的配對比值範圍，以及是否通過。判定以主要版本為準，敏感度版本並列。
+
+## 2. 校準第二段（含 C7）（LG1-amend3 之後不跑）
 
 **開始前必須先寫好、commit、並檢查過的東西。** 目前都還沒有：
 
@@ -118,24 +146,33 @@ cd $FB && BENCH_LOCK_WAIT=600 setsid nohup scripts/bench_lock.sh python3 $L/tool
 ## 3. final batch
 
 **開始前：**
-- 上面〈每一段開始前都要檢查〉的全部項目。這時 final-batch worktree 要停在含有門檻的那個 commit。
-- `config/load_guard.json` 已經有門檻，guard 會是 enforce 模式。
+- 上面〈每一段開始前都要檢查〉的第 1 到 4 項和第 6 項。LG1-amend3 之後，安靜條件（第 5 項）不是開始的條件。
+- C3 已經通過（LG1-amend3 c）。
+- `config/load_guard.json` 維持 `"thresholds": null`，guard 是 record 模式（LG1-amend3 b）。final-batch worktree 停在 build 27449ff。
 - worktree 裡不能有校準留下的任何檔案。校準的輸出都在 sqlite-lg1，不在這裡。
+- monitor 先開始寫，輸出目錄在 sqlite-lg1，不在 final-batch worktree 裡。batch 結束後，在那個目錄寫 `DONE`，monitor 就會停：
+
+  ```bash
+  FB=/home/sjie/restored-u03/sqlite-final-batch; L=/home/sjie/restored-u03/sqlite-lg1
+  M=$L/<RES>/final-monitor; mkdir $M
+  cd $L && setsid nohup taskset -c 0-7 python3 tools/lg1_monitor.py $FB $M > $M.log 2>&1 < /dev/null & disown
+  ```
 
 **指令。** 入口腳本會自己透過 bench_lock.sh 重新執行一次。
 
 ```bash
 cd /home/sjie/restored-u03/sqlite-final-batch
 setsid nohup taskset -c 0-7 systemd-run --user --scope --quiet --unit=final-batch-$(date +%s) -- \
-  python3 scripts/final_batch.py run --commit <COMMIT> --quiet-check b --max-blocks <N> \
+  python3 scripts/final_batch.py run --commit <COMMIT> --quiet-check off \
   > <log> 2>&1 < /dev/null &
 python3 scripts/final_batch.py status        # 看進度
 ```
 
 - **和校準一樣在 scope 裡跑（LG1-amend2 c2）。** `systemd-run --user --scope` 讓 batch 在 `user@2003.service/app.slice` 底下的 scope 裡跑，和校準的 launcher 一樣。`taskset -c 0-7` 只是讓 systemd-run 本身落在 0–7；入口腳本經過 bench_lock.sh 重新執行時，會換到量測用的 CPU。
-- **等待時的狀態（LG1-amend2 c）。** gate 等待時，會在 batch 目錄的 `log.tsv` 寫 `gate waiting`：開始時一行，之後每 5 分鐘一行，結束時寫 `gate clear`。`tail -f <batch 目錄>/log.tsv` 就看得到。
-- **配合時段長度。** `--max-blocks <N>` 讓 batch 跑完 N 個 block 就在 block 之間停下來。依 LG1-amend2 d 的實測，每個 block 大約 5.7 h（原估計 3.1 h），所以 `<N>` 取「時段長度 ÷ 3.1 h」再無條件捨去，並且依上面的建議多留餘裕。
-- **block 開始時的等待。** 每個 block 開始前，入口腳本都會查安靜條件；不符時，它每 60 s 再查一次，直到符合為止。這是入口腳本原本的設計，只發生在時段之內。如果時段快結束了，它還在等待，就停止它。下一個時段用同一個指令續跑。
+- **`--quiet-check off`（LG1-amend3 b）。** 不再要求安靜條件。`batch.json` 會記錄 `off`。LG1-amend3 不需要預約時段，所以不加 `--max-blocks`，十個 block 一次跑完，約 57.2 h（LG1-amend2 d）。
+- **等待時的狀態（LG1-amend2 c）。** record 模式下 gate 不會等待，所以不會出現這些行。gate 等待時，會在 batch 目錄的 `log.tsv` 寫 `gate waiting`：開始時一行，之後每 5 分鐘一行，結束時寫 `gate clear`。`tail -f <batch 目錄>/log.tsv` 就看得到。
+- **配合時段長度（LG1-amend3 之後不用）。** `--max-blocks <N>` 讓 batch 跑完 N 個 block 就在 block 之間停下來。依 LG1-amend2 d 的實測，每個 block 大約 5.7 h（原估計 3.1 h），所以 `<N>` 取「時段長度 ÷ 3.1 h」再無條件捨去，並且依上面的建議多留餘裕。
+- **block 開始時的等待（LG1-amend3 之後不適用：`--quiet-check off` 不查）。** 每個 block 開始前，入口腳本都會查安靜條件；不符時，它每 60 s 再查一次，直到符合為止。這是入口腳本原本的設計，只發生在時段之內。如果時段快結束了，它還在等待，就停止它。下一個時段用同一個指令續跑。
 
 **續跑和作廢。**
 - batch 目錄預設是 `results/final-<COMMIT 的前 12 碼>`，所以續跑時用同一個指令就會接上。已完成的 block 會跳過。
