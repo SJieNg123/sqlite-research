@@ -1,5 +1,6 @@
 """tools/lg1_period1.py and tools/lg1_period2.py: what each period runs, in what order, and how a
 period starts and stops. No runner is started: launch, gate and the quiet check are stand-ins."""
+import os
 import sys
 import tempfile
 import types
@@ -78,6 +79,66 @@ class PeriodTwo(unittest.TestCase):
         finally:
             P1.execute, P1.require_lock, sys.argv = saved
         self.assertIs(seen.get("judged"), False, "LG1-amend3 b: C3 is not judged by the monitor")
+
+    def with_fds(self, files):
+        """Open files on fds 8 and 9 of this process for the test, restoring what was there."""
+        saved = {}
+        for fd, path in files.items():
+            try:
+                saved[fd] = os.dup(fd)
+            except OSError:
+                saved[fd] = None
+            new = os.open(path, os.O_RDWR | os.O_CREAT)
+            os.dup2(new, fd)
+            os.close(new)
+
+        def restore():
+            for fd, old in saved.items():
+                if old is None:
+                    os.close(fd)
+                else:
+                    os.dup2(old, fd)
+                    os.close(old)
+        self.addCleanup(restore)
+
+    def test_the_old_runner_gets_the_legacy_lock_on_fd_9(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            self.with_fds({8: t / "legacy.lock", 9: t / "new.lock"})
+            probe = [sys.executable, "-c", "import os, sys; open(sys.argv[1], 'w').write("
+                     "os.readlink('/proc/self/fd/9') + chr(10) + str(os.path.exists('/proc/self/fd/8')))", "{out}"]
+            rc = P2.launch_old(t, probe, t / "o" / "seed01", t / "logs")
+            self.assertEqual(rc, 0, (t / "logs/old_seed01.err").read_text())
+            fd9, has8 = (t / "o/seed01").read_text().split("\n")
+            self.assertEqual(fd9, str(t / "legacy.lock"))
+            self.assertEqual(has8, "True")
+            self.assertEqual(os.readlink("/proc/self/fd/9"), str(t / "new.lock"), "the launcher's own fd 9 is unchanged")
+
+    def test_the_legacy_lock_on_fd_8_is_checked_before_the_start(self):
+        with tempfile.TemporaryDirectory() as t:
+            t = Path(t)
+            saved = os.environ.get("XDG_RUNTIME_DIR")
+            os.environ["XDG_RUNTIME_DIR"] = str(t)
+            self.addCleanup(lambda: os.environ.pop("XDG_RUNTIME_DIR") if saved is None else os.environ.update(XDG_RUNTIME_DIR=saved))
+            self.with_fds({8: t / "other.lock"})
+            (t / "sqlite-research-bench.lock").touch()
+            self.assertEqual(P2.legacy_lock_problems(), [f"fd 8 is not {t}/sqlite-research-bench.lock"])
+            self.with_fds({8: t / "sqlite-research-bench.lock"})
+            self.assertEqual(P2.legacy_lock_problems(), [])
+
+    def test_run_refuses_to_start_without_the_legacy_lock(self):
+        seen = []
+        saved = P1.execute, P1.require_lock, sys.argv, P2.legacy_lock_problems
+        P1.execute = lambda F, out, steps, gate, problems, **k: seen.extend(problems) or 1
+        P1.require_lock = lambda fb, prog: None
+        P2.legacy_lock_problems = lambda: ["fd 8 is not the legacy lock"]
+        try:
+            with tempfile.TemporaryDirectory() as t:
+                sys.argv = ["lg1_period2.py", "run", str(ROOT), str(ROOT), str(Path(t) / "p2")]
+                P2.main()
+        finally:
+            P1.execute, P1.require_lock, sys.argv, P2.legacy_lock_problems = saved
+        self.assertIn("fd 8 is not the legacy lock", seen)
 
     def test_a_worktree_not_at_e564b5d_is_refused(self):
         self.assertTrue(any("is not at e564b5d" in p for p in P2.old_problems(ROOT, ROOT)))

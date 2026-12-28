@@ -44,6 +44,7 @@ C3_REPS = 5
 SEEDS = range(1, 11)
 BH = "pipeline/engine/benchmark_harness/benchmark_harness"
 DB = "pipeline/preparation/layout_rewriter/runs/test.db"
+LEGACY_FD = 8   # scripts/bench_lock.sh: the legacy lock path, $XDG_RUNTIME_DIR/sqlite-research-bench.lock
 
 
 def r3_argv(seed, extra):
@@ -88,13 +89,27 @@ def old_problems(fb, old):
     return out
 
 
+def legacy_lock_problems():
+    """Why fd LEGACY_FD is not the legacy bench lock that OLD's runner checks; empty when it is."""
+    path = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "sqlite-research-bench.lock")
+    try:
+        fd, f = os.fstat(LEGACY_FD), os.stat(path)
+    except OSError as e:
+        return [f"fd {LEGACY_FD} or {path}: {e.strerror}"]
+    return [] if (fd.st_dev, fd.st_ino) == (f.st_dev, f.st_ino) else [f"fd {LEGACY_FD} is not {path}"]
+
+
 def launch_old(old, argv, out, logdir):
+    """OLD's runner, with the caller's environment. Its require_bench_lock (e564b5d) wants the legacy
+    lock path on fd 9; scripts/bench_lock.sh now opens that on fd LEGACY_FD and the new path on fd 9,
+    and holds both. So the child's fd 9 is made a copy of fd LEGACY_FD before it execs."""
     env = {k: v for k, v in os.environ.items() if not k.startswith("FROZEN_HOTSETS") and k != "EXPERIMENT_ROOT"}
     out.parent.mkdir(parents=True, exist_ok=True)
     logdir.mkdir(parents=True, exist_ok=True)
     stem = logdir / f"old_{out.name}"
     with open(f"{stem}.out", "w") as o, open(f"{stem}.err", "w") as e:
-        p = subprocess.Popen([a.replace("{out}", str(out)) for a in argv], cwd=old, env=env, stdout=o, stderr=e, pass_fds=(9,))
+        p = subprocess.Popen([a.replace("{out}", str(out)) for a in argv], cwd=old, env=env, stdout=o, stderr=e,
+                             pass_fds=(LEGACY_FD, 9), preexec_fn=lambda: os.dup2(LEGACY_FD, 9))
         try:
             return p.wait()
         except BaseException:
@@ -131,7 +146,8 @@ def main():
         sys.exit(f"{out} is inside a worktree")
     P1.require_lock(fb, "lg1_period2.py")
     gate_invs = sorted({x.id: x for _p, _s, r, x in steps if r == "new"}.values(), key=lambda i: i.id)
-    return P1.execute(F, out, steps_of(F, fb, old, out, steps), gate_invs, old_problems(fb, old), judged=False)
+    return P1.execute(F, out, steps_of(F, fb, old, out, steps), gate_invs, old_problems(fb, old) + legacy_lock_problems(),
+                      judged=False)
 
 
 if __name__ == "__main__":
