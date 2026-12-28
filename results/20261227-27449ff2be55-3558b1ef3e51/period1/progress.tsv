@@ -1,0 +1,164 @@
+2026-12-27T15:35:27Z	start	49 invocations
+2026-12-27T15:35:28Z	gate ok	39	dry runs
+2026-12-27T15:35:38Z	quiet ok	memavail_kb=41701480	other_users_share=0.002
+2026-12-27T15:35:43Z	invocation start	1	C4 s01/ram_12M
+2026-12-27T15:47:20Z	invocation end	1	C4 s01/ram_12M	rc=0
+2026-12-27T15:47:28Z	invocation ok	1	C4 s01/ram_12M
+2026-12-27T15:47:28Z	invocation start	2	C4 s01/C
+2026-12-27T16:21:14Z	invocation end	2	C4 s01/C	rc=0
+2026-12-27T16:21:23Z	invocation ok	2	C4 s01/C
+2026-12-27T16:21:23Z	invocation start	3	C6 s01/ycsb_YC
+2026-12-27T16:25:45Z	invocation end	3	C6 s01/ycsb_YC	rc=0
+2026-12-27T16:25:53Z	invocation ok	3	C6 s01/ycsb_YC
+2026-12-27T16:25:53Z	invocation start	4	C4 s01/E
+2026-12-27T16:27:19Z	invocation end	4	C4 s01/E	rc=0
+2026-12-27T16:27:29Z	invocation ok	4	C4 s01/E
+2026-12-27T16:27:29Z	invocation start	5	C4 s01/ram_6M
+2026-12-27T16:50:32Z	invocation end	5	C4 s01/ram_6M	rc=0
+2026-12-27T16:50:39Z	invocation ok	5	C4 s01/ram_6M
+2026-12-27T16:50:39Z	invocation start	6	C4 s01/D
+2026-12-27T16:50:59Z	invocation end	6	C4 s01/D	rc=0
+2026-12-27T16:51:09Z	invocation ok	6	C4 s01/D
+2026-12-27T16:51:09Z	invocation start	7	C4 s01/ram_16M
+2026-12-27T16:56:41Z	invocation end	7	C4 s01/ram_16M	rc=0
+2026-12-27T16:56:49Z	invocation ok	7	C4 s01/ram_16M
+2026-12-27T16:56:49Z	invocation start	8	C4 s01/ram_unlimited
+2026-12-27T16:58:10Z	invocation end	8	C4 s01/ram_unlimited	rc=0
+2026-12-27T16:58:18Z	invocation ok	8	C4 s01/ram_unlimited
+2026-12-27T16:58:18Z	invocation start	9	C1 s01/r3
+2026-12-27T18:15:24Z	invocation end	9	C1 s01/r3	rc=0
+2026-12-27T18:15:34Z	invocation void	9	C1 s01/r3	a check failed, 2026-12-27T17:30:13Z to 2026-12-27T17:30:18Z
+2026-12-27T18:15:34Z	paused	until 600 s of passing checks
+2026-12-27T18:15:34Z	resumed	paused 0 s
+2026-12-27T18:15:34Z	invocation start	9	C1 s01/r3
+2026-12-27T19:32:14Z	invocation end	9	C1 s01/r3	rc=0
+2026-12-27T19:32:24Z	invocation ok	9	C1 s01/r3
+2026-12-27T19:32:24Z	invocation start	10	C4 s01/grace5
+2026-12-27T19:33:05Z	invocation end	10	C4 s01/grace5	rc=0
+2026-12-27T19:33:14Z	invocation ok	10	C4 s01/grace5
+2026-12-27T19:33:14Z	invocation start	11	C4 s01/A
+2026-12-27T19:57:00Z	invocation end	11	C4 s01/A	rc=0
+2026-12-27T19:57:09Z	invocation ok	11	C4 s01/A
+2026-12-27T19:57:09Z	invocation start	12	C4 s01/grace0
+2026-12-27T19:57:50Z	invocation end	12	C4 s01/grace0	rc=0
+2026-12-27T19:57:59Z	invocation ok	12	C4 s01/grace0
+2026-12-27T19:57:59Z	invocation start	13	C4 s01/K
+2026-12-27T19:59:19Z	invocation end	13	C4 s01/K	rc=0
+2026-12-27T19:59:29Z	invocation ok	13	C4 s01/K
+2026-12-27T19:59:29Z	invocation start	14	C4 s01/grace20
+2026-12-27T20:00:10Z	invocation end	14	C4 s01/grace20	rc=0
+2026-12-27T20:00:19Z	invocation ok	14	C4 s01/grace20
+2026-12-27T20:00:19Z	invocation start	15	C4 s01/ram_8M
+2026-12-27T20:18:41Z	invocation end	15	C4 s01/ram_8M	rc=0
+2026-12-27T20:18:49Z	invocation ok	15	C4 s01/ram_8M
+2026-12-27T20:18:49Z	invocation start	16	C4 s01/B
+2026-12-27T20:19:27Z	invocation end	16	C4 s01/B	rc=0
+2026-12-27T20:19:34Z	invocation ok	16	C4 s01/B
+2026-12-27T20:19:34Z	invocation start	17	C5 s01/aging
+2026-12-27T20:28:47Z	invocation end	17	C5 s01/aging	rc=0
+2026-12-27T20:28:54Z	invocation ok	17	C5 s01/aging
+2026-12-27T20:28:54Z	invocation start	18	C4 s02/D
+2026-12-27T20:29:14Z	invocation end	18	C4 s02/D	rc=0
+2026-12-27T20:29:24Z	invocation ok	18	C4 s02/D
+2026-12-27T20:29:24Z	invocation start	19	C1 s02/r3
+2026-12-27T21:41:58Z	invocation end	19	C1 s02/r3	rc=0
+2026-12-27T21:42:04Z	invocation ok	19	C1 s02/r3
+2026-12-27T21:42:04Z	invocation start	20	C4 s02/E
+2026-12-27T21:43:28Z	invocation end	20	C4 s02/E	rc=0
+2026-12-27T21:43:34Z	invocation ok	20	C4 s02/E
+2026-12-27T21:43:34Z	invocation start	21	C6 s02/ycsb_YC
+2026-12-27T21:47:53Z	invocation end	21	C6 s02/ycsb_YC	rc=0
+2026-12-27T21:47:59Z	invocation ok	21	C6 s02/ycsb_YC
+2026-12-27T21:47:59Z	invocation start	22	C4 s02/K
+2026-12-27T21:49:17Z	invocation end	22	C4 s02/K	rc=0
+2026-12-27T21:49:24Z	invocation ok	22	C4 s02/K
+2026-12-27T21:49:24Z	invocation start	23	C4 s02/B
+2026-12-27T21:50:01Z	invocation end	23	C4 s02/B	rc=0
+2026-12-27T21:50:09Z	invocation ok	23	C4 s02/B
+2026-12-27T21:50:09Z	invocation start	24	C5 s02/aging
+2026-12-27T21:59:03Z	invocation end	24	C5 s02/aging	rc=0
+2026-12-27T21:59:10Z	invocation ok	24	C5 s02/aging
+2026-12-27T21:59:10Z	invocation start	25	C4 s02/A
+2026-12-27T22:22:12Z	invocation end	25	C4 s02/A	rc=0
+2026-12-27T22:22:20Z	invocation ok	25	C4 s02/A
+2026-12-27T22:22:20Z	invocation start	26	C6 s03/ycsb_YC
+2026-12-27T22:26:38Z	invocation end	26	C6 s03/ycsb_YC	rc=0
+2026-12-27T22:26:44Z	invocation ok	26	C6 s03/ycsb_YC
+2026-12-27T22:26:44Z	invocation start	27	C1 s03/r3
+2026-12-27T23:38:31Z	invocation end	27	C1 s03/r3	rc=0
+2026-12-27T23:38:39Z	invocation ok	27	C1 s03/r3
+2026-12-27T23:38:39Z	invocation start	28	C4 s03/E
+2026-12-27T23:40:02Z	invocation end	28	C4 s03/E	rc=0
+2026-12-27T23:40:09Z	invocation ok	28	C4 s03/E
+2026-12-27T23:40:09Z	invocation start	29	C1 s04/r3
+2026-12-28T00:50:29Z	invocation end	29	C1 s04/r3	rc=0
+2026-12-28T00:50:40Z	invocation ok	29	C1 s04/r3
+2026-12-28T00:50:40Z	invocation start	30	C6 s04/ycsb_YC
+2026-12-28T00:54:54Z	invocation end	30	C6 s04/ycsb_YC	rc=0
+2026-12-28T00:55:00Z	invocation ok	30	C6 s04/ycsb_YC
+2026-12-28T00:55:00Z	invocation start	31	C4 s04/E
+2026-12-28T00:56:23Z	invocation end	31	C4 s04/E	rc=0
+2026-12-28T00:56:30Z	invocation ok	31	C4 s04/E
+2026-12-28T00:56:30Z	invocation start	32	C4 s05/E
+2026-12-28T00:57:53Z	invocation end	32	C4 s05/E	rc=0
+2026-12-28T00:58:00Z	invocation ok	32	C4 s05/E
+2026-12-28T00:58:00Z	invocation start	33	C6 s05/ycsb_YC
+2026-12-28T01:02:15Z	invocation end	33	C6 s05/ycsb_YC	rc=0
+2026-12-28T01:02:25Z	invocation ok	33	C6 s05/ycsb_YC
+2026-12-28T01:02:25Z	invocation start	34	C1 s05/r3
+2026-12-28T02:12:46Z	invocation end	34	C1 s05/r3	rc=0
+2026-12-28T02:12:55Z	invocation ok	34	C1 s05/r3
+2026-12-28T02:12:55Z	invocation start	35	C6 s06/ycsb_YC
+2026-12-28T02:17:10Z	invocation end	35	C6 s06/ycsb_YC	rc=0
+2026-12-28T02:17:20Z	invocation ok	35	C6 s06/ycsb_YC
+2026-12-28T02:17:20Z	invocation start	36	C1 s06/r3
+2026-12-28T03:33:37Z	invocation end	36	C1 s06/r3	rc=0
+2026-12-28T03:33:45Z	invocation ok	36	C1 s06/r3
+2026-12-28T03:33:45Z	invocation start	37	C4 s06/E
+2026-12-28T03:35:12Z	invocation end	37	C4 s06/E	rc=0
+2026-12-28T03:35:20Z	invocation ok	37	C4 s06/E
+2026-12-28T03:35:20Z	invocation start	38	C1 s07/r3
+2026-12-28T04:52:03Z	invocation end	38	C1 s07/r3	rc=0
+2026-12-28T04:52:10Z	invocation ok	38	C1 s07/r3
+2026-12-28T04:52:10Z	invocation start	39	C4 s07/E
+2026-12-28T04:53:37Z	invocation end	39	C4 s07/E	rc=0
+2026-12-28T04:53:46Z	invocation ok	39	C4 s07/E
+2026-12-28T04:53:46Z	invocation start	40	C6 s07/ycsb_YC
+2026-12-28T04:58:11Z	invocation end	40	C6 s07/ycsb_YC	rc=0
+2026-12-28T04:58:20Z	invocation ok	40	C6 s07/ycsb_YC
+2026-12-28T04:58:20Z	invocation start	41	C4 s08/E
+2026-12-28T04:59:47Z	invocation end	41	C4 s08/E	rc=0
+2026-12-28T04:59:56Z	invocation ok	41	C4 s08/E
+2026-12-28T04:59:56Z	invocation start	42	C1 s08/r3
+2026-12-28T06:17:17Z	invocation end	42	C1 s08/r3	rc=0
+2026-12-28T06:17:25Z	invocation void	42	C1 s08/r3	a check failed, 2026-12-28T05:11:45Z to 2026-12-28T05:11:50Z
+2026-12-28T06:17:25Z	paused	until 600 s of passing checks
+2026-12-28T06:20:41Z	resumed	paused 195 s
+2026-12-28T06:20:41Z	invocation start	42	C1 s08/r3
+2026-12-28T07:34:53Z	invocation end	42	C1 s08/r3	rc=0
+2026-12-28T07:35:01Z	invocation void	42	C1 s08/r3	a check failed, 2026-12-28T07:11:10Z to 2026-12-28T07:11:15Z
+2026-12-28T07:35:01Z	paused	until 600 s of passing checks
+2026-12-28T07:39:31Z	resumed	paused 270 s
+2026-12-28T07:39:31Z	invocation start	42	C1 s08/r3
+2026-12-28T08:54:10Z	invocation end	42	C1 s08/r3	rc=0
+2026-12-28T08:54:16Z	invocation void	42	C1 s08/r3	a check failed, 2026-12-28T08:28:15Z to 2026-12-28T08:28:20Z
+2026-12-28T08:54:16Z	paused	until 600 s of passing checks
+2026-12-28T09:04:02Z	resumed	paused 586 s
+2026-12-28T09:04:02Z	invocation start	42	C1 s08/r3
+2026-12-28T10:17:59Z	invocation end	42	C1 s08/r3	rc=0
+2026-12-28T10:18:06Z	invocation void	42	C1 s08/r3	a check failed, 2026-12-28T09:47:51Z to 2026-12-28T09:47:56Z
+2026-12-28T10:18:06Z	paused	until 600 s of passing checks
+2026-12-28T10:19:51Z	resumed	paused 105 s
+2026-12-28T10:19:51Z	invocation start	42	C1 s08/r3
+2026-12-28T11:33:04Z	invocation end	42	C1 s08/r3	rc=0
+2026-12-28T11:33:11Z	invocation void	42	C1 s08/r3	a check failed, 2026-12-28T10:40:21Z to 2026-12-28T10:40:26Z
+2026-12-28T11:33:11Z	paused	until 600 s of passing checks
+2026-12-28T11:33:11Z	resumed	paused 0 s
+2026-12-28T11:33:11Z	invocation start	42	C1 s08/r3
+2026-12-28T12:45:11Z	invocation end	42	C1 s08/r3	rc=0
+2026-12-28T12:45:21Z	invocation void	42	C1 s08/r3	a check failed, 2026-12-28T12:16:11Z to 2026-12-28T12:16:16Z
+2026-12-28T12:45:21Z	paused	until 600 s of passing checks
+2026-12-28T12:45:21Z	resumed	paused 0 s
+2026-12-28T12:45:21Z	invocation start	42	C1 s08/r3
+2026-12-28T13:58:08Z	invocation end	42	C1 s08/r3	rc=1
+2026-12-28T13:58:08Z	stopped	C1 s08/r3 exited 1

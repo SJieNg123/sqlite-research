@@ -1,0 +1,1697 @@
+group	field	stat	value
+C1 seed01 config=a	rows	n	288
+C1 seed01 config=a	valid	0	8
+C1 seed01 config=a	valid	1	280
+C1 seed01 config=a	void_reasons	(empty)	280
+C1 seed01 config=a	void_reasons	lead	8
+C1 seed01 config=a	guard_mode	record	288
+C1 seed01 config=a	affinity_ok	1	288
+C1 seed01 config=a	runner_cpus	8-9,12-15	288
+C1 seed01 config=a	void_reason	(empty)	288
+C1 seed01 config=a	load_retry	0	288
+C1 seed01 config=a	rc	0	288
+C1 seed01 config=a	attempt	1	288
+C1 seed01 config=a	res_before_rq_ms	min	-0.235
+C1 seed01 config=a	res_before_rq_ms	p50	0.195
+C1 seed01 config=a	res_before_rq_ms	p99	1.113
+C1 seed01 config=a	res_before_rq_ms	max	2.394
+C1 seed01 config=a	res_before_stat_ms	min	-0.746
+C1 seed01 config=a	res_before_stat_ms	p50	-0.539
+C1 seed01 config=a	res_before_stat_ms	p99	9.497
+C1 seed01 config=a	res_before_stat_ms	max	9.503
+C1 seed01 config=a	res_during_rq_ms	min	1.575
+C1 seed01 config=a	res_during_rq_ms	p50	3.114
+C1 seed01 config=a	res_during_rq_ms	p99	22.445
+C1 seed01 config=a	res_during_rq_ms	max	25.064
+C1 seed01 config=a	res_during_stat_ms	min	-27.242
+C1 seed01 config=a	res_during_stat_ms	p50	-0.047
+C1 seed01 config=a	res_during_stat_ms	p99	27.085
+C1 seed01 config=a	res_during_stat_ms	max	40.138
+C1 seed01 config=a	waited_s	min	0.000
+C1 seed01 config=a	waited_s	p50	0.000
+C1 seed01 config=a	waited_s	p99	0.000
+C1 seed01 config=a	waited_s	max	0.000
+C1 seed01 config=a	memavail_kb_before	min	41620828.000
+C1 seed01 config=a	memavail_kb_before	p50	42707496.000
+C1 seed01 config=a	memavail_kb_before	p99	42725492.000
+C1 seed01 config=a	memavail_kb_before	max	42727924.000
+C1 seed01 config=b100	rows	n	288
+C1 seed01 config=b100	valid	1	288
+C1 seed01 config=b100	void_reasons	(empty)	288
+C1 seed01 config=b100	guard_mode	record	288
+C1 seed01 config=b100	affinity_ok	1	288
+C1 seed01 config=b100	runner_cpus	8-9,12-15	288
+C1 seed01 config=b100	void_reason	(empty)	288
+C1 seed01 config=b100	load_retry	0	288
+C1 seed01 config=b100	rc	0	288
+C1 seed01 config=b100	attempt	1	288
+C1 seed01 config=b100	res_before_rq_ms	min	-0.233
+C1 seed01 config=b100	res_before_rq_ms	p50	0.229
+C1 seed01 config=b100	res_before_rq_ms	p99	1.497
+C1 seed01 config=b100	res_before_rq_ms	max	33.219
+C1 seed01 config=b100	res_before_stat_ms	min	-0.702
+C1 seed01 config=b100	res_before_stat_ms	p50	-0.539
+C1 seed01 config=b100	res_before_stat_ms	p99	9.503
+C1 seed01 config=b100	res_before_stat_ms	max	29.473
+C1 seed01 config=b100	res_during_rq_ms	min	15.351
+C1 seed01 config=b100	res_during_rq_ms	p50	33.084
+C1 seed01 config=b100	res_during_rq_ms	p99	74.537
+C1 seed01 config=b100	res_during_rq_ms	max	211.363
+C1 seed01 config=b100	res_during_stat_ms	min	10.520
+C1 seed01 config=b100	res_during_stat_ms	p50	55.990
+C1 seed01 config=b100	res_during_stat_ms	p99	116.106
+C1 seed01 config=b100	res_during_stat_ms	max	214.678
+C1 seed01 config=b100	waited_s	min	0.000
+C1 seed01 config=b100	waited_s	p50	0.000
+C1 seed01 config=b100	waited_s	p99	0.000
+C1 seed01 config=b100	waited_s	max	0.000
+C1 seed01 config=b100	memavail_kb_before	min	41610816.000
+C1 seed01 config=b100	memavail_kb_before	p50	42707392.000
+C1 seed01 config=b100	memavail_kb_before	p99	42724464.000
+C1 seed01 config=b100	memavail_kb_before	max	42728628.000
+C1 seed01 config=b14	rows	n	288
+C1 seed01 config=b14	valid	1	288
+C1 seed01 config=b14	void_reasons	(empty)	288
+C1 seed01 config=b14	guard_mode	record	288
+C1 seed01 config=b14	affinity_ok	1	288
+C1 seed01 config=b14	runner_cpus	8-9,12-15	288
+C1 seed01 config=b14	void_reason	(empty)	288
+C1 seed01 config=b14	load_retry	0	288
+C1 seed01 config=b14	rc	0	288
+C1 seed01 config=b14	attempt	1	288
+C1 seed01 config=b14	res_before_rq_ms	min	-0.217
+C1 seed01 config=b14	res_before_rq_ms	p50	0.213
+C1 seed01 config=b14	res_before_rq_ms	p99	1.413
+C1 seed01 config=b14	res_before_rq_ms	max	1.769
+C1 seed01 config=b14	res_before_stat_ms	min	-0.845
+C1 seed01 config=b14	res_before_stat_ms	p50	-0.540
+C1 seed01 config=b14	res_before_stat_ms	p99	9.481
+C1 seed01 config=b14	res_before_stat_ms	max	19.439
+C1 seed01 config=b14	res_during_rq_ms	min	18.386
+C1 seed01 config=b14	res_during_rq_ms	p50	34.342
+C1 seed01 config=b14	res_during_rq_ms	p99	126.889
+C1 seed01 config=b14	res_during_rq_ms	max	151.646
+C1 seed01 config=b14	res_during_stat_ms	min	227.286
+C1 seed01 config=b14	res_during_stat_ms	p50	266.699
+C1 seed01 config=b14	res_during_stat_ms	p99	344.073
+C1 seed01 config=b14	res_during_stat_ms	max	418.717
+C1 seed01 config=b14	waited_s	min	0.000
+C1 seed01 config=b14	waited_s	p50	0.000
+C1 seed01 config=b14	waited_s	p99	0.000
+C1 seed01 config=b14	waited_s	max	0.000
+C1 seed01 config=b14	memavail_kb_before	min	41624688.000
+C1 seed01 config=b14	memavail_kb_before	p50	42708024.000
+C1 seed01 config=b14	memavail_kb_before	p99	42726308.000
+C1 seed01 config=b14	memavail_kb_before	max	42728356.000
+C1 seed01 config=u_w200	rows	n	288
+C1 seed01 config=u_w200	valid	1	288
+C1 seed01 config=u_w200	void_reasons	(empty)	288
+C1 seed01 config=u_w200	guard_mode	record	288
+C1 seed01 config=u_w200	affinity_ok	1	288
+C1 seed01 config=u_w200	runner_cpus	8-9,12-15	288
+C1 seed01 config=u_w200	void_reason	(empty)	288
+C1 seed01 config=u_w200	load_retry	0	288
+C1 seed01 config=u_w200	rc	0	288
+C1 seed01 config=u_w200	attempt	1	288
+C1 seed01 config=u_w200	res_before_rq_ms	min	-0.217
+C1 seed01 config=u_w200	res_before_rq_ms	p50	0.176
+C1 seed01 config=u_w200	res_before_rq_ms	p99	1.490
+C1 seed01 config=u_w200	res_before_rq_ms	max	4.659
+C1 seed01 config=u_w200	res_before_stat_ms	min	-0.753
+C1 seed01 config=u_w200	res_before_stat_ms	p50	-0.540
+C1 seed01 config=u_w200	res_before_stat_ms	p99	9.492
+C1 seed01 config=u_w200	res_before_stat_ms	max	19.441
+C1 seed01 config=u_w200	res_during_rq_ms	min	2.196
+C1 seed01 config=u_w200	res_during_rq_ms	p50	3.896
+C1 seed01 config=u_w200	res_during_rq_ms	p99	29.351
+C1 seed01 config=u_w200	res_during_rq_ms	max	39.909
+C1 seed01 config=u_w200	res_during_stat_ms	min	-18.764
+C1 seed01 config=u_w200	res_during_stat_ms	p50	2.809
+C1 seed01 config=u_w200	res_during_stat_ms	p99	39.769
+C1 seed01 config=u_w200	res_during_stat_ms	max	60.283
+C1 seed01 config=u_w200	waited_s	min	0.000
+C1 seed01 config=u_w200	waited_s	p50	0.000
+C1 seed01 config=u_w200	waited_s	p99	0.000
+C1 seed01 config=u_w200	waited_s	max	0.000
+C1 seed01 config=u_w200	memavail_kb_before	min	41606824.000
+C1 seed01 config=u_w200	memavail_kb_before	p50	42706836.000
+C1 seed01 config=u_w200	memavail_kb_before	p99	42726080.000
+C1 seed01 config=u_w200	memavail_kb_before	max	42730232.000
+C1 seed02 config=a	rows	n	288
+C1 seed02 config=a	valid	0	5
+C1 seed02 config=a	valid	1	283
+C1 seed02 config=a	void_reasons	(empty)	283
+C1 seed02 config=a	void_reasons	lead	5
+C1 seed02 config=a	guard_mode	record	288
+C1 seed02 config=a	affinity_ok	1	288
+C1 seed02 config=a	runner_cpus	8-9,12-15	288
+C1 seed02 config=a	void_reason	(empty)	288
+C1 seed02 config=a	load_retry	0	288
+C1 seed02 config=a	rc	0	288
+C1 seed02 config=a	attempt	1	288
+C1 seed02 config=a	res_before_rq_ms	min	-0.232
+C1 seed02 config=a	res_before_rq_ms	p50	0.123
+C1 seed02 config=a	res_before_rq_ms	p99	1.359
+C1 seed02 config=a	res_before_rq_ms	max	5.928
+C1 seed02 config=a	res_before_stat_ms	min	-0.672
+C1 seed02 config=a	res_before_stat_ms	p50	-0.538
+C1 seed02 config=a	res_before_stat_ms	p99	9.515
+C1 seed02 config=a	res_before_stat_ms	max	19.471
+C1 seed02 config=a	res_during_rq_ms	min	1.550
+C1 seed02 config=a	res_during_rq_ms	p50	2.865
+C1 seed02 config=a	res_during_rq_ms	p99	25.785
+C1 seed02 config=a	res_during_rq_ms	max	28.488
+C1 seed02 config=a	res_during_stat_ms	min	-20.945
+C1 seed02 config=a	res_during_stat_ms	p50	0.472
+C1 seed02 config=a	res_during_stat_ms	p99	33.821
+C1 seed02 config=a	res_during_stat_ms	max	58.492
+C1 seed02 config=a	waited_s	min	0.000
+C1 seed02 config=a	waited_s	p50	0.000
+C1 seed02 config=a	waited_s	p99	0.000
+C1 seed02 config=a	waited_s	max	0.000
+C1 seed02 config=a	memavail_kb_before	min	42694804.000
+C1 seed02 config=a	memavail_kb_before	p50	44649036.000
+C1 seed02 config=a	memavail_kb_before	p99	44668008.000
+C1 seed02 config=a	memavail_kb_before	max	44668896.000
+C1 seed02 config=b100	rows	n	288
+C1 seed02 config=b100	valid	1	288
+C1 seed02 config=b100	void_reasons	(empty)	288
+C1 seed02 config=b100	guard_mode	record	288
+C1 seed02 config=b100	affinity_ok	1	288
+C1 seed02 config=b100	runner_cpus	8-9,12-15	288
+C1 seed02 config=b100	void_reason	(empty)	288
+C1 seed02 config=b100	load_retry	0	288
+C1 seed02 config=b100	rc	0	288
+C1 seed02 config=b100	attempt	1	288
+C1 seed02 config=b100	res_before_rq_ms	min	-0.226
+C1 seed02 config=b100	res_before_rq_ms	p50	0.162
+C1 seed02 config=b100	res_before_rq_ms	p99	3.634
+C1 seed02 config=b100	res_before_rq_ms	max	72.636
+C1 seed02 config=b100	res_before_stat_ms	min	-0.638
+C1 seed02 config=b100	res_before_stat_ms	p50	-0.538
+C1 seed02 config=b100	res_before_stat_ms	p99	19.409
+C1 seed02 config=b100	res_before_stat_ms	max	59.501
+C1 seed02 config=b100	res_during_rq_ms	min	19.141
+C1 seed02 config=b100	res_during_rq_ms	p50	28.196
+C1 seed02 config=b100	res_during_rq_ms	p99	113.490
+C1 seed02 config=b100	res_during_rq_ms	max	116.178
+C1 seed02 config=b100	res_during_stat_ms	min	2.342
+C1 seed02 config=b100	res_during_stat_ms	p50	45.404
+C1 seed02 config=b100	res_during_stat_ms	p99	109.239
+C1 seed02 config=b100	res_during_stat_ms	max	144.441
+C1 seed02 config=b100	waited_s	min	0.000
+C1 seed02 config=b100	waited_s	p50	0.000
+C1 seed02 config=b100	waited_s	p99	0.000
+C1 seed02 config=b100	waited_s	max	0.000
+C1 seed02 config=b100	memavail_kb_before	min	42688780.000
+C1 seed02 config=b100	memavail_kb_before	p50	44650556.000
+C1 seed02 config=b100	memavail_kb_before	p99	44669740.000
+C1 seed02 config=b100	memavail_kb_before	max	44670392.000
+C1 seed02 config=b14	rows	n	288
+C1 seed02 config=b14	valid	1	288
+C1 seed02 config=b14	void_reasons	(empty)	288
+C1 seed02 config=b14	guard_mode	record	288
+C1 seed02 config=b14	affinity_ok	1	288
+C1 seed02 config=b14	runner_cpus	8-9,12-15	288
+C1 seed02 config=b14	void_reason	(empty)	288
+C1 seed02 config=b14	load_retry	0	288
+C1 seed02 config=b14	rc	0	288
+C1 seed02 config=b14	attempt	1	288
+C1 seed02 config=b14	res_before_rq_ms	min	-0.236
+C1 seed02 config=b14	res_before_rq_ms	p50	0.149
+C1 seed02 config=b14	res_before_rq_ms	p99	1.439
+C1 seed02 config=b14	res_before_rq_ms	max	3.166
+C1 seed02 config=b14	res_before_stat_ms	min	-0.660
+C1 seed02 config=b14	res_before_stat_ms	p50	-0.537
+C1 seed02 config=b14	res_before_stat_ms	p99	9.507
+C1 seed02 config=b14	res_before_stat_ms	max	19.402
+C1 seed02 config=b14	res_during_rq_ms	min	19.157
+C1 seed02 config=b14	res_during_rq_ms	p50	30.712
+C1 seed02 config=b14	res_during_rq_ms	p99	129.118
+C1 seed02 config=b14	res_during_rq_ms	max	160.905
+C1 seed02 config=b14	res_during_stat_ms	min	192.704
+C1 seed02 config=b14	res_during_stat_ms	p50	250.146
+C1 seed02 config=b14	res_during_stat_ms	p99	368.362
+C1 seed02 config=b14	res_during_stat_ms	max	403.858
+C1 seed02 config=b14	waited_s	min	0.000
+C1 seed02 config=b14	waited_s	p50	0.000
+C1 seed02 config=b14	waited_s	p99	0.000
+C1 seed02 config=b14	waited_s	max	0.000
+C1 seed02 config=b14	memavail_kb_before	min	42643052.000
+C1 seed02 config=b14	memavail_kb_before	p50	44649360.000
+C1 seed02 config=b14	memavail_kb_before	p99	44671196.000
+C1 seed02 config=b14	memavail_kb_before	max	44673088.000
+C1 seed02 config=u_w200	rows	n	288
+C1 seed02 config=u_w200	valid	1	288
+C1 seed02 config=u_w200	void_reasons	(empty)	288
+C1 seed02 config=u_w200	guard_mode	record	288
+C1 seed02 config=u_w200	affinity_ok	1	288
+C1 seed02 config=u_w200	runner_cpus	8-9,12-15	288
+C1 seed02 config=u_w200	void_reason	(empty)	288
+C1 seed02 config=u_w200	load_retry	0	288
+C1 seed02 config=u_w200	rc	0	288
+C1 seed02 config=u_w200	attempt	1	288
+C1 seed02 config=u_w200	res_before_rq_ms	min	-0.234
+C1 seed02 config=u_w200	res_before_rq_ms	p50	0.165
+C1 seed02 config=u_w200	res_before_rq_ms	p99	1.366
+C1 seed02 config=u_w200	res_before_rq_ms	max	25.653
+C1 seed02 config=u_w200	res_before_stat_ms	min	-0.793
+C1 seed02 config=u_w200	res_before_stat_ms	p50	-0.538
+C1 seed02 config=u_w200	res_before_stat_ms	p99	9.502
+C1 seed02 config=u_w200	res_before_stat_ms	max	29.467
+C1 seed02 config=u_w200	res_during_rq_ms	min	2.007
+C1 seed02 config=u_w200	res_during_rq_ms	p50	3.672
+C1 seed02 config=u_w200	res_during_rq_ms	p99	9.078
+C1 seed02 config=u_w200	res_during_rq_ms	max	60.061
+C1 seed02 config=u_w200	res_during_stat_ms	min	-23.060
+C1 seed02 config=u_w200	res_during_stat_ms	p50	1.796
+C1 seed02 config=u_w200	res_during_stat_ms	p99	28.704
+C1 seed02 config=u_w200	res_during_stat_ms	max	46.857
+C1 seed02 config=u_w200	waited_s	min	0.000
+C1 seed02 config=u_w200	waited_s	p50	0.000
+C1 seed02 config=u_w200	waited_s	p99	0.000
+C1 seed02 config=u_w200	waited_s	max	0.000
+C1 seed02 config=u_w200	memavail_kb_before	min	42689492.000
+C1 seed02 config=u_w200	memavail_kb_before	p50	44651024.000
+C1 seed02 config=u_w200	memavail_kb_before	p99	44671044.000
+C1 seed02 config=u_w200	memavail_kb_before	max	44673492.000
+C1 seed03 config=a	rows	n	288
+C1 seed03 config=a	valid	0	15
+C1 seed03 config=a	valid	1	273
+C1 seed03 config=a	void_reasons	(empty)	273
+C1 seed03 config=a	void_reasons	lead	15
+C1 seed03 config=a	guard_mode	record	288
+C1 seed03 config=a	affinity_ok	1	288
+C1 seed03 config=a	runner_cpus	8-9,12-15	288
+C1 seed03 config=a	void_reason	(empty)	288
+C1 seed03 config=a	load_retry	0	288
+C1 seed03 config=a	rc	0	288
+C1 seed03 config=a	attempt	1	288
+C1 seed03 config=a	res_before_rq_ms	min	-0.254
+C1 seed03 config=a	res_before_rq_ms	p50	0.086
+C1 seed03 config=a	res_before_rq_ms	p99	1.417
+C1 seed03 config=a	res_before_rq_ms	max	7.470
+C1 seed03 config=a	res_before_stat_ms	min	-0.692
+C1 seed03 config=a	res_before_stat_ms	p50	-0.539
+C1 seed03 config=a	res_before_stat_ms	p99	9.486
+C1 seed03 config=a	res_before_stat_ms	max	19.589
+C1 seed03 config=a	res_during_rq_ms	min	1.609
+C1 seed03 config=a	res_during_rq_ms	p50	2.747
+C1 seed03 config=a	res_during_rq_ms	p99	19.467
+C1 seed03 config=a	res_during_rq_ms	max	31.240
+C1 seed03 config=a	res_during_stat_ms	min	-20.960
+C1 seed03 config=a	res_during_stat_ms	p50	1.186
+C1 seed03 config=a	res_during_stat_ms	p99	27.252
+C1 seed03 config=a	res_during_stat_ms	max	30.497
+C1 seed03 config=a	waited_s	min	0.000
+C1 seed03 config=a	waited_s	p50	0.000
+C1 seed03 config=a	waited_s	p99	0.000
+C1 seed03 config=a	waited_s	max	0.000
+C1 seed03 config=a	memavail_kb_before	min	44503724.000
+C1 seed03 config=a	memavail_kb_before	p50	44569804.000
+C1 seed03 config=a	memavail_kb_before	p99	47147044.000
+C1 seed03 config=a	memavail_kb_before	max	47150812.000
+C1 seed03 config=b100	rows	n	288
+C1 seed03 config=b100	valid	1	288
+C1 seed03 config=b100	void_reasons	(empty)	288
+C1 seed03 config=b100	guard_mode	record	288
+C1 seed03 config=b100	affinity_ok	1	288
+C1 seed03 config=b100	runner_cpus	8-9,12-15	288
+C1 seed03 config=b100	void_reason	(empty)	288
+C1 seed03 config=b100	load_retry	0	288
+C1 seed03 config=b100	rc	0	288
+C1 seed03 config=b100	attempt	1	288
+C1 seed03 config=b100	res_before_rq_ms	min	-0.239
+C1 seed03 config=b100	res_before_rq_ms	p50	0.080
+C1 seed03 config=b100	res_before_rq_ms	p99	2.093
+C1 seed03 config=b100	res_before_rq_ms	max	4.152
+C1 seed03 config=b100	res_before_stat_ms	min	-0.657
+C1 seed03 config=b100	res_before_stat_ms	p50	-0.540
+C1 seed03 config=b100	res_before_stat_ms	p99	9.500
+C1 seed03 config=b100	res_before_stat_ms	max	9.502
+C1 seed03 config=b100	res_during_rq_ms	min	14.437
+C1 seed03 config=b100	res_during_rq_ms	p50	26.722
+C1 seed03 config=b100	res_during_rq_ms	p99	65.669
+C1 seed03 config=b100	res_during_rq_ms	max	104.229
+C1 seed03 config=b100	res_during_stat_ms	min	1.740
+C1 seed03 config=b100	res_during_stat_ms	p50	50.435
+C1 seed03 config=b100	res_during_stat_ms	p99	102.072
+C1 seed03 config=b100	res_during_stat_ms	max	134.527
+C1 seed03 config=b100	waited_s	min	0.000
+C1 seed03 config=b100	waited_s	p50	0.000
+C1 seed03 config=b100	waited_s	p99	0.000
+C1 seed03 config=b100	waited_s	max	0.000
+C1 seed03 config=b100	memavail_kb_before	min	44537736.000
+C1 seed03 config=b100	memavail_kb_before	p50	44570096.000
+C1 seed03 config=b100	memavail_kb_before	p99	47147224.000
+C1 seed03 config=b100	memavail_kb_before	max	47151096.000
+C1 seed03 config=b14	rows	n	288
+C1 seed03 config=b14	valid	1	288
+C1 seed03 config=b14	void_reasons	(empty)	288
+C1 seed03 config=b14	guard_mode	record	288
+C1 seed03 config=b14	affinity_ok	1	288
+C1 seed03 config=b14	runner_cpus	8-9,12-15	288
+C1 seed03 config=b14	void_reason	(empty)	288
+C1 seed03 config=b14	load_retry	0	288
+C1 seed03 config=b14	rc	0	288
+C1 seed03 config=b14	attempt	1	288
+C1 seed03 config=b14	res_before_rq_ms	min	-0.251
+C1 seed03 config=b14	res_before_rq_ms	p50	0.111
+C1 seed03 config=b14	res_before_rq_ms	p99	2.994
+C1 seed03 config=b14	res_before_rq_ms	max	27.260
+C1 seed03 config=b14	res_before_stat_ms	min	-0.704
+C1 seed03 config=b14	res_before_stat_ms	p50	-0.540
+C1 seed03 config=b14	res_before_stat_ms	p99	9.503
+C1 seed03 config=b14	res_before_stat_ms	max	19.597
+C1 seed03 config=b14	res_during_rq_ms	min	14.449
+C1 seed03 config=b14	res_during_rq_ms	p50	28.618
+C1 seed03 config=b14	res_during_rq_ms	p99	123.149
+C1 seed03 config=b14	res_during_rq_ms	max	130.870
+C1 seed03 config=b14	res_during_stat_ms	min	200.091
+C1 seed03 config=b14	res_during_stat_ms	p50	243.870
+C1 seed03 config=b14	res_during_stat_ms	p99	328.147
+C1 seed03 config=b14	res_during_stat_ms	max	353.443
+C1 seed03 config=b14	waited_s	min	0.000
+C1 seed03 config=b14	waited_s	p50	0.000
+C1 seed03 config=b14	waited_s	p99	0.000
+C1 seed03 config=b14	waited_s	max	0.000
+C1 seed03 config=b14	memavail_kb_before	min	44516204.000
+C1 seed03 config=b14	memavail_kb_before	p50	44571700.000
+C1 seed03 config=b14	memavail_kb_before	p99	47146680.000
+C1 seed03 config=b14	memavail_kb_before	max	47147380.000
+C1 seed03 config=u_w200	rows	n	288
+C1 seed03 config=u_w200	valid	1	288
+C1 seed03 config=u_w200	void_reasons	(empty)	288
+C1 seed03 config=u_w200	guard_mode	record	288
+C1 seed03 config=u_w200	affinity_ok	1	288
+C1 seed03 config=u_w200	runner_cpus	8-9,12-15	288
+C1 seed03 config=u_w200	void_reason	(empty)	288
+C1 seed03 config=u_w200	load_retry	0	288
+C1 seed03 config=u_w200	rc	0	288
+C1 seed03 config=u_w200	attempt	1	288
+C1 seed03 config=u_w200	res_before_rq_ms	min	-0.250
+C1 seed03 config=u_w200	res_before_rq_ms	p50	0.123
+C1 seed03 config=u_w200	res_before_rq_ms	p99	1.466
+C1 seed03 config=u_w200	res_before_rq_ms	max	1.774
+C1 seed03 config=u_w200	res_before_stat_ms	min	-0.670
+C1 seed03 config=u_w200	res_before_stat_ms	p50	-0.538
+C1 seed03 config=u_w200	res_before_stat_ms	p99	9.486
+C1 seed03 config=u_w200	res_before_stat_ms	max	9.501
+C1 seed03 config=u_w200	res_during_rq_ms	min	1.763
+C1 seed03 config=u_w200	res_during_rq_ms	p50	3.488
+C1 seed03 config=u_w200	res_during_rq_ms	p99	16.220
+C1 seed03 config=u_w200	res_during_rq_ms	max	29.131
+C1 seed03 config=u_w200	res_during_stat_ms	min	-28.164
+C1 seed03 config=u_w200	res_during_stat_ms	p50	0.580
+C1 seed03 config=u_w200	res_during_stat_ms	p99	29.909
+C1 seed03 config=u_w200	res_during_stat_ms	max	39.188
+C1 seed03 config=u_w200	waited_s	min	0.000
+C1 seed03 config=u_w200	waited_s	p50	0.000
+C1 seed03 config=u_w200	waited_s	p99	0.000
+C1 seed03 config=u_w200	waited_s	max	0.000
+C1 seed03 config=u_w200	memavail_kb_before	min	44515764.000
+C1 seed03 config=u_w200	memavail_kb_before	p50	44570080.000
+C1 seed03 config=u_w200	memavail_kb_before	p99	47146728.000
+C1 seed03 config=u_w200	memavail_kb_before	max	47148924.000
+C1 seed04 config=a	rows	n	288
+C1 seed04 config=a	valid	0	10
+C1 seed04 config=a	valid	1	278
+C1 seed04 config=a	void_reasons	(empty)	278
+C1 seed04 config=a	void_reasons	lead	10
+C1 seed04 config=a	guard_mode	record	288
+C1 seed04 config=a	affinity_ok	1	288
+C1 seed04 config=a	runner_cpus	8-9,12-15	288
+C1 seed04 config=a	void_reason	(empty)	288
+C1 seed04 config=a	load_retry	0	288
+C1 seed04 config=a	rc	0	288
+C1 seed04 config=a	attempt	1	288
+C1 seed04 config=a	res_before_rq_ms	min	-0.250
+C1 seed04 config=a	res_before_rq_ms	p50	0.049
+C1 seed04 config=a	res_before_rq_ms	p99	1.311
+C1 seed04 config=a	res_before_rq_ms	max	3.448
+C1 seed04 config=a	res_before_stat_ms	min	-0.692
+C1 seed04 config=a	res_before_stat_ms	p50	-0.538
+C1 seed04 config=a	res_before_stat_ms	p99	9.484
+C1 seed04 config=a	res_before_stat_ms	max	19.446
+C1 seed04 config=a	res_during_rq_ms	min	1.130
+C1 seed04 config=a	res_during_rq_ms	p50	2.211
+C1 seed04 config=a	res_during_rq_ms	p99	4.388
+C1 seed04 config=a	res_during_rq_ms	max	20.607
+C1 seed04 config=a	res_during_stat_ms	min	-23.781
+C1 seed04 config=a	res_during_stat_ms	p50	0.985
+C1 seed04 config=a	res_during_stat_ms	p99	29.130
+C1 seed04 config=a	res_during_stat_ms	max	31.034
+C1 seed04 config=a	waited_s	min	0.000
+C1 seed04 config=a	waited_s	p50	0.000
+C1 seed04 config=a	waited_s	p99	0.000
+C1 seed04 config=a	waited_s	max	0.000
+C1 seed04 config=a	memavail_kb_before	min	47101892.000
+C1 seed04 config=a	memavail_kb_before	p50	47135884.000
+C1 seed04 config=a	memavail_kb_before	p99	47145196.000
+C1 seed04 config=a	memavail_kb_before	max	47147268.000
+C1 seed04 config=b100	rows	n	288
+C1 seed04 config=b100	valid	1	288
+C1 seed04 config=b100	void_reasons	(empty)	288
+C1 seed04 config=b100	guard_mode	record	288
+C1 seed04 config=b100	affinity_ok	1	288
+C1 seed04 config=b100	runner_cpus	8-9,12-15	288
+C1 seed04 config=b100	void_reason	(empty)	288
+C1 seed04 config=b100	load_retry	0	288
+C1 seed04 config=b100	rc	0	288
+C1 seed04 config=b100	attempt	1	288
+C1 seed04 config=b100	res_before_rq_ms	min	-0.248
+C1 seed04 config=b100	res_before_rq_ms	p50	0.055
+C1 seed04 config=b100	res_before_rq_ms	p99	0.970
+C1 seed04 config=b100	res_before_rq_ms	max	4.532
+C1 seed04 config=b100	res_before_stat_ms	min	-0.648
+C1 seed04 config=b100	res_before_stat_ms	p50	-0.539
+C1 seed04 config=b100	res_before_stat_ms	p99	9.499
+C1 seed04 config=b100	res_before_stat_ms	max	19.499
+C1 seed04 config=b100	res_during_rq_ms	min	11.714
+C1 seed04 config=b100	res_during_rq_ms	p50	20.780
+C1 seed04 config=b100	res_during_rq_ms	p99	68.757
+C1 seed04 config=b100	res_during_rq_ms	max	119.146
+C1 seed04 config=b100	res_during_stat_ms	min	-3.576
+C1 seed04 config=b100	res_during_stat_ms	p50	43.458
+C1 seed04 config=b100	res_during_stat_ms	p99	110.375
+C1 seed04 config=b100	res_during_stat_ms	max	148.025
+C1 seed04 config=b100	waited_s	min	0.000
+C1 seed04 config=b100	waited_s	p50	0.000
+C1 seed04 config=b100	waited_s	p99	0.000
+C1 seed04 config=b100	waited_s	max	0.000
+C1 seed04 config=b100	memavail_kb_before	min	47104212.000
+C1 seed04 config=b100	memavail_kb_before	p50	47136172.000
+C1 seed04 config=b100	memavail_kb_before	p99	47145272.000
+C1 seed04 config=b100	memavail_kb_before	max	47146080.000
+C1 seed04 config=b14	rows	n	288
+C1 seed04 config=b14	valid	1	288
+C1 seed04 config=b14	void_reasons	(empty)	288
+C1 seed04 config=b14	guard_mode	record	288
+C1 seed04 config=b14	affinity_ok	1	288
+C1 seed04 config=b14	runner_cpus	8-9,12-15	288
+C1 seed04 config=b14	void_reason	(empty)	288
+C1 seed04 config=b14	load_retry	0	288
+C1 seed04 config=b14	rc	0	288
+C1 seed04 config=b14	attempt	1	288
+C1 seed04 config=b14	res_before_rq_ms	min	-0.235
+C1 seed04 config=b14	res_before_rq_ms	p50	0.019
+C1 seed04 config=b14	res_before_rq_ms	p99	0.769
+C1 seed04 config=b14	res_before_rq_ms	max	0.809
+C1 seed04 config=b14	res_before_stat_ms	min	-0.652
+C1 seed04 config=b14	res_before_stat_ms	p50	-0.540
+C1 seed04 config=b14	res_before_stat_ms	p99	9.491
+C1 seed04 config=b14	res_before_stat_ms	max	9.511
+C1 seed04 config=b14	res_during_rq_ms	min	11.608
+C1 seed04 config=b14	res_during_rq_ms	p50	21.838
+C1 seed04 config=b14	res_during_rq_ms	p99	105.070
+C1 seed04 config=b14	res_during_rq_ms	max	121.153
+C1 seed04 config=b14	res_during_stat_ms	min	197.800
+C1 seed04 config=b14	res_during_stat_ms	p50	232.995
+C1 seed04 config=b14	res_during_stat_ms	p99	315.391
+C1 seed04 config=b14	res_during_stat_ms	max	361.246
+C1 seed04 config=b14	waited_s	min	0.000
+C1 seed04 config=b14	waited_s	p50	0.000
+C1 seed04 config=b14	waited_s	p99	0.000
+C1 seed04 config=b14	waited_s	max	0.000
+C1 seed04 config=b14	memavail_kb_before	min	47093352.000
+C1 seed04 config=b14	memavail_kb_before	p50	47136376.000
+C1 seed04 config=b14	memavail_kb_before	p99	47145612.000
+C1 seed04 config=b14	memavail_kb_before	max	47146812.000
+C1 seed04 config=u_w200	rows	n	288
+C1 seed04 config=u_w200	valid	1	288
+C1 seed04 config=u_w200	void_reasons	(empty)	288
+C1 seed04 config=u_w200	guard_mode	record	288
+C1 seed04 config=u_w200	affinity_ok	1	288
+C1 seed04 config=u_w200	runner_cpus	8-9,12-15	288
+C1 seed04 config=u_w200	void_reason	(empty)	288
+C1 seed04 config=u_w200	load_retry	0	288
+C1 seed04 config=u_w200	rc	0	288
+C1 seed04 config=u_w200	attempt	1	288
+C1 seed04 config=u_w200	res_before_rq_ms	min	-0.323
+C1 seed04 config=u_w200	res_before_rq_ms	p50	0.040
+C1 seed04 config=u_w200	res_before_rq_ms	p99	3.304
+C1 seed04 config=u_w200	res_before_rq_ms	max	11.469
+C1 seed04 config=u_w200	res_before_stat_ms	min	-0.714
+C1 seed04 config=u_w200	res_before_stat_ms	p50	-0.541
+C1 seed04 config=u_w200	res_before_stat_ms	p99	9.516
+C1 seed04 config=u_w200	res_before_stat_ms	max	19.462
+C1 seed04 config=u_w200	res_during_rq_ms	min	1.501
+C1 seed04 config=u_w200	res_during_rq_ms	p50	2.737
+C1 seed04 config=u_w200	res_during_rq_ms	p99	9.001
+C1 seed04 config=u_w200	res_during_rq_ms	max	9.813
+C1 seed04 config=u_w200	res_during_stat_ms	min	-25.221
+C1 seed04 config=u_w200	res_during_stat_ms	p50	1.644
+C1 seed04 config=u_w200	res_during_stat_ms	p99	22.974
+C1 seed04 config=u_w200	res_during_stat_ms	max	28.939
+C1 seed04 config=u_w200	waited_s	min	0.000
+C1 seed04 config=u_w200	waited_s	p50	0.000
+C1 seed04 config=u_w200	waited_s	p99	0.000
+C1 seed04 config=u_w200	waited_s	max	0.000
+C1 seed04 config=u_w200	memavail_kb_before	min	47094508.000
+C1 seed04 config=u_w200	memavail_kb_before	p50	47135788.000
+C1 seed04 config=u_w200	memavail_kb_before	p99	47146312.000
+C1 seed04 config=u_w200	memavail_kb_before	max	47146796.000
+C1 seed05 config=a	rows	n	288
+C1 seed05 config=a	valid	0	10
+C1 seed05 config=a	valid	1	278
+C1 seed05 config=a	void_reasons	(empty)	278
+C1 seed05 config=a	void_reasons	lead	10
+C1 seed05 config=a	guard_mode	record	288
+C1 seed05 config=a	affinity_ok	1	288
+C1 seed05 config=a	runner_cpus	8-9,12-15	288
+C1 seed05 config=a	void_reason	(empty)	288
+C1 seed05 config=a	load_retry	0	288
+C1 seed05 config=a	rc	0	288
+C1 seed05 config=a	attempt	1	288
+C1 seed05 config=a	res_before_rq_ms	min	-0.251
+C1 seed05 config=a	res_before_rq_ms	p50	0.065
+C1 seed05 config=a	res_before_rq_ms	p99	2.810
+C1 seed05 config=a	res_before_rq_ms	max	4.073
+C1 seed05 config=a	res_before_stat_ms	min	-0.721
+C1 seed05 config=a	res_before_stat_ms	p50	-0.542
+C1 seed05 config=a	res_before_stat_ms	p99	9.462
+C1 seed05 config=a	res_before_stat_ms	max	9.501
+C1 seed05 config=a	res_during_rq_ms	min	1.147
+C1 seed05 config=a	res_during_rq_ms	p50	2.354
+C1 seed05 config=a	res_during_rq_ms	p99	5.638
+C1 seed05 config=a	res_during_rq_ms	max	26.727
+C1 seed05 config=a	res_during_stat_ms	min	-24.808
+C1 seed05 config=a	res_during_stat_ms	p50	2.315
+C1 seed05 config=a	res_during_stat_ms	p99	31.717
+C1 seed05 config=a	res_during_stat_ms	max	40.488
+C1 seed05 config=a	waited_s	min	0.000
+C1 seed05 config=a	waited_s	p50	0.000
+C1 seed05 config=a	waited_s	p99	0.000
+C1 seed05 config=a	waited_s	max	0.000
+C1 seed05 config=a	memavail_kb_before	min	47100080.000
+C1 seed05 config=a	memavail_kb_before	p50	47137644.000
+C1 seed05 config=a	memavail_kb_before	p99	47147688.000
+C1 seed05 config=a	memavail_kb_before	max	47149604.000
+C1 seed05 config=b100	rows	n	288
+C1 seed05 config=b100	valid	1	288
+C1 seed05 config=b100	void_reasons	(empty)	288
+C1 seed05 config=b100	guard_mode	record	288
+C1 seed05 config=b100	affinity_ok	1	288
+C1 seed05 config=b100	runner_cpus	8-9,12-15	288
+C1 seed05 config=b100	void_reason	(empty)	288
+C1 seed05 config=b100	load_retry	0	288
+C1 seed05 config=b100	rc	0	288
+C1 seed05 config=b100	attempt	1	288
+C1 seed05 config=b100	res_before_rq_ms	min	-0.260
+C1 seed05 config=b100	res_before_rq_ms	p50	0.094
+C1 seed05 config=b100	res_before_rq_ms	p99	1.778
+C1 seed05 config=b100	res_before_rq_ms	max	23.250
+C1 seed05 config=b100	res_before_stat_ms	min	-0.653
+C1 seed05 config=b100	res_before_stat_ms	p50	-0.546
+C1 seed05 config=b100	res_before_stat_ms	p99	9.489
+C1 seed05 config=b100	res_before_stat_ms	max	29.496
+C1 seed05 config=b100	res_during_rq_ms	min	11.226
+C1 seed05 config=b100	res_during_rq_ms	p50	23.369
+C1 seed05 config=b100	res_during_rq_ms	p99	52.573
+C1 seed05 config=b100	res_during_rq_ms	max	121.075
+C1 seed05 config=b100	res_during_stat_ms	min	5.507
+C1 seed05 config=b100	res_during_stat_ms	p50	41.872
+C1 seed05 config=b100	res_during_stat_ms	p99	100.924
+C1 seed05 config=b100	res_during_stat_ms	max	160.765
+C1 seed05 config=b100	waited_s	min	0.000
+C1 seed05 config=b100	waited_s	p50	0.000
+C1 seed05 config=b100	waited_s	p99	0.000
+C1 seed05 config=b100	waited_s	max	0.000
+C1 seed05 config=b100	memavail_kb_before	min	47102224.000
+C1 seed05 config=b100	memavail_kb_before	p50	47137412.000
+C1 seed05 config=b100	memavail_kb_before	p99	47149940.000
+C1 seed05 config=b100	memavail_kb_before	max	47153420.000
+C1 seed05 config=b14	rows	n	288
+C1 seed05 config=b14	valid	1	288
+C1 seed05 config=b14	void_reasons	(empty)	288
+C1 seed05 config=b14	guard_mode	record	288
+C1 seed05 config=b14	affinity_ok	1	288
+C1 seed05 config=b14	runner_cpus	8-9,12-15	288
+C1 seed05 config=b14	void_reason	(empty)	288
+C1 seed05 config=b14	load_retry	0	288
+C1 seed05 config=b14	rc	0	288
+C1 seed05 config=b14	attempt	1	288
+C1 seed05 config=b14	res_before_rq_ms	min	-0.238
+C1 seed05 config=b14	res_before_rq_ms	p50	0.069
+C1 seed05 config=b14	res_before_rq_ms	p99	1.340
+C1 seed05 config=b14	res_before_rq_ms	max	25.079
+C1 seed05 config=b14	res_before_stat_ms	min	-0.690
+C1 seed05 config=b14	res_before_stat_ms	p50	-0.543
+C1 seed05 config=b14	res_before_stat_ms	p99	9.473
+C1 seed05 config=b14	res_before_stat_ms	max	9.531
+C1 seed05 config=b14	res_during_rq_ms	min	11.683
+C1 seed05 config=b14	res_during_rq_ms	p50	24.983
+C1 seed05 config=b14	res_during_rq_ms	p99	108.843
+C1 seed05 config=b14	res_during_rq_ms	max	131.327
+C1 seed05 config=b14	res_during_stat_ms	min	200.071
+C1 seed05 config=b14	res_during_stat_ms	p50	235.639
+C1 seed05 config=b14	res_during_stat_ms	p99	309.792
+C1 seed05 config=b14	res_during_stat_ms	max	351.876
+C1 seed05 config=b14	waited_s	min	0.000
+C1 seed05 config=b14	waited_s	p50	0.000
+C1 seed05 config=b14	waited_s	p99	0.000
+C1 seed05 config=b14	waited_s	max	0.000
+C1 seed05 config=b14	memavail_kb_before	min	46956216.000
+C1 seed05 config=b14	memavail_kb_before	p50	47137368.000
+C1 seed05 config=b14	memavail_kb_before	p99	47149156.000
+C1 seed05 config=b14	memavail_kb_before	max	47149376.000
+C1 seed05 config=u_w200	rows	n	288
+C1 seed05 config=u_w200	valid	1	288
+C1 seed05 config=u_w200	void_reasons	(empty)	288
+C1 seed05 config=u_w200	guard_mode	record	288
+C1 seed05 config=u_w200	affinity_ok	1	288
+C1 seed05 config=u_w200	runner_cpus	8-9,12-15	288
+C1 seed05 config=u_w200	void_reason	(empty)	288
+C1 seed05 config=u_w200	load_retry	0	288
+C1 seed05 config=u_w200	rc	0	288
+C1 seed05 config=u_w200	attempt	1	288
+C1 seed05 config=u_w200	res_before_rq_ms	min	-0.259
+C1 seed05 config=u_w200	res_before_rq_ms	p50	0.045
+C1 seed05 config=u_w200	res_before_rq_ms	p99	1.215
+C1 seed05 config=u_w200	res_before_rq_ms	max	1.894
+C1 seed05 config=u_w200	res_before_stat_ms	min	-0.682
+C1 seed05 config=u_w200	res_before_stat_ms	p50	-0.548
+C1 seed05 config=u_w200	res_before_stat_ms	p99	9.510
+C1 seed05 config=u_w200	res_before_stat_ms	max	19.458
+C1 seed05 config=u_w200	res_during_rq_ms	min	1.390
+C1 seed05 config=u_w200	res_during_rq_ms	p50	2.993
+C1 seed05 config=u_w200	res_during_rq_ms	p99	6.381
+C1 seed05 config=u_w200	res_during_rq_ms	max	24.280
+C1 seed05 config=u_w200	res_during_stat_ms	min	-19.234
+C1 seed05 config=u_w200	res_during_stat_ms	p50	1.003
+C1 seed05 config=u_w200	res_during_stat_ms	p99	25.304
+C1 seed05 config=u_w200	res_during_stat_ms	max	29.512
+C1 seed05 config=u_w200	waited_s	min	0.000
+C1 seed05 config=u_w200	waited_s	p50	0.000
+C1 seed05 config=u_w200	waited_s	p99	0.000
+C1 seed05 config=u_w200	waited_s	max	0.000
+C1 seed05 config=u_w200	memavail_kb_before	min	46957992.000
+C1 seed05 config=u_w200	memavail_kb_before	p50	47138144.000
+C1 seed05 config=u_w200	memavail_kb_before	p99	47148388.000
+C1 seed05 config=u_w200	memavail_kb_before	max	47148736.000
+C1 seed06 config=a	rows	n	288
+C1 seed06 config=a	valid	0	6
+C1 seed06 config=a	valid	1	282
+C1 seed06 config=a	void_reasons	(empty)	282
+C1 seed06 config=a	void_reasons	lead	6
+C1 seed06 config=a	guard_mode	record	288
+C1 seed06 config=a	affinity_ok	1	288
+C1 seed06 config=a	runner_cpus	8-9,12-15	288
+C1 seed06 config=a	void_reason	(empty)	288
+C1 seed06 config=a	load_retry	0	288
+C1 seed06 config=a	rc	0	288
+C1 seed06 config=a	attempt	1	288
+C1 seed06 config=a	res_before_rq_ms	min	-0.260
+C1 seed06 config=a	res_before_rq_ms	p50	0.102
+C1 seed06 config=a	res_before_rq_ms	p99	2.472
+C1 seed06 config=a	res_before_rq_ms	max	3.121
+C1 seed06 config=a	res_before_stat_ms	min	-0.860
+C1 seed06 config=a	res_before_stat_ms	p50	-0.542
+C1 seed06 config=a	res_before_stat_ms	p99	9.507
+C1 seed06 config=a	res_before_stat_ms	max	19.481
+C1 seed06 config=a	res_during_rq_ms	min	1.369
+C1 seed06 config=a	res_during_rq_ms	p50	2.872
+C1 seed06 config=a	res_during_rq_ms	p99	28.351
+C1 seed06 config=a	res_during_rq_ms	max	176.695
+C1 seed06 config=a	res_during_stat_ms	min	-24.638
+C1 seed06 config=a	res_during_stat_ms	p50	2.424
+C1 seed06 config=a	res_during_stat_ms	p99	38.188
+C1 seed06 config=a	res_during_stat_ms	max	139.922
+C1 seed06 config=a	waited_s	min	0.000
+C1 seed06 config=a	waited_s	p50	0.000
+C1 seed06 config=a	waited_s	p99	0.000
+C1 seed06 config=a	waited_s	max	0.000
+C1 seed06 config=a	memavail_kb_before	min	44708124.000
+C1 seed06 config=a	memavail_kb_before	p50	44866216.000
+C1 seed06 config=a	memavail_kb_before	p99	47142384.000
+C1 seed06 config=a	memavail_kb_before	max	47145800.000
+C1 seed06 config=b100	rows	n	288
+C1 seed06 config=b100	valid	1	288
+C1 seed06 config=b100	void_reasons	(empty)	288
+C1 seed06 config=b100	guard_mode	record	288
+C1 seed06 config=b100	affinity_ok	1	288
+C1 seed06 config=b100	runner_cpus	8-9,12-15	288
+C1 seed06 config=b100	void_reason	(empty)	288
+C1 seed06 config=b100	load_retry	0	288
+C1 seed06 config=b100	rc	0	288
+C1 seed06 config=b100	attempt	1	288
+C1 seed06 config=b100	res_before_rq_ms	min	-0.236
+C1 seed06 config=b100	res_before_rq_ms	p50	0.110
+C1 seed06 config=b100	res_before_rq_ms	p99	1.545
+C1 seed06 config=b100	res_before_rq_ms	max	11.700
+C1 seed06 config=b100	res_before_stat_ms	min	-0.688
+C1 seed06 config=b100	res_before_stat_ms	p50	-0.544
+C1 seed06 config=b100	res_before_stat_ms	p99	9.625
+C1 seed06 config=b100	res_before_stat_ms	max	29.460
+C1 seed06 config=b100	res_during_rq_ms	min	13.584
+C1 seed06 config=b100	res_during_rq_ms	p50	28.692
+C1 seed06 config=b100	res_during_rq_ms	p99	125.765
+C1 seed06 config=b100	res_during_rq_ms	max	174.153
+C1 seed06 config=b100	res_during_stat_ms	min	1.156
+C1 seed06 config=b100	res_during_stat_ms	p50	52.285
+C1 seed06 config=b100	res_during_stat_ms	p99	161.397
+C1 seed06 config=b100	res_during_stat_ms	max	669.173
+C1 seed06 config=b100	waited_s	min	0.000
+C1 seed06 config=b100	waited_s	p50	0.000
+C1 seed06 config=b100	waited_s	p99	0.000
+C1 seed06 config=b100	waited_s	max	0.000
+C1 seed06 config=b100	memavail_kb_before	min	44705204.000
+C1 seed06 config=b100	memavail_kb_before	p50	44867704.000
+C1 seed06 config=b100	memavail_kb_before	p99	47142376.000
+C1 seed06 config=b100	memavail_kb_before	max	47145220.000
+C1 seed06 config=b14	rows	n	288
+C1 seed06 config=b14	valid	1	288
+C1 seed06 config=b14	void_reasons	(empty)	288
+C1 seed06 config=b14	guard_mode	record	288
+C1 seed06 config=b14	affinity_ok	1	288
+C1 seed06 config=b14	runner_cpus	8-9,12-15	288
+C1 seed06 config=b14	void_reason	(empty)	288
+C1 seed06 config=b14	load_retry	0	288
+C1 seed06 config=b14	rc	0	288
+C1 seed06 config=b14	attempt	1	288
+C1 seed06 config=b14	res_before_rq_ms	min	-0.250
+C1 seed06 config=b14	res_before_rq_ms	p50	0.121
+C1 seed06 config=b14	res_before_rq_ms	p99	1.164
+C1 seed06 config=b14	res_before_rq_ms	max	2.512
+C1 seed06 config=b14	res_before_stat_ms	min	-0.804
+C1 seed06 config=b14	res_before_stat_ms	p50	-0.546
+C1 seed06 config=b14	res_before_stat_ms	p99	9.457
+C1 seed06 config=b14	res_before_stat_ms	max	9.495
+C1 seed06 config=b14	res_during_rq_ms	min	13.177
+C1 seed06 config=b14	res_during_rq_ms	p50	31.062
+C1 seed06 config=b14	res_during_rq_ms	p99	110.052
+C1 seed06 config=b14	res_during_rq_ms	max	130.954
+C1 seed06 config=b14	res_during_stat_ms	min	191.811
+C1 seed06 config=b14	res_during_stat_ms	p50	256.632
+C1 seed06 config=b14	res_during_stat_ms	p99	346.292
+C1 seed06 config=b14	res_during_stat_ms	max	357.706
+C1 seed06 config=b14	waited_s	min	0.000
+C1 seed06 config=b14	waited_s	p50	0.000
+C1 seed06 config=b14	waited_s	p99	0.000
+C1 seed06 config=b14	waited_s	max	0.000
+C1 seed06 config=b14	memavail_kb_before	min	44702968.000
+C1 seed06 config=b14	memavail_kb_before	p50	44865128.000
+C1 seed06 config=b14	memavail_kb_before	p99	47142948.000
+C1 seed06 config=b14	memavail_kb_before	max	47144084.000
+C1 seed06 config=u_w200	rows	n	288
+C1 seed06 config=u_w200	valid	1	288
+C1 seed06 config=u_w200	void_reasons	(empty)	288
+C1 seed06 config=u_w200	guard_mode	record	288
+C1 seed06 config=u_w200	affinity_ok	1	288
+C1 seed06 config=u_w200	runner_cpus	8-9,12-15	288
+C1 seed06 config=u_w200	void_reason	(empty)	288
+C1 seed06 config=u_w200	load_retry	0	288
+C1 seed06 config=u_w200	rc	0	288
+C1 seed06 config=u_w200	attempt	1	288
+C1 seed06 config=u_w200	res_before_rq_ms	min	-0.234
+C1 seed06 config=u_w200	res_before_rq_ms	p50	0.128
+C1 seed06 config=u_w200	res_before_rq_ms	p99	1.943
+C1 seed06 config=u_w200	res_before_rq_ms	max	5.454
+C1 seed06 config=u_w200	res_before_stat_ms	min	-0.651
+C1 seed06 config=u_w200	res_before_stat_ms	p50	-0.542
+C1 seed06 config=u_w200	res_before_stat_ms	p99	9.484
+C1 seed06 config=u_w200	res_before_stat_ms	max	9.507
+C1 seed06 config=u_w200	res_during_rq_ms	min	1.852
+C1 seed06 config=u_w200	res_during_rq_ms	p50	3.704
+C1 seed06 config=u_w200	res_during_rq_ms	p99	26.444
+C1 seed06 config=u_w200	res_during_rq_ms	max	47.325
+C1 seed06 config=u_w200	res_during_stat_ms	min	-24.464
+C1 seed06 config=u_w200	res_during_stat_ms	p50	2.419
+C1 seed06 config=u_w200	res_during_stat_ms	p99	34.034
+C1 seed06 config=u_w200	res_during_stat_ms	max	53.280
+C1 seed06 config=u_w200	waited_s	min	0.000
+C1 seed06 config=u_w200	waited_s	p50	0.000
+C1 seed06 config=u_w200	waited_s	p99	0.000
+C1 seed06 config=u_w200	waited_s	max	0.000
+C1 seed06 config=u_w200	memavail_kb_before	min	44693192.000
+C1 seed06 config=u_w200	memavail_kb_before	p50	44868904.000
+C1 seed06 config=u_w200	memavail_kb_before	p99	47143032.000
+C1 seed06 config=u_w200	memavail_kb_before	max	47146424.000
+C1 seed07 config=a	rows	n	288
+C1 seed07 config=a	valid	0	6
+C1 seed07 config=a	valid	1	282
+C1 seed07 config=a	void_reasons	(empty)	282
+C1 seed07 config=a	void_reasons	lead	6
+C1 seed07 config=a	guard_mode	record	288
+C1 seed07 config=a	affinity_ok	1	288
+C1 seed07 config=a	runner_cpus	8-9,12-15	288
+C1 seed07 config=a	void_reason	(empty)	288
+C1 seed07 config=a	load_retry	0	288
+C1 seed07 config=a	rc	0	288
+C1 seed07 config=a	attempt	1	288
+C1 seed07 config=a	res_before_rq_ms	min	-0.237
+C1 seed07 config=a	res_before_rq_ms	p50	0.304
+C1 seed07 config=a	res_before_rq_ms	p99	1.976
+C1 seed07 config=a	res_before_rq_ms	max	3.402
+C1 seed07 config=a	res_before_stat_ms	min	-0.763
+C1 seed07 config=a	res_before_stat_ms	p50	-0.542
+C1 seed07 config=a	res_before_stat_ms	p99	9.502
+C1 seed07 config=a	res_before_stat_ms	max	19.486
+C1 seed07 config=a	res_during_rq_ms	min	1.793
+C1 seed07 config=a	res_during_rq_ms	p50	3.376
+C1 seed07 config=a	res_during_rq_ms	p99	29.520
+C1 seed07 config=a	res_during_rq_ms	max	82.916
+C1 seed07 config=a	res_during_stat_ms	min	-25.453
+C1 seed07 config=a	res_during_stat_ms	p50	2.192
+C1 seed07 config=a	res_during_stat_ms	p99	35.224
+C1 seed07 config=a	res_during_stat_ms	max	78.335
+C1 seed07 config=a	waited_s	min	0.000
+C1 seed07 config=a	waited_s	p50	0.000
+C1 seed07 config=a	waited_s	p99	0.000
+C1 seed07 config=a	waited_s	max	0.000
+C1 seed07 config=a	memavail_kb_before	min	44801000.000
+C1 seed07 config=a	memavail_kb_before	p50	44848744.000
+C1 seed07 config=a	memavail_kb_before	p99	44861036.000
+C1 seed07 config=a	memavail_kb_before	max	44863264.000
+C1 seed07 config=b100	rows	n	288
+C1 seed07 config=b100	valid	1	288
+C1 seed07 config=b100	void_reasons	(empty)	288
+C1 seed07 config=b100	guard_mode	record	288
+C1 seed07 config=b100	affinity_ok	1	288
+C1 seed07 config=b100	runner_cpus	8-9,12-15	288
+C1 seed07 config=b100	void_reason	(empty)	288
+C1 seed07 config=b100	load_retry	0	288
+C1 seed07 config=b100	rc	0	288
+C1 seed07 config=b100	attempt	1	288
+C1 seed07 config=b100	res_before_rq_ms	min	-0.189
+C1 seed07 config=b100	res_before_rq_ms	p50	0.291
+C1 seed07 config=b100	res_before_rq_ms	p99	3.147
+C1 seed07 config=b100	res_before_rq_ms	max	3.694
+C1 seed07 config=b100	res_before_stat_ms	min	-0.827
+C1 seed07 config=b100	res_before_stat_ms	p50	-0.541
+C1 seed07 config=b100	res_before_stat_ms	p99	9.504
+C1 seed07 config=b100	res_before_stat_ms	max	19.441
+C1 seed07 config=b100	res_during_rq_ms	min	19.852
+C1 seed07 config=b100	res_during_rq_ms	p50	39.623
+C1 seed07 config=b100	res_during_rq_ms	p99	85.956
+C1 seed07 config=b100	res_during_rq_ms	max	149.431
+C1 seed07 config=b100	res_during_stat_ms	min	25.437
+C1 seed07 config=b100	res_during_stat_ms	p50	60.911
+C1 seed07 config=b100	res_during_stat_ms	p99	113.807
+C1 seed07 config=b100	res_during_stat_ms	max	177.409
+C1 seed07 config=b100	waited_s	min	0.000
+C1 seed07 config=b100	waited_s	p50	0.000
+C1 seed07 config=b100	waited_s	p99	0.000
+C1 seed07 config=b100	waited_s	max	0.000
+C1 seed07 config=b100	memavail_kb_before	min	44810860.000
+C1 seed07 config=b100	memavail_kb_before	p50	44849272.000
+C1 seed07 config=b100	memavail_kb_before	p99	44859576.000
+C1 seed07 config=b100	memavail_kb_before	max	44866868.000
+C1 seed07 config=b14	rows	n	288
+C1 seed07 config=b14	valid	1	288
+C1 seed07 config=b14	void_reasons	(empty)	288
+C1 seed07 config=b14	guard_mode	record	288
+C1 seed07 config=b14	affinity_ok	1	288
+C1 seed07 config=b14	runner_cpus	8-9,12-15	288
+C1 seed07 config=b14	void_reason	(empty)	288
+C1 seed07 config=b14	load_retry	0	288
+C1 seed07 config=b14	rc	0	288
+C1 seed07 config=b14	attempt	1	288
+C1 seed07 config=b14	res_before_rq_ms	min	-0.210
+C1 seed07 config=b14	res_before_rq_ms	p50	0.316
+C1 seed07 config=b14	res_before_rq_ms	p99	1.548
+C1 seed07 config=b14	res_before_rq_ms	max	3.906
+C1 seed07 config=b14	res_before_stat_ms	min	-0.809
+C1 seed07 config=b14	res_before_stat_ms	p50	-0.541
+C1 seed07 config=b14	res_before_stat_ms	p99	9.470
+C1 seed07 config=b14	res_before_stat_ms	max	9.500
+C1 seed07 config=b14	res_during_rq_ms	min	19.955
+C1 seed07 config=b14	res_during_rq_ms	p50	42.521
+C1 seed07 config=b14	res_during_rq_ms	p99	145.284
+C1 seed07 config=b14	res_during_rq_ms	max	179.178
+C1 seed07 config=b14	res_during_stat_ms	min	207.911
+C1 seed07 config=b14	res_during_stat_ms	p50	271.177
+C1 seed07 config=b14	res_during_stat_ms	p99	407.269
+C1 seed07 config=b14	res_during_stat_ms	max	423.281
+C1 seed07 config=b14	waited_s	min	0.000
+C1 seed07 config=b14	waited_s	p50	0.000
+C1 seed07 config=b14	waited_s	p99	0.000
+C1 seed07 config=b14	waited_s	max	0.000
+C1 seed07 config=b14	memavail_kb_before	min	44817008.000
+C1 seed07 config=b14	memavail_kb_before	p50	44849516.000
+C1 seed07 config=b14	memavail_kb_before	p99	44859848.000
+C1 seed07 config=b14	memavail_kb_before	max	44860760.000
+C1 seed07 config=u_w200	rows	n	288
+C1 seed07 config=u_w200	valid	1	288
+C1 seed07 config=u_w200	void_reasons	(empty)	288
+C1 seed07 config=u_w200	guard_mode	record	288
+C1 seed07 config=u_w200	affinity_ok	1	288
+C1 seed07 config=u_w200	runner_cpus	8-9,12-15	288
+C1 seed07 config=u_w200	void_reason	(empty)	288
+C1 seed07 config=u_w200	load_retry	0	288
+C1 seed07 config=u_w200	rc	0	288
+C1 seed07 config=u_w200	attempt	1	288
+C1 seed07 config=u_w200	res_before_rq_ms	min	-0.201
+C1 seed07 config=u_w200	res_before_rq_ms	p50	0.286
+C1 seed07 config=u_w200	res_before_rq_ms	p99	2.261
+C1 seed07 config=u_w200	res_before_rq_ms	max	4.755
+C1 seed07 config=u_w200	res_before_stat_ms	min	-0.792
+C1 seed07 config=u_w200	res_before_stat_ms	p50	-0.541
+C1 seed07 config=u_w200	res_before_stat_ms	p99	19.398
+C1 seed07 config=u_w200	res_before_stat_ms	max	19.467
+C1 seed07 config=u_w200	res_during_rq_ms	min	2.297
+C1 seed07 config=u_w200	res_during_rq_ms	p50	4.506
+C1 seed07 config=u_w200	res_during_rq_ms	p99	29.787
+C1 seed07 config=u_w200	res_during_rq_ms	max	31.331
+C1 seed07 config=u_w200	res_during_stat_ms	min	-18.827
+C1 seed07 config=u_w200	res_during_stat_ms	p50	2.934
+C1 seed07 config=u_w200	res_during_stat_ms	p99	33.184
+C1 seed07 config=u_w200	res_during_stat_ms	max	36.145
+C1 seed07 config=u_w200	waited_s	min	0.000
+C1 seed07 config=u_w200	waited_s	p50	0.000
+C1 seed07 config=u_w200	waited_s	p99	0.000
+C1 seed07 config=u_w200	waited_s	max	0.000
+C1 seed07 config=u_w200	memavail_kb_before	min	44827072.000
+C1 seed07 config=u_w200	memavail_kb_before	p50	44849772.000
+C1 seed07 config=u_w200	memavail_kb_before	p99	44859384.000
+C1 seed07 config=u_w200	memavail_kb_before	max	44861896.000
+C1 seed08 config=a	rows	n	288
+C1 seed08 config=a	valid	0	11
+C1 seed08 config=a	valid	1	277
+C1 seed08 config=a	void_reasons	(empty)	277
+C1 seed08 config=a	void_reasons	lead	11
+C1 seed08 config=a	guard_mode	record	288
+C1 seed08 config=a	affinity_ok	1	288
+C1 seed08 config=a	runner_cpus	8-9,12-15	288
+C1 seed08 config=a	void_reason	(empty)	288
+C1 seed08 config=a	load_retry	0	288
+C1 seed08 config=a	rc	0	288
+C1 seed08 config=a	attempt	1	288
+C1 seed08 config=a	res_before_rq_ms	min	-0.295
+C1 seed08 config=a	res_before_rq_ms	p50	0.125
+C1 seed08 config=a	res_before_rq_ms	p99	1.102
+C1 seed08 config=a	res_before_rq_ms	max	1.616
+C1 seed08 config=a	res_before_stat_ms	min	-0.799
+C1 seed08 config=a	res_before_stat_ms	p50	-0.545
+C1 seed08 config=a	res_before_stat_ms	p99	9.497
+C1 seed08 config=a	res_before_stat_ms	max	19.353
+C1 seed08 config=a	res_during_rq_ms	min	1.301
+C1 seed08 config=a	res_during_rq_ms	p50	2.519
+C1 seed08 config=a	res_during_rq_ms	p99	18.240
+C1 seed08 config=a	res_during_rq_ms	max	26.742
+C1 seed08 config=a	res_during_stat_ms	min	-25.549
+C1 seed08 config=a	res_during_stat_ms	p50	0.199
+C1 seed08 config=a	res_during_stat_ms	p99	24.842
+C1 seed08 config=a	res_during_stat_ms	max	42.184
+C1 seed08 config=a	waited_s	min	0.000
+C1 seed08 config=a	waited_s	p50	0.000
+C1 seed08 config=a	waited_s	p99	0.000
+C1 seed08 config=a	waited_s	max	0.000
+C1 seed08 config=a	memavail_kb_before	min	46675064.000
+C1 seed08 config=a	memavail_kb_before	p50	46776064.000
+C1 seed08 config=a	memavail_kb_before	p99	46787944.000
+C1 seed08 config=a	memavail_kb_before	max	46789440.000
+C1 seed08 config=b100	rows	n	288
+C1 seed08 config=b100	valid	0	1
+C1 seed08 config=b100	valid	1	287
+C1 seed08 config=b100	void_reasons	(empty)	287
+C1 seed08 config=b100	void_reasons	rc	1
+C1 seed08 config=b100	guard_mode	record	288
+C1 seed08 config=b100	affinity_ok	1	288
+C1 seed08 config=b100	runner_cpus	8-9,12-15	288
+C1 seed08 config=b100	void_reason	(empty)	288
+C1 seed08 config=b100	load_retry	0	288
+C1 seed08 config=b100	rc	0	287
+C1 seed08 config=b100	rc	1	1
+C1 seed08 config=b100	attempt	1	288
+C1 seed08 config=b100	res_before_rq_ms	min	-0.245
+C1 seed08 config=b100	res_before_rq_ms	p50	0.153
+C1 seed08 config=b100	res_before_rq_ms	p99	5.573
+C1 seed08 config=b100	res_before_rq_ms	max	13.735
+C1 seed08 config=b100	res_before_stat_ms	min	-0.915
+C1 seed08 config=b100	res_before_stat_ms	p50	-0.545
+C1 seed08 config=b100	res_before_stat_ms	p99	9.501
+C1 seed08 config=b100	res_before_stat_ms	max	29.407
+C1 seed08 config=b100	res_during_rq_ms	min	11.558
+C1 seed08 config=b100	res_during_rq_ms	p50	27.233
+C1 seed08 config=b100	res_during_rq_ms	p99	203.076
+C1 seed08 config=b100	res_during_rq_ms	max	348.310
+C1 seed08 config=b100	res_during_stat_ms	min	6.688
+C1 seed08 config=b100	res_during_stat_ms	p50	49.470
+C1 seed08 config=b100	res_during_stat_ms	p99	193.781
+C1 seed08 config=b100	res_during_stat_ms	max	343.784
+C1 seed08 config=b100	waited_s	min	0.000
+C1 seed08 config=b100	waited_s	p50	0.000
+C1 seed08 config=b100	waited_s	p99	0.000
+C1 seed08 config=b100	waited_s	max	0.000
+C1 seed08 config=b100	memavail_kb_before	min	46668796.000
+C1 seed08 config=b100	memavail_kb_before	p50	46774464.000
+C1 seed08 config=b100	memavail_kb_before	p99	46788588.000
+C1 seed08 config=b100	memavail_kb_before	max	46788992.000
+C1 seed08 config=b14	rows	n	288
+C1 seed08 config=b14	valid	1	288
+C1 seed08 config=b14	void_reasons	(empty)	288
+C1 seed08 config=b14	guard_mode	record	288
+C1 seed08 config=b14	affinity_ok	1	288
+C1 seed08 config=b14	runner_cpus	8-9,12-15	288
+C1 seed08 config=b14	void_reason	(empty)	288
+C1 seed08 config=b14	load_retry	0	288
+C1 seed08 config=b14	rc	0	288
+C1 seed08 config=b14	attempt	1	288
+C1 seed08 config=b14	res_before_rq_ms	min	-0.253
+C1 seed08 config=b14	res_before_rq_ms	p50	0.147
+C1 seed08 config=b14	res_before_rq_ms	p99	8.781
+C1 seed08 config=b14	res_before_rq_ms	max	13.971
+C1 seed08 config=b14	res_before_stat_ms	min	-0.694
+C1 seed08 config=b14	res_before_stat_ms	p50	-0.546
+C1 seed08 config=b14	res_before_stat_ms	p99	9.520
+C1 seed08 config=b14	res_before_stat_ms	max	19.421
+C1 seed08 config=b14	res_during_rq_ms	min	12.262
+C1 seed08 config=b14	res_during_rq_ms	p50	29.864
+C1 seed08 config=b14	res_during_rq_ms	p99	372.956
+C1 seed08 config=b14	res_during_rq_ms	max	458.896
+C1 seed08 config=b14	res_during_stat_ms	min	210.963
+C1 seed08 config=b14	res_during_stat_ms	p50	247.850
+C1 seed08 config=b14	res_during_stat_ms	p99	560.780
+C1 seed08 config=b14	res_during_stat_ms	max	654.078
+C1 seed08 config=b14	waited_s	min	0.000
+C1 seed08 config=b14	waited_s	p50	0.000
+C1 seed08 config=b14	waited_s	p99	0.000
+C1 seed08 config=b14	waited_s	max	0.000
+C1 seed08 config=b14	memavail_kb_before	min	46658112.000
+C1 seed08 config=b14	memavail_kb_before	p50	46774932.000
+C1 seed08 config=b14	memavail_kb_before	p99	46787564.000
+C1 seed08 config=b14	memavail_kb_before	max	46789228.000
+C1 seed08 config=u_w200	rows	n	288
+C1 seed08 config=u_w200	valid	1	288
+C1 seed08 config=u_w200	void_reasons	(empty)	288
+C1 seed08 config=u_w200	guard_mode	record	288
+C1 seed08 config=u_w200	affinity_ok	1	288
+C1 seed08 config=u_w200	runner_cpus	8-9,12-15	288
+C1 seed08 config=u_w200	void_reason	(empty)	288
+C1 seed08 config=u_w200	load_retry	0	288
+C1 seed08 config=u_w200	rc	0	288
+C1 seed08 config=u_w200	attempt	1	288
+C1 seed08 config=u_w200	res_before_rq_ms	min	-0.236
+C1 seed08 config=u_w200	res_before_rq_ms	p50	0.139
+C1 seed08 config=u_w200	res_before_rq_ms	p99	2.278
+C1 seed08 config=u_w200	res_before_rq_ms	max	4.612
+C1 seed08 config=u_w200	res_before_stat_ms	min	-0.739
+C1 seed08 config=u_w200	res_before_stat_ms	p50	-0.548
+C1 seed08 config=u_w200	res_before_stat_ms	p99	9.487
+C1 seed08 config=u_w200	res_before_stat_ms	max	19.448
+C1 seed08 config=u_w200	res_during_rq_ms	min	1.350
+C1 seed08 config=u_w200	res_during_rq_ms	p50	3.287
+C1 seed08 config=u_w200	res_during_rq_ms	p99	10.612
+C1 seed08 config=u_w200	res_during_rq_ms	max	28.331
+C1 seed08 config=u_w200	res_during_stat_ms	min	-21.055
+C1 seed08 config=u_w200	res_during_stat_ms	p50	1.636
+C1 seed08 config=u_w200	res_during_stat_ms	p99	22.108
+C1 seed08 config=u_w200	res_during_stat_ms	max	23.735
+C1 seed08 config=u_w200	waited_s	min	0.000
+C1 seed08 config=u_w200	waited_s	p50	0.000
+C1 seed08 config=u_w200	waited_s	p99	0.000
+C1 seed08 config=u_w200	waited_s	max	0.000
+C1 seed08 config=u_w200	memavail_kb_before	min	46665752.000
+C1 seed08 config=u_w200	memavail_kb_before	p50	46775904.000
+C1 seed08 config=u_w200	memavail_kb_before	p99	46787528.000
+C1 seed08 config=u_w200	memavail_kb_before	max	46788032.000
+run_experiment seed01/aging	rows	n	660
+run_experiment seed01/aging	outcome	valid	660
+run_experiment seed01/aging	guard_mode	record	660
+run_experiment seed01/aging	affinity_ok	1	660
+run_experiment seed01/aging	runner_cpus	8-9,11-15	660
+run_experiment seed01/aging	void_reason	(empty)	660
+run_experiment seed01/aging	load_retry	0	660
+run_experiment seed01/aging	res_before_rq_ms	min	-0.254
+run_experiment seed01/aging	res_before_rq_ms	p50	0.160
+run_experiment seed01/aging	res_before_rq_ms	p99	1.664
+run_experiment seed01/aging	res_before_rq_ms	max	25.797
+run_experiment seed01/aging	res_before_stat_ms	min	-0.784
+run_experiment seed01/aging	res_before_stat_ms	p50	-0.498
+run_experiment seed01/aging	res_before_stat_ms	p99	9.509
+run_experiment seed01/aging	res_before_stat_ms	max	29.651
+run_experiment seed01/aging	res_during_rq_ms	min	1.720
+run_experiment seed01/aging	res_during_rq_ms	p50	2.973
+run_experiment seed01/aging	res_during_rq_ms	p99	27.492
+run_experiment seed01/aging	res_during_rq_ms	max	103.911
+run_experiment seed01/aging	res_during_stat_ms	min	-35.975
+run_experiment seed01/aging	res_during_stat_ms	p50	-1.870
+run_experiment seed01/aging	res_during_stat_ms	p99	29.968
+run_experiment seed01/aging	res_during_stat_ms	max	81.316
+run_experiment seed01/aging	waited_s	min	0.000
+run_experiment seed01/aging	waited_s	p50	0.000
+run_experiment seed01/aging	waited_s	p99	0.000
+run_experiment seed01/aging	waited_s	max	0.000
+run_experiment seed01/aging	memavail_kb_before	min	42675216.000
+run_experiment seed01/aging	memavail_kb_before	p50	42709732.000
+run_experiment seed01/aging	memavail_kb_before	p99	42717748.000
+run_experiment seed01/aging	memavail_kb_before	max	42718776.000
+run_experiment seed01/grace	rows	n	138
+run_experiment seed01/grace	outcome	valid	138
+run_experiment seed01/grace	guard_mode	record	138
+run_experiment seed01/grace	affinity_ok	1	138
+run_experiment seed01/grace	runner_cpus	8-9,11-15	138
+run_experiment seed01/grace	void_reason	(empty)	138
+run_experiment seed01/grace	load_retry	0	138
+run_experiment seed01/grace	res_before_rq_ms	min	-0.232
+run_experiment seed01/grace	res_before_rq_ms	p50	0.106
+run_experiment seed01/grace	res_before_rq_ms	p99	1.462
+run_experiment seed01/grace	res_before_rq_ms	max	3.205
+run_experiment seed01/grace	res_before_stat_ms	min	-0.660
+run_experiment seed01/grace	res_before_stat_ms	p50	-0.494
+run_experiment seed01/grace	res_before_stat_ms	p99	9.512
+run_experiment seed01/grace	res_before_stat_ms	max	19.487
+run_experiment seed01/grace	res_during_rq_ms	min	1.680
+run_experiment seed01/grace	res_during_rq_ms	p50	2.549
+run_experiment seed01/grace	res_during_rq_ms	p99	21.709
+run_experiment seed01/grace	res_during_rq_ms	max	23.369
+run_experiment seed01/grace	res_during_stat_ms	min	-23.777
+run_experiment seed01/grace	res_during_stat_ms	p50	0.924
+run_experiment seed01/grace	res_during_stat_ms	p99	39.769
+run_experiment seed01/grace	res_during_stat_ms	max	53.605
+run_experiment seed01/grace	waited_s	min	0.000
+run_experiment seed01/grace	waited_s	p50	0.000
+run_experiment seed01/grace	waited_s	p99	0.000
+run_experiment seed01/grace	waited_s	max	0.000
+run_experiment seed01/grace	memavail_kb_before	min	42646564.000
+run_experiment seed01/grace	memavail_kb_before	p50	42668512.000
+run_experiment seed01/grace	memavail_kb_before	p99	42692988.000
+run_experiment seed01/grace	memavail_kb_before	max	42693680.000
+run_experiment seed01/ram	rows	n	460
+run_experiment seed01/ram	outcome	valid	460
+run_experiment seed01/ram	guard_mode	record	460
+run_experiment seed01/ram	affinity_ok	1	460
+run_experiment seed01/ram	runner_cpus	8-9,11-15	460
+run_experiment seed01/ram	void_reason	(empty)	460
+run_experiment seed01/ram	load_retry	0	460
+run_experiment seed01/ram	res_before_rq_ms	min	-0.216
+run_experiment seed01/ram	res_before_rq_ms	p50	0.250
+run_experiment seed01/ram	res_before_rq_ms	p99	3.177
+run_experiment seed01/ram	res_before_rq_ms	max	7.787
+run_experiment seed01/ram	res_before_stat_ms	min	-0.736
+run_experiment seed01/ram	res_before_stat_ms	p50	-0.531
+run_experiment seed01/ram	res_before_stat_ms	p99	9.510
+run_experiment seed01/ram	res_before_stat_ms	max	19.510
+run_experiment seed01/ram	res_during_rq_ms	min	3.286
+run_experiment seed01/ram	res_during_rq_ms	p50	59.528
+run_experiment seed01/ram	res_during_rq_ms	p99	247.353
+run_experiment seed01/ram	res_during_rq_ms	max	510.364
+run_experiment seed01/ram	res_during_stat_ms	min	-586.112
+run_experiment seed01/ram	res_during_stat_ms	p50	-183.701
+run_experiment seed01/ram	res_during_stat_ms	p99	33.919
+run_experiment seed01/ram	res_during_stat_ms	max	327.491
+run_experiment seed01/ram	waited_s	min	0.000
+run_experiment seed01/ram	waited_s	p50	0.000
+run_experiment seed01/ram	waited_s	p99	0.000
+run_experiment seed01/ram	waited_s	max	0.000
+run_experiment seed01/ram	memavail_kb_before	min	41708816.000
+run_experiment seed01/ram	memavail_kb_before	p50	43519504.000
+run_experiment seed01/ram	memavail_kb_before	p99	43546988.000
+run_experiment seed01/ram	memavail_kb_before	max	43549848.000
+run_experiment seed01/unified	rows	n	3947
+run_experiment seed01/unified	outcome	valid	3947
+run_experiment seed01/unified	guard_mode	record	3947
+run_experiment seed01/unified	affinity_ok	1	3947
+run_experiment seed01/unified	runner_cpus	8-9,11-15	3947
+run_experiment seed01/unified	void_reason	(empty)	3947
+run_experiment seed01/unified	load_retry	0	3947
+run_experiment seed01/unified	res_before_rq_ms	min	-0.251
+run_experiment seed01/unified	res_before_rq_ms	p50	0.541
+run_experiment seed01/unified	res_before_rq_ms	p99	3.252
+run_experiment seed01/unified	res_before_rq_ms	max	20.755
+run_experiment seed01/unified	res_before_stat_ms	min	-0.737
+run_experiment seed01/unified	res_before_stat_ms	p50	-0.499
+run_experiment seed01/unified	res_before_stat_ms	p99	9.522
+run_experiment seed01/unified	res_before_stat_ms	max	29.520
+run_experiment seed01/unified	res_during_rq_ms	min	1.519
+run_experiment seed01/unified	res_during_rq_ms	p50	6.542
+run_experiment seed01/unified	res_during_rq_ms	p99	27.394
+run_experiment seed01/unified	res_during_rq_ms	max	67.747
+run_experiment seed01/unified	res_during_stat_ms	min	-28.694
+run_experiment seed01/unified	res_during_stat_ms	p50	1.656
+run_experiment seed01/unified	res_during_stat_ms	p99	32.922
+run_experiment seed01/unified	res_during_stat_ms	max	72.177
+run_experiment seed01/unified	waited_s	min	0.000
+run_experiment seed01/unified	waited_s	p50	0.000
+run_experiment seed01/unified	waited_s	p99	0.000
+run_experiment seed01/unified	waited_s	max	0.000
+run_experiment seed01/unified	memavail_kb_before	min	42624876.000
+run_experiment seed01/unified	memavail_kb_before	p50	43444388.000
+run_experiment seed01/unified	memavail_kb_before	p99	43523212.000
+run_experiment seed01/unified	memavail_kb_before	max	43528696.000
+run_experiment seed01/ycsb	rows	n	255
+run_experiment seed01/ycsb	outcome	valid	255
+run_experiment seed01/ycsb	guard_mode	record	255
+run_experiment seed01/ycsb	affinity_ok	1	255
+run_experiment seed01/ycsb	runner_cpus	8-9,11-15	255
+run_experiment seed01/ycsb	void_reason	(empty)	255
+run_experiment seed01/ycsb	load_retry	0	255
+run_experiment seed01/ycsb	res_before_rq_ms	min	-0.038
+run_experiment seed01/ycsb	res_before_rq_ms	p50	1.349
+run_experiment seed01/ycsb	res_before_rq_ms	p99	8.828
+run_experiment seed01/ycsb	res_before_rq_ms	max	16.980
+run_experiment seed01/ycsb	res_before_stat_ms	min	-0.724
+run_experiment seed01/ycsb	res_before_stat_ms	p50	-0.496
+run_experiment seed01/ycsb	res_before_stat_ms	p99	9.527
+run_experiment seed01/ycsb	res_before_stat_ms	max	19.493
+run_experiment seed01/ycsb	res_during_rq_ms	min	7.064
+run_experiment seed01/ycsb	res_during_rq_ms	p50	11.840
+run_experiment seed01/ycsb	res_during_rq_ms	p99	34.299
+run_experiment seed01/ycsb	res_during_rq_ms	max	76.251
+run_experiment seed01/ycsb	res_during_stat_ms	min	-45.454
+run_experiment seed01/ycsb	res_during_stat_ms	p50	-0.369
+run_experiment seed01/ycsb	res_during_stat_ms	p99	42.081
+run_experiment seed01/ycsb	res_during_stat_ms	max	47.381
+run_experiment seed01/ycsb	waited_s	min	0.000
+run_experiment seed01/ycsb	waited_s	p50	0.000
+run_experiment seed01/ycsb	waited_s	p99	0.000
+run_experiment seed01/ycsb	waited_s	max	0.000
+run_experiment seed01/ycsb	memavail_kb_before	min	43503320.000
+run_experiment seed01/ycsb	memavail_kb_before	p50	43532968.000
+run_experiment seed01/ycsb	memavail_kb_before	p99	43539100.000
+run_experiment seed01/ycsb	memavail_kb_before	max	43539736.000
+run_experiment seed02/aging	rows	n	660
+run_experiment seed02/aging	outcome	valid	660
+run_experiment seed02/aging	guard_mode	record	660
+run_experiment seed02/aging	affinity_ok	1	660
+run_experiment seed02/aging	runner_cpus	8-9,11-15	660
+run_experiment seed02/aging	void_reason	(empty)	660
+run_experiment seed02/aging	load_retry	0	660
+run_experiment seed02/aging	res_before_rq_ms	min	-0.250
+run_experiment seed02/aging	res_before_rq_ms	p50	0.233
+run_experiment seed02/aging	res_before_rq_ms	p99	2.064
+run_experiment seed02/aging	res_before_rq_ms	max	13.986
+run_experiment seed02/aging	res_before_stat_ms	min	-0.746
+run_experiment seed02/aging	res_before_stat_ms	p50	-0.496
+run_experiment seed02/aging	res_before_stat_ms	p99	9.512
+run_experiment seed02/aging	res_before_stat_ms	max	19.603
+run_experiment seed02/aging	res_during_rq_ms	min	1.545
+run_experiment seed02/aging	res_during_rq_ms	p50	3.200
+run_experiment seed02/aging	res_during_rq_ms	p99	11.839
+run_experiment seed02/aging	res_during_rq_ms	max	31.688
+run_experiment seed02/aging	res_during_stat_ms	min	-31.639
+run_experiment seed02/aging	res_during_stat_ms	p50	-2.905
+run_experiment seed02/aging	res_during_stat_ms	p99	26.728
+run_experiment seed02/aging	res_during_stat_ms	max	45.945
+run_experiment seed02/aging	waited_s	min	0.000
+run_experiment seed02/aging	waited_s	p50	0.000
+run_experiment seed02/aging	waited_s	p99	0.000
+run_experiment seed02/aging	waited_s	max	0.000
+run_experiment seed02/aging	memavail_kb_before	min	44584320.000
+run_experiment seed02/aging	memavail_kb_before	p50	44621688.000
+run_experiment seed02/aging	memavail_kb_before	p99	44630088.000
+run_experiment seed02/aging	memavail_kb_before	max	44630656.000
+run_experiment seed02/unified	rows	n	1865
+run_experiment seed02/unified	outcome	valid	1865
+run_experiment seed02/unified	guard_mode	record	1865
+run_experiment seed02/unified	affinity_ok	1	1865
+run_experiment seed02/unified	runner_cpus	8-9,11-15	1865
+run_experiment seed02/unified	void_reason	(empty)	1865
+run_experiment seed02/unified	load_retry	0	1865
+run_experiment seed02/unified	res_before_rq_ms	min	-0.257
+run_experiment seed02/unified	res_before_rq_ms	p50	0.142
+run_experiment seed02/unified	res_before_rq_ms	p99	1.637
+run_experiment seed02/unified	res_before_rq_ms	max	22.058
+run_experiment seed02/unified	res_before_stat_ms	min	-0.702
+run_experiment seed02/unified	res_before_stat_ms	p50	-0.498
+run_experiment seed02/unified	res_before_stat_ms	p99	9.508
+run_experiment seed02/unified	res_before_stat_ms	max	19.537
+run_experiment seed02/unified	res_during_rq_ms	min	1.270
+run_experiment seed02/unified	res_during_rq_ms	p50	2.796
+run_experiment seed02/unified	res_during_rq_ms	p99	9.501
+run_experiment seed02/unified	res_during_rq_ms	max	29.198
+run_experiment seed02/unified	res_during_stat_ms	min	-26.960
+run_experiment seed02/unified	res_during_stat_ms	p50	1.210
+run_experiment seed02/unified	res_during_stat_ms	p99	28.726
+run_experiment seed02/unified	res_during_stat_ms	max	48.604
+run_experiment seed02/unified	waited_s	min	0.000
+run_experiment seed02/unified	waited_s	p50	0.000
+run_experiment seed02/unified	waited_s	p99	0.000
+run_experiment seed02/unified	waited_s	max	0.000
+run_experiment seed02/unified	memavail_kb_before	min	42701540.000
+run_experiment seed02/unified	memavail_kb_before	p50	44582800.000
+run_experiment seed02/unified	memavail_kb_before	p99	44628308.000
+run_experiment seed02/unified	memavail_kb_before	max	44635668.000
+run_experiment seed02/ycsb	rows	n	255
+run_experiment seed02/ycsb	outcome	valid	255
+run_experiment seed02/ycsb	guard_mode	record	255
+run_experiment seed02/ycsb	affinity_ok	1	255
+run_experiment seed02/ycsb	runner_cpus	8-9,11-15	255
+run_experiment seed02/ycsb	void_reason	(empty)	255
+run_experiment seed02/ycsb	load_retry	0	255
+run_experiment seed02/ycsb	res_before_rq_ms	min	-0.257
+run_experiment seed02/ycsb	res_before_rq_ms	p50	0.149
+run_experiment seed02/ycsb	res_before_rq_ms	p99	2.998
+run_experiment seed02/ycsb	res_before_rq_ms	max	22.763
+run_experiment seed02/ycsb	res_before_stat_ms	min	-0.678
+run_experiment seed02/ycsb	res_before_stat_ms	p50	-0.498
+run_experiment seed02/ycsb	res_before_stat_ms	p99	9.515
+run_experiment seed02/ycsb	res_before_stat_ms	max	19.550
+run_experiment seed02/ycsb	res_during_rq_ms	min	2.407
+run_experiment seed02/ycsb	res_during_rq_ms	p50	3.808
+run_experiment seed02/ycsb	res_during_rq_ms	p99	12.716
+run_experiment seed02/ycsb	res_during_rq_ms	max	17.936
+run_experiment seed02/ycsb	res_during_stat_ms	min	-50.384
+run_experiment seed02/ycsb	res_during_stat_ms	p50	-3.139
+run_experiment seed02/ycsb	res_during_stat_ms	p99	28.935
+run_experiment seed02/ycsb	res_during_stat_ms	max	31.995
+run_experiment seed02/ycsb	waited_s	min	0.000
+run_experiment seed02/ycsb	waited_s	p50	0.000
+run_experiment seed02/ycsb	waited_s	p99	0.000
+run_experiment seed02/ycsb	waited_s	max	0.000
+run_experiment seed02/ycsb	memavail_kb_before	min	44608808.000
+run_experiment seed02/ycsb	memavail_kb_before	p50	44634200.000
+run_experiment seed02/ycsb	memavail_kb_before	p99	44637520.000
+run_experiment seed02/ycsb	memavail_kb_before	max	44638092.000
+run_experiment seed03/unified	rows	n	96
+run_experiment seed03/unified	outcome	valid	96
+run_experiment seed03/unified	guard_mode	record	96
+run_experiment seed03/unified	affinity_ok	1	96
+run_experiment seed03/unified	runner_cpus	8-9,11-15	96
+run_experiment seed03/unified	void_reason	(empty)	96
+run_experiment seed03/unified	load_retry	0	96
+run_experiment seed03/unified	res_before_rq_ms	min	-0.203
+run_experiment seed03/unified	res_before_rq_ms	p50	0.059
+run_experiment seed03/unified	res_before_rq_ms	p99	0.793
+run_experiment seed03/unified	res_before_rq_ms	max	0.793
+run_experiment seed03/unified	res_before_stat_ms	min	-0.605
+run_experiment seed03/unified	res_before_stat_ms	p50	-0.494
+run_experiment seed03/unified	res_before_stat_ms	p99	9.494
+run_experiment seed03/unified	res_before_stat_ms	max	9.494
+run_experiment seed03/unified	res_during_rq_ms	min	1.647
+run_experiment seed03/unified	res_during_rq_ms	p50	2.448
+run_experiment seed03/unified	res_during_rq_ms	p99	27.367
+run_experiment seed03/unified	res_during_rq_ms	max	27.367
+run_experiment seed03/unified	res_during_stat_ms	min	-18.302
+run_experiment seed03/unified	res_during_stat_ms	p50	3.104
+run_experiment seed03/unified	res_during_stat_ms	p99	37.136
+run_experiment seed03/unified	res_during_stat_ms	max	37.136
+run_experiment seed03/unified	waited_s	min	0.000
+run_experiment seed03/unified	waited_s	p50	0.000
+run_experiment seed03/unified	waited_s	p99	0.000
+run_experiment seed03/unified	waited_s	max	0.000
+run_experiment seed03/unified	memavail_kb_before	min	47099580.000
+run_experiment seed03/unified	memavail_kb_before	p50	47127568.000
+run_experiment seed03/unified	memavail_kb_before	p99	47136012.000
+run_experiment seed03/unified	memavail_kb_before	max	47136012.000
+run_experiment seed03/ycsb	rows	n	255
+run_experiment seed03/ycsb	outcome	valid	255
+run_experiment seed03/ycsb	guard_mode	record	255
+run_experiment seed03/ycsb	affinity_ok	1	255
+run_experiment seed03/ycsb	runner_cpus	8-9,11-15	255
+run_experiment seed03/ycsb	void_reason	(empty)	255
+run_experiment seed03/ycsb	load_retry	0	255
+run_experiment seed03/ycsb	res_before_rq_ms	min	-0.231
+run_experiment seed03/ycsb	res_before_rq_ms	p50	0.113
+run_experiment seed03/ycsb	res_before_rq_ms	p99	5.702
+run_experiment seed03/ycsb	res_before_rq_ms	max	14.628
+run_experiment seed03/ycsb	res_before_stat_ms	min	-0.667
+run_experiment seed03/ycsb	res_before_stat_ms	p50	-0.502
+run_experiment seed03/ycsb	res_before_stat_ms	p99	9.553
+run_experiment seed03/ycsb	res_before_stat_ms	max	19.512
+run_experiment seed03/ycsb	res_during_rq_ms	min	2.183
+run_experiment seed03/ycsb	res_during_rq_ms	p50	3.982
+run_experiment seed03/ycsb	res_during_rq_ms	p99	27.746
+run_experiment seed03/ycsb	res_during_rq_ms	max	31.608
+run_experiment seed03/ycsb	res_during_stat_ms	min	-58.519
+run_experiment seed03/ycsb	res_during_stat_ms	p50	-2.459
+run_experiment seed03/ycsb	res_during_stat_ms	p99	27.371
+run_experiment seed03/ycsb	res_during_stat_ms	max	29.842
+run_experiment seed03/ycsb	waited_s	min	0.000
+run_experiment seed03/ycsb	waited_s	p50	0.000
+run_experiment seed03/ycsb	waited_s	p99	0.000
+run_experiment seed03/ycsb	waited_s	max	0.000
+run_experiment seed03/ycsb	memavail_kb_before	min	44547776.000
+run_experiment seed03/ycsb	memavail_kb_before	p50	44574932.000
+run_experiment seed03/ycsb	memavail_kb_before	p99	44581364.000
+run_experiment seed03/ycsb	memavail_kb_before	max	44581948.000
+run_experiment seed04/unified	rows	n	96
+run_experiment seed04/unified	outcome	valid	96
+run_experiment seed04/unified	guard_mode	record	96
+run_experiment seed04/unified	affinity_ok	1	96
+run_experiment seed04/unified	runner_cpus	8-9,11-15	96
+run_experiment seed04/unified	void_reason	(empty)	96
+run_experiment seed04/unified	load_retry	0	96
+run_experiment seed04/unified	res_before_rq_ms	min	-0.238
+run_experiment seed04/unified	res_before_rq_ms	p50	0.147
+run_experiment seed04/unified	res_before_rq_ms	p99	7.904
+run_experiment seed04/unified	res_before_rq_ms	max	7.904
+run_experiment seed04/unified	res_before_stat_ms	min	-0.635
+run_experiment seed04/unified	res_before_stat_ms	p50	-0.494
+run_experiment seed04/unified	res_before_stat_ms	p99	9.508
+run_experiment seed04/unified	res_before_stat_ms	max	9.508
+run_experiment seed04/unified	res_during_rq_ms	min	1.481
+run_experiment seed04/unified	res_during_rq_ms	p50	2.680
+run_experiment seed04/unified	res_during_rq_ms	p99	70.375
+run_experiment seed04/unified	res_during_rq_ms	max	70.375
+run_experiment seed04/unified	res_during_stat_ms	min	-24.417
+run_experiment seed04/unified	res_during_stat_ms	p50	0.011
+run_experiment seed04/unified	res_during_stat_ms	p99	66.243
+run_experiment seed04/unified	res_during_stat_ms	max	66.243
+run_experiment seed04/unified	waited_s	min	0.000
+run_experiment seed04/unified	waited_s	p50	0.000
+run_experiment seed04/unified	waited_s	p99	0.000
+run_experiment seed04/unified	waited_s	max	0.000
+run_experiment seed04/unified	memavail_kb_before	min	47073228.000
+run_experiment seed04/unified	memavail_kb_before	p50	47112512.000
+run_experiment seed04/unified	memavail_kb_before	p99	47125844.000
+run_experiment seed04/unified	memavail_kb_before	max	47125844.000
+run_experiment seed04/ycsb	rows	n	255
+run_experiment seed04/ycsb	outcome	valid	255
+run_experiment seed04/ycsb	guard_mode	record	255
+run_experiment seed04/ycsb	affinity_ok	1	255
+run_experiment seed04/ycsb	runner_cpus	8-9,11-15	255
+run_experiment seed04/ycsb	void_reason	(empty)	255
+run_experiment seed04/ycsb	load_retry	0	255
+run_experiment seed04/ycsb	res_before_rq_ms	min	-0.240
+run_experiment seed04/ycsb	res_before_rq_ms	p50	0.049
+run_experiment seed04/ycsb	res_before_rq_ms	p99	1.612
+run_experiment seed04/ycsb	res_before_rq_ms	max	5.760
+run_experiment seed04/ycsb	res_before_stat_ms	min	-0.629
+run_experiment seed04/ycsb	res_before_stat_ms	p50	-0.496
+run_experiment seed04/ycsb	res_before_stat_ms	p99	9.504
+run_experiment seed04/ycsb	res_before_stat_ms	max	9.513
+run_experiment seed04/ycsb	res_during_rq_ms	min	1.786
+run_experiment seed04/ycsb	res_during_rq_ms	p50	2.911
+run_experiment seed04/ycsb	res_during_rq_ms	p99	26.182
+run_experiment seed04/ycsb	res_during_rq_ms	max	32.134
+run_experiment seed04/ycsb	res_during_stat_ms	min	-52.237
+run_experiment seed04/ycsb	res_during_stat_ms	p50	-3.882
+run_experiment seed04/ycsb	res_during_stat_ms	p99	26.879
+run_experiment seed04/ycsb	res_during_stat_ms	max	34.719
+run_experiment seed04/ycsb	waited_s	min	0.000
+run_experiment seed04/ycsb	waited_s	p50	0.000
+run_experiment seed04/ycsb	waited_s	p99	0.000
+run_experiment seed04/ycsb	waited_s	max	0.000
+run_experiment seed04/ycsb	memavail_kb_before	min	47112100.000
+run_experiment seed04/ycsb	memavail_kb_before	p50	47133904.000
+run_experiment seed04/ycsb	memavail_kb_before	p99	47138056.000
+run_experiment seed04/ycsb	memavail_kb_before	max	47138200.000
+run_experiment seed05/unified	rows	n	96
+run_experiment seed05/unified	outcome	valid	96
+run_experiment seed05/unified	guard_mode	record	96
+run_experiment seed05/unified	affinity_ok	1	96
+run_experiment seed05/unified	runner_cpus	8-9,11-15	96
+run_experiment seed05/unified	void_reason	(empty)	96
+run_experiment seed05/unified	load_retry	0	96
+run_experiment seed05/unified	res_before_rq_ms	min	-0.228
+run_experiment seed05/unified	res_before_rq_ms	p50	0.005
+run_experiment seed05/unified	res_before_rq_ms	p99	0.765
+run_experiment seed05/unified	res_before_rq_ms	max	0.765
+run_experiment seed05/unified	res_before_stat_ms	min	-0.596
+run_experiment seed05/unified	res_before_stat_ms	p50	-0.493
+run_experiment seed05/unified	res_before_stat_ms	p99	9.510
+run_experiment seed05/unified	res_before_stat_ms	max	9.510
+run_experiment seed05/unified	res_during_rq_ms	min	1.067
+run_experiment seed05/unified	res_during_rq_ms	p50	1.895
+run_experiment seed05/unified	res_during_rq_ms	p99	6.385
+run_experiment seed05/unified	res_during_rq_ms	max	6.385
+run_experiment seed05/unified	res_during_stat_ms	min	-24.896
+run_experiment seed05/unified	res_during_stat_ms	p50	0.986
+run_experiment seed05/unified	res_during_stat_ms	p99	30.605
+run_experiment seed05/unified	res_during_stat_ms	max	30.605
+run_experiment seed05/unified	waited_s	min	0.000
+run_experiment seed05/unified	waited_s	p50	0.000
+run_experiment seed05/unified	waited_s	p99	0.000
+run_experiment seed05/unified	waited_s	max	0.000
+run_experiment seed05/unified	memavail_kb_before	min	47077864.000
+run_experiment seed05/unified	memavail_kb_before	p50	47119900.000
+run_experiment seed05/unified	memavail_kb_before	p99	47128380.000
+run_experiment seed05/unified	memavail_kb_before	max	47128380.000
+run_experiment seed05/ycsb	rows	n	255
+run_experiment seed05/ycsb	outcome	valid	255
+run_experiment seed05/ycsb	guard_mode	record	255
+run_experiment seed05/ycsb	affinity_ok	1	255
+run_experiment seed05/ycsb	runner_cpus	8-9,11-15	255
+run_experiment seed05/ycsb	void_reason	(empty)	255
+run_experiment seed05/ycsb	load_retry	0	255
+run_experiment seed05/ycsb	res_before_rq_ms	min	-0.251
+run_experiment seed05/ycsb	res_before_rq_ms	p50	0.069
+run_experiment seed05/ycsb	res_before_rq_ms	p99	1.436
+run_experiment seed05/ycsb	res_before_rq_ms	max	4.276
+run_experiment seed05/ycsb	res_before_stat_ms	min	-0.641
+run_experiment seed05/ycsb	res_before_stat_ms	p50	-0.496
+run_experiment seed05/ycsb	res_before_stat_ms	p99	9.510
+run_experiment seed05/ycsb	res_before_stat_ms	max	19.328
+run_experiment seed05/ycsb	res_during_rq_ms	min	1.826
+run_experiment seed05/ycsb	res_during_rq_ms	p50	3.040
+run_experiment seed05/ycsb	res_during_rq_ms	p99	12.623
+run_experiment seed05/ycsb	res_during_rq_ms	max	18.617
+run_experiment seed05/ycsb	res_during_stat_ms	min	-47.704
+run_experiment seed05/ycsb	res_during_stat_ms	p50	-3.587
+run_experiment seed05/ycsb	res_during_stat_ms	p99	27.461
+run_experiment seed05/ycsb	res_during_stat_ms	max	34.138
+run_experiment seed05/ycsb	waited_s	min	0.000
+run_experiment seed05/ycsb	waited_s	p50	0.000
+run_experiment seed05/ycsb	waited_s	p99	0.000
+run_experiment seed05/ycsb	waited_s	max	0.000
+run_experiment seed05/ycsb	memavail_kb_before	min	47105852.000
+run_experiment seed05/ycsb	memavail_kb_before	p50	47131300.000
+run_experiment seed05/ycsb	memavail_kb_before	p99	47137180.000
+run_experiment seed05/ycsb	memavail_kb_before	max	47137820.000
+run_experiment seed06/unified	rows	n	96
+run_experiment seed06/unified	outcome	valid	96
+run_experiment seed06/unified	guard_mode	record	96
+run_experiment seed06/unified	affinity_ok	1	96
+run_experiment seed06/unified	runner_cpus	8-9,11-15	96
+run_experiment seed06/unified	void_reason	(empty)	96
+run_experiment seed06/unified	load_retry	0	96
+run_experiment seed06/unified	res_before_rq_ms	min	-0.167
+run_experiment seed06/unified	res_before_rq_ms	p50	0.210
+run_experiment seed06/unified	res_before_rq_ms	p99	2.943
+run_experiment seed06/unified	res_before_rq_ms	max	2.943
+run_experiment seed06/unified	res_before_stat_ms	min	-0.664
+run_experiment seed06/unified	res_before_stat_ms	p50	-0.494
+run_experiment seed06/unified	res_before_stat_ms	p99	9.516
+run_experiment seed06/unified	res_before_stat_ms	max	9.516
+run_experiment seed06/unified	res_during_rq_ms	min	2.548
+run_experiment seed06/unified	res_during_rq_ms	p50	3.543
+run_experiment seed06/unified	res_during_rq_ms	p99	18.806
+run_experiment seed06/unified	res_during_rq_ms	max	18.806
+run_experiment seed06/unified	res_during_stat_ms	min	-19.897
+run_experiment seed06/unified	res_during_stat_ms	p50	1.845
+run_experiment seed06/unified	res_during_stat_ms	p99	37.739
+run_experiment seed06/unified	res_during_stat_ms	max	37.739
+run_experiment seed06/unified	waited_s	min	0.000
+run_experiment seed06/unified	waited_s	p50	0.000
+run_experiment seed06/unified	waited_s	p99	0.000
+run_experiment seed06/unified	waited_s	max	0.000
+run_experiment seed06/unified	memavail_kb_before	min	44829672.000
+run_experiment seed06/unified	memavail_kb_before	p50	44850888.000
+run_experiment seed06/unified	memavail_kb_before	p99	44857492.000
+run_experiment seed06/unified	memavail_kb_before	max	44857492.000
+run_experiment seed06/ycsb	rows	n	255
+run_experiment seed06/ycsb	outcome	valid	255
+run_experiment seed06/ycsb	guard_mode	record	255
+run_experiment seed06/ycsb	affinity_ok	1	255
+run_experiment seed06/ycsb	runner_cpus	8-9,11-15	255
+run_experiment seed06/ycsb	void_reason	(empty)	255
+run_experiment seed06/ycsb	load_retry	0	255
+run_experiment seed06/ycsb	res_before_rq_ms	min	-0.259
+run_experiment seed06/ycsb	res_before_rq_ms	p50	-0.069
+run_experiment seed06/ycsb	res_before_rq_ms	p99	1.444
+run_experiment seed06/ycsb	res_before_rq_ms	max	5.326
+run_experiment seed06/ycsb	res_before_stat_ms	min	-0.726
+run_experiment seed06/ycsb	res_before_stat_ms	p50	-0.497
+run_experiment seed06/ycsb	res_before_stat_ms	p99	9.506
+run_experiment seed06/ycsb	res_before_stat_ms	max	9.510
+run_experiment seed06/ycsb	res_during_rq_ms	min	1.563
+run_experiment seed06/ycsb	res_during_rq_ms	p50	2.256
+run_experiment seed06/ycsb	res_during_rq_ms	p99	5.934
+run_experiment seed06/ycsb	res_during_rq_ms	max	8.060
+run_experiment seed06/ycsb	res_during_stat_ms	min	-47.800
+run_experiment seed06/ycsb	res_during_stat_ms	p50	-4.705
+run_experiment seed06/ycsb	res_during_stat_ms	p99	21.700
+run_experiment seed06/ycsb	res_during_stat_ms	max	35.818
+run_experiment seed06/ycsb	waited_s	min	0.000
+run_experiment seed06/ycsb	waited_s	p50	0.000
+run_experiment seed06/ycsb	waited_s	p99	0.000
+run_experiment seed06/ycsb	waited_s	max	0.000
+run_experiment seed06/ycsb	memavail_kb_before	min	47099376.000
+run_experiment seed06/ycsb	memavail_kb_before	p50	47134192.000
+run_experiment seed06/ycsb	memavail_kb_before	p99	47139620.000
+run_experiment seed06/ycsb	memavail_kb_before	max	47139792.000
+run_experiment seed07/unified	rows	n	96
+run_experiment seed07/unified	outcome	valid	96
+run_experiment seed07/unified	guard_mode	record	96
+run_experiment seed07/unified	affinity_ok	1	96
+run_experiment seed07/unified	runner_cpus	8-9,11-15	96
+run_experiment seed07/unified	void_reason	(empty)	96
+run_experiment seed07/unified	load_retry	0	96
+run_experiment seed07/unified	res_before_rq_ms	min	-0.162
+run_experiment seed07/unified	res_before_rq_ms	p50	0.464
+run_experiment seed07/unified	res_before_rq_ms	p99	4.311
+run_experiment seed07/unified	res_before_rq_ms	max	4.311
+run_experiment seed07/unified	res_before_stat_ms	min	-0.681
+run_experiment seed07/unified	res_before_stat_ms	p50	-0.496
+run_experiment seed07/unified	res_before_stat_ms	p99	9.505
+run_experiment seed07/unified	res_before_stat_ms	max	9.505
+run_experiment seed07/unified	res_during_rq_ms	min	3.259
+run_experiment seed07/unified	res_during_rq_ms	p50	4.530
+run_experiment seed07/unified	res_during_rq_ms	p99	45.127
+run_experiment seed07/unified	res_during_rq_ms	max	45.127
+run_experiment seed07/unified	res_during_stat_ms	min	-20.184
+run_experiment seed07/unified	res_during_stat_ms	p50	3.543
+run_experiment seed07/unified	res_during_stat_ms	p99	43.415
+run_experiment seed07/unified	res_during_stat_ms	max	43.415
+run_experiment seed07/unified	waited_s	min	0.000
+run_experiment seed07/unified	waited_s	p50	0.000
+run_experiment seed07/unified	waited_s	p99	0.000
+run_experiment seed07/unified	waited_s	max	0.000
+run_experiment seed07/unified	memavail_kb_before	min	44834928.000
+run_experiment seed07/unified	memavail_kb_before	p50	44843828.000
+run_experiment seed07/unified	memavail_kb_before	p99	44851436.000
+run_experiment seed07/unified	memavail_kb_before	max	44851436.000
+run_experiment seed07/ycsb	rows	n	255
+run_experiment seed07/ycsb	outcome	valid	255
+run_experiment seed07/ycsb	guard_mode	record	255
+run_experiment seed07/ycsb	affinity_ok	1	255
+run_experiment seed07/ycsb	runner_cpus	8-9,11-15	255
+run_experiment seed07/ycsb	void_reason	(empty)	255
+run_experiment seed07/ycsb	load_retry	0	255
+run_experiment seed07/ycsb	res_before_rq_ms	min	-0.138
+run_experiment seed07/ycsb	res_before_rq_ms	p50	0.400
+run_experiment seed07/ycsb	res_before_rq_ms	p99	2.001
+run_experiment seed07/ycsb	res_before_rq_ms	max	5.361
+run_experiment seed07/ycsb	res_before_stat_ms	min	-0.665
+run_experiment seed07/ycsb	res_before_stat_ms	p50	-0.495
+run_experiment seed07/ycsb	res_before_stat_ms	p99	9.509
+run_experiment seed07/ycsb	res_before_stat_ms	max	9.712
+run_experiment seed07/ycsb	res_during_rq_ms	min	3.020
+run_experiment seed07/ycsb	res_during_rq_ms	p50	5.117
+run_experiment seed07/ycsb	res_during_rq_ms	p99	33.991
+run_experiment seed07/ycsb	res_during_rq_ms	max	63.220
+run_experiment seed07/ycsb	res_during_stat_ms	min	-45.743
+run_experiment seed07/ycsb	res_during_stat_ms	p50	-2.894
+run_experiment seed07/ycsb	res_during_stat_ms	p99	41.690
+run_experiment seed07/ycsb	res_during_stat_ms	max	56.697
+run_experiment seed07/ycsb	waited_s	min	0.000
+run_experiment seed07/ycsb	waited_s	p50	0.000
+run_experiment seed07/ycsb	waited_s	p99	0.000
+run_experiment seed07/ycsb	waited_s	max	0.000
+run_experiment seed07/ycsb	memavail_kb_before	min	44815680.000
+run_experiment seed07/ycsb	memavail_kb_before	p50	44850664.000
+run_experiment seed07/ycsb	memavail_kb_before	p99	44861788.000
+run_experiment seed07/ycsb	memavail_kb_before	max	44862420.000
+run_experiment seed08/unified	rows	n	96
+run_experiment seed08/unified	outcome	valid	96
+run_experiment seed08/unified	guard_mode	record	96
+run_experiment seed08/unified	affinity_ok	1	96
+run_experiment seed08/unified	runner_cpus	8-9,11-15	96
+run_experiment seed08/unified	void_reason	(empty)	96
+run_experiment seed08/unified	load_retry	0	96
+run_experiment seed08/unified	res_before_rq_ms	min	-0.058
+run_experiment seed08/unified	res_before_rq_ms	p50	0.463
+run_experiment seed08/unified	res_before_rq_ms	p99	2.119
+run_experiment seed08/unified	res_before_rq_ms	max	2.119
+run_experiment seed08/unified	res_before_stat_ms	min	-0.597
+run_experiment seed08/unified	res_before_stat_ms	p50	-0.495
+run_experiment seed08/unified	res_before_stat_ms	p99	9.505
+run_experiment seed08/unified	res_before_stat_ms	max	9.505
+run_experiment seed08/unified	res_during_rq_ms	min	2.914
+run_experiment seed08/unified	res_during_rq_ms	p50	4.416
+run_experiment seed08/unified	res_during_rq_ms	p99	52.989
+run_experiment seed08/unified	res_during_rq_ms	max	52.989
+run_experiment seed08/unified	res_during_stat_ms	min	-16.706
+run_experiment seed08/unified	res_during_stat_ms	p50	3.093
+run_experiment seed08/unified	res_during_stat_ms	p99	75.802
+run_experiment seed08/unified	res_during_stat_ms	max	75.802
+run_experiment seed08/unified	waited_s	min	0.000
+run_experiment seed08/unified	waited_s	p50	0.000
+run_experiment seed08/unified	waited_s	p99	0.000
+run_experiment seed08/unified	waited_s	max	0.000
+run_experiment seed08/unified	memavail_kb_before	min	44834156.000
+run_experiment seed08/unified	memavail_kb_before	p50	44844552.000
+run_experiment seed08/unified	memavail_kb_before	p99	44852904.000
+run_experiment seed08/unified	memavail_kb_before	max	44852904.000

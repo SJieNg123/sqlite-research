@@ -1,0 +1,38 @@
+utc 2026-12-28T13:58:38Z
+== systemctl is-enabled
+enabled
+enabled
+enabled
+== list-timers
+NEXT                           LEFT LAST                         PASSED UNIT                    ACTIVATES
+Tue 2026-12-29 01:00:06 CST 3h 1min Mon 2026-12-28 15:16:51 CST  6h ago apt-daily.timer         apt-daily.service
+Tue 2026-12-29 06:29:20 CST      8h Mon 2026-12-28 06:55:34 CST 15h ago apt-daily-upgrade.timer apt-daily-upgrade.service
+
+2 timers listed.
+== pkgcache
+-rw-r--r-- 1 root root 52290535 2026-12-28T15:16:52 /var/cache/apt/pkgcache.bin
+== InRelease dates
+Wed, 19 Aug 2026 19:14:31 +0000  download.docker.com_linux_ubuntu_dists_questing_InRelease
+Tue, 22 Dec 2026 23:07:44 UTC  pkgs.tailscale.com_stable_ubuntu_dists_jammy_InRelease
+Mon, 20 Jul 2026 18:45:28 UTC  security.ubuntu.com_ubuntu_dists_questing-security_InRelease
+Wed, 08 Jul 2026 22:57:48 UTC  tw.archive.ubuntu.com_ubuntu_dists_questing-backports_InRelease
+Thu, 09 Oct 2025  9:25:38 UTC  tw.archive.ubuntu.com_ubuntu_dists_questing_InRelease
+Fri, 17 Jul 2026  1:59:50 UTC  tw.archive.ubuntu.com_ubuntu_dists_questing-updates_InRelease
+== apt-cache policy
+python3:
+  Installed: 3.13.7-1
+  Candidate: 3.13.7-1
+python3.13:
+  Installed: 3.13.7-1ubuntu0.4
+  Candidate: 3.13.7-1ubuntu0.4
+python3.13-minimal:
+  Installed: 3.13.7-1ubuntu0.4
+  Candidate: 3.13.7-1ubuntu0.4
+bash:
+  Installed: 5.2.37-2ubuntu5
+  Candidate: 5.2.37-2ubuntu5
+dash:
+  Installed: 0.5.12-12ubuntu2
+  Candidate: 0.5.12-12ubuntu2
+== history.log since 2026-12-26
+(no entries)
