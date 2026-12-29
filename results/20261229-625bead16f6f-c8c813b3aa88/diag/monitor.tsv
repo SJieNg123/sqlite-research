@@ -1,0 +1,448 @@
+t0	t1	share	ok	kernel	bound	bound_stat	bound_sched	top
+1798571990.357	1798571995.385	0.0020	1	0.0000	0.0045	0.0060	0.0045	other user:Bun Pool 0:0.002
+1798571995.357	1798572000.385	0.0020	1	0.0000	0.0047	0.0083	0.0047	other user:pet:0.002
+1798572000.358	1798572005.379	0.0020	1	0.0040	0.0003	0.0003	0.0021	other user:mi-scavenger:0.002
+1798572005.358	1798572010.379	0.0100	1	0.0000	0.0082	0.0082	0.0184	other user:Bun Pool 0:0.004;other user:Bun Pool 17:0.002;other user:Bun Pool 25:0.002;other user:Bun Pool 26:0.002
+1798572010.358	1798572015.378	0.0199	1	0.0040	0.0076	0.0135	0.0076	other user:Bun Pool 2:0.004;other user:Bun Pool 10:0.004;other user:Bun Pool 20:0.004;root:containerd:0.002;other user:mi-scavenger:0.002
+1798572015.359	1798572020.380	0.0080	1	0.0000	-0.0054	0.0029	-0.0054	other user:Bun Pool 6:0.004;other user:Bun Pool 1:0.002;other user:Bun Pool 13:0.002
+1798572020.359	1798572025.379	0.0199	1	0.0000	0.0193	0.0193	0.0239	other user:Bun Pool 10:0.008;other user:Bun Pool 8:0.004;other user:Bun Pool 32:0.004;system:rs:main Q:Reg:0.002;other user:Bun Pool 17:0.002
+1798572025.359	1798572030.379	0.0040	1	0.0000	0.0038	0.0038	0.0239	other user:claude:0.002;other user:Bun Pool 25:0.002
+1798572030.359	1798572035.378	0.0100	1	0.0000	0.0072	0.0105	0.0072	other user:Bun Pool 11:0.004;other user:Bun Pool 0:0.002;other user:pet:0.002;other user:Bun Pool 8:0.002
+1798572035.359	1798572040.378	0.0020	1	0.0020	-0.0095	0.0018	-0.0095	other user:Bun Pool 26:0.002
+1798572040.359	1798572045.378	0.0020	1	0.0000	-0.0069	0.0018	-0.0069	other user:Bun Pool 30:0.002
+1798572045.359	1798572050.378	0.0000	1	0.0000	0.0063	0.0063	0.0161	
+1798572050.359	1798572055.378	0.0120	1	0.0020	0.0039	0.0039	0.0240	other user:pet:0.002;other user:Bun Pool 10:0.002;other user:Bun Pool 8:0.002;other user:Bun Pool 9:0.002;other user:Bun Pool 24:0.002
+1798572055.359	1798572060.378	0.0000	1	0.0020	0.0014	0.0045	0.0014	
+1798572060.359	1798572065.378	0.0060	1	0.0000	0.0012	0.0012	0.0179	other user:Bun Pool 11:0.002;other user:claude:0.002;other user:claude:0.002
+1798572065.359	1798572070.378	0.0139	1	0.0020	-0.0026	0.0091	-0.0026	other user:Bun Pool 2:0.006;other user:Bun Pool 10:0.004;other user:claude:0.002;other user:mi-scavenger:0.002
+1798572070.359	1798572075.378	0.0020	1	0.0020	-0.0057	-0.0057	0.0129	other user:Bun Pool 27:0.002
+1798572075.359	1798572080.379	0.0040	1	0.0020	0.0068	0.0068	0.0090	other user:Bun Pool 19:0.002;other user:Bun Pool 22:0.002
+1798572080.359	1798572085.379	0.0020	1	0.0000	0.0008	0.0008	0.0019	other user:mi-scavenger:0.002
+1798572085.359	1798572090.379	0.0040	1	0.0020	-0.0084	0.0009	-0.0084	other user:Bun Pool 19:0.002;other user:Bun Pool 23:0.002
+1798572090.359	1798572095.379	0.0139	1	0.0020	0.0059	0.0064	0.0059	other user:Bun Pool 11:0.006;system:rs:main Q:Reg:0.002;other user:Bun Pool 23:0.002;other user:pet:0.002;other user:2.1.339:0.002
+1798572095.360	1798572100.379	0.0020	1	0.0020	0.0004	0.0004	0.0210	other user:mi-scavenger:0.002
+1798572100.360	1798572105.379	0.0000	1	0.0020	0.0004	0.0004	0.0009	
+1798572105.360	1798572110.379	0.0100	1	0.0000	0.0028	0.0028	0.0040	other user:Bun Pool 2:0.002;other user:mi-scavenger:0.002;other user:libuv-worker:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 23:0.002
+1798572110.360	1798572115.379	0.0060	1	0.0000	0.0034	0.0034	0.0177	other user:mi-scavenger:0.002;other user:Bun Pool 7:0.002;other user:Bun Pool 31:0.002
+1798572115.360	1798572120.379	0.0100	1	0.0040	-0.0130	-0.0017	-0.0130	other user:claude:0.004;system:in:imklog:0.002;other user:Bun Pool 8:0.002;other user:mi-scavenger:0.002
+1798572120.360	1798572125.379	0.0000	1	0.0040	-0.0026	-0.0026	0.0126	
+1798572125.360	1798572130.379	0.0120	1	0.0040	0.0072	0.0122	0.0072	other user:Bun Pool 1:0.004;other user:Bun Pool 11:0.002;other user:Bun Pool 14:0.002;other user:Bun Pool 29:0.002;other user:pet:0.002
+1798572130.360	1798572135.379	0.0179	1	0.0000	-0.0041	0.0096	-0.0041	other user:Bun Pool 12:0.004;root:containerd:0.002;other user:2.1.339:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 8:0.002
+1798572135.360	1798572140.380	0.0100	1	0.0000	0.0093	0.0093	0.0239	other user:Bun Pool 0:0.006;other user:Bun Pool 32:0.002;other user:Bun Pool 27:0.002
+1798572140.360	1798572145.379	0.0040	1	0.0020	-0.0109	0.0026	-0.0109	other user:mi-scavenger:0.002;other user:Bun Pool 11:0.002
+1798572145.360	1798572150.379	0.0040	1	0.0000	-0.0014	-0.0014	0.0297	root:tailscaled:0.002;other user:mi-scavenger:0.002
+1798572150.360	1798572155.379	0.0100	1	0.0000	0.0125	0.0125	0.0133	other user:Bun Pool 14:0.004;other user:Bun Pool 18:0.004;other user:Bun Pool 32:0.002
+1798572155.360	1798572160.380	0.0000	1	0.0020	-0.0032	-0.0032	0.0010	
+1798572160.360	1798572165.380	0.0060	1	0.0020	-0.0042	-0.0042	-0.0042	system:gmain:0.002;other user:pet:0.002;other user:mi-scavenger:0.002
+1798572165.360	1798572170.380	0.0040	1	0.0000	0.0057	0.0057	0.0098	other user:Bun Pool 17:0.002;other user:2.1.339:0.002
+1798572170.360	1798572175.380	0.0040	1	0.0020	0.0031	0.0031	0.0104	other user:mi-scavenger:0.002;other user:Bun Pool 17:0.002
+1798572175.361	1798572180.380	0.0040	1	0.0000	-0.0005	0.0069	-0.0005	other user:claude:0.002;other user:Bun Pool 7:0.002
+1798572180.361	1798572185.380	0.0139	1	0.0040	0.0083	0.0120	0.0083	other user:Bun Pool 21:0.004;other user:HTTP Client:0.002;other user:claude:0.002;other user:Bun Pool 2:0.002;other user:Bun Pool 23:0.002
+1798572185.361	1798572190.380	0.0020	1	0.0020	-0.0028	-0.0028	0.0147	other user:claude:0.002
+1798572190.361	1798572195.380	0.0040	1	0.0000	-0.0063	0.0029	-0.0063	other user:pet:0.002;other user:claude:0.002
+1798572195.361	1798572200.380	0.0120	1	0.0020	0.0080	0.0080	0.0201	other user:Bun Pool 18:0.004;root:tailscaled:0.002;other user:2.1.339:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 9:0.002
+1798572200.361	1798572205.380	0.0100	1	0.0000	-0.0084	0.0069	-0.0084	other user:Bun Pool 33:0.002;other user:mi-scavenger:0.002;other user:pet:0.002;other user:Bun Pool 10:0.002;other user:Bun Pool 29:0.002
+1798572205.361	1798572210.380	0.0020	1	0.0020	0.0012	0.0012	0.0156	other user:Bun Pool 3:0.002
+1798572210.361	1798572215.381	0.0020	1	0.0000	-0.0007	-0.0007	0.0022	other user:mi-scavenger:0.002
+1798572215.361	1798572220.380	0.0020	1	0.0000	0.0030	0.0030	0.0071	other user:2.1.339:0.002
+1798572220.361	1798572225.380	0.0020	1	0.0040	-0.0022	-0.0022	0.0004	other user:claude:0.002
+1798572225.361	1798572230.381	0.0020	1	0.0000	0.0044	0.0044	0.0172	other user:mi-scavenger:0.002
+1798572230.361	1798572235.381	0.0040	1	0.0040	-0.0107	-0.0044	-0.0107	other user:claude:0.002;other user:mi-scavenger:0.002
+1798572235.361	1798572240.381	0.0040	1	0.0000	0.0020	0.0020	0.0231	other user:pet:0.002;other user:claude:0.002
+1798572240.361	1798572245.381	0.0060	1	0.0040	-0.0149	0.0019	-0.0149	other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 10:0.002
+1798572245.361	1798572250.381	0.0100	1	0.0000	0.0165	0.0165	0.0242	other user:Bun Pool 7:0.004;other user:claude:0.002;other user:Bun Pool 2:0.002;other user:mi-scavenger:0.002
+1798572250.362	1798572255.381	0.0319	1	0.0000	0.0227	0.0227	0.0248	other user:Bun Pool 8:0.008;other user:Bun Pool 30:0.004;other user:Bun Pool 0:0.004;other user:Bun Pool 17:0.004;system:gmain:0.002
+1798572255.362	1798572260.381	0.0000	1	0.0020	0.0001	0.0001	0.0010	
+1798572260.362	1798572265.381	0.0020	1	0.0040	-0.0006	-0.0006	0.0137	other user:mi-scavenger:0.002
+1798572265.362	1798572270.381	0.0080	1	0.0020	0.0038	0.0038	0.0090	other user:mi-scavenger:0.004;other user:Bun Pool 8:0.002;other user:Bun Pool 9:0.002
+1798572270.362	1798572275.381	0.0120	1	0.0000	-0.0080	0.0048	-0.0080	system:in:imklog:0.002;other user:mi-scavenger:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 24:0.002
+1798572275.362	1798572280.381	0.0100	1	0.0020	0.0033	0.0033	0.0242	other user:Bun Pool 15:0.004;other user:mi-scavenger:0.002;other user:pet:0.002;other user:Bun Pool 16:0.002
+1798572280.362	1798572285.381	0.0060	1	0.0000	0.0042	0.0087	0.0042	other user:claude:0.002;other user:mi-scavenger:0.002;other user:claude:0.002
+1798572285.362	1798572290.382	0.0040	1	0.0000	0.0052	0.0088	0.0052	other user:mi-scavenger:0.002;other user:Bun Pool 8:0.002
+1798572290.362	1798572295.381	0.0080	1	0.0020	0.0058	0.0068	0.0058	other user:mi-scavenger:0.002;other user:2.1.339:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 5:0.002
+1798572295.362	1798572300.382	0.0060	1	0.0020	0.0063	0.0063	0.0101	other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 32:0.002
+1798572300.362	1798572305.382	0.0080	1	0.0000	0.0045	0.0045	0.0187	other user:mi-scavenger:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 29:0.002
+1798572305.362	1798572310.382	0.0080	1	0.0000	0.0055	0.0055	0.0100	other user:Bun Pool 1:0.004;system:rs:main Q:Reg:0.002;other user:mi-scavenger:0.002
+1798572310.362	1798572315.382	0.0080	1	0.0040	-0.0006	-0.0006	0.0033	other user:mi-scavenger:0.002;other user:Bun Pool 10:0.002;other user:pet:0.002;other user:Bun Pool 27:0.002
+1798572315.362	1798572320.382	0.0100	1	0.0020	0.0071	0.0095	0.0071	root:containerd:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 9:0.002;other user:Bun Pool 6:0.002;other user:mi-scavenger:0.002
+1798572320.362	1798572325.382	0.0219	1	0.0000	0.0214	0.0228	0.0214	other user:mi-scavenger:0.006;other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 6:0.002;other user:2.1.339:0.002
+1798572325.362	1798572330.382	0.0040	1	0.0000	0.0018	0.0019	0.0018	other user:mi-scavenger:0.002;other user:Bun Pool 32:0.002
+1798572330.363	1798572335.382	0.0100	1	0.0000	0.0099	0.0102	0.0099	other user:mi-scavenger:0.004;other user:Bun Pool 15:0.004;other user:claude:0.002
+1798572335.363	1798572340.382	0.0020	1	0.0020	0.0024	0.0024	0.0038	other user:claude:0.002
+1798572340.363	1798572345.382	0.0159	1	0.0040	0.0114	0.0114	0.0136	other user:Bun Pool 1:0.004;other user:Bun Pool 8:0.004;other user:Bun Pool 20:0.004;root:containerd:0.002;other user:mi-scavenger:0.002
+1798572345.363	1798572350.382	0.0159	1	0.0020	0.0133	0.0133	0.0337	other user:Bun Pool 23:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 9:0.002;other user:Bun Pool 29:0.002;other user:Bun Pool 7:0.002
+1798572350.363	1798572355.382	0.0120	1	0.0020	0.0085	0.0118	0.0085	other user:Bun Pool 10:0.004;other user:pet:0.002;other user:claude:0.002;other user:2.1.339:0.002;other user:Bun Pool 1:0.002
+1798572355.363	1798572360.382	0.0120	1	0.0000	0.0060	0.0060	0.0118	other user:Bun Pool 10:0.004;other user:mi-scavenger:0.002;other user:pet:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 7:0.002
+1798572360.363	1798572365.382	0.0000	1	0.0020	-0.0011	-0.0011	0.0042	
+1798572365.363	1798572370.382	0.0159	1	0.0020	0.0090	0.0157	0.0090	other user:mi-scavenger:0.006;system:rs:main Q:Reg:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:2.1.339:0.002
+1798572370.363	1798572375.382	0.0139	1	0.0000	0.0007	0.0165	0.0007	other user:Bun Pool 8:0.004;root:containerd:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 8:0.002
+1798572375.363	1798572380.382	0.0040	1	0.0020	0.0005	0.0005	0.0044	other user:mi-scavenger:0.002;other user:HTTP Client:0.002
+1798572380.363	1798572385.382	0.0020	1	0.0020	0.0044	0.0044	0.0086	other user:mi-scavenger:0.002
+1798572385.363	1798572390.382	0.0080	1	0.0040	0.0007	0.0007	0.0219	other user:Bun Pool 27:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 8:0.002
+1798572390.363	1798572395.382	0.0100	1	0.0000	0.0079	0.0079	0.0113	other user:Bun Pool 31:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 0:0.002;other user:pet:0.002
+1798572395.363	1798572400.383	0.0139	1	0.0020	0.0079	0.0079	0.0111	other user:Bun Pool 3:0.002;other user:claude:0.002;other user:claude:0.002;other user:Bun Pool 0:0.002;other user:mi-scavenger:0.002
+1798572400.363	1798572405.383	0.0060	1	0.0020	-0.0070	0.0057	-0.0070	other user:claude:0.002;other user:2.1.339:0.002;other user:Bun Pool 20:0.002
+1798572405.363	1798572410.383	0.0060	1	0.0000	0.0077	0.0077	0.0110	other user:mi-scavenger:0.006
+1798572410.364	1798572415.383	0.0120	1	0.0020	0.0012	0.0012	0.0248	other user:claude:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 14:0.002
+1798572415.364	1798572420.383	0.0040	1	0.0000	-0.0155	0.0023	-0.0155	other user:Bun Pool 22:0.002;other user:claude:0.002
+1798572420.364	1798572425.383	0.0179	1	0.0020	0.0180	0.0180	0.0341	other user:Bun Pool 11:0.004;other user:Bun Pool 0:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 14:0.002;other user:mi-scavenger:0.002
+1798572425.364	1798572430.383	0.0080	1	0.0000	0.0046	0.0046	0.0123	system:in:imklog:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 6:0.002
+1798572430.364	1798572435.383	0.0080	1	0.0000	-0.0018	0.0099	-0.0018	other user:mi-scavenger:0.006;other user:pet:0.002
+1798572435.364	1798572440.383	0.0100	1	0.0020	0.0064	0.0064	0.0222	system:rs:main Q:Reg:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 23:0.002;other user:Bun Pool 1:0.002;other user:mi-scavenger:0.002
+1798572440.364	1798572445.383	0.0060	1	0.0020	-0.0103	-0.0005	-0.0103	other user:2.1.339:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 27:0.002
+1798572445.364	1798572450.383	0.0100	1	0.0000	0.0050	0.0050	0.0225	other user:mi-scavenger:0.002;other user:Bun Pool 25:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 7:0.002;other user:Bun Pool 2:0.002
+1798572450.364	1798572455.383	0.0100	1	0.0040	0.0010	0.0046	0.0010	other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 22:0.002;other user:claude:0.002;other user:mi-scavenger:0.002
+1798572455.364	1798572460.384	0.0040	1	0.0020	-0.0110	-0.0004	-0.0110	other user:mi-scavenger:0.002;other user:Bun Pool 22:0.002
+1798572460.364	1798572465.384	0.0080	1	0.0000	0.0143	0.0143	0.0231	other user:mi-scavenger:0.004;other user:mi-scavenger:0.002;other user:MainThread:0.002
+1798572465.364	1798572470.384	0.0159	1	0.0000	0.0099	0.0099	0.0123	root:tailscaled:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 6:0.002;other user:pet:0.002;other user:Bun Pool 3:0.002
+1798572470.364	1798572475.384	0.0100	1	0.0000	0.0080	0.0080	0.0112	root:systemd-journal:0.002;other user:mi-scavenger:0.002;other user:claude:0.002;other user:2.1.339:0.002;other user:Bun Pool 6:0.002
+1798572475.364	1798572480.384	0.0020	1	0.0000	0.0090	0.0090	0.0210	other user:mi-scavenger:0.002
+1798572480.364	1798572485.384	0.0080	1	0.0000	0.0026	0.0026	0.0060	other user:Bun Pool 15:0.004;other user:Bun Pool 28:0.002;other user:mi-scavenger:0.002
+1798572485.365	1798572490.384	0.0040	1	0.0000	0.0048	0.0048	0.0068	other user:Bun Pool 3:0.002;other user:Bun Pool 9:0.002
+1798572490.365	1798572495.384	0.0179	1	0.0020	0.0148	0.0148	0.0168	other user:Bun Pool 5:0.004;other user:Bun Pool 19:0.002;other user:Bun Pool 18:0.002;other user:Bun Pool 26:0.002;other user:claude:0.002
+1798572495.365	1798572500.384	0.0179	1	0.0020	0.0076	0.0076	0.0118	other user:V8Worker:0.008;root:systemd-journal:0.002;other user:Bun Pool 0:0.002;other user:Bun Pool 10:0.002;other user:Bun Pool 29:0.002
+1798572500.365	1798572505.384	0.0040	1	0.0020	0.0053	0.0053	0.0161	other user:mi-scavenger:0.002;other user:pet:0.002
+1798572505.365	1798572510.384	0.0080	1	0.0000	-0.0067	-0.0009	-0.0067	system:rs:main Q:Reg:0.002;other user:mi-scavenger:0.002;other user:2.1.339:0.002;other user:mi-scavenger:0.002
+1798572510.365	1798572515.384	0.0060	1	0.0020	0.0014	0.0014	0.0156	other user:claude:0.002;other user:Bun Pool 17:0.002;other user:pet:0.002
+1798572515.365	1798572520.384	0.0000	1	0.0000	0.0081	0.0081	0.0095	
+1798572520.365	1798572525.384	0.0100	1	0.0020	-0.0011	0.0028	-0.0011	root:tailscaled:0.002;root:systemd-journal:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 20:0.002
+1798572525.365	1798572530.384	0.0040	1	0.0000	0.0020	0.0020	0.0088	other user:libuv-worker:0.004
+1798572530.365	1798572535.384	0.0040	1	0.0000	0.0086	0.0114	0.0086	other user:mi-scavenger:0.002;other user:Bun Pool 20:0.002
+1798572535.365	1798572540.384	0.0179	1	0.0000	0.0163	0.0197	0.0163	other user:Bun Pool 18:0.004;other user:Bun Pool 17:0.002;other user:Bun Pool 22:0.002;other user:Bun Pool 27:0.002;other user:Bun Pool 6:0.002
+1798572540.365	1798572545.384	0.0159	1	0.0040	0.0065	0.0065	0.0269	other user:Bun Pool 26:0.004;other user:claude:0.002;other user:pet:0.002;other user:Bun Pool 0:0.002;other user:Bun Pool 7:0.002
+1798572545.365	1798572550.385	0.0179	1	0.0020	-0.0056	0.0011	-0.0056	other user:Bun Pool 2:0.004;root:systemd-journal:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 15:0.002;other user:claude:0.002
+1798572550.365	1798572555.385	0.0040	1	0.0000	-0.0006	-0.0006	0.0180	other user:Bun Pool 27:0.002;other user:libuv-worker:0.002
+1798572555.365	1798572560.385	0.0060	1	0.0000	0.0051	0.0051	0.0063	other user:mi-scavenger:0.002;other user:Bun Pool 25:0.002;other user:Bun Pool 28:0.002
+1798572560.365	1798572565.385	0.0080	1	0.0020	0.0047	0.0047	0.0115	other user:mi-scavenger:0.004;other user:Bun Pool 19:0.002;other user:Bun Pool 7:0.002
+1798572565.366	1798572570.385	0.0080	1	0.0020	0.0059	0.0148	0.0059	other user:Bun Pool 15:0.002;other user:Bun Pool 6:0.002;other user:2.1.339:0.002;other user:Bun Pool 21:0.002
+1798572570.366	1798572575.385	0.0120	1	0.0000	-0.0185	0.0044	-0.0185	system:rs:main Q:Reg:0.002;root:tailscaled:0.002;root:systemd-journal:0.002;other user:Bun Pool 11:0.002;other user:Bun Pool 7:0.002
+1798572575.366	1798572580.385	0.0040	1	0.0000	0.0028	0.0028	0.0304	other user:claude:0.002;other user:mi-scavenger:0.002
+1798572580.366	1798572585.385	0.0020	1	0.0000	0.0009	0.0009	0.0190	other user:pet:0.002
+1798572585.366	1798572590.386	0.0100	1	0.0020	0.0041	0.0041	0.0045	system:in:imklog:0.002;other user:Bun Pool 0:0.002;other user:claude:0.002;other user:Bun Pool 1:0.002;other user:Bun Pool 8:0.002
+1798572590.366	1798572595.385	0.0159	1	0.0020	0.0024	0.0024	0.0089	other user:Bun Pool 6:0.004;other user:mi-scavenger:0.002;other user:copilot-cabi:0.002;other user:Bun Pool 2:0.002;other user:2.1.339:0.002
+1798572595.366	1798572600.385	0.0040	1	0.0000	0.0052	0.0055	0.0052	root:systemd-journal:0.002;other user:libuv-worker:0.002
+1798572600.366	1798572605.386	0.0080	1	0.0040	-0.0157	0.0004	-0.0157	system:dbus-daemon:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 9:0.002
+1798572605.366	1798572610.386	0.0040	1	0.0020	-0.0027	-0.0027	0.0231	other user:claude:0.002;other user:Bun Pool 20:0.002
+1798572610.366	1798572615.386	0.0020	1	0.0000	-0.0199	0.0083	-0.0199	other user:claude:0.002
+1798572615.366	1798572620.386	0.0100	1	0.0000	0.0137	0.0137	0.0382	other user:Bun Pool 16:0.004;other user:pet:0.002;other user:Bun Pool 8:0.002;other user:mi-scavenger:0.002
+1798572620.366	1798572625.386	0.0040	1	0.0040	-0.0012	-0.0012	0.0147	other user:Bun Pool 1:0.002;other user:2.1.339:0.002
+1798572625.366	1798572630.386	0.0040	1	0.0000	0.0037	0.0037	0.0084	other user:Bun Pool 16:0.004
+1798572630.366	1798572635.386	0.0060	1	0.0000	0.0015	0.0089	0.0015	root:containerd:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798572635.366	1798572640.386	0.0020	1	0.0020	0.0061	0.0077	0.0061	other user:claude:0.002
+1798572640.366	1798572645.386	0.0159	1	0.0020	-0.0144	0.0078	-0.0144	other user:Bun Pool 7:0.004;other user:Bun Pool 1:0.004;system:rs:main Q:Reg:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 17:0.002
+1798572645.366	1798572650.386	0.0060	1	0.0000	0.0024	0.0024	0.0251	other user:claude:0.002;other user:2.1.339:0.002;other user:Bun Pool 14:0.002
+1798572650.367	1798572655.386	0.0080	1	0.0020	0.0055	0.0055	0.0132	other user:Bun Pool 1:0.002;other user:pet:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 13:0.002
+1798572655.367	1798572660.386	0.0040	1	0.0020	-0.0011	-0.0011	0.0140	other user:mi-scavenger:0.002;other user:Bun Pool 20:0.002
+1798572660.367	1798572665.386	0.0000	1	0.0020	-0.0017	0.0036	-0.0017	
+1798572665.367	1798572670.386	0.0060	1	0.0000	0.0049	0.0049	0.0123	other user:claude:0.002;other user:pet:0.002;other user:mi-scavenger:0.002
+1798572670.367	1798572675.386	0.0040	1	0.0020	-0.0101	0.0058	-0.0101	other user:Bun Pool 12:0.002;other user:claude:0.002
+1798572675.367	1798572680.386	0.0040	1	0.0020	0.0010	0.0010	0.0244	other user:Bun Pool 3:0.002;other user:Bun Pool 7:0.002
+1798572680.367	1798572685.386	0.0120	1	0.0000	-0.0045	0.0148	-0.0045	other user:Bun Pool 15:0.004;other user:Bun Pool 28:0.002;other user:2.1.339:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 10:0.002
+1798572685.367	1798572690.387	0.0080	1	0.0020	0.0061	0.0061	0.0265	other user:Bun Pool 7:0.004;other user:Bun Pool 14:0.002;other user:pet:0.002
+1798572690.367	1798572695.386	0.0060	1	0.0020	-0.0060	0.0117	-0.0060	other user:mi-scavenger:0.002;other user:2.1.339:0.002;other user:Bun Pool 23:0.002
+1798572695.367	1798572700.386	0.0100	1	0.0000	0.0044	0.0044	0.0051	other user:Bun Pool 23:0.002;other user:Bun Pool 2:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 18:0.002;other user:2.1.340:0.002
+1798572700.367	1798572705.387	0.0040	1	0.0000	-0.0027	-0.0027	0.0226	other user:claude:0.002;other user:mi-scavenger:0.002
+1798572705.367	1798572710.387	0.0040	1	0.0020	0.0040	0.0087	0.0040	other user:Bun Pool 8:0.002;other user:Bun Pool 12:0.002
+1798572710.367	1798572715.387	0.0120	1	0.0000	-0.0051	0.0052	-0.0051	root:tailscaled:0.002;other user:Bun Pool 3:0.002;other user:Bun Pool 0:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798572715.367	1798572720.387	0.0120	1	0.0040	0.0013	0.0013	0.0109	other user:Bun Pool 28:0.004;system:rs:main Q:Reg:0.002;other user:Bun Pool 17:0.002;other user:Bun Pool 17:0.002;other user:mi-scavenger:0.002
+1798572720.367	1798572725.387	0.0080	1	0.0000	0.0058	0.0072	0.0058	other user:Bun Pool 7:0.004;other user:2.1.339:0.002;other user:Bun Pool 8:0.002
+1798572725.368	1798572730.387	0.0060	1	0.0040	0.0078	0.0078	0.0207	other user:claude:0.002;other user:mi-scavenger:0.002;other user:pet:0.002
+1798572730.368	1798572735.387	0.0080	1	0.0020	-0.0180	0.0020	-0.0180	other user:claude:0.002;other user:Bun Pool 10:0.002;other user:mi-scavenger:0.002;other user:claude:0.002
+1798572735.368	1798572740.387	0.0100	1	0.0020	0.0075	0.0075	0.0234	other user:Bun Pool 33:0.004;other user:Bun Pool 8:0.004;other user:Bun Pool 7:0.002
+1798572740.368	1798572745.387	0.0139	1	0.0020	0.0070	0.0070	0.0088	system:in:imklog:0.002;other user:Bun Pool 1:0.002;other user:Bun Pool 2:0.002;other user:Bun Pool 10:0.002;other user:Bun Pool 16:0.002
+1798572745.368	1798572750.388	0.0080	1	0.0020	-0.0122	-0.0006	-0.0122	other user:Bun Pool 10:0.002;other user:Bun Pool 20:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 31:0.002
+1798572750.368	1798572755.387	0.0060	1	0.0000	0.0048	0.0048	0.0173	root:tailscaled:0.002;other user:Bun Pool 6:0.002;other user:2.1.339:0.002
+1798572755.368	1798572760.387	0.0080	1	0.0020	-0.0106	-0.0017	-0.0106	root:containerd:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798572760.368	1798572765.387	0.0159	1	0.0000	0.0074	0.0074	0.0389	other user:Bun Pool 7:0.004;root:tailscaled:0.002;other user:claude:0.002;other user:pet:0.002;other user:claude:0.002
+1798572765.368	1798572770.388	0.0359	1	0.0020	0.0377	0.0377	0.0390	other user:systemd:0.010;root:systemd:0.004;root:systemd-logind:0.004;other user:Bun Pool 3:0.004;other user:Bun Pool 24:0.004
+1798572770.368	1798572775.388	0.0080	1	0.0000	0.0012	0.0016	0.0012	root:systemd-journal:0.002;other user:Bun Pool 11:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 14:0.002
+1798572775.368	1798572780.388	0.0020	1	0.0020	-0.0071	0.0042	-0.0071	other user:Bun Pool 30:0.002
+1798572780.368	1798572785.388	0.0060	1	0.0000	0.0017	0.0017	0.0320	other user:copilot-cabi:0.002;other user:2.1.339:0.002;other user:claude:0.002
+1798572785.368	1798572790.388	0.0080	1	0.0020	-0.0002	0.0044	-0.0002	system:rs:main Q:Reg:0.002;other user:Bun Pool 13:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 30:0.002
+1798572790.368	1798572795.388	0.0159	1	0.0020	0.0193	0.0193	0.0242	other user:Bun Pool 24:0.004;other user:claude:0.002;other user:Bun Pool 7:0.002;other user:claude:0.002;other user:Bun Pool 6:0.002
+1798572795.368	1798572800.388	0.0020	1	0.0000	-0.0124	0.0043	-0.0124	other user:mi-scavenger:0.002
+1798572800.368	1798572805.388	0.0060	1	0.0040	-0.0049	-0.0049	0.0224	other user:pet:0.002;other user:Bun Pool 0:0.002;other user:Bun Pool 9:0.002
+1798572805.368	1798572810.388	0.0060	1	0.0000	-0.0003	0.0067	-0.0003	root:tailscaled:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 26:0.002
+1798572810.369	1798572815.388	0.0100	1	0.0020	0.0059	0.0059	0.0082	other user:Bun Pool 18:0.004;other user:Bun Pool 20:0.004;other user:mi-scavenger:0.002
+1798572815.369	1798572820.388	0.0040	1	0.0020	-0.0096	0.0003	-0.0096	other user:2.1.339:0.002;other user:mi-scavenger:0.002
+1798572820.369	1798572825.388	0.0060	1	0.0000	0.0040	0.0040	0.0201	other user:claude:0.002;other user:claude:0.002;other user:Bun Pool 3:0.002
+1798572825.369	1798572830.388	0.0040	1	0.0020	-0.0008	-0.0008	0.0181	other user:pet:0.002;other user:Bun Pool 16:0.002
+1798572830.369	1798572835.388	0.0040	1	0.0000	0.0018	0.0018	0.0033	other user:Bun Pool 0:0.002;other user:mi-scavenger:0.002
+1798572835.369	1798572840.389	0.0080	1	0.0000	-0.0041	0.0147	-0.0041	other user:Bun Pool 2:0.004;other user:pet:0.002;other user:Bun Pool 22:0.002
+1798572840.369	1798572845.388	0.0120	1	0.0020	0.0086	0.0086	0.0238	other user:Bun Pool 0:0.004;other user:Bun Pool 12:0.004;other user:Bun Pool 1:0.002;other user:Bun Pool 24:0.002
+1798572845.369	1798572850.388	0.0040	1	0.0020	-0.0101	0.0031	-0.0101	other user:mi-scavenger:0.004
+1798572850.369	1798572855.389	0.0100	1	0.0000	-0.0021	-0.0021	0.0197	other user:claude:0.002;other user:mi-scavenger:0.002;other user:claude:0.002;other user:2.1.339:0.002;other user:mi-scavenger:0.002
+1798572855.369	1798572860.388	0.0020	1	0.0000	0.0011	0.0011	0.0137	other user:Bun Pool 6:0.002
+1798572860.369	1798572865.389	0.0179	1	0.0040	0.0035	0.0115	0.0035	other user:Bun Pool 14:0.004;other user:Bun Pool 3:0.004;system:rs:main Q:Reg:0.002;other user:Bun Pool 29:0.002;other user:Bun Pool 6:0.002
+1798572865.369	1798572870.389	0.0080	1	0.0000	0.0095	0.0095	0.0253	other user:Bun Pool 21:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 1:0.002
+1798572870.369	1798572875.389	0.0020	1	0.0000	0.0020	0.0020	0.0035	other user:pet:0.002
+1798572875.369	1798572880.389	0.0060	1	0.0040	-0.0057	0.0075	-0.0057	other user:Bun Pool 7:0.004;other user:V8Worker:0.002
+1798572880.369	1798572885.389	0.0080	1	0.0000	-0.0002	-0.0002	0.0144	other user:claude:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 8:0.002
+1798572885.369	1798572890.389	0.0100	1	0.0020	-0.0002	-0.0002	0.0025	root:containerd:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 28:0.002;other user:Bun Pool 9:0.002;other user:2.1.339:0.002
+1798572890.370	1798572895.389	0.0000	1	0.0020	0.0003	0.0003	0.0028	
+1798572895.370	1798572900.389	0.0060	1	0.0000	-0.0005	-0.0005	0.0165	other user:Bun Pool 9:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798572900.370	1798572905.389	0.0040	1	0.0000	0.0038	0.0038	0.0067	other user:mi-scavenger:0.002;other user:Bun Pool 2:0.002
+1798572905.370	1798572910.389	0.0080	1	0.0040	-0.0078	0.0025	-0.0078	root:tailscaled:0.002;other user:Bun Pool 1:0.002;other user:Bun Pool 25:0.002;other user:Bun Pool 29:0.002
+1798572910.370	1798572915.389	0.0100	1	0.0020	0.0063	0.0063	0.0172	other user:claude:0.002;other user:Bun Pool 1:0.002;other user:pet:0.002;other user:Bun Pool 15:0.002;other user:claude:0.002
+1798572915.370	1798572920.389	0.0100	1	0.0020	0.0059	0.0070	0.0059	system:in:imklog:0.002;root:containerd:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 26:0.002
+1798572920.370	1798572925.390	0.0040	1	0.0020	-0.0000	-0.0000	0.0030	other user:Bun Pool 1:0.002;other user:2.1.339:0.002
+1798572925.370	1798572930.389	0.0020	1	0.0000	0.0032	0.0032	0.0049	other user:Bun Pool 0:0.002
+1798572930.370	1798572935.389	0.0080	1	0.0000	0.0025	0.0144	0.0025	other user:Bun Pool 3:0.004;system:rs:main Q:Reg:0.002;other user:Bun Pool 28:0.002
+1798572935.370	1798572940.389	0.0199	1	0.0020	0.0112	0.0112	0.0277	other user:Bun Pool 0:0.004;other user:Bun Pool 5:0.004;other user:Bun Pool 9:0.004;other user:Bun Pool 29:0.004;other user:mi-scavenger:0.002
+1798572940.370	1798572945.390	0.0080	1	0.0020	0.0001	0.0001	0.0157	other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 15:0.002;other user:Bun Pool 27:0.002
+1798572945.370	1798572950.390	0.0040	1	0.0020	0.0025	0.0056	0.0025	other user:pet:0.002;other user:claude:0.002
+1798572950.370	1798572955.390	0.0179	1	0.0000	-0.0001	-0.0001	0.0087	other user:Bun Pool 8:0.004;root:containerd:0.002;other user:Bun Pool 9:0.002;other user:Bun Pool 8:0.002;other user:2.1.339:0.002
+1798572955.370	1798572960.390	0.0040	1	0.0000	0.0050	0.0050	0.0052	root:tailscaled:0.002;other user:2.1.339:0.002
+1798572960.370	1798572965.390	0.0020	1	0.0020	-0.0230	-0.0023	-0.0230	other user:mi-scavenger:0.002
+1798572965.370	1798572970.390	0.0020	1	0.0000	0.0086	0.0086	0.0337	other user:Bun Pool 30:0.002
+1798572970.370	1798572975.390	0.0120	1	0.0020	-0.0148	0.0044	-0.0148	other user:Bun Pool 0:0.004;other user:claude:0.002;other user:Bun Pool 10:0.002;other user:Bun Pool 19:0.002;other user:Bun Pool 22:0.002
+1798572975.370	1798572980.390	0.0159	1	0.0000	0.0124	0.0124	0.0413	other user:Bun Pool 0:0.004;other user:Bun Pool 22:0.004;other user:Bun Pool 8:0.004;other user:Bun Pool 1:0.002;other user:mi-scavenger:0.002
+1798572980.371	1798572985.390	0.0100	1	0.0040	0.0096	0.0096	0.0199	other user:pet:0.004;other user:claude:0.002;other user:Bun Pool 21:0.002;other user:Bun Pool 23:0.002
+1798572985.371	1798572990.390	0.0060	1	0.0020	0.0006	0.0006	0.0022	other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 6:0.002
+1798572990.371	1798572995.390	0.0040	1	0.0000	-0.0064	0.0055	-0.0064	other user:Bun Pool 2:0.002;other user:mi-scavenger:0.002
+1798572995.371	1798573000.390	0.0060	1	0.0000	0.0038	0.0038	0.0174	other user:claude:0.002;other user:mi-scavenger:0.002;other user:2.1.339:0.002
+1798573000.371	1798573005.390	0.0060	1	0.0000	-0.0022	-0.0022	-0.0003	other user:Bun Pool 23:0.002;other user:Bun Pool 1:0.002;other user:MainThread:0.002
+1798573005.371	1798573010.390	0.0080	1	0.0020	0.0029	0.0029	0.0213	other user:Bun Pool 1:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 13:0.002
+1798573010.371	1798573015.390	0.0040	1	0.0040	-0.0334	-0.0008	-0.0334	system:rs:main Q:Reg:0.002;other user:mi-scavenger:0.002
+1798573015.371	1798573020.390	0.0020	1	0.0000	0.0065	0.0065	0.0274	other user:Bun Pool 11:0.002
+1798573020.371	1798573025.390	0.0040	1	0.0040	-0.0047	-0.0047	0.0087	other user:pet:0.002;other user:mi-scavenger:0.002
+1798573025.371	1798573030.390	0.0100	1	0.0020	0.0122	0.0122	0.0213	other user:Bun Pool 7:0.004;other user:claude:0.002;other user:Bun Pool 2:0.002;other user:Bun Pool 13:0.002
+1798573030.371	1798573035.391	0.0100	1	0.0000	-0.0173	0.0025	-0.0173	other user:2.1.339:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 5:0.002;other user:Bun Pool 6:0.002;other user:Bun Pool 10:0.002
+1798573035.371	1798573040.391	0.0020	1	0.0020	0.0007	0.0007	0.0287	other user:claude:0.002
+1798573040.371	1798573045.391	0.0000	1	0.0000	-0.0006	0.0021	-0.0006	
+1798573045.371	1798573050.391	0.0159	1	0.0040	0.0108	0.0108	0.0273	other user:Bun Pool 13:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 27:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 6:0.002
+1798573050.371	1798573055.390	0.0259	1	0.0000	0.0059	0.0234	0.0059	other user:Bun Pool 1:0.004;other user:Bun Pool 11:0.004;other user:Bun Pool 12:0.004;root:containerd:0.002;other user:Bun Pool 8:0.002
+1798573055.371	1798573060.390	0.0120	1	0.0040	0.0042	0.0042	0.0142	system:in:imklog:0.002;other user:claude:0.002;other user:pet:0.002;other user:Bun Pool 6:0.002;other user:mi-scavenger:0.002
+1798573060.371	1798573065.391	0.0040	1	0.0000	0.0009	0.0009	0.0067	other user:mi-scavenger:0.002;other user:Bun Pool 5:0.002
+1798573065.372	1798573070.391	0.0020	1	0.0000	0.0041	0.0041	0.0170	other user:2.1.339:0.002
+1798573070.372	1798573075.391	0.0100	1	0.0000	-0.0204	0.0054	-0.0204	root:containerd:0.002;root:systemd-journal:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:claude:0.002
+1798573075.372	1798573080.391	0.0239	1	0.0020	0.0202	0.0202	0.0319	other user:Bun Pool 16:0.006;other user:Bun Pool 8:0.004;other user:Bun Pool 25:0.004;system:rs:main Q:Reg:0.002;root:tailscaled:0.002
+1798573080.372	1798573085.391	0.0219	1	0.0000	0.0209	0.0222	0.0209	other user:Bun Pool 3:0.004;other user:Bun Pool 5:0.004;other user:Bun Pool 12:0.004;other user:Bun Pool 30:0.004;other user:mi-scavenger:0.002
+1798573085.372	1798573090.391	0.0000	1	0.0040	-0.0004	-0.0004	0.0146	
+1798573090.372	1798573095.391	0.0060	1	0.0020	0.0009	0.0009	0.0114	root:containerd:0.002;other user:Bun Pool 7:0.002;other user:mi-scavenger:0.002
+1798573095.372	1798573100.391	0.0100	1	0.0000	-0.0015	0.0070	-0.0015	root:systemd-journal:0.002;other user:claude:0.002;other user:Bun Pool 30:0.002;other user:pet:0.002;other user:Bun Pool 15:0.002
+1798573100.372	1798573105.391	0.0179	1	0.0020	-0.0019	0.0087	-0.0019	other user:Bun Pool 19:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 27:0.002;other user:claude:0.002;other user:Bun Pool 11:0.002
+1798573105.372	1798573110.392	0.0020	1	0.0040	0.0017	0.0017	0.0278	other user:Bun Pool 26:0.002
+1798573110.372	1798573115.392	0.0040	1	0.0000	-0.0076	0.0027	-0.0076	other user:claude:0.002;other user:mi-scavenger:0.002
+1798573115.372	1798573120.392	0.0040	1	0.0020	0.0025	0.0025	0.0179	other user:mi-scavenger:0.002;other user:Bun Pool 8:0.002
+1798573120.372	1798573125.392	0.0159	1	0.0000	0.0128	0.0128	0.0204	other user:Bun Pool 25:0.004;other user:Bun Pool 1:0.004;root:tailscaled:0.002;other user:Bun Pool 10:0.002;other user:Bun Pool 2:0.002
+1798573125.372	1798573130.392	0.0199	1	0.0060	0.0118	0.0156	0.0118	other user:Bun Pool 7:0.004;other user:Bun Pool 18:0.004;root:systemd-journal:0.002;other user:claude:0.002;other user:Bun Pool 9:0.002
+1798573130.372	1798573135.392	0.0000	1	0.0000	0.0040	0.0040	0.0131	
+1798573135.372	1798573140.392	0.0020	1	0.0020	-0.0034	0.0011	-0.0034	other user:pet:0.002
+1798573140.372	1798573145.392	0.0100	1	0.0020	0.0017	0.0017	0.0062	other user:pet:0.002;other user:Bun Pool 0:0.002;other user:2.1.339:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798573145.373	1798573150.392	0.0120	1	0.0020	0.0043	0.0043	0.0210	other user:Bun Pool 17:0.004;system:rs:main Q:Reg:0.002;other user:claude:0.002;other user:Bun Pool 2:0.002;other user:Bun Pool 33:0.002
+1798573150.373	1798573155.392	0.0060	1	0.0000	-0.0036	0.0109	-0.0036	root:systemd-journal:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 27:0.002
+1798573155.373	1798573160.392	0.0219	1	0.0000	0.0138	0.0138	0.0364	other user:Bun Pool 3:0.004;other user:Bun Pool 2:0.004;other user:Bun Pool 21:0.004;other user:claude:0.002;other user:mi-scavenger:0.002
+1798573160.373	1798573165.392	0.0040	1	0.0020	-0.0130	0.0008	-0.0130	other user:claude:0.002;other user:claude:0.002
+1798573165.373	1798573170.392	0.0159	1	0.0020	0.0119	0.0119	0.0285	other user:Bun Pool 14:0.004;other user:Bun Pool 2:0.002;other user:Bun Pool 2:0.002;other user:Bun Pool 8:0.002;other user:2.1.339:0.002
+1798573170.373	1798573175.392	0.0000	1	0.0020	0.0035	0.0041	0.0035	
+1798573175.373	1798573180.393	0.0179	1	0.0020	0.0151	0.0151	0.0252	other user:Bun Pool 18:0.004;root:containerd:0.002;root:systemd-journal:0.002;other user:pet:0.002;other user:claude:0.002
+1798573180.373	1798573185.392	0.0040	1	0.0000	-0.0066	0.0067	-0.0066	other user:2.1.339:0.002;other user:mi-scavenger:0.002
+1798573185.373	1798573190.392	0.0020	1	0.0040	-0.0020	-0.0020	0.0143	other user:mi-scavenger:0.002
+1798573190.373	1798573195.393	0.0040	1	0.0000	0.0024	0.0024	0.0077	other user:Bun Pool 11:0.002;other user:claude:0.002
+1798573195.373	1798573200.392	0.0239	1	0.0020	0.0241	0.0255	0.0241	other user:Bun Pool 8:0.004;other user:Bun Pool 0:0.002;other user:Bun Pool 13:0.002;other user:Bun Pool 18:0.002;other user:Bun Pool 22:0.002
+1798573200.373	1798573205.393	0.0120	1	0.0000	0.0079	0.0079	0.0151	other user:Bun Pool 10:0.004;other user:Bun Pool 12:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 26:0.002
+1798573205.373	1798573210.392	0.0139	1	0.0020	0.0059	0.0059	0.0112	other user:Bun Pool 3:0.004;system:in:imklog:0.002;other user:Bun Pool 11:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 24:0.002
+1798573210.373	1798573215.393	0.0080	1	0.0020	-0.0046	-0.0046	0.0040	system:rs:main Q:Reg:0.002;other user:pet:0.002;other user:mi-scavenger:0.002;other user:claude:0.002
+1798573215.373	1798573220.393	0.0020	1	0.0020	0.0052	0.0052	0.0152	other user:Bun Pool 10:0.002
+1798573220.373	1798573225.393	0.0080	1	0.0020	0.0053	0.0053	0.0075	other user:2.1.339:0.004;other user:Bun Pool 26:0.002;other user:mi-scavenger:0.002
+1798573225.373	1798573230.393	0.0259	1	0.0020	0.0171	0.0201	0.0171	other user:Bun Pool 15:0.006;other user:Bun Pool 30:0.004;other user:Bun Pool 2:0.004;other user:Bun Pool 13:0.004;other user:claude:0.002
+1798573230.373	1798573235.393	0.0139	1	0.0020	0.0145	0.0145	0.0182	other user:Bun Pool 3:0.004;other user:Bun Pool 19:0.004;other user:Bun Pool 1:0.004;other user:Bun Pool 33:0.002
+1798573235.374	1798573240.393	0.0060	1	0.0040	-0.0010	-0.0010	0.0006	other user:Bun Pool 1:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 16:0.002
+1798573240.374	1798573245.393	0.0060	1	0.0040	-0.0031	-0.0031	0.0027	root:tailscaled:0.002;other user:claude:0.002;other user:Bun Pool 19:0.002
+1798573245.374	1798573250.393	0.0080	1	0.0040	0.0054	0.0054	0.0137	other user:Bun Pool 32:0.004;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798573250.374	1798573255.393	0.0080	1	0.0000	-0.0008	0.0088	-0.0008	other user:Bun Pool 22:0.004;other user:pet:0.002;other user:Bun Pool 2:0.002
+1798573255.374	1798573260.393	0.0020	1	0.0020	-0.0019	-0.0019	0.0159	other user:mi-scavenger:0.002
+1798573260.374	1798573265.393	0.0139	1	0.0020	0.0029	0.0029	0.0044	other user:mi-scavenger:0.004;other user:claude:0.002;other user:Bun Pool 1:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 7:0.002
+1798573265.374	1798573270.393	0.0060	1	0.0000	0.0069	0.0078	0.0069	other user:Bun Pool 1:0.004;other user:2.1.339:0.002
+1798573270.374	1798573275.393	0.0279	1	0.0000	0.0300	0.0300	0.0374	other user:Bun Pool 9:0.008;other user:Bun Pool 7:0.004;other user:Bun Pool 8:0.004;other user:Bun Pool 2:0.004;other user:Bun Pool 28:0.002
+1798573275.374	1798573280.394	0.0040	1	0.0040	-0.0008	-0.0008	0.0011	other user:claude:0.002;other user:mi-scavenger:0.002
+1798573280.374	1798573285.394	0.0100	1	0.0060	0.0068	0.0087	0.0068	other user:Bun Pool 15:0.004;system:rs:main Q:Reg:0.002;other user:Bun Pool 32:0.002;other user:mi-scavenger:0.002
+1798573285.374	1798573290.394	0.0080	1	0.0020	0.0016	0.0016	0.0147	other user:mi-scavenger:0.002;other user:pet:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 26:0.002
+1798573290.374	1798573295.394	0.0000	1	0.0020	-0.0071	0.0096	-0.0071	
+1798573295.374	1798573300.394	0.0100	1	0.0000	0.0029	0.0029	0.0217	other user:claude:0.002;other user:Bun Pool 11:0.002;other user:Bun Pool 24:0.002;other user:Bun Pool 7:0.002;other user:Bun Pool 22:0.002
+1798573300.374	1798573305.394	0.0100	1	0.0020	0.0025	0.0025	0.0059	other user:Bun Pool 8:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 28:0.002;other user:2.1.340:0.002
+1798573305.374	1798573310.394	0.0080	1	0.0000	-0.0023	-0.0023	0.0047	other user:Bun Pool 32:0.002;other user:pet:0.002;other user:claude:0.002;other user:2.1.339:0.002
+1798573310.374	1798573315.394	0.0080	1	0.0000	0.0063	0.0077	0.0063	other user:Bun Pool 8:0.002;other user:2.1.339:0.002;other user:Bun Pool 17:0.002;other user:Bun Pool 23:0.002
+1798573315.375	1798573320.394	0.0080	1	0.0000	-0.0198	0.0064	-0.0198	root:systemd-journal:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 12:0.002;other user:mi-scavenger:0.002
+1798573320.375	1798573325.394	0.0080	1	0.0020	0.0133	0.0133	0.0468	other user:Bun Pool 1:0.004;other user:Bun Pool 16:0.002;other user:Bun Pool 2:0.002
+1798573325.375	1798573330.394	0.0199	1	0.0040	0.0099	0.0099	0.0116	other user:Bun Pool 20:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 14:0.002;other user:pet:0.002;other user:claude:0.002
+1798573330.375	1798573335.394	0.0000	1	0.0000	-0.0170	0.0096	-0.0170	
+1798573335.375	1798573340.394	0.0040	1	0.0000	0.0040	0.0040	0.0328	other user:claude:0.002;other user:Bun Pool 10:0.002
+1798573340.375	1798573345.394	0.0120	1	0.0040	0.0009	0.0009	0.0031	root:systemd-journal:0.002;other user:Bun Pool 14:0.002;other user:claude:0.002;other user:2.1.339:0.002;other user:mi-scavenger:0.002
+1798573345.375	1798573350.394	0.0299	1	0.0000	0.0141	0.0243	0.0141	other user:Bun Pool 14:0.004;other user:Bun Pool 15:0.004;other user:Bun Pool 6:0.004;other user:Bun Pool 6:0.004;other user:Bun Pool 13:0.004
+1798573350.375	1798573355.395	0.0000	1	0.0040	0.0040	0.0040	0.0243	
+1798573355.375	1798573360.395	0.0139	1	0.0000	-0.0191	0.0132	-0.0191	other user:Bun Pool 11:0.004;other user:Bun Pool 12:0.004;system:rs:main Q:Reg:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798573360.375	1798573365.395	0.0060	1	0.0040	0.0018	0.0018	0.0239	root:tailscaled:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 2:0.002
+1798573365.375	1798573370.395	0.0080	1	0.0040	-0.0044	-0.0044	0.0026	root:systemd-journal:0.002;other user:pet:0.002;other user:2.1.339:0.002;other user:mi-scavenger:0.002
+1798573370.375	1798573375.395	0.0219	1	0.0000	0.0292	0.0292	0.0299	other user:Bun Pool 1:0.004;other user:Bun Pool 29:0.004;other user:Bun Pool 19:0.004;other user:claude:0.002;other user:Bun Pool 6:0.002
+1798573375.375	1798573380.395	0.0120	1	0.0000	0.0079	0.0079	0.0271	other user:Bun Pool 26:0.004;other user:Bun Pool 27:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 13:0.002
+1798573380.375	1798573385.395	0.0040	1	0.0000	0.0003	0.0058	0.0003	other user:Bun Pool 1:0.002;other user:mi-scavenger:0.002
+1798573385.375	1798573390.395	0.0040	1	0.0000	-0.0141	0.0064	-0.0141	other user:Bun Pool 11:0.002;other user:Bun Pool 29:0.002
+1798573390.375	1798573395.395	0.0040	1	0.0060	-0.0032	-0.0032	0.0125	root:systemd-journal:0.002;other user:mi-scavenger:0.002
+1798573395.376	1798573400.395	0.0060	1	0.0000	0.0028	0.0028	0.0145	other user:Bun Pool 17:0.002;other user:2.1.339:0.002;other user:mi-scavenger:0.002
+1798573400.376	1798573405.395	0.0139	1	0.0000	0.0015	0.0015	0.0140	other user:pet:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 0:0.002;other user:mi-scavenger:0.002
+1798573405.376	1798573410.395	0.0080	1	0.0000	-0.0038	0.0052	-0.0038	other user:Bun Pool 7:0.004;other user:Bun Pool 9:0.002;other user:mi-scavenger:0.002
+1798573410.376	1798573415.395	0.0020	1	0.0000	0.0052	0.0052	0.0284	other user:Bun Pool 18:0.002
+1798573415.376	1798573420.395	0.0040	1	0.0020	0.0021	0.0052	0.0021	other user:Bun Pool 7:0.002;other user:Bun Pool 26:0.002
+1798573420.376	1798573425.396	0.0120	1	0.0040	0.0051	0.0051	0.0162	other user:Bun Pool 27:0.004;root:systemd-journal:0.002;other user:Bun Pool 20:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 20:0.002
+1798573425.376	1798573430.395	0.0000	1	0.0020	0.0025	0.0049	0.0025	
+1798573430.376	1798573435.395	0.0120	1	0.0000	0.0126	0.0136	0.0126	other user:Bun Pool 15:0.004;other user:Bun Pool 10:0.004;system:rs:main Q:Reg:0.002;other user:mi-scavenger:0.002
+1798573435.376	1798573440.396	0.0080	1	0.0040	-0.0057	-0.0037	-0.0057	other user:pet:0.002;other user:Bun Pool 11:0.002;other user:2.1.339:0.002;other user:Bun Pool 18:0.002
+1798573440.376	1798573445.396	0.0100	1	0.0020	0.0110	0.0110	0.0234	other user:Bun Pool 6:0.004;other user:claude:0.002;other user:Bun Pool 3:0.002;other user:Bun Pool 20:0.002
+1798573445.376	1798573450.395	0.0100	1	0.0000	-0.0101	0.0057	-0.0101	other user:Bun Pool 2:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 25:0.002;other user:Bun Pool 26:0.002
+1798573450.376	1798573455.396	0.0040	1	0.0000	0.0042	0.0042	0.0185	root:systemd-journal:0.002;other user:mi-scavenger:0.002
+1798573455.376	1798573460.396	0.0040	1	0.0020	0.0037	0.0037	0.0143	other user:Bun Pool 26:0.002;other user:mi-scavenger:0.002
+1798573460.376	1798573465.396	0.0139	1	0.0040	0.0040	0.0040	0.0094	other user:Bun Pool 33:0.004;other user:pet:0.002;other user:Bun Pool 6:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 15:0.002
+1798573465.376	1798573470.396	0.0159	1	0.0000	0.0001	0.0151	0.0001	other user:Bun Pool 12:0.004;other user:Bun Pool 9:0.004;other user:Bun Pool 8:0.002;other user:Bun Pool 27:0.002;other user:Bun Pool 5:0.002
+1798573470.376	1798573475.396	0.0080	1	0.0000	0.0056	0.0056	0.0247	other user:Bun Pool 20:0.002;other user:Bun Pool 10:0.002;other user:2.1.339:0.002;other user:Bun Pool 26:0.002
+1798573475.377	1798573480.396	0.0120	1	0.0020	-0.0022	-0.0022	0.0076	root:systemd-journal:0.002;other user:claude:0.002;other user:pet:0.002;other user:claude:0.002;other user:Bun Pool 0:0.002
+1798573480.377	1798573485.396	0.0219	1	0.0020	0.0151	0.0229	0.0151	other user:Bun Pool 10:0.004;other user:Bun Pool 24:0.004;other user:Bun Pool 27:0.004;root:tailscaled:0.002;other user:Bun Pool 1:0.002
+1798573485.377	1798573490.396	0.0080	1	0.0040	-0.0053	0.0053	-0.0053	other user:2.1.339:0.004;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798573490.377	1798573495.396	0.0100	1	0.0000	0.0082	0.0082	0.0210	other user:claude:0.002;other user:Bun Pool 29:0.002;other user:Bun Pool 2:0.002;other user:2.1.339:0.002;other user:Bun Pool 14:0.002
+1798573495.377	1798573500.396	0.0060	1	0.0020	-0.0010	-0.0010	0.0034	system:in:imklog:0.002;other user:HTTP Client:0.002;other user:mi-scavenger:0.002
+1798573500.377	1798573505.396	0.0000	1	0.0000	0.0022	0.0022	0.0226	
+1798573505.377	1798573510.396	0.0139	1	0.0020	0.0097	0.0149	0.0097	other user:Bun Pool 28:0.004;system:rs:main Q:Reg:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 0:0.002;other user:Bun Pool 16:0.002
+1798573510.377	1798573515.396	0.0139	1	0.0000	0.0062	0.0062	0.0091	other user:Bun Pool 23:0.004;other user:claude:0.002;other user:pet:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798573515.377	1798573520.397	0.0020	1	0.0000	0.0010	0.0010	0.0119	other user:2.1.339:0.002
+1798573520.377	1798573525.397	0.0060	1	0.0000	0.0050	0.0074	0.0050	other user:Bun Pool 13:0.002;other user:claude:0.002;other user:mi-scavenger:0.002
+1798573525.377	1798573530.397	0.0020	1	0.0040	-0.0014	0.0038	-0.0014	other user:Bun Pool 2:0.002
+1798573530.377	1798573535.398	0.0020	1	0.0279	-0.0041	-0.0041	0.0010	other user:Bun Pool 7:0.002
+1798573535.377	1798573540.397	0.0060	1	0.0179	-0.0046	-0.0046	0.0104	other user:mi-scavenger:0.002;other user:Bun Pool 2:0.002;other user:mi-scavenger:0.002
+1798573540.377	1798573545.397	0.0060	1	0.0060	0.0023	0.0023	0.0159	other user:claude:0.002;other user:2.1.339:0.002;other user:Bun Pool 30:0.002
+1798573545.377	1798573550.397	0.0100	1	0.0020	-0.0077	-0.0011	-0.0077	other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 19:0.002;other user:pet:0.002;other user:mi-scavenger:0.002
+1798573550.377	1798573555.397	0.0159	1	0.0020	-0.0001	-0.0001	0.0223	other user:mi-scavenger:0.006;other user:Bun Pool 14:0.002;other user:Bun Pool 7:0.002;other user:Bun Pool 12:0.002;other user:claude:0.002
+1798573555.377	1798573560.397	0.0060	1	0.0020	0.0076	0.0076	0.0109	root:containerd:0.002;other user:Bun Pool 7:0.002;other user:Bun Pool 13:0.002
+1798573560.378	1798573565.397	0.0100	1	0.0000	0.0003	0.0043	0.0003	other user:Bun Pool 17:0.004;other user:mi-scavenger:0.002;other user:2.1.339:0.002;other user:claude:0.002
+1798573565.378	1798573570.397	0.0159	1	0.0000	0.0113	0.0113	0.0137	other user:Bun Pool 8:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 11:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798573570.378	1798573575.397	0.0159	1	0.0020	0.0103	0.0103	0.0166	other user:Bun Pool 3:0.004;other user:Bun Pool 5:0.004;system:rs:main Q:Reg:0.002;other user:2.1.339:0.002;other user:mi-scavenger:0.002
+1798573575.378	1798573580.397	0.0100	1	0.0040	0.0023	0.0023	0.0113	root:tailscaled:0.002;other user:mi-scavenger:0.002;other user:claude:0.002;other user:claude:0.002;other user:Bun Pool 29:0.002
+1798573580.378	1798573585.397	0.0100	1	0.0000	0.0093	0.0093	0.0095	other user:Bun Pool 26:0.004;other user:pet:0.002;other user:claude:0.002;other user:mi-scavenger:0.002
+1798573585.378	1798573590.397	0.0100	1	0.0020	0.0042	0.0051	0.0042	other user:mi-scavenger:0.002;other user:Bun Pool 16:0.002;other user:Bun Pool 0:0.002;other user:Bun Pool 22:0.002;other user:mi-scavenger:0.002
+1798573590.378	1798573595.397	0.0139	1	0.0020	0.0066	0.0066	0.0101	other user:Bun Pool 12:0.004;other user:claude:0.002;other user:claude:0.002;other user:Bun Pool 8:0.002;other user:mi-scavenger:0.002
+1798573595.378	1798573600.398	0.0080	1	0.0000	0.0079	0.0079	0.0096	other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;root:sshd-session:0.002;other user:libuv-worker:0.002
+1798573600.378	1798573605.398	0.0040	1	0.0020	0.0015	0.0015	0.0121	other user:mi-scavenger:0.002;other user:Bun Pool 8:0.002
+1798573605.378	1798573610.398	0.0080	1	0.0000	0.0009	0.0170	0.0009	other user:mi-scavenger:0.002;other user:claude:0.002;other user:2.1.339:0.002;other user:Bun Pool 0:0.002
+1798573610.378	1798573615.397	0.0060	1	0.0000	0.0024	0.0024	0.0065	other user:claude:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798573615.378	1798573620.397	0.0120	1	0.0000	0.0085	0.0085	0.0246	other user:mi-scavenger:0.002;other user:Bun Pool 12:0.002;other user:pet:0.002;other user:claude:0.002;other user:Bun Pool 17:0.002
+1798573620.378	1798573625.398	0.0040	1	0.0000	0.0060	0.0078	0.0060	other user:mi-scavenger:0.002;other user:pet:0.002
+1798573625.378	1798573630.397	0.0060	1	0.0000	0.0054	0.0070	0.0054	other user:Bun Pool 30:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798573630.378	1798573635.398	0.0159	1	0.0020	0.0130	0.0142	0.0130	other user:Bun Pool 20:0.004;other user:Bun Pool 19:0.004;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 17:0.002
+1798573635.378	1798573640.398	0.0179	1	0.0040	0.0112	0.0112	0.0168	other user:Bun Pool 7:0.004;other user:Bun Pool 8:0.004;root:tailscaled:0.002;other user:Bun Pool 11:0.002;other user:2.1.339:0.002
+1798573640.378	1798573645.398	0.0080	1	0.0000	0.0022	0.0022	0.0104	system:rs:main Q:Reg:0.002;other user:mi-scavenger:0.002;other user:claude:0.002;other user:mi-scavenger:0.002
+1798573645.379	1798573650.398	0.0120	1	0.0000	0.0011	0.0115	0.0011	other user:mi-scavenger:0.006;other user:Bun Pool 7:0.002;other user:claude:0.002;other user:mi-scavenger:0.002
+1798573650.379	1798573655.398	0.0100	1	0.0020	0.0005	0.0005	0.0038	system:in:imklog:0.002;other user:Bun Pool 6:0.002;other user:Bun Pool 13:0.002;other user:mi-scavenger:0.002;other user:MainThread:0.002
+1798573655.379	1798573660.398	0.0120	1	0.0020	0.0156	0.0156	0.0218	other user:Bun Pool 7:0.004;other user:Bun Pool 23:0.002;other user:pet:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 5:0.002
+1798573660.379	1798573665.398	0.0040	1	0.0000	0.0014	0.0014	0.0062	other user:Bun Pool 21:0.002;other user:2.1.339:0.002
+1798573665.379	1798573670.399	0.0060	1	0.0040	0.0048	0.0076	0.0048	other user:Bun Pool 7:0.002;other user:mi-scavenger:0.002;other user:libuv-worker:0.002
+1798573670.379	1798573675.398	0.0040	1	0.0020	-0.0011	-0.0011	0.0077	other user:Bun Pool 0:0.004
+1798573675.379	1798573680.399	0.0239	1	0.0000	0.0061	0.0101	0.0061	other user:MainThread:0.016;other user:claude:0.002;other user:Bun Pool 3:0.002;other user:Bun Pool 7:0.002;other user:claude:0.002
+1798573680.379	1798573685.398	0.0279	1	0.0000	0.0144	0.0144	0.0165	other user:MainThread:0.006;other user:Bun Pool 14:0.004;root:cron:0.002;other user:Bun Pool 12:0.002;other user:Bun Pool 16:0.002
+1798573685.379	1798573690.398	0.0020	1	0.0020	0.0027	0.0027	0.0168	other user:Bun Pool 7:0.002
+1798573690.379	1798573695.398	0.0139	1	0.0000	0.0031	0.0057	0.0031	other user:Bun Pool 31:0.004;other user:mi-scavenger:0.002;other user:pet:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 1:0.002
+1798573695.379	1798573700.399	0.0080	1	0.0000	0.0016	0.0016	0.0152	other user:mi-scavenger:0.002;other user:2.1.339:0.002;other user:Bun Pool 12:0.002;other user:mi-scavenger:0.002
+1798573700.379	1798573705.399	0.0179	1	0.0020	0.0118	0.0118	0.0136	other user:Bun Pool 19:0.004;other user:Bun Pool 33:0.004;root:containerd:0.002;other user:MainThread:0.002;other user:mi-scavenger:0.002
+1798573705.379	1798573710.398	0.0139	1	0.0020	0.0123	0.0123	0.0143	other user:Bun Pool 7:0.004;other user:Bun Pool 9:0.004;other user:claude:0.002;other user:Bun Pool 15:0.002;other user:claude:0.002
+1798573710.379	1798573715.399	0.0040	1	0.0020	0.0041	0.0097	0.0041	system:rs:main Q:Reg:0.002;other user:mi-scavenger:0.002
+1798573715.379	1798573720.398	0.0000	1	0.0020	-0.0000	-0.0000	0.0034	
+1798573720.379	1798573725.399	0.0080	1	0.0000	0.0003	0.0068	0.0003	root:containerd:0.002;root:tailscaled:0.002;other user:claude:0.002;other user:mi-scavenger:0.002
+1798573725.379	1798573730.399	0.0040	1	0.0000	0.0050	0.0050	0.0219	other user:pet:0.002;other user:2.1.339:0.002
+1798573730.379	1798573735.399	0.0120	1	0.0020	-0.0148	0.0038	-0.0148	other user:Bun Pool 25:0.004;root:tailscaled:0.002;other user:mi-scavenger:0.002;other user:MainThread:0.002;other user:Bun Pool 2:0.002
+1798573735.379	1798573740.399	0.0100	1	0.0020	0.0089	0.0089	0.0341	other user:Bun Pool 20:0.004;other user:claude:0.002;other user:claude:0.002;other user:mi-scavenger:0.002
+1798573740.380	1798573745.399	0.0060	1	0.0000	0.0047	0.0047	0.0070	other user:libuv-worker:0.002;other user:Bun Pool 0:0.002;other user:mi-scavenger:0.002
+1798573745.380	1798573750.399	0.0100	1	0.0000	0.0032	0.0032	0.0055	other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 11:0.002;other user:mi-scavenger:0.002;other user:claude:0.002
+1798573750.380	1798573755.400	0.0080	1	0.0040	-0.0235	0.0065	-0.0235	other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 22:0.002;other user:Bun Pool 26:0.002
+1798573755.380	1798573760.399	0.0139	1	0.0060	0.0067	0.0067	0.0351	other user:Bun Pool 9:0.004;other user:Bun Pool 11:0.004;other user:Bun Pool 0:0.002;other user:2.1.339:0.002;other user:Bun Pool 30:0.002
+1798573760.380	1798573765.400	0.0100	1	0.0020	0.0021	0.0021	0.0073	root:containerd:0.002;other user:Bun Pool 27:0.002;other user:MainThread:0.002;other user:pet:0.002;other user:Bun Pool 13:0.002
+1798573765.380	1798573770.402	0.0139	1	0.0378	-0.0540	-0.0540	0.0205	other user:Bun Pool 24:0.006;other user:Bun Pool 22:0.002;other user:pet:0.002;other user:Bun Pool 3:0.002;other user:mi-scavenger:0.002
+1798573770.380	1798573775.401	0.0040	1	0.0299	-0.0414	-0.0414	-0.0027	system:rs:main Q:Reg:0.002;other user:Bun Pool 15:0.002
+1798573775.380	1798573780.401	0.0139	1	0.0259	-0.0258	-0.0258	0.0274	other user:Bun Pool 6:0.004;other user:mi-scavenger:0.002;other user:claude:0.002;other user:Bun Pool 2:0.002;other user:Bun Pool 9:0.002
+1798573780.380	1798573785.401	0.0020	1	0.0279	-0.0409	-0.0409	-0.0208	other user:claude:0.002
+1798573785.380	1798573790.401	0.0100	1	0.0139	-0.0176	-0.0176	0.0357	other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 7:0.002;other user:2.1.339:0.002;other user:Bun Pool 28:0.002
+1798573790.380	1798573795.401	0.0040	1	0.0139	-0.0217	-0.0217	0.0125	other user:MainThread:0.002;other user:mi-scavenger:0.002
+1798573795.380	1798573800.401	0.0080	1	0.0139	-0.0203	-0.0203	0.0020	other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:claude:0.002;other user:pet:0.002
+1798573800.380	1798573805.403	0.0100	1	0.0100	-0.0050	-0.0050	0.0183	other user:claude:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798573805.380	1798573810.401	0.0080	1	0.0000	0.0009	0.0125	0.0009	system:in:imklog:0.002;other user:mi-scavenger:0.002;other user:MainThread:0.002;other user:Bun Pool 19:0.002
+1798573810.380	1798573815.401	0.0199	1	0.0020	0.0026	0.0141	0.0026	other user:mi-scavenger:0.006;other user:claude:0.002;other user:Bun Pool 14:0.002;other user:Bun Pool 28:0.002;other user:libuv-worker:0.002
+1798573815.380	1798573820.401	0.0159	1	0.0000	0.0119	0.0119	0.0411	other user:Bun Pool 23:0.004;other user:libuv-worker:0.004;other user:Bun Pool 31:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 21:0.002
+1798573820.380	1798573825.401	0.0040	1	0.0139	-0.0131	-0.0131	0.0018	other user:mi-scavenger:0.002;other user:libuv-worker:0.002
+1798573825.381	1798573830.402	0.0139	1	0.0020	0.0119	0.0119	0.0194	other user:Bun Pool 13:0.004;other user:Bun Pool 20:0.004;root:systemd-journal:0.002;other user:mi-scavenger:0.002;other user:MainThread:0.002
+1798573830.381	1798573835.401	0.0060	1	0.0000	0.0042	0.0042	0.0130	other user:jemalloc_bg_thd:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 22:0.002
+1798573835.381	1798573840.401	0.0100	1	0.0020	0.0035	0.0084	0.0035	system:rs:main Q:Reg:0.002;other user:Bun Pool 9:0.002;other user:pet:0.002;other user:2.1.339:0.002;other user:Bun Pool 15:0.002
+1798573840.381	1798573845.402	0.0159	1	0.0000	0.0118	0.0118	0.0249	other user:mi-scavenger:0.006;root:tailscaled:0.002;other user:libuv-worker:0.002;other user:Bun Pool 1:0.002;other user:mi-scavenger:0.002
+1798573845.381	1798573850.402	0.0279	1	0.0000	0.0105	0.0105	0.0172	other user:claude:0.004;root:containerd:0.002;root:tailscaled:0.002;other user:mi-scavenger:0.002;other user:claude:0.002
+1798573850.381	1798573855.402	0.0100	1	0.0080	-0.0095	-0.0036	-0.0095	root:systemd-journal:0.002;other user:claude:0.002;other user:Bun Pool 5:0.002;other user:claude:0.002;other user:mi-scavenger:0.002
+1798573855.381	1798573860.402	0.0259	1	0.0040	0.0296	0.0296	0.0386	other user:Bun Pool 17:0.006;root:containerd:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 10:0.002;other user:Bun Pool 9:0.002
+1798573860.381	1798573865.402	0.0159	1	0.0020	0.0207	0.0207	0.0236	other user:Bun Pool 3:0.004;other user:Bun Pool 2:0.004;other user:Bun Pool 14:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 15:0.002
+1798573865.381	1798573870.402	0.0199	1	0.0000	0.0074	0.0074	0.0143	other user:Bun Pool 8:0.004;other user:Bun Pool 2:0.004;root:f2b/f.sshd:0.002;other user:claude:0.002;other user:Bun Pool 1:0.002
+1798573870.381	1798573875.401	0.0159	1	0.0000	0.0078	0.0140	0.0078	other user:mi-scavenger:0.006;other user:Bun Pool 0:0.004;other user:pet:0.002;other user:mi-scavenger:0.002;other user:claude:0.002
+1798573875.381	1798573880.401	0.0139	1	0.0020	0.0146	0.0146	0.0231	other user:Bun Pool 9:0.004;root:systemd-journal:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 21:0.002;other user:claude:0.002
+1798573880.381	1798573885.401	0.0060	1	0.0040	0.0028	0.0028	0.0041	root:containerd:0.002;other user:claude:0.002;other user:2.1.340:0.002
+1798573885.381	1798573890.402	0.0139	1	0.0020	0.0145	0.0145	0.0164	other user:libuv-worker:0.004;root:containerd:0.002;other user:mi-scavenger:0.002;other user:MainThread:0.002;other user:Bun Pool 0:0.002
+1798573890.381	1798573895.401	0.0060	1	0.0000	0.0077	0.0077	0.0229	other user:mi-scavenger:0.002;other user:Bun Pool 12:0.002;other user:Bun Pool 7:0.002
+1798573895.381	1798573900.402	0.0060	1	0.0020	-0.0008	-0.0008	0.0047	root:f2b/f.sshd:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 0:0.002
+1798573900.382	1798573905.402	0.0080	1	0.0000	-0.0010	0.0085	-0.0010	other user:mi-scavenger:0.006;other user:Bun Pool 2:0.002
+1798573905.382	1798573910.402	0.0259	1	0.0020	0.0082	0.0082	0.0330	other user:Bun Pool 8:0.006;other user:libuv-worker:0.004;root:systemd-journal:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 18:0.002
+1798573910.382	1798573915.402	0.0120	1	0.0020	0.0054	0.0136	0.0054	other user:Bun Pool 20:0.004;system:rs:main Q:Reg:0.002;other user:claude:0.002;other user:claude:0.002;other user:Bun Pool 23:0.002
+1798573915.382	1798573920.402	0.0159	1	0.0020	0.0069	0.0069	0.0144	root:f2b/f.sshd:0.002;other user:mi-scavenger:0.002;other user:libuv-worker:0.002;other user:libuv-worker:0.002;other user:libuv-worker:0.002
+1798573920.382	1798573925.402	0.0159	1	0.0000	0.0122	0.0122	0.0173	other user:Bun Pool 28:0.004;other user:Bun Pool 25:0.002;other user:Bun Pool 33:0.002;other user:MainThread:0.002;other user:pet:0.002
+1798573925.382	1798573930.402	0.0080	1	0.0000	0.0025	0.0025	0.0101	other user:Bun Pool 6:0.002;other user:Bun Pool 19:0.002;other user:Bun Pool 16:0.002;other user:Bun Pool 18:0.002
+1798573930.382	1798573935.402	0.0139	1	0.0040	0.0108	0.0192	0.0108	other user:Bun Pool 22:0.004;root:systemd-journal:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 17:0.002
+1798573935.382	1798573940.402	0.0120	1	0.0020	0.0078	0.0078	0.0221	other user:mi-scavenger:0.004;other user:claude:0.002;other user:Bun Pool 3:0.002;other user:2.1.339:0.002;other user:mi-scavenger:0.002
+1798573940.382	1798573945.402	0.0040	1	0.0020	-0.0040	-0.0040	0.0058	other user:mi-scavenger:0.002;other user:libuv-worker:0.002
+1798573945.382	1798573950.402	0.0040	1	0.0000	0.0112	0.0112	0.0136	root:tailscaled:0.002;other user:pet:0.002
+1798573950.382	1798573955.403	0.0378	1	0.0040	0.0283	0.0327	0.0283	other user:Bun Pool 29:0.006;other user:Bun Pool 0:0.004;other user:Bun Pool 10:0.004;other user:Bun Pool 1:0.004;other user:Bun Pool 16:0.004
+1798573955.382	1798573960.402	0.0159	1	0.0000	0.0132	0.0132	0.0200	other user:Bun Pool 17:0.004;system:in:imklog:0.002;root:systemd-journal:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 16:0.002
+1798573960.382	1798573965.403	0.0159	1	0.0000	0.0100	0.0100	0.0145	root:f2b/f.sshd:0.002;other user:Bun Pool 19:0.002;other user:MainThread:0.002;other user:libuv-worker:0.002;other user:Bun Pool 2:0.002
+1798573965.382	1798573970.403	0.0120	1	0.0000	0.0123	0.0123	0.0153	other user:Bun Pool 8:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 7:0.002;other user:libuv-worker:0.002;other user:Bun Pool 13:0.002
+1798573970.382	1798573975.402	0.0040	1	0.0000	0.0114	0.0114	0.0151	other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798573975.382	1798573980.402	0.0120	1	0.0000	0.0141	0.0141	0.0150	system:rs:main Q:Reg:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 1:0.002;other user:2.1.339:0.002;other user:Bun Pool 2:0.002
+1798573980.382	1798573985.403	0.0159	1	0.0020	0.0090	0.0090	0.0131	other user:Bun Pool 14:0.004;root:containerd:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:pet:0.002
+1798573985.382	1798573990.402	0.0139	1	0.0020	0.0099	0.0101	0.0099	other user:mi-scavenger:0.006;root:f2b/f.sshd:0.002;other user:mi-scavenger:0.002;other user:libuv-worker:0.002;other user:mi-scavenger:0.002
+1798573990.383	1798573995.402	0.0020	1	0.0020	0.0043	0.0043	0.0127	other user:MainThread:0.002
+1798573995.383	1798574000.403	0.0060	1	0.0040	-0.0208	-0.0020	-0.0208	root:containerd:0.002;root:systemd-journal:0.002;other user:Bun Pool 2:0.002
+1798574000.383	1798574005.402	0.0179	1	0.0000	0.0091	0.0091	0.0155	other user:mi-scavenger:0.002;other user:claude:0.002;other user:Bun Pool 14:0.002;other user:Bun Pool 27:0.002;other user:claude:0.002
+1798574005.383	1798574010.403	0.0120	1	0.0020	0.0093	0.0093	0.0285	root:f2b/f.sshd:0.002;other user:Bun Pool 22:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:libuv-worker:0.002
+1798574010.383	1798574015.403	0.0060	1	0.0000	0.0056	0.0056	0.0119	other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 9:0.002
+1798574015.383	1798574020.403	0.0100	1	0.0000	0.0058	0.0058	0.0083	other user:mi-scavenger:0.002;other user:pet:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 16:0.002
+1798574020.383	1798574025.403	0.0239	1	0.0000	0.0246	0.0246	0.0262	other user:Bun Pool 0:0.004;other user:Bun Pool 29:0.004;other user:Bun Pool 11:0.004;root:containerd:0.002;root:systemd-journal:0.002
+1798574025.383	1798574030.403	0.0139	1	0.0040	-0.0082	0.0043	-0.0082	other user:mi-scavenger:0.006;root:f2b/f.sshd:0.002;other user:MainThread:0.002;other user:claude:0.002;other user:mi-scavenger:0.002
+1798574030.383	1798574035.403	0.0100	1	0.0000	0.0151	0.0151	0.0341	other user:libuv-worker:0.004;other user:Bun Pool 26:0.002;other user:mi-scavenger:0.002;other user:libuv-worker:0.002
+1798574035.383	1798574040.404	0.0080	1	0.0020	-0.0229	0.0055	-0.0229	other user:mi-scavenger:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 23:0.002
+1798574040.383	1798574045.403	0.0080	1	0.0040	-0.0056	-0.0056	0.0171	system:rs:main Q:Reg:0.002;root:tailscaled:0.002;other user:2.1.339:0.002;other user:libuv-worker:0.002
+1798574045.383	1798574050.403	0.0219	1	0.0040	0.0075	0.0075	0.0117	other user:Bun Pool 19:0.004;root:systemd-journal:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 15:0.002
+1798574050.383	1798574055.403	0.0139	1	0.0020	0.0106	0.0106	0.0377	other user:Bun Pool 7:0.004;root:containerd:0.002;root:containerd:0.002;other user:Bun Pool 31:0.002;other user:mi-scavenger:0.002
+1798574055.383	1798574060.404	0.0139	1	0.0020	0.0107	0.0107	0.0122	other user:mi-scavenger:0.006;root:f2b/f.sshd:0.002;other user:libuv-worker:0.002;other user:pet:0.002;other user:Bun Pool 5:0.002
+1798574060.383	1798574065.404	0.0199	1	0.0000	0.0168	0.0168	0.0178	other user:Bun Pool 7:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 8:0.002;other user:Bun Pool 26:0.002;other user:MainThread:0.002
+1798574065.383	1798574070.404	0.0080	1	0.0000	-0.0185	0.0045	-0.0185	other user:claude:0.002;other user:Bun Pool 32:0.002;other user:claude:0.002;other user:mi-scavenger:0.002
+1798574070.383	1798574075.404	0.0080	1	0.0000	0.0047	0.0047	0.0419	root:systemd-journal:0.002;other user:2.1.339:0.002;other user:Bun Pool 2:0.002;other user:Bun Pool 17:0.002
+1798574075.383	1798574080.404	0.0120	1	0.0000	-0.0213	0.0101	-0.0213	root:f2b/f.sshd:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:libuv-worker:0.002;other user:pet:0.002
+1798574080.383	1798574085.403	0.0060	1	0.0000	0.0071	0.0071	0.0210	root:tailscaled:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 5:0.002
+1798574085.383	1798574090.404	0.0120	1	0.0040	0.0103	0.0103	0.0135	other user:mi-scavenger:0.006;root:systemd:0.002;system:dbus-daemon:0.002;other user:mi-scavenger:0.002
+1798574090.383	1798574095.404	0.0139	1	0.0040	0.0069	0.0069	0.0300	root:containerd:0.002;other user:claude:0.002;other user:Bun Pool 29:0.002;other user:libuv-worker:0.002;other user:pet:0.002
+1798574095.383	1798574100.403	0.0100	1	0.0000	0.0026	0.0026	0.0104	other user:MainThread:0.004;root:systemd-journal:0.002;other user:mi-scavenger:0.002;other user:libuv-worker:0.002
+1798574100.383	1798574105.404	0.0080	1	0.0020	-0.0068	0.0052	-0.0068	root:systemd-journal:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 29:0.002
+1798574105.384	1798574110.404	0.0179	1	0.0000	-0.0018	0.0075	-0.0018	other user:Bun Pool 1:0.004;system:in:imklog:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 28:0.002;other user:libuv-worker:0.002
+1798574110.384	1798574115.403	0.0159	1	0.0020	0.0056	0.0056	0.0384	other user:mi-scavenger:0.006;system:rs:main Q:Reg:0.002;root:f2b/f.sshd:0.002;other user:Bun Pool 8:0.002;other user:Bun Pool 15:0.002
+1798574115.384	1798574120.404	0.0080	1	0.0000	0.0166	0.0197	0.0166	other user:Bun Pool 1:0.004;other user:Bun Pool 9:0.002;other user:Bun Pool 16:0.002
+1798574120.384	1798574125.404	0.0080	1	0.0020	0.0054	0.0059	0.0054	other user:mi-scavenger:0.002;other user:libuv-worker:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 13:0.002
+1798574125.384	1798574130.403	0.0100	1	0.0040	-0.0094	0.0026	-0.0094	root:tailscaled:0.002;other user:claude:0.002;other user:claude:0.002;other user:mi-scavenger:0.002;other user:MainThread:0.002
+1798574130.384	1798574135.403	0.0080	1	0.0020	0.0036	0.0036	0.0207	other user:mi-scavenger:0.002;other user:Bun Pool 3:0.002;other user:Bun Pool 22:0.002;other user:pet:0.002
+1798574135.384	1798574140.403	0.0060	1	0.0020	0.0096	0.0096	0.0202	other user:mi-scavenger:0.002;other user:Bun Pool 1:0.002;other user:Bun Pool 13:0.002
+1798574140.384	1798574145.404	0.0159	1	0.0020	0.0086	0.0086	0.0177	other user:mi-scavenger:0.006;other user:Bun Pool 9:0.004;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002;other user:2.1.339:0.002
+1798574145.384	1798574150.404	0.0040	1	0.0000	-0.0014	-0.0014	0.0038	root:f2b/f.sshd:0.002;other user:libuv-worker:0.002
+1798574150.384	1798574155.404	0.0139	1	0.0000	0.0130	0.0130	0.0141	other user:Bun Pool 21:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 15:0.002;other user:Bun Pool 31:0.002;other user:Bun Pool 9:0.002
+1798574155.384	1798574160.404	0.0239	1	0.0020	0.0183	0.0183	0.0285	other user:Bun Pool 7:0.006;other user:Bun Pool 0:0.004;other user:Bun Pool 14:0.004;other user:Bun Pool 18:0.004;other user:Bun Pool 8:0.002
+1798574160.384	1798574165.404	0.0159	1	0.0020	0.0018	0.0021	0.0018	other user:libuv-worker:0.004;root:f2b/f.sshd:0.002;other user:mi-scavenger:0.002;other user:MainThread:0.002;other user:Bun Pool 1:0.002
+1798574165.384	1798574170.404	0.0100	1	0.0000	-0.0054	0.0111	-0.0054	root:containerd:0.002;other user:mi-scavenger:0.002;other user:libuv-worker:0.002;other user:pet:0.002;other user:Bun Pool 12:0.002
+1798574170.384	1798574175.404	0.0120	1	0.0040	0.0028	0.0028	0.0171	system:rs:main Q:Reg:0.002;root:containerd:0.002;other user:mi-scavenger:0.002;other user:2.1.339:0.002;other user:mi-scavenger:0.002
+1798574175.384	1798574180.404	0.0040	1	0.0020	0.0050	0.0050	0.0067	other user:mi-scavenger:0.002;other user:claude:0.002
+1798574180.384	1798574185.404	0.0199	1	0.0000	0.0254	0.0254	0.0408	other user:Bun Pool 12:0.004;other user:mi-scavenger:0.002;other user:Bun Pool 25:0.002;other user:claude:0.002;other user:mi-scavenger:0.002
+1798574185.384	1798574190.404	0.0080	1	0.0020	-0.0071	0.0027	-0.0071	other user:libuv-worker:0.004;other user:mi-scavenger:0.002;other user:libuv-worker:0.002
+1798574190.384	1798574195.404	0.0060	1	0.0020	-0.0002	-0.0002	0.0162	root:f2b/f.sshd:0.002;other user:mi-scavenger:0.002;other user:mi-scavenger:0.002
+1798574195.384	1798574200.404	0.0020	1	0.0000	0.0025	0.0025	0.0034	other user:MainThread:0.002
+1798574200.384	1798574205.404	0.0060	1	0.0000	0.0057	0.0057	0.0152	root:tailscaled:0.002;other user:Bun Pool 22:0.002;other user:2.1.339:0.002
+1798574205.385	1798574210.404	0.0219	1	0.0020	-0.0002	0.0190	-0.0002	other user:Bun Pool 6:0.004;other user:Bun Pool 13:0.004;other user:Bun Pool 26:0.004;other user:mi-scavenger:0.002;other user:pet:0.002
+1798574210.385	1798574215.404	0.0040	1	0.0040	0.0092	0.0092	0.0315	other user:libuv-worker:0.004
+1798574215.385	1798574220.404	0.0040	1	0.0000	0.0050	0.0050	0.0077	other user:mi-scavenger:0.002;other user:Bun Pool 26:0.002
+1798574220.385	1798574225.410	0.0080	1	0.0000	0.0016	0.0016	0.0107	other user:Bun Pool 28:0.002;other user:pet:0.002;other user:mi-scavenger:0.002;other user:Bun Pool 7:0.002

@@ -1,0 +1,9 @@
+build 27449ff2be55dc92228856984f81429922c543c7
+diag_commit 625bead16f6f466743a96f94a55bd8683deed1e8
+launcher_commit 785ce79bf95316096fbb9bcd02995b6b902ec2b3
+old_runner e564b5d2abc85004899ec7ea7eecbd70581996de
+harness_sha256 77e4e937af8f5ecbb1a8d1a3eec8daf42e79ea630de050556cce2ed3f3d0b159
+test_db_sha256 2504a6b15f4b202b11234549ab1d46e22eb808e0b03a5731236083122237fdd1
+launcher_sha256 408e5fc18f96b3c0f9a2461122b46c8b44d021991d114388e560f6a1dd843f01
+procedure diagnosis after C3 (SJ 2026-12-30), not registered: config a, old/v3/v4, ORDERS in tools/lg1_diag_c3a.py, record mode, monitor in background
+config_hash c8c813b3aa88 (first 12 hex of the sha256 of the lines above)

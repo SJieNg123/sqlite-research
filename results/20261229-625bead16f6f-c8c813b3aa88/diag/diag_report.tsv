@@ -1,0 +1,3 @@
+variant	cells	mean_d_min	mean_d_max	ci_lo_min	ci_hi_max	cells_ci_inside	cells_slower_ge9of10	cells_faster_ge9of10	cells_median_inside
+v3	48	-0.124953	0.229735	-0.159351	0.477034	23	14	13	34
+v4	48	-0.075062	0.193705	-0.195860	0.440213	39	0	1	44
