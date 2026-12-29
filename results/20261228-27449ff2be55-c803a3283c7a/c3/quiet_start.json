@@ -1,0 +1,22 @@
+{
+ "utc": "2026-12-28T21:19:42+00:00",
+ "version": "b",
+ "memavail_kb": 40245792,
+ "psi": {
+  "cpu_some_avg10": "0.00",
+  "cpu_some_total": "207936538436",
+  "cpu_full_avg10": "0.00",
+  "cpu_full_total": "0",
+  "io_some_avg10": "0.00",
+  "io_some_total": "57205721958",
+  "io_full_avg10": "0.00",
+  "io_full_total": "38327834309",
+  "memory_some_avg10": "0.00",
+  "memory_some_total": "49923858850",
+  "memory_full_avg10": "0.00",
+  "memory_full_total": "49828450135"
+ },
+ "other_users_share": 0.005,
+ "loadavg": "0.09 0.10 0.04 1/1484 1865602",
+ "failed": []
+}

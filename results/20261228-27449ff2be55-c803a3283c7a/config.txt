@@ -1,0 +1,12 @@
+build 27449ff2be55dc92228856984f81429922c543c7
+launcher_commit dc3cf1b2b96161cc3affbfad58eb635f3a0bb72d
+old_runner e564b5d2abc85004899ec7ea7eecbd70581996de
+harness_sha256 77e4e937af8f5ecbb1a8d1a3eec8daf42e79ea630de050556cce2ed3f3d0b159
+test_db_sha256 2504a6b15f4b202b11234549ab1d46e22eb808e0b03a5731236083122237fdd1
+c3_plan_sha256 213dc3136097a5f652526b7d801b7cdb8c6de03117723828167bd5aa8d50ed00
+launcher_sha256 aa6fd5ab03a6cd58b32481b6bdadcf2ecc21ee4707472ec1380d321b6be99b4d
+reports_sha256 1f540b73cbf14cfebaf039adc05c1a6c240c256054898b935522a5518143a0ef
+procedure LG1-amend3 (C3 only, record mode, no quiet condition, monitor in background for the sensitivity version)
+guard config/load_guard.json thresholds null (record), max_wait_s null
+previous_attempt results/20261229-27449ff2be55-f62fae57fbb3 (no harness run; old runner lock fd, fixed in dc3cf1b)
+config_hash c803a3283c7a (first 12 hex of the sha256 of the lines above)

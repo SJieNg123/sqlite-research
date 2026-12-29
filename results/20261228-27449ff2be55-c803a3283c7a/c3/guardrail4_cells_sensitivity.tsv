@@ -1,0 +1,193 @@
+config	setting	workload	arm	M	seeds	mean_d	ci_lo	ci_hi	inside
+a	harness	A	Dump lead L=2000us	1	9	0.067590	-0.114900	0.295566	no
+a	harness	A	Dump lead L=2000us	100	9	0.039143	-0.009941	0.089523	no
+a	harness	A	Dump serial-chunked	1	10	0.046882	0.031660	0.060368	no
+a	harness	A	Dump serial-chunked	100	10	0.051005	0.029330	0.070776	no
+a	harness	A	Skel serial-perpage	1	10	0.030814	0.020042	0.040730	yes
+a	harness	A	Skel serial-perpage	100	10	0.065559	0.055997	0.075220	no
+a	harness	A	baseline	1	10	-0.014186	-0.052510	0.055463	no
+a	harness	A	baseline	100	10	0.045414	0.024882	0.062678	no
+a	harness	B	Dump lead L=2000us	1	9	0.211499	0.094979	0.329203	no
+a	harness	B	Dump lead L=2000us	100	9	0.111250	-0.030392	0.282469	no
+a	harness	B	Dump serial-chunked	1	9	0.070227	0.051536	0.088182	no
+a	harness	B	Dump serial-chunked	100	9	0.042947	0.023908	0.060948	no
+a	harness	B	Skel serial-perpage	1	9	0.035753	0.021067	0.052367	no
+a	harness	B	Skel serial-perpage	100	9	0.048772	0.038923	0.056986	no
+a	harness	B	baseline	1	10	-0.048559	-0.055844	-0.041802	no
+a	harness	B	baseline	100	10	0.049661	0.030711	0.069788	no
+a	harness	C	Dump lead L=2000us	1	10	0.000908	-0.021000	0.020058	yes
+a	harness	C	Dump lead L=2000us	100	10	0.001701	-0.009341	0.011814	yes
+a	harness	C	Dump serial-chunked	1	10	0.024611	-0.070431	0.145646	no
+a	harness	C	Dump serial-chunked	100	10	-0.001071	-0.046591	0.056048	no
+a	harness	C	Skel serial-perpage	1	9	0.059345	0.030253	0.081334	no
+a	harness	C	Skel serial-perpage	100	9	0.005044	-0.006864	0.017715	yes
+a	harness	C	baseline	1	10	-0.077723	-0.088998	-0.063919	no
+a	harness	C	baseline	100	10	-0.012857	-0.030480	0.001309	yes
+a	sqlite_default	A	Dump lead L=2000us	1	10	0.295662	-0.014426	0.702144	no
+a	sqlite_default	A	Dump lead L=2000us	100	10	0.113339	0.025792	0.228271	no
+a	sqlite_default	A	Dump serial-chunked	1	9	0.070331	0.049249	0.088457	no
+a	sqlite_default	A	Dump serial-chunked	100	9	0.069949	0.030667	0.126702	no
+a	sqlite_default	A	Skel serial-perpage	1	9	0.137889	-0.006484	0.348775	no
+a	sqlite_default	A	Skel serial-perpage	100	9	0.125341	0.029243	0.219496	no
+a	sqlite_default	A	baseline	1	10	-0.126490	-0.158615	-0.100181	no
+a	sqlite_default	A	baseline	100	10	0.073077	0.015553	0.111568	no
+a	sqlite_default	B	Dump lead L=2000us	1	10	0.079581	-0.049227	0.209630	no
+a	sqlite_default	B	Dump lead L=2000us	100	10	0.026945	-0.030571	0.085369	no
+a	sqlite_default	B	Dump serial-chunked	1	10	0.086092	0.064010	0.106128	no
+a	sqlite_default	B	Dump serial-chunked	100	10	0.095711	0.046112	0.161167	no
+a	sqlite_default	B	Skel serial-perpage	1	9	0.053067	0.045420	0.060635	no
+a	sqlite_default	B	Skel serial-perpage	100	9	0.106854	0.087694	0.126626	no
+a	sqlite_default	B	baseline	1	9	-0.118102	-0.163229	-0.086240	no
+a	sqlite_default	B	baseline	100	9	0.073748	0.051285	0.094550	no
+a	sqlite_default	C	Dump lead L=2000us	1	9	0.008681	0.000471	0.016959	yes
+a	sqlite_default	C	Dump lead L=2000us	100	9	0.012534	0.004728	0.020156	yes
+a	sqlite_default	C	Dump serial-chunked	1	10	0.018504	-0.057005	0.110042	no
+a	sqlite_default	C	Dump serial-chunked	100	10	-0.016294	-0.049574	0.021696	yes
+a	sqlite_default	C	Skel serial-perpage	1	10	0.133892	0.110565	0.154664	no
+a	sqlite_default	C	Skel serial-perpage	100	10	0.008819	0.005254	0.012311	yes
+a	sqlite_default	C	baseline	1	9	-0.118182	-0.146019	-0.098805	no
+a	sqlite_default	C	baseline	100	9	-0.014356	-0.021840	-0.006742	yes
+b100	harness	A	Dump lead L=2000us	1	9	0.606920	0.456365	0.765657	no
+b100	harness	A	Dump lead L=2000us	100	9	0.196785	0.070295	0.308263	no
+b100	harness	A	Dump serial-chunked	1	9	0.039649	0.017491	0.058648	no
+b100	harness	A	Dump serial-chunked	100	9	0.033883	0.008617	0.053460	no
+b100	harness	A	Skel serial-perpage	1	9	0.075986	0.020669	0.140327	no
+b100	harness	A	Skel serial-perpage	100	9	0.017787	0.004082	0.036488	yes
+b100	harness	A	baseline	1	10	-0.062480	-0.108587	-0.018672	no
+b100	harness	A	baseline	100	10	-0.002882	-0.012545	0.008693	yes
+b100	harness	B	Dump lead L=2000us	1	10	0.697140	0.473954	1.085961	no
+b100	harness	B	Dump lead L=2000us	100	10	0.223732	0.142513	0.335475	no
+b100	harness	B	Dump serial-chunked	1	10	0.030854	-0.009427	0.067705	no
+b100	harness	B	Dump serial-chunked	100	10	0.024287	-0.015788	0.061327	no
+b100	harness	B	Skel serial-perpage	1	10	-0.000842	-0.048795	0.045487	yes
+b100	harness	B	Skel serial-perpage	100	10	0.001090	-0.009430	0.011427	yes
+b100	harness	B	baseline	1	9	-0.141058	-0.314792	-0.006401	no
+b100	harness	B	baseline	100	9	-0.015255	-0.030845	-0.002467	yes
+b100	harness	C	Dump lead L=2000us	1	9	-0.001714	-0.062158	0.057144	no
+b100	harness	C	Dump lead L=2000us	100	9	0.005545	-0.053520	0.069029	no
+b100	harness	C	Dump serial-chunked	1	10	-0.028373	-0.075696	0.011977	no
+b100	harness	C	Dump serial-chunked	100	10	-0.023983	-0.071489	0.025016	no
+b100	harness	C	Skel serial-perpage	1	10	-0.038992	-0.102234	0.022776	no
+b100	harness	C	Skel serial-perpage	100	10	-0.012371	-0.040068	0.014216	yes
+b100	harness	C	baseline	1	9	-0.116868	-0.232471	-0.033329	no
+b100	harness	C	baseline	100	9	-0.038828	-0.083024	-0.004100	no
+b100	sqlite_default	A	Dump lead L=2000us	1	10	0.961774	0.520226	1.534534	no
+b100	sqlite_default	A	Dump lead L=2000us	100	10	0.327412	0.169754	0.532244	no
+b100	sqlite_default	A	Dump serial-chunked	1	10	0.025438	-0.012600	0.056841	no
+b100	sqlite_default	A	Dump serial-chunked	100	10	0.018136	-0.019289	0.048518	yes
+b100	sqlite_default	A	Skel serial-perpage	1	10	0.016296	-0.050317	0.096862	no
+b100	sqlite_default	A	Skel serial-perpage	100	10	0.004648	-0.008523	0.022314	yes
+b100	sqlite_default	A	baseline	1	10	-0.113089	-0.136656	-0.089825	no
+b100	sqlite_default	A	baseline	100	10	-0.010362	-0.016348	-0.004070	yes
+b100	sqlite_default	B	Dump lead L=2000us	1	9	0.721409	0.591491	0.855298	no
+b100	sqlite_default	B	Dump lead L=2000us	100	9	0.163502	0.083684	0.240234	no
+b100	sqlite_default	B	Dump serial-chunked	1	10	0.033534	-0.016126	0.081014	no
+b100	sqlite_default	B	Dump serial-chunked	100	10	0.029024	-0.019167	0.075343	no
+b100	sqlite_default	B	Skel serial-perpage	1	10	-0.009010	-0.040562	0.013854	yes
+b100	sqlite_default	B	Skel serial-perpage	100	10	0.002962	-0.001993	0.009592	yes
+b100	sqlite_default	B	baseline	1	9	-0.121633	-0.145187	-0.093507	no
+b100	sqlite_default	B	baseline	100	9	-0.011866	-0.016260	-0.007404	yes
+b100	sqlite_default	C	Dump lead L=2000us	1	9	0.034549	-0.001929	0.082009	no
+b100	sqlite_default	C	Dump lead L=2000us	100	9	0.037717	0.009869	0.082037	no
+b100	sqlite_default	C	Dump serial-chunked	1	9	-0.020974	-0.032432	-0.006268	yes
+b100	sqlite_default	C	Dump serial-chunked	100	9	-0.029339	-0.048317	-0.011018	yes
+b100	sqlite_default	C	Skel serial-perpage	1	9	0.026972	-0.001984	0.057636	no
+b100	sqlite_default	C	Skel serial-perpage	100	9	-0.004965	-0.024638	0.010533	yes
+b100	sqlite_default	C	baseline	1	9	-0.077321	-0.134387	-0.012235	no
+b100	sqlite_default	C	baseline	100	9	0.011254	-0.015414	0.056448	no
+b14	harness	A	Dump lead L=2000us	1	10	14.342949	0.157625	33.634319	no
+b14	harness	A	Dump lead L=2000us	100	10	-0.098779	-0.387792	0.191285	no
+b14	harness	A	Dump serial-chunked	1	10	-0.102647	-0.243329	-0.001311	no
+b14	harness	A	Dump serial-chunked	100	10	-0.098793	-0.258237	0.074196	no
+b14	harness	A	Skel serial-perpage	1	9	0.004801	-0.040454	0.057820	no
+b14	harness	A	Skel serial-perpage	100	9	0.027207	-0.042474	0.110939	no
+b14	harness	A	baseline	1	10	-0.118513	-0.216473	-0.053186	no
+b14	harness	A	baseline	100	10	-0.031145	-0.122918	0.048867	no
+b14	harness	B	Dump lead L=2000us	1	10	-0.219837	-0.429306	-0.065637	no
+b14	harness	B	Dump lead L=2000us	100	10	-0.054784	-0.333357	0.222962	no
+b14	harness	B	Dump serial-chunked	1	10	-0.025805	-0.093532	0.011082	no
+b14	harness	B	Dump serial-chunked	100	10	-0.008062	-0.120017	0.116587	no
+b14	harness	B	Skel serial-perpage	1	9	0.036184	-0.003192	0.083607	no
+b14	harness	B	Skel serial-perpage	100	9	0.020696	-0.074666	0.109823	no
+b14	harness	B	baseline	1	9	0.084969	-0.245154	0.462543	no
+b14	harness	B	baseline	100	9	0.002331	-0.109308	0.141899	no
+b14	harness	C	Dump lead L=2000us	1	9	0.028765	-0.018271	0.088714	no
+b14	harness	C	Dump lead L=2000us	100	9	0.019086	-0.007105	0.063202	no
+b14	harness	C	Dump serial-chunked	1	9	0.016911	-0.009417	0.052551	no
+b14	harness	C	Dump serial-chunked	100	9	0.005237	-0.011413	0.023114	yes
+b14	harness	C	Skel serial-perpage	1	9	-0.076536	-0.168396	-0.023989	no
+b14	harness	C	Skel serial-perpage	100	9	-0.017674	-0.052320	0.008601	no
+b14	harness	C	baseline	1	10	-0.030269	-0.240560	0.266522	no
+b14	harness	C	baseline	100	10	-0.007427	-0.079160	0.081284	no
+b14	sqlite_default	A	Dump lead L=2000us	1	9	-0.105606	-0.411491	0.192339	no
+b14	sqlite_default	A	Dump lead L=2000us	100	9	-0.084244	-0.257432	0.091932	no
+b14	sqlite_default	A	Dump serial-chunked	1	9	0.002212	-0.004414	0.008746	yes
+b14	sqlite_default	A	Dump serial-chunked	100	9	0.015733	-0.100722	0.145944	no
+b14	sqlite_default	A	Skel serial-perpage	1	10	-0.020213	-0.072225	0.021712	no
+b14	sqlite_default	A	Skel serial-perpage	100	10	-0.015821	-0.037019	0.001618	yes
+b14	sqlite_default	A	baseline	1	10	-0.156316	-0.294959	-0.054618	no
+b14	sqlite_default	A	baseline	100	10	0.008918	-0.040205	0.078971	no
+b14	sqlite_default	B	Dump lead L=2000us	1	10	-0.010646	-0.324421	0.370874	no
+b14	sqlite_default	B	Dump lead L=2000us	100	10	0.016077	-0.169313	0.241467	no
+b14	sqlite_default	B	Dump serial-chunked	1	9	0.005054	-0.001690	0.013698	yes
+b14	sqlite_default	B	Dump serial-chunked	100	9	-0.030615	-0.103935	0.011372	no
+b14	sqlite_default	B	Skel serial-perpage	1	9	-0.003468	-0.013948	0.007248	yes
+b14	sqlite_default	B	Skel serial-perpage	100	9	-0.000394	-0.004214	0.002056	yes
+b14	sqlite_default	B	baseline	1	10	-0.144089	-0.282513	-0.049864	no
+b14	sqlite_default	B	baseline	100	10	-0.020667	-0.055639	0.009104	no
+b14	sqlite_default	C	Dump lead L=2000us	1	10	-0.015917	-0.075755	0.041189	no
+b14	sqlite_default	C	Dump lead L=2000us	100	10	0.005314	-0.046590	0.047205	yes
+b14	sqlite_default	C	Dump serial-chunked	1	9	-0.025401	-0.070319	0.020172	no
+b14	sqlite_default	C	Dump serial-chunked	100	9	-0.018065	-0.047368	0.014861	yes
+b14	sqlite_default	C	Skel serial-perpage	1	10	0.018439	-0.009196	0.040735	yes
+b14	sqlite_default	C	Skel serial-perpage	100	10	-0.001648	-0.010207	0.005067	yes
+b14	sqlite_default	C	baseline	1	9	-0.165956	-0.303208	-0.067550	no
+b14	sqlite_default	C	baseline	100	9	-0.025702	-0.067340	0.005771	no
+u_w200	harness	A	Dump lead L=2000us	1	10	0.708207	0.328856	1.302709	no
+u_w200	harness	A	Dump lead L=2000us	100	10	0.305506	0.111292	0.606501	no
+u_w200	harness	A	Dump serial-chunked	1	10	0.030180	0.001765	0.049790	yes
+u_w200	harness	A	Dump serial-chunked	100	10	0.023149	-0.000653	0.039366	yes
+u_w200	harness	A	Skel serial-perpage	1	9	0.014940	-0.004229	0.039114	yes
+u_w200	harness	A	Skel serial-perpage	100	9	-0.001742	-0.006935	0.004045	yes
+u_w200	harness	A	baseline	1	9	0.082814	-0.048493	0.328426	no
+u_w200	harness	A	baseline	100	9	0.004523	-0.015973	0.026309	yes
+u_w200	harness	B	Dump lead L=2000us	1	10	0.652570	0.513750	0.886114	no
+u_w200	harness	B	Dump lead L=2000us	100	10	0.242083	0.181329	0.333455	no
+u_w200	harness	B	Dump serial-chunked	1	10	0.032330	0.011477	0.051743	no
+u_w200	harness	B	Dump serial-chunked	100	10	0.023493	0.002771	0.044276	yes
+u_w200	harness	B	Skel serial-perpage	1	10	-0.005782	-0.063258	0.056202	no
+u_w200	harness	B	Skel serial-perpage	100	10	-0.006103	-0.013069	0.000392	yes
+u_w200	harness	B	baseline	1	9	-0.066591	-0.316124	0.253456	no
+u_w200	harness	B	baseline	100	9	-0.016207	-0.039632	0.009929	yes
+u_w200	harness	C	Dump lead L=2000us	1	10	-0.028211	-0.096728	0.043746	no
+u_w200	harness	C	Dump lead L=2000us	100	10	-0.037995	-0.081007	0.011050	no
+u_w200	harness	C	Dump serial-chunked	1	9	-0.011380	-0.042423	0.022972	yes
+u_w200	harness	C	Dump serial-chunked	100	9	-0.000557	-0.021680	0.019713	yes
+u_w200	harness	C	Skel serial-perpage	1	9	-0.052919	-0.099001	-0.011282	no
+u_w200	harness	C	Skel serial-perpage	100	9	-0.018599	-0.047111	0.007746	yes
+u_w200	harness	C	baseline	1	10	-0.143332	-0.226818	-0.077500	no
+u_w200	harness	C	baseline	100	10	-0.055236	-0.092162	-0.022495	no
+u_w200	sqlite_default	A	Dump lead L=2000us	1	9	0.654258	0.614237	0.694109	no
+u_w200	sqlite_default	A	Dump lead L=2000us	100	9	0.194045	0.145780	0.234248	no
+u_w200	sqlite_default	A	Dump serial-chunked	1	10	0.038552	-0.000806	0.069099	no
+u_w200	sqlite_default	A	Dump serial-chunked	100	10	0.030868	-0.010542	0.068203	no
+u_w200	sqlite_default	A	Skel serial-perpage	1	10	0.001951	-0.047787	0.065064	no
+u_w200	sqlite_default	A	Skel serial-perpage	100	10	-0.007094	-0.013452	-0.001360	yes
+u_w200	sqlite_default	A	baseline	1	9	-0.181766	-0.305120	-0.100642	no
+u_w200	sqlite_default	A	baseline	100	9	-0.031675	-0.077706	0.010761	no
+u_w200	sqlite_default	B	Dump lead L=2000us	1	10	0.788857	0.532343	1.018568	no
+u_w200	sqlite_default	B	Dump lead L=2000us	100	10	0.197540	0.122266	0.270620	no
+u_w200	sqlite_default	B	Dump serial-chunked	1	10	0.046549	0.032483	0.060724	no
+u_w200	sqlite_default	B	Dump serial-chunked	100	10	0.029330	0.020010	0.038479	yes
+u_w200	sqlite_default	B	Skel serial-perpage	1	10	0.043426	-0.001810	0.102618	no
+u_w200	sqlite_default	B	Skel serial-perpage	100	10	0.001452	-0.008674	0.015874	yes
+u_w200	sqlite_default	B	baseline	1	10	-0.120341	-0.165103	-0.089336	no
+u_w200	sqlite_default	B	baseline	100	10	-0.028472	-0.055618	-0.010029	no
+u_w200	sqlite_default	C	Dump lead L=2000us	1	10	0.013981	-0.009141	0.034001	yes
+u_w200	sqlite_default	C	Dump lead L=2000us	100	10	0.024839	0.006366	0.045870	yes
+u_w200	sqlite_default	C	Dump serial-chunked	1	10	-0.008154	-0.044987	0.023272	yes
+u_w200	sqlite_default	C	Dump serial-chunked	100	10	-0.006477	-0.032029	0.018278	yes
+u_w200	sqlite_default	C	Skel serial-perpage	1	10	0.021735	-0.000379	0.048196	yes
+u_w200	sqlite_default	C	Skel serial-perpage	100	10	0.007029	-0.007677	0.028758	yes
+u_w200	sqlite_default	C	baseline	1	10	-0.056988	-0.185076	0.104658	no
+u_w200	sqlite_default	C	baseline	100	10	-0.013343	-0.064624	0.035866	no

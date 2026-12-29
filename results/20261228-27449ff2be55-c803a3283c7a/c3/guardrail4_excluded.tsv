@@ -1,0 +1,65 @@
+runner	setting	config	arm	valid_measured_runs	left_out	share_left_out
+new	harness	a	Dump lead L=2000us	133	14	0.1053
+new	harness	a	Dump serial-chunked	150	26	0.1733
+new	harness	a	Skel serial-perpage	150	18	0.1200
+new	harness	a	baseline	150	19	0.1267
+new	harness	b100	Dump lead L=2000us	150	28	0.1867
+new	harness	b100	Dump serial-chunked	150	25	0.1667
+new	harness	b100	Skel serial-perpage	150	26	0.1733
+new	harness	b100	baseline	150	30	0.2000
+new	harness	b14	Dump lead L=2000us	150	22	0.1467
+new	harness	b14	Dump serial-chunked	150	22	0.1467
+new	harness	b14	Skel serial-perpage	150	29	0.1933
+new	harness	b14	baseline	150	19	0.1267
+new	harness	u_w200	Dump lead L=2000us	150	24	0.1600
+new	harness	u_w200	Dump serial-chunked	150	23	0.1533
+new	harness	u_w200	Skel serial-perpage	150	28	0.1867
+new	harness	u_w200	baseline	150	28	0.1867
+new	sqlite_default	a	Dump lead L=2000us	131	13	0.0992
+new	sqlite_default	a	Dump serial-chunked	150	23	0.1533
+new	sqlite_default	a	Skel serial-perpage	150	23	0.1533
+new	sqlite_default	a	baseline	150	22	0.1467
+new	sqlite_default	b100	Dump lead L=2000us	150	27	0.1800
+new	sqlite_default	b100	Dump serial-chunked	150	20	0.1333
+new	sqlite_default	b100	Skel serial-perpage	150	27	0.1800
+new	sqlite_default	b100	baseline	150	24	0.1600
+new	sqlite_default	b14	Dump lead L=2000us	150	25	0.1667
+new	sqlite_default	b14	Dump serial-chunked	150	26	0.1733
+new	sqlite_default	b14	Skel serial-perpage	150	24	0.1600
+new	sqlite_default	b14	baseline	150	25	0.1667
+new	sqlite_default	u_w200	Dump lead L=2000us	150	22	0.1467
+new	sqlite_default	u_w200	Dump serial-chunked	150	21	0.1400
+new	sqlite_default	u_w200	Skel serial-perpage	150	19	0.1267
+new	sqlite_default	u_w200	baseline	150	23	0.1533
+old	harness	a	Dump lead L=2000us	145	5	0.0345
+old	harness	a	Dump serial-chunked	150	7	0.0467
+old	harness	a	Skel serial-perpage	150	4	0.0267
+old	harness	a	baseline	150	5	0.0333
+old	harness	b100	Dump lead L=2000us	150	11	0.0733
+old	harness	b100	Dump serial-chunked	150	7	0.0467
+old	harness	b100	Skel serial-perpage	150	9	0.0600
+old	harness	b100	baseline	150	11	0.0733
+old	harness	b14	Dump lead L=2000us	150	7	0.0467
+old	harness	b14	Dump serial-chunked	150	7	0.0467
+old	harness	b14	Skel serial-perpage	150	6	0.0400
+old	harness	b14	baseline	150	11	0.0733
+old	harness	u_w200	Dump lead L=2000us	150	4	0.0267
+old	harness	u_w200	Dump serial-chunked	150	7	0.0467
+old	harness	u_w200	Skel serial-perpage	150	5	0.0333
+old	harness	u_w200	baseline	150	10	0.0667
+old	sqlite_default	a	Dump lead L=2000us	148	8	0.0541
+old	sqlite_default	a	Dump serial-chunked	150	6	0.0400
+old	sqlite_default	a	Skel serial-perpage	150	11	0.0733
+old	sqlite_default	a	baseline	150	8	0.0533
+old	sqlite_default	b100	Dump lead L=2000us	150	7	0.0467
+old	sqlite_default	b100	Dump serial-chunked	150	11	0.0733
+old	sqlite_default	b100	Skel serial-perpage	150	4	0.0267
+old	sqlite_default	b100	baseline	150	10	0.0667
+old	sqlite_default	b14	Dump lead L=2000us	150	12	0.0800
+old	sqlite_default	b14	Dump serial-chunked	150	5	0.0333
+old	sqlite_default	b14	Skel serial-perpage	150	13	0.0867
+old	sqlite_default	b14	baseline	150	5	0.0333
+old	sqlite_default	u_w200	Dump lead L=2000us	150	7	0.0467
+old	sqlite_default	u_w200	Dump serial-chunked	150	6	0.0400
+old	sqlite_default	u_w200	Skel serial-perpage	150	8	0.0533
+old	sqlite_default	u_w200	baseline	150	5	0.0333
