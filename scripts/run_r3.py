@@ -58,12 +58,19 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 CONFIG = ROOT / "config/r3_dispatch.json"
-BH = ROOT / "pipeline/engine/benchmark_harness/benchmark_harness"
+RES = Path(os.environ["DIAG_RES_ROOT"])   # diag-c3a: the harness, database and workloads are read from this checkout
+BH = RES / "pipeline/engine/benchmark_harness/benchmark_harness"
+def db_path(cfg):
+    """diag-c3a: DIAG_DB when set (v4: the old runner's copy), else the database under RES (v3)."""
+    return Path(os.environ["DIAG_DB"]) if os.environ.get("DIAG_DB") else RES / cfg["db"]
 SHM = Path(f"/dev/shm/r3-{os.getuid()}")
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import cpu_guard  # noqa: E402  (scripts/cpu_guard.py)
 import frozen_hotsets  # noqa: E402  (scripts/frozen_hotsets.py)
+import types  # noqa: E402
+NO_GATE = types.SimpleNamespace(clear=True)
+NO_SPAN = types.SimpleNamespace(over=False)
 
 
 def load_config():
@@ -146,9 +153,9 @@ def plan_files(cfg, out, w, seed):
             l + "\n" for l in pages["Dump"] if l.split(",")[0] not in skel))
         union = sorted({l for v in pages.values() for l in v}, key=lambda l: int(l.split(",")[0]))
         (d / "union.csv").write_text("page_number,file_offset\n" + "".join(l + "\n" for l in union))
-    keys = [int(l.split()[1]) for l in (ROOT / cfg["workload"].format(w=w.lower(), seed=seed)).read_text().splitlines()
+    keys = [int(l.split()[1]) for l in (RES / cfg["workload"].format(w=w.lower(), seed=seed)).read_text().splitlines()
             if l.startswith("read ")][:cfg["timeline_ops"]]
-    db = sqlite3.connect(f"file:{ROOT / cfg['db']}?mode=ro", uri=True)
+    db = sqlite3.connect(f"file:{db_path(cfg)}?mode=ro", uri=True)
     rows = [db.execute("SELECT count(*), coalesce(sum(length(CAST(payload AS BLOB))), 0) FROM items WHERE id = ?",
                        (k,)).fetchone() for k in keys]
     db.close()
@@ -223,8 +230,8 @@ def validity(cfg, r, a, plans, rc, read_ahead_kb):
 
 def harness_cmd(cfg, r, plans, rundir, ops_csv):
     c, a = cfg["cpu_configs"][r["config"]], r["arm"]
-    cmd = [str(BH), "--db", str(ROOT / cfg["db"]),
-           "--workload", str(ROOT / cfg["workload"].format(w=r["w"].lower(), seed=r["seed"])),
+    cmd = [str(BH), "--db", str(db_path(cfg)),
+           "--workload", str(RES / cfg["workload"].format(w=r["w"].lower(), seed=r["seed"])),
            "--readonly", "--require-read-first", "--warm-cpu-ms", str(cfg["warm_cpu_ms"]), "--cpu", str(cfg["cpu"]),
            "--drop-caches-script", cfg["drop_caches"], "--verify-hotset", str(plans / "union.csv"),
            "--record-dir", str(rundir), "--output", str(ops_csv),
@@ -342,7 +349,7 @@ def run_attempt(cfg, out, r, index):
     a = d / f"attempt-{n}"
     load_retry = sum(is_load_void(rc, why) for _k, rc, why in prior)
     a.mkdir(parents=True)
-    g = cpu_guard.gate()
+    g = NO_GATE                               # diag-c3a: no gate window, no span, no record
     fp = fingerprint(cfg["cpu"])              # before the run: the read_ahead_kb it runs with
     start = datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ")
     if g.clear:
@@ -350,10 +357,10 @@ def run_attempt(cfg, out, r, index):
         cmd = harness_cmd(cfg, r, plan_files(cfg, out, r["w"], r["seed"]), a, ops)
         (a / "cmd.txt").write_text(" ".join(cmd) + "\n")
         with open(a / "stdout.txt", "w") as so, open(a / "stderr.txt", "w") as se:
-            rc = subprocess.run(cmd, stdout=so, stderr=se, cwd=ROOT).returncode
-        sp = cpu_guard.span(g)
+            rc = subprocess.run(cmd, stdout=so, stderr=se, cwd=RES).returncode
+        sp = NO_SPAN
         end = datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ")
-        guard = cpu_guard.record(g, sp)
+        guard = {k: "" for k in cpu_guard.GUARD_FIELDS}
         for f in SHM.glob(f"{run_id(r)}-{n}*.csv"):
             with open(f) as src, open(a / "ops_head.csv", "w") as dst:
                 for k, line in enumerate(src):
@@ -391,7 +398,6 @@ def cmd_run(args):
     from bench_lock_held import require_bench_lock
     require_bench_lock("run_r3.py")
     cfg, h = load_config()
-    cpu_guard.pin_runner({cfg["cpu"], *(c["helper_cpu"] for c in cfg["cpu_configs"].values())})
     if sh("git", "status", "--porcelain", "--untracked-files=no"):
         sys.exit("run_r3.py: tracked files have uncommitted changes; the git sha must describe the code")
     if not BH.exists():
@@ -399,6 +405,8 @@ def cmd_run(args):
     out = Path(args.outdir) if args.outdir else \
         ROOT / "results" / f"{datetime.date.today():%Y%m%d}-{sh('git', 'rev-parse', '--short=12', 'HEAD')}-{h}"
     out.mkdir(parents=True, exist_ok=True)
+    (out / "diag.txt").write_text(f"runner_cpus={','.join(map(str, sorted(os.sched_getaffinity(0))))}\n"
+                                  f"res_root={RES}\ndb={db_path(cfg)}\nbh={BH}\n")
     runs = schedule(cfg, args)
     if not (out / "env.txt").exists():
         (out / "env.txt").write_text("".join(f"{k}={v}\n" for k, v in {
