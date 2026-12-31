@@ -19,7 +19,7 @@ kernel. Exit 0 unless a system call fails, the range is not inside the file, or 
 then no record is written. Never point it at a database that is in use: it drops
 that file's page cache.
 
-It must run under scripts/bench_lock.sh (require_bench_lock) and pins itself with pin_runner.
+It must run under scripts/bench_lock.sh (require_bench_lock).
 """
 import argparse
 import ctypes
@@ -122,9 +122,7 @@ def main(argv=None):
     ap.add_argument("--length", type=int)
     a = ap.parse_args(argv)
     from bench_lock_held import require_bench_lock
-    from cpu_guard import pin_runner
     require_bench_lock("check_readahead.py")
-    pin_runner(set())
     try:
         rec = check(a.file, a.offset, a.length)
     except (OSError, ValueError, NotCold) as e:

@@ -81,7 +81,6 @@ VARS = {
     "EXPERIMENT_ROOT": (ENTRY, "runner_env drops it: every runner reads this checkout"),
     "FROZEN_HOTSETS": (ENTRY, "scripts/frozen_hotsets.py takes the caller's out when the entry script loads; runner_env sets the invocation's"),
     "FROZEN_HOTSETS_OUT": (ENTRY, "as FROZEN_HOTSETS"),
-    "LOAD_GUARD_STATUS": (ENTRY, "runner_env takes the caller's out; launch sets the batch's log.tsv, where the guard's gate writes a line while it waits"),
     "R1_SEEDS": (PLAN, "run_r1.sh's seeds"),
     "R1_OUT": (PLAN, "run_r1.sh's output directory"),
     "R1_ONLY": (PLAN, "run_r1.sh's run filter"),

@@ -120,9 +120,9 @@ The two-way coverage proof (`tools/final_batch_coverage.py`, record `config/fina
 ## What the batch must guarantee
 
 - **One build, one batch.** Every runner runs from the same commit and the same harness binary, inside one batch, with the settings rotated (CLAUDE.md, Decisions). The batch records the commit and the harness sha256 once, and every runner records them again per run (the fingerprint already does).
-- **One lock.** The entry script runs entirely under one `scripts/bench_lock.sh` call, started with `BENCH_LOCK_WAIT` set (`flock -w`), so it queues behind another holder instead of failing. The lock is `/run/lock/sqlite-research-bench.lock`, the same for every session, cron job and worktree; until every worktree has merged main, bench_lock.sh also holds the per-user lock that older copies of it take, on fd 8, and the entry script keeps that fd open for the whole batch. Every runner it starts inherits fd 9, so `require_bench_lock` passes without taking the lock again. bash passes fd 9 on by itself; a Python launcher does not, because `subprocess` closes every fd above 2 by default (`close_fds=True`), so it must pass `pass_fds=(9,)`, as `cpu_guard.py record` does. `require_bench_lock` also refuses a runner that started outside bench_lock.sh's CPU set, so no launcher may widen the mask with its own `taskset`.
-- **CPU 10.** Every runner passes `--cpu 10` (R3's helper is on 11 in configuration a). Each runner pins itself off its harness's cores (`cpu_guard.pin_runner`).
-- **The load guard and retries** apply as registered in LG1. R1 and the readahead check record only.
+- **One lock.** The entry script runs entirely under one `scripts/bench_lock.sh` call, started with `BENCH_LOCK_WAIT` set (`flock -w`), so it queues behind another holder instead of failing. The lock is `/run/lock/sqlite-research-bench.lock`, the same for every session, cron job and worktree; until every worktree has merged main, bench_lock.sh also holds the per-user lock that older copies of it take, on fd 8, and the entry script keeps that fd open for the whole batch. Every runner it starts inherits fd 9, so `require_bench_lock` passes without taking the lock again. bash passes fd 9 on by itself; a Python launcher does not, because `subprocess` closes every fd above 2 by default (`close_fds=True`), so it must pass `pass_fds=(9,)`, as `final_batch.launch` does. `require_bench_lock` also refuses a runner that started outside bench_lock.sh's CPU set, so no launcher may widen the mask with its own `taskset`.
+- **CPU 10.** Every runner passes `--cpu 10` (R3's helper is on 11 in configuration a). The harness pins itself there. Since LG1-amend4 the runners no longer pin themselves; each keeps bench_lock.sh's CPU set (8-15).
+- **The load guard** is gone (prereg/LG1-amend4.md a): no gate, window, `/proc` read or retry around a run. `scripts/cpu_guard.py` keeps each run's start and end time in `guard_records.tsv` (run_r3 and run_r1: `index.tsv`), and the guard columns of `index.tsv` and `raw.csv` stay empty.
 
 ## Runners in the batch
 
@@ -166,7 +166,7 @@ Why the seed block:
 - **Progress.** A progress file in the batch directory records each block's state: not started, running, done. Rerunning the entry script skips finished blocks.
 - **run_r3.** It resumes inside its outdir (`.done` per run).
 - **The per-seed runners** (run_experiment, aging, YCSB, R1). Results are append-only, so an interrupted per-seed invocation is not overwritten. The rerun of that block writes the invocation into a new directory, `…/seedNN/attempt-2/` or similar, and the batch manifest points the generators at the completed one. The partial directory stays, marked incomplete in the manifest.
-- **Quiet-machine conditions.** They are checked at the start of each block (LG1 version a or b). A block does not start while they fail, and the wait is recorded. Inside a block the load guard handles each run.
+- **Quiet-machine conditions.** They are checked at the start of each block (LG1 version a or b). A block does not start while they fail, and the wait is recorded. Inside a block nothing checks the load (LG1-amend3 b, LG1-amend4 a); the background monitor records it.
 
 ## Changes needed before the batch can run (not done yet)
 
@@ -207,7 +207,7 @@ Traced 2026-12-21, read-only. All 55 current cells reproduce from today's chain.
 
 The table is the estimate of 2026-12-21, before the scope decisions. The current numbers are in "Scope after the coverage proof" above.
 
-Each runner's time = its runs × (past per-run time + 0.3 s for the guard).
+Each runner's time = its runs × (past per-run time + 0.3 s for the guard). LG1-amend4 removed the guard, so `tools/final_batch_plan.py summary` no longer adds the 0.3 s.
 
 | runner | runs | past per-run time (source) | estimate |
 |---|---|---|---|

@@ -12,8 +12,8 @@ then measures first-query via benchmark_harness with the hardening flags + in-ha
   cadence >> gap -> warmer rarely fires in the gap -> probe hits cold cache (high first-q)
 
 Output: results/cadence/cadence_results.csv  (cadence,round,first_q_us,delivery_pct and the
-load record of scripts/cpu_guard.py). A probe the load guard voids gets no row; it is in
-<outdir>/work/rec/load_void.tsv.
+empty load-record columns of scripts/cpu_guard.py). Each probe's start and end time is in
+<outdir>/work/rec/guard_records.tsv.
 """
 import csv, os, signal, statistics, subprocess, sys, time
 from pathlib import Path
@@ -65,11 +65,8 @@ def _stop_warmer(proc, timeout_s=10):
 
 def _probe(db, wl, hotset, recdir, gap, tag=""):
     """One probe: full drop-caches, gap (warmer may fire), measure first-q (no re-drop).
-    Returns (metrics, load record). The load guard (scripts/cpu_guard.py) gates before the drop
-    and spans the drop, the gap and the harness. The metrics are None when the guard voids the
-    probe: load_before (nothing runs) or load_during. The background warmer is not a waited-for
-    child, so the CPU time it uses during the span reads as load. A probe records and can void, but
-    does not retry: cadence is not in the final batch, so a void probe has no row and stays lost."""
+    Returns (metrics, the empty load record). cpu_guard.guarded records the start and end time of
+    the drop, the gap and the harness together."""
     cmd = [str(R.BH), "--db", str(db), "--workload", str(wl),
            "--output", str(recdir / "ops.csv"), "--record-dir", str(recdir),
            "--cold-advice", "none", "--verify-hotset", str(hotset)] + R._harness_hardening(_HARNESS_ARGS)
@@ -98,7 +95,6 @@ def cmd_cadence(args):
         return 0
 
     R.require_bench_lock()
-    R.cpu_guard.pin_runner({_HARNESS_ARGS.cpu})
     work.mkdir(parents=True, exist_ok=True)
     R.write_fingerprint(out, "start")
     classify = R.load_classify(layout)

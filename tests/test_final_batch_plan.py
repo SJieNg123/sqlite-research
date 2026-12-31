@@ -218,18 +218,19 @@ class Blocks(unittest.TestCase):
 class Durations(unittest.TestCase):
     def test_totals(self):
         rows = {k: (r, round(h, 1)) for k, r, h in P.durations(P.build())}
-        self.assertEqual(rows["total"], (96710, 31.3))
+        self.assertEqual(rows["total"], (96710, 23.2))
         self.assertEqual(rows["family A"][0] + rows["family K"][0], 17040)
-        self.assertEqual(rows["family C"], (20820, 4.2))
-        self.assertEqual(rows["run_r3"], (42240, 19.9))
+        self.assertEqual(rows["family C"], (20820, 2.5))
+        self.assertEqual(rows["run_r3"], (42240, 16.4))
         self.assertEqual(rows["run_r1"][0], 150)
         self.assertEqual(sum(r for k, (r, _) in rows.items() if k != "total"), 96710)
         v7 = {k: (r, round(h, 1)) for k, r, h in P.durations(P.build(P.V7))}
-        self.assertEqual((v7["family A"], v7["family C"]), ((19480, 3.9), (31230, 6.3)), "the design note's table")
+        self.assertEqual((v7["family A"], v7["family C"]), ((19480, 2.3), (31230, 3.7)),
+                         "the design note's table without its 0.3 s for the guard (LG1-amend4)")
 
     def test_lg1_c4(self):
         runs, hours = P.lg1_c4(P.build())
-        self.assertEqual((runs, round(hours, 2)), (7178, 1.44))
+        self.assertEqual((runs, round(hours, 2)), (7178, 0.84))
 
 
 class RunR1Subset(unittest.TestCase):

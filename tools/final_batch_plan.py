@@ -86,8 +86,7 @@ AGING_STRATS = ("baseline", "2e_K10_static", "layers_92_static")
 AGING_CHECKPOINTS = 10
 AGING_REPS = 10
 
-# Past seconds per run (notes/final-batch-design.md, Duration) and the guard's cost per run.
-GUARD_S = 0.3
+# Past seconds per run (notes/final-batch-design.md, Duration). The load guard no longer adds to it (prereg/LG1-amend4.md a).
 PER_RUN_S = {"A": 0.42, "K": 0.42, "B": 0.44, "C": 0.43, "D": 0.37, "E": 0.44, "grace": 0.28, "ram": 0.42,
              "aging": 0.25, "ycsb": 0.73, "R1a": 1.0, "readahead": 1.0}
 R3_PER_RUN_S = {"a": 0.7, "u_w200": 0.9, "b14": 1.9, "b100": 2.1}
@@ -261,12 +260,12 @@ def plan_hash(plan):
 
 
 def per_run_s(cell):
-    return (R3_PER_RUN_S[cell.arm] if cell.runner == "run_r3" else PER_RUN_S[cell.family]) + GUARD_S
+    return R3_PER_RUN_S[cell.arm] if cell.runner == "run_r3" else PER_RUN_S[cell.family]
 
 
 def durations(plan):
-    """[(label, runs, hours)] per runner family, then the total. An estimate: runs x (past
-    seconds per run + the guard), the method of notes/final-batch-design.md."""
+    """[(label, runs, hours)] per runner family, then the total. An estimate: runs x past seconds
+    per run, the method of notes/final-batch-design.md."""
     rows = {}
     for i in plan:
         for c in i.cells:

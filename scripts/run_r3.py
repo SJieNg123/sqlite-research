@@ -23,26 +23,18 @@ the wake-up is more than lead_tolerance_us from t0), oracle (rows or bytes
 of the first timeline_ops queries differ from plans/<w-seed>/oracle.csv, computed from the
 database before any run), timeline (fewer than timeline_ops rows), chunk_pages (an arm with a chunked hint while
 chunk_pages exceeds read_ahead_kb * 1024 / 4096, the most pages one WILLNEED delivers, or while
-read_ahead_kb cannot be read), load_before (the measurement CPUs stayed loaded for longer than
-cpu_guard.gate waits; the harness is not run), load_during (they were loaded while the run ran).
-Each index.tsv row also carries the loadavg fingerprint and the load record of scripts/cpu_guard.py
-(GUARD_FIELDS). The two load reasons need registered thresholds in config/load_guard.json; without
-them the record says guard_mode=record and no run is void for load.
+read_ahead_kb cannot be read).
+Each index.tsv row also carries the loadavg fingerprint and the GUARD_FIELDS columns of
+scripts/cpu_guard.py, which are empty: no load gate, span or record runs around the harness and the
+runner is not pinned (prereg/LG1-amend4.md a). The run's interval is start_utc to end_utc.
 
-Retries. A load void is an attempt whose harness exited 0 and whose void reasons are all
-load_before or load_during (cpu_guard.is_load_void); a void for load plus another reason, or with a
-failed harness, is not one. A run with a load void is retried in a later pass of the same invocation:
-after the first pass over every run, up to MAX_LOAD_RETRIES (3) more passes over the runs still
-pending. Only completed attempts, those with a row in index.tsv, are counted. .done is set when an
-attempt finishes with rc 0 and is not a load void, and when the 4th completed load void finishes
-(void for good, listed at the end of the invocation), so a run has at most 4 load-void attempts. A
-harness that failed (rc != 0) keeps its old rule: no .done, and every rerun of the outdir tries it
+Retries. Nothing is void for load, so the load-void retry (cpu_guard.is_load_void, up to
+MAX_LOAD_RETRIES more passes) never starts; load_retry is 0. .done is set when an attempt finishes
+with rc 0. A harness that failed (rc != 0) gets no .done, and every rerun of the outdir tries it
 again, with no cap; the end of the invocation lists those runs and the exit code is 1 while any run
 of the schedule has no .done. An attempt directory with no index.tsv row (interrupted) counts toward
 nothing and is renamed interrupted-<n> before the next attempt, so attempt-<n> are the completed
-attempts. index.tsv has one row per completed attempt; load_retry is the number of earlier completed
-load-void attempts of the run (0 for the first attempt, 1..3 for a retry), and the same number ends
-each line of load_void.tsv.
+attempts. index.tsv has one row per completed attempt.
 """
 import argparse
 import datetime
@@ -327,13 +319,9 @@ def ensure_index(index):
 
 
 def run_attempt(cfg, out, r, index):
-    """One attempt of run r: the load gate (scripts/cpu_guard.py), then the harness, then the
-    load span, the validity judgement and one index.tsv row. A gate that does not clear voids the
-    attempt without running the harness (reason load_before). Load during the run adds the reason
-    load_during to the validity reasons. Both go to load_void.tsv in the attempt directory, with the
-    retry number. A load void is retried by a later pass or rerun until the 4th completed load void
-    (module docstring), any other void is not, and an attempt whose harness failed (rc != 0) is
-    retried by a rerun without a cap. Returns (rc, reasons, details), rc 0 for a load_before void."""
+    """One attempt of run r: the harness, the validity judgement and one index.tsv row. A void
+    is not retried; an attempt whose harness failed (rc != 0) is retried by a rerun without a cap.
+    Returns (rc, reasons, details)."""
     d = out / "runs" / run_id(r)
     prior = completed_attempts(index).get(run_id(r), [])
     d.mkdir(parents=True, exist_ok=True)
@@ -342,38 +330,23 @@ def run_attempt(cfg, out, r, index):
     a = d / f"attempt-{n}"
     load_retry = sum(is_load_void(rc, why) for _k, rc, why in prior)
     a.mkdir(parents=True)
-    g = cpu_guard.gate()
     fp = fingerprint(cfg["cpu"])              # before the run: the read_ahead_kb it runs with
     start = datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ")
-    if g.clear:
-        ops = SHM / f"{run_id(r)}-{n}.csv"
-        cmd = harness_cmd(cfg, r, plan_files(cfg, out, r["w"], r["seed"]), a, ops)
-        (a / "cmd.txt").write_text(" ".join(cmd) + "\n")
-        with open(a / "stdout.txt", "w") as so, open(a / "stderr.txt", "w") as se:
-            rc = subprocess.run(cmd, stdout=so, stderr=se, cwd=ROOT).returncode
-        sp = cpu_guard.span(g)
-        end = datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ")
-        guard = cpu_guard.record(g, sp)
-        for f in SHM.glob(f"{run_id(r)}-{n}*.csv"):
-            with open(f) as src, open(a / "ops_head.csv", "w") as dst:
-                for k, line in enumerate(src):
-                    if k > cfg["timeline_ops"]:
-                        break
-                    dst.write(line)
-            f.unlink()
-        reasons, lead, details = validity(cfg, r, a, plan_files(cfg, out, r["w"], r["seed"]), rc, fp["read_ahead_kb"])
-        if sp.over:
-            cpu_guard.log_void(a, "run_r3", run_id(r), "load_during", g, sp, load_retry)
-            reasons.append("load_during")
-            details.append(f"load during the run: residual rq {sp.res.rq_ms:.1f} ms, stat {sp.res.stat_ms:.1f} ms "
-                           f"over {sp.res.T_s:.3f} s")
-    else:
-        rc, lead = 0, ""
-        end = start
-        cpu_guard.log_void(a, "run_r3", run_id(r), "load_before", g, load_retry=load_retry)
-        guard = cpu_guard.record(g)
-        reasons, details = ["load_before"], [f"load before the run for {g.waited_s}s: residual rq {g.res.rq_ms:.1f} ms, "
-                                             f"stat {g.res.stat_ms:.1f} ms over {g.res.T_s:.3f} s"]
+    ops = SHM / f"{run_id(r)}-{n}.csv"
+    cmd = harness_cmd(cfg, r, plan_files(cfg, out, r["w"], r["seed"]), a, ops)
+    (a / "cmd.txt").write_text(" ".join(cmd) + "\n")
+    with open(a / "stdout.txt", "w") as so, open(a / "stderr.txt", "w") as se:
+        rc = subprocess.run(cmd, stdout=so, stderr=se, cwd=ROOT).returncode
+    end = datetime.datetime.now(datetime.timezone.utc).strftime("%FT%TZ")
+    guard = cpu_guard.EMPTY_RECORD
+    for f in SHM.glob(f"{run_id(r)}-{n}*.csv"):
+        with open(f) as src, open(a / "ops_head.csv", "w") as dst:
+            for k, line in enumerate(src):
+                if k > cfg["timeline_ops"]:
+                    break
+                dst.write(line)
+        f.unlink()
+    reasons, lead, details = validity(cfg, r, a, plan_files(cfg, out, r["w"], r["seed"]), rc, fp["read_ahead_kb"])
     with open(index, "a") as f:
         f.write("\t".join(map(str, [run_id(r), n, rc, r["w"], r["seed"], r["setting"], r["config"],
                                     r["arm"]["name"], r["rep"], int(r["warmup"]), start, end,
@@ -391,7 +364,6 @@ def cmd_run(args):
     from bench_lock_held import require_bench_lock
     require_bench_lock("run_r3.py")
     cfg, h = load_config()
-    cpu_guard.pin_runner({cfg["cpu"], *(c["helper_cpu"] for c in cfg["cpu_configs"].values())})
     if sh("git", "status", "--porcelain", "--untracked-files=no"):
         sys.exit("run_r3.py: tracked files have uncommitted changes; the git sha must describe the code")
     if not BH.exists():

@@ -458,10 +458,9 @@ def _harness(cmd):
 
 
 def run_one(db, workload, hotset, method, recdir, args, use_drop_caches=True, tag="", load_retry=0):
-    """One harness invocation for one arm; returns parsed metrics, None on failure, or
-    cpu_guard.LOAD_VOID when the load guard (scripts/cpu_guard.py) voids the run: load_before
-    (the harness is not run) or load_during. A void goes to <recdir>/load_void.tsv with tag, which names the run. The metrics
-    carry the load record under "guard"."""
+    """One harness invocation for one arm; returns parsed metrics or None on failure.
+    cpu_guard.guarded writes the run's start and end time to <recdir>/guard_records.tsv, with tag,
+    which names the run. The metrics carry the (empty) guard record under "guard"."""
     deliver = write_deliver_script(recdir, db, hotset, method,
                                    sleep_ms=getattr(args, "deliver_sleep_ms", 0))
     cmd = _mem_prefix(args) + [str(BH), "--db", str(db), "--workload", str(workload),
@@ -498,7 +497,7 @@ def run_baseline(db, workload, recdir, args, verify_hotset=None, tag="", load_re
     preproc=0, e2e=fq. A reference hotset is passed to --verify-hotset so the baseline
     also emits verify_cold_pct -> the SAME cold gate applies to the denominator (otherwise a
     warm baseline silently inflates every strategy's improvement-%); delivery_pct then
-    reports what kernel readahead alone delivered. Gated and recorded like run_one."""
+    reports what kernel readahead alone delivered. Recorded like run_one."""
     cmd = _mem_prefix(args) + [str(BH), "--db", str(db), "--workload", str(workload),
            "--output", str(Path(recdir) / "ops.csv"),
            "--record-dir", str(recdir),
@@ -692,7 +691,6 @@ def regen_hotsets(args):
         return 0
     require_bench_lock()
     harness_cpu = cpu_flag(args.cpu)
-    cpu_guard.pin_runner({args.cpu})
 
     # sanity: tools present
     for tool in (BH, RESIDENCY_CHECKER, GEN_HOTLEAVES):
@@ -916,7 +914,6 @@ def cmd_run(args):
     if not args.dry_run:
         require_bench_lock()
         cpu_flag(args.cpu)
-        cpu_guard.pin_runner({args.cpu})
     outdir = Path(args.outdir)
     workdir = outdir / "work"
     if not args.dry_run:
